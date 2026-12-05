@@ -27,9 +27,24 @@ Unofficial and community-made; not part of Gufo.
 - Windows 11 (x64).
 - Gufo for Windows. Gufo Manager finds it on PATH, in `%LOCALAPPDATA%\Programs\Gufo` or in
   `C:\Gufo`; if it isn't there, the first-run window installs it into a folder you pick or lets
-  you find gufo.exe. Models stay where Gufo keeps them (`GUFO_MODELS_DIR`, else Gufo's default).
-- Gufo's own hardware requirements. Gufo Manager is developed and tested on an AMD Strix Halo
-  (Radeon 8060S, gfx1151) with Gufo 0.39–0.40.
+  you find gufo.exe.
+- Models and the Hugging Face cache follow Gufo: `GUFO_MODELS_DIR` and `HF_HOME` if they're set,
+  otherwise Gufo's defaults (`%LOCALAPPDATA%\gufo\models` and the usual
+  `%USERPROFILE%\.cache\huggingface`).
+- Gufo's own hardware requirements: an AMD Strix Halo GPU (gfx1151). Gufo Manager checks this
+  on first run. It is developed and tested on a Radeon 8060S with Gufo 0.39–0.40.
+
+## First run
+
+- **Finding Gufo:** Gufo Manager looks for gufo.exe in the places above. If it isn't there, a
+  window offers to install the latest Gufo from GitHub into a folder you choose, to pick an
+  existing gufo.exe, or to decide later (the Updates page can install it any time).
+- **Hardware check:** it runs `gufo diagnose` once, and again after each Gufo update. If Gufo
+  says the PC isn't supported, servers don't start, and a banner at the top of the window says
+  what's missing. Settings → "Check this PC" runs the check again, for example after a driver
+  update.
+- **Upgrading:** an existing `settings.json` keeps its folders and server settings. Only a new
+  install gets the defaults above.
 
 ## Build and install
 
