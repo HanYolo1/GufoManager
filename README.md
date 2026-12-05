@@ -71,6 +71,12 @@ starts it again.
 The published app is self-contained (one `GufoManager.exe`, no .NET install needed to run it).
 Start it as a normal user, not "Run as administrator".
 
+### Download
+
+Once releases exist, download the zip from the Releases page, unzip it and run `GufoManager.exe`.
+Windows SmartScreen may warn about an "unknown publisher" because the exe isn't code-signed: click
+More info → Run anyway.
+
 ## Agents and other servers
 
 Agents such as Hermes can start their own gufo servers (speech, voice, embeddings, rerank,
