@@ -44,6 +44,49 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
      (15 min to 2 h). Unused = no connection seen and no new log line since the last of those or
      the start; the row then says "stopped after 30 min unused (17:42)" and crash restart doesn't
      undo it. Not offered for the text server.
+- **Next, queued (direction approved by the user; show a plan with a mock-up and get a yes
+  before building).** The user: "The Server page is definitely too cluttered and needs too much
+  scrolling."
+  - Server page in sub-pages: Overview (default; one compact card per server with status dot,
+    name and model, port, GPU memory, "Used by", Start/Stop; six servers fit on the Z13 screen
+    without scrolling), Settings (the selected server's options in Model / Performance /
+    Reliability, with a "changed from Gufo default" summary on top), Log (full height, with
+    filters), Speed (Measure speed and history). Clicking a card selects the server for Settings
+    and Log (prepares Release 2's multiple servers).
+  - Less per row: "Started by" and the command line only when expanded or on hover; "Used by" as
+    one short line. Start/Stop as the main button; Restart, View log, Manage this server in a
+    "..." menu; Apply now shown only while a restart is pending.
+  - Models page: compact status icons per row (installed, verified, check failed, update
+    available, optional part), details on hover or in an expander; toolbar keeps the main actions.
+  - Settings page: sections Folders, Startup and closing, Updates, Diagnostics and data
+    (export/import, Copy diagnostics, Reset), the less-used ones collapsed.
+  - Consistency: one button hierarchy, the same confirmation wording, empty states ("No other
+    servers running").
+  - Check at the Z13's resolution and scaling, and at 125% text; before/after screenshots.
+  - Every screen size: the screenshots so far (3540x1944) were the 65" 4K TV the Z13 is docked to.
+    The app must also fit the Z13's own panel (2560x1600 at the recommended scaling, about
+    1280x800 effective) and other sizes:
+    - Layout that adapts from about 1024x700 effective up to 4K: cards wrap, sections collapse, the
+      sidebar becomes icons only when narrow; no fixed pixel widths; sensible MinWidth/MinHeight.
+    - Per-monitor DPI (PerMonitorV2 in the manifest), so moving between the TV and the Z13 stays sharp.
+    - Saved window position: if it doesn't fit the current monitors (saved on the TV, now undocked),
+      clamp it to the work area or re-centre it at a size that fits; never off-screen. Same when a
+      display is disconnected while open (SystemEvents.DisplaySettingsChanged).
+    - Test with screenshots, without changing real display settings unless the user agrees:
+      Z13 native (1280x800 effective), 1366x768 at 100%, 1920x1080 at 125% and 150%, 4K at
+      150%/200%, and 125% text. Ask the user to undock for a real check on the Z13 panel.
+- **Later GUI ideas (to plan after the GUI cleanup; not before the user has seen it):**
+  - Top picks: a tray menu that does most of the work (each server's status with Start/Stop, Copy
+    base URL, Open Gufo Manager); live activity on server cards ("Generating... 42 tokens/s ·
+    VS Code", from Gufo's progress lines); one status line per page ("All servers running ·
+    55 / 116 GB GPU · Gufo 0.40.0 up to date"); Undo instead of "Are you sure?" where safe
+    ("Stopped · Undo" for about 10 seconds).
+  - Others: a compact always-on-top mini view (status dot, tokens/s, GPU memory); Windows toasts
+    for non-urgent results, dialogs only for decisions; brand icons for connected apps in Used by
+    and Connect apps; subtle state animations (a progress ring while loading) that respect
+    Windows' Animation effects setting; an app icon sharp at every size (200% on the TV); tablet
+    mode with bigger controls when the keyboard is detached; an optional large density for
+    viewing the TV from a distance.
 - **After that:** a few days of real use, the "Before sharing" list below, then Releases 2-5,
   each only when the user asks.
 - **The user's standing choices:**
