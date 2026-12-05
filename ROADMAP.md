@@ -112,6 +112,20 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   and Settings → Reset to defaults resets the servers' Gufo options too. Gufo 0.40.0 with no
   options (5 Dec 2026): Qwen4 35B-A3B 1M context, 1 session, 54.2 GB GPU; Qwen3.8 27B 256k
   context, 1 session, 55.8 GB GPU. The user's 128k context, 2 sessions and MTP on are kept as changes.
+- Server page layout: a pinned strip (state, Start/Stop, Restart, Apply now) that stays put while
+  the settings scroll; settings in Model, Performance and Reliability sections (Reliability starts
+  collapsed, with a one-line summary in its header); a plain-language hint under each technical
+  option, with the exact Gufo flag only in tooltips. The header shows GPU memory in use from
+  Gufo's log ("GPU 38.8 / 115.7 GB") while a server runs.
+- Touch targets: buttons, drop-downs and text boxes at least 40 px tall, larger sidebar items
+  (set in App.xaml.cs on top of the Fluent styles; check boxes keep the Fluent 32 px, their label
+  is part of the target).
+- Cut-off check (5 Dec 2026): every page at the smallest window (820×560) and at 125% scale
+  (test aid: GUFOMANAGER_UI_SCALE=1.25 scales the whole window, a stricter test than Windows'
+  text size). Fixed: Models toolbar and table columns (the table scrolls sideways when narrow),
+  Settings repository hint, Updates page (scrolls below 560 so the release notes keep room).
+  Measure speed confirmed end to end in the app: Qwen4 MTP from the main weights 100.3 tokens/s,
+  65% of draft tokens accepted.
 ## Releases
 
 Each release is one or more sessions; start one only when asked.

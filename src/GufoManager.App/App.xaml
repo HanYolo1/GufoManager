@@ -97,18 +97,24 @@
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="FontSize" Value="12.5"/>
         </Style>
-        <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}"/>
-        <!-- A small "changed · reset" mark beside a setting changed from Gufo's default -->
+        <!-- Touch targets (at least 40 px) for Button, ComboBox and TextBox are set in App.xaml.cs,
+             on top of the Fluent styles, which load after this file. -->
+        <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+            <Setter Property="MinHeight" Value="40"/>
+        </Style>
+        <!-- A small "changed Â· reset" mark beside a setting changed from Gufo's default.
+             Its touch area is 40 px tall; the negative margins keep the label row from growing. -->
         <Style x:Key="ChangedMark" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="8,0,0,4"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Margin" Value="6,-14,0,-10"/>
             <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
             <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="Transparent" Padding="2,0">
-                            <TextBlock x:Name="T" Text="{TemplateBinding Content}" VerticalAlignment="Bottom"/>
+                        <Border Background="Transparent" Padding="4,0">
+                            <TextBlock x:Name="T" Text="{TemplateBinding Content}" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -146,7 +152,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Bd" Margin="6,2" Padding="10,9" CornerRadius="6" Background="Transparent">
+                        <Border x:Name="Bd" Margin="6,3" Padding="10,13" MinHeight="44" CornerRadius="6" Background="Transparent">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -227,6 +233,7 @@
         <Style x:Key="Segment" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
             <Setter Property="Padding" Value="12,4"/>
             <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="40"/>
             <Setter Property="Margin" Value="0,0,4,0"/>
         </Style>
     </Application.Resources>

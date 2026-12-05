@@ -544,7 +544,7 @@ public class GufoLogTests
             "2026-12-05 12:46:50 [INFO] [loader] event=load_completed kind=text elapsed_ms=15150 model=Qwen4-35B-A3B sessions=1 context_tokens=1048576 speculative=off draft_limit=7 disk_cache=off gpu_device_used_mib=54163 gpu_device_total_mib=118513",
             "2026-12-05 12:46:51 [INFO] [server] event=listening address=http://127.0.0.1:8080",
         }.Select(GufoLog.Parse).ToList();
-        Assert.Equal(new LoadSummary(1048576, 1, "off", 54163), GufoLog.LastLoad(lines));
+        Assert.Equal(new LoadSummary(1048576, 1, "off", 54163, 118513), GufoLog.LastLoad(lines));
         // A run that's still loading has no summary yet (the earlier run's doesn't count).
         Assert.Null(GufoLog.LastLoad(lines.Take(3).ToList()));
     }

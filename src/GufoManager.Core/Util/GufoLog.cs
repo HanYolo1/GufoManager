@@ -14,10 +14,10 @@ public sealed record GufoLogLine(string Text, LogLevel Level, string? Category, 
     public bool IsStartMarker => Text.StartsWith("==== ", StringComparison.Ordinal);
 }
 
-/// <summary>Reads Gufo's key=value log lines so the log view can colour and filter them.</summary>
 /// <summary>What a text server settled on when it loaded (Gufo's load_completed line).</summary>
-public sealed record LoadSummary(int? Context, int? Sessions, string? Speculative, int? GpuUsedMiB);
+public sealed record LoadSummary(int? Context, int? Sessions, string? Speculative, int? GpuUsedMiB, int? GpuTotalMiB = null);
 
+/// <summary>Reads Gufo's key=value log lines so the log view can colour and filter them.</summary>
 public static partial class GufoLog
 {
     /// <summary>
@@ -37,7 +37,7 @@ public static partial class GufoLog
                 return m.Success ? m.Groups[1].Value : null;
             }
             int? Int(string key) => int.TryParse(Value(key), out var v) ? v : null;
-            return new LoadSummary(Int("context_tokens"), Int("sessions"), Value("speculative"), Int("gpu_device_used_mib"));
+            return new LoadSummary(Int("context_tokens"), Int("sessions"), Value("speculative"), Int("gpu_device_used_mib"), Int("gpu_device_total_mib"));
         }
         return null;
     }

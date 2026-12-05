@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows;
 using GufoManager.App.Services;
 using GufoManager.App.ViewModels;
@@ -23,6 +23,23 @@ public partial class App : Application
     private bool _toldAboutTray;
     private RunMarker? _marker;
 
+    /// <summary>
+    /// Touch targets at least 40 px tall (the Z13 is also a tablet), built on whatever style the
+    /// theme gives each control (check boxes keep the theme's 32 px: a taller one puts the box above its label,
+    /// and the label is part of the target anyway). Done here because the Fluent styles aren't there yet when App.xaml loads.
+    /// </summary>
+    private void AddTouchTargets()
+    {
+        foreach (var type in new[] { typeof(System.Windows.Controls.Button), typeof(System.Windows.Controls.ComboBox),
+                                     typeof(System.Windows.Controls.TextBox) })
+        {
+            var style = new Style(type, TryFindResource(type) as Style);
+            style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 40.0));
+            style.Setters.Add(new Setter(System.Windows.Controls.Control.VerticalContentAlignmentProperty, VerticalAlignment.Center));
+            Resources[type] = style;
+        }
+    }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -31,6 +48,7 @@ public partial class App : Application
         if (Environment.GetEnvironmentVariable("GUFOMANAGER_THEME") is "Light" or "Dark")
             ThemeMode = new ThemeMode(Environment.GetEnvironmentVariable("GUFOMANAGER_THEME")!);
 #pragma warning restore WPF0001
+        AddTouchTargets();
         bool background = e.Args.Contains(Autostart.BackgroundFlag, StringComparer.OrdinalIgnoreCase);
 
         // One Gufo Manager at a time: a second start just brings the first one's window up.

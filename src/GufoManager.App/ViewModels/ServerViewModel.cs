@@ -109,6 +109,35 @@ public sealed partial class ServerViewModel : ObservableObject
     // ---- Gufo's defaults and the user's changes from them
     /// <summary>What the running server settled on, read from Gufo's load_completed log line.</summary>
     [ObservableProperty] private string _runningWithText = "";
+    /// <summary>"GPU 38.8 / 115.7 GB" for the header, while the server runs.</summary>
+    [ObservableProperty] private string _gpuText = "";
+    /// <summary>The Reliability section's folded summary ("restart on crash on, hang timeout off").</summary>
+    [ObservableProperty] private string _reliabilitySummary = "";
+    private LoadSummary? _lastLoad;
+
+    /// <summary>What the running server loaded with, from Gufo's log; nothing while it's stopped or loading.</summary>
+    private void UpdateLoadTexts()
+    {
+        var load = State == ServerState.Running ? _lastLoad : null;
+        RunningWithText = load is null ? "" :
+            "Running with: " + string.Join(", ", new[]
+            {
+                load.Context is { } c ? $"{Display.ContextShort(c)} context" : null,
+                load.Sessions is { } n ? (n == 1 ? "1 session" : $"{n} sessions") : null,
+                load.Speculative is { } sp ? sp switch
+                {
+                    "off" => "speed-up off",
+                    "mtp" => "speed-up MTP",
+                    "dflash2" => "speed-up DFlash2",
+                    "dspark" => "speed-up DSpark",
+                    _ => $"speed-up {sp}",
+                } : null,
+                load.GpuUsedMiB is { } g ? $"{g / 1024.0:0.0} GB GPU memory in use" : null,
+            }.Where(x => x is not null)) + " (from Gufo's log).";
+        GpuText = load?.GpuUsedMiB is { } used
+            ? (load.GpuTotalMiB is { } total ? $"GPU {used / 1024.0:0.0} / {total / 1024.0:0.0} GB" : $"GPU {used / 1024.0:0.0} GB")
+            : "";
+    }
     [ObservableProperty] private string _changedText = "";
     [ObservableProperty] private bool _hasChanges;
     [ObservableProperty] private bool _contextChanged;
@@ -127,6 +156,12 @@ public sealed partial class ServerViewModel : ObservableObject
         ContextChanged = Profile.Context > 0;
         SessionsChanged = Profile.Sessions > 0;
         SpeedUpChanged = Profile.Mtp is not null;
+        ReliabilitySummary = string.Join(", ", new[]
+        {
+            Profile.StartAutomatically ? "starts with Gufo Manager" : null,
+            Profile.RestartOnCrash ? "restarts after a crash" : "no restart after a crash",
+            IsText ? (Profile.StallTimeout ? $"stops if it hangs {Profile.StallTimeoutSeconds} s" : "no hang timeout") : null,
+        }.Where(x => x is not null));
         bool rec;
         try { rec = _host.Servers.RecommendsDraft(Profile.Model); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { rec = false; }
@@ -205,6 +240,7 @@ public sealed partial class ServerViewModel : ObservableObject
 
     partial void OnStateChanged(ServerState value)
     {
+        UpdateLoadTexts();
         OnPropertyChanged(nameof(IsRunning));
         OnPropertyChanged(nameof(IsManagedRunning));
         OnPropertyChanged(nameof(ToggleText));
@@ -699,22 +735,8 @@ public sealed partial class ServerViewModel : ObservableObject
             .Where(l => l.Length > 0)
             .Select(GufoLog.Parse)
             .ToList();
-        var load = GufoLog.LastLoad(_allLines);
-        RunningWithText = load is null ? "" :
-            "Running with: " + string.Join(", ", new[]
-            {
-                load.Context is { } c ? $"{Display.ContextShort(c)} context" : null,
-                load.Sessions is { } n ? (n == 1 ? "1 session" : $"{n} sessions") : null,
-                load.Speculative is { } sp ? sp switch
-                {
-                    "off" => "speed-up off",
-                    "mtp" => "speed-up MTP",
-                    "dflash2" => "speed-up DFlash2",
-                    "dspark" => "speed-up DSpark",
-                    _ => $"speed-up {sp}",
-                } : null,
-                load.GpuUsedMiB is { } g ? $"{g / 1024.0:0.0} GB GPU memory in use" : null,
-            }.Where(x => x is not null)) + " (from Gufo's log).";
+        _lastLoad = GufoLog.LastLoad(_allLines);
+        UpdateLoadTexts();
         ApplyLogFilter(reset: false);
     }
 

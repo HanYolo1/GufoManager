@@ -13,6 +13,12 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // Layout check: GUFOMANAGER_UI_SCALE=1.25 draws everything 25% larger in the same window,
+        // a stricter test than Windows' Text size at 125% (which enlarges text only).
+        if (double.TryParse(Environment.GetEnvironmentVariable("GUFOMANAGER_UI_SCALE"), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var scale) && scale is > 1 and <= 2
+            && Content is FrameworkElement root)
+            root.LayoutTransform = new System.Windows.Media.ScaleTransform(scale, scale);
         // Output boxes follow new text unless you've scrolled up to read.
         foreach (var box in new[] { JobOutput, UpdateLog }) FollowTail(box);
         SourceInitialized += (_, _) => Place();
