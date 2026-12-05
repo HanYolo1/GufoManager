@@ -269,3 +269,21 @@ public class SettingsStoreTests : IDisposable
         Assert.Equal(ServerKind.Tts, back.FindServer("voice")!.Kind);
     }
 }
+
+public class GufoProcessesTests
+{
+    [Fact]
+    public void InFolder_keeps_only_processes_from_that_gufo_folder()
+    {
+        var procs = new[]
+        {
+            new GufoProcess(1, 0, "", @"C:\Gufo\gufo.exe"),
+            new GufoProcess(2, 0, "", @"C:\Gufo2\gufo.exe"),
+            new GufoProcess(3, 0, "", @"C:\Temp\sandbox\gufo.exe"),
+            new GufoProcess(4, 0, "", null),
+            new GufoProcess(5, 0, "", @"c:\gufo\sub\gufo.exe"),
+        };
+        Assert.Equal(new[] { 1, 4, 5 }, GufoProcesses.InFolder(procs, @"C:\Gufo\").Select(p => p.Pid));
+        Assert.Equal(new[] { 3, 4 }, GufoProcesses.InFolder(procs, @"C:\Temp\sandbox").Select(p => p.Pid));
+    }
+}

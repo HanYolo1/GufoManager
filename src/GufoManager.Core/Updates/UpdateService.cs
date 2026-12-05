@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using GufoManager.Core.Gufo;
 using GufoManager.Core.Servers;
 using GufoManager.Core.Settings;
@@ -70,11 +70,11 @@ public sealed partial class UpdateService
 
         var old = await _cli.GetVersionAsync(ct).ConfigureAwait(false);
         var s = _settings();
-        var processes = GufoProcesses.List();
+        var processes = GufoProcesses.InFolder(GufoProcesses.List(), s.GufoDir);
         var wasRunning = s.Servers.Where(p => ServerManager.FindProcess(p, processes) is not null).ToList();
 
         progress.Report(new UpdateProgress("Stopping Gufo", null, wasRunning.Count > 0 ? $"Servers to restart afterwards: {string.Join(", ", wasRunning.Select(p => p.Name))}" : null));
-        await ServerManager.StopAllGufoAsync().ConfigureAwait(false);
+        await ServerManager.StopAllGufoAsync(s.GufoDir).ConfigureAwait(false);
 
         BackupInfo? backup;
         try
@@ -99,10 +99,10 @@ public sealed partial class UpdateService
     {
         var current = await _cli.GetVersionAsync(ct).ConfigureAwait(false);
         var s = _settings();
-        var processes = GufoProcesses.List();
+        var processes = GufoProcesses.InFolder(GufoProcesses.List(), s.GufoDir);
         var wasRunning = s.Servers.Where(p => ServerManager.FindProcess(p, processes) is not null).ToList();
         progress.Report(new UpdateProgress("Stopping Gufo"));
-        await ServerManager.StopAllGufoAsync().ConfigureAwait(false);
+        await ServerManager.StopAllGufoAsync(s.GufoDir).ConfigureAwait(false);
         try
         {
             await Installer.RollbackAsync(target, current?.Version,

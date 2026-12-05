@@ -1,9 +1,35 @@
 ﻿<Application x:Class="GufoManager.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:GufoManager.App"
-             StartupUri="MainWindow.xaml">
+             ShutdownMode="OnExplicitShutdown"
+             ThemeMode="System">
     <Application.Resources>
-         
+        <SolidColorBrush x:Key="Cobalt" Color="#1240E0"/>
+        <SolidColorBrush x:Key="CobaltText" Color="#3D63E8"/>
+        <SolidColorBrush x:Key="InstalledText" Color="#1F9D57"/>
+        <SolidColorBrush x:Key="Muted" Color="#808080"/>
+        <FontFamily x:Key="Mono">Cascadia Mono, Consolas</FontFamily>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <Style x:Key="Console" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="FontFamily" Value="{StaticResource Mono}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="AcceptsReturn" Value="True"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+        </Style>
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,4,0,8"/>
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}"/>
     </Application.Resources>
 </Application>

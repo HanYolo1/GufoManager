@@ -3,10 +3,452 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:GufoManager.App"
+        xmlns:vm="clr-namespace:GufoManager.App.ViewModels"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
+        d:DataContext="{d:DesignInstance vm:MainViewModel}"
+        Title="Gufo Manager" Icon="Assets/gufo.ico"
+        Width="1040" Height="760" MinWidth="820" MinHeight="600"
+        WindowStartupLocation="CenterScreen">
     <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
+        <!-- Header: the text server's state at a glance -->
+        <Border Background="{StaticResource Cobalt}" Padding="20,12">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding AppVersion, Mode=OneTime}" Foreground="#C8D3FF" VerticalAlignment="Center" FontSize="12"/>
+                <Ellipse Width="16" Height="16" Fill="{Binding HeaderDot}" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                <StackPanel>
+                    <TextBlock Text="{Binding HeaderTitle}" Foreground="White" FontSize="17" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding HeaderDetail}" Foreground="#DCE4FF" FontSize="12.5" Margin="0,2,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTab}" Margin="8,6,8,8">
+
+            <!-- ============================================================ SERVER -->
+            <TabItem Header="Server" DataContext="{Binding TextServer}">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <WrapPanel>
+                        <Button Content="Start" Width="96" Style="{StaticResource Primary}" Command="{Binding StartCommand}" Margin="0,0,8,0"/>
+                        <Button Content="Stop" Width="96" Command="{Binding StopCommand}" Margin="0,0,8,0"/>
+                        <Button Content="Apply &amp; restart" Command="{Binding ApplyAndRestartCommand}" Margin="0,0,20,0"
+                                ToolTip="Save the settings below and restart the server with them"/>
+                        <CheckBox Content="Start this server whenever Gufo Manager starts" IsChecked="{Binding StartAutomatically}" VerticalAlignment="Center"/>
+                    </WrapPanel>
+
+                    <Border Grid.Row="1" Margin="0,12,0,0" Padding="14,10" CornerRadius="6" BorderThickness="1"
+                            BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Settings (saved when you start or restart)" FontWeight="SemiBold" Grid.ColumnSpan="3" Margin="0,0,0,8"/>
+
+                            <TextBlock Grid.Row="1" Text="Model" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Row="1" Grid.Column="1" IsEditable="True" ItemsSource="{Binding ModelChoices}"
+                                      Text="{Binding Model, UpdateSourceTrigger=LostFocus}" Margin="0,3"
+                                      ToolTip="An installed model id, or a GGUF file (for split files, the one ending 00001-of-...)"/>
+                            <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" Margin="8,3,0,3">
+                                <Button Content="Browse..." Command="{Binding BrowseCommand}" Margin="0,0,6,0"/>
+                                <Button Content="Refresh" Command="{Binding RefreshModelsCommand}"/>
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="2" Text="Context" VerticalAlignment="Center"/>
+                            <WrapPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,3">
+                                <ComboBox IsEditable="True" Width="130" ItemsSource="{Binding ContextChoices}" Text="{Binding ContextText}"
+                                          ToolTip="Tokens per session. Agent apps send long prompts: keep 131072. 0 uses the model's own."/>
+                                <TextBlock Text="Sessions" VerticalAlignment="Center" Margin="22,0,8,0"/>
+                                <TextBox Width="60" Text="{Binding Sessions, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"
+                                         ToolTip="Requests the server can hold at once"/>
+                                <TextBlock Text="Port" VerticalAlignment="Center" Margin="22,0,8,0"/>
+                                <TextBox Width="80" Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
+                                <CheckBox Content="MTP speed-up" IsChecked="{Binding Mtp}" IsEnabled="{Binding MtpAvailable}" Margin="22,0,0,0" VerticalAlignment="Center"
+                                          ToolTip="Qwen4 models only: drafts tokens with the model's built-in MTP head (about 45% faster decoding here)"/>
+                            </WrapPanel>
+
+                            <TextBlock Grid.Row="3" Text="Extra options" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ExtraArgs}" Margin="0,3" FontFamily="{StaticResource Mono}"
+                                     ToolTip="More gufo serve options, e.g. --think off or --temperature 0.7"/>
+                        </Grid>
+                    </Border>
+
+                    <DockPanel Grid.Row="2" Margin="0,14,0,6">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Open log file" Command="{Binding OpenLogCommand}" Margin="0,0,6,0"/>
+                            <Button Content="Logs folder" Command="{Binding OpenLogFolderCommand}"/>
+                        </StackPanel>
+                        <TextBlock Text="Server log" Style="{StaticResource Section}" VerticalAlignment="Center" Margin="0"/>
+                        <TextBlock Text="{Binding LogFile}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="12"/>
+                    </DockPanel>
+                    <TextBox Grid.Row="3" x:Name="ServerLog" Style="{StaticResource Console}" Text="{Binding LogText, Mode=OneWay}"/>
+                </Grid>
+            </TabItem>
+
+            <!-- ============================================================ MODELS -->
+            <TabItem Header="Models" DataContext="{Binding Models}">
+                <TabItem.Resources>
+                    <CollectionViewSource x:Key="GroupedRows" Source="{Binding Rows}">
+                        <CollectionViewSource.GroupDescriptions>
+                            <PropertyGroupDescription PropertyName="Group"/>
+                        </CollectionViewSource.GroupDescriptions>
+                    </CollectionViewSource>
+                </TabItem.Resources>
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="170"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Update all" Command="{Binding UpdateAllCommand}" Margin="0,0,6,0"
+                                    ToolTip="gufo model update: move installed models to the files their extensions pin now"/>
+                            <Button Content="Diagnose" Command="{Binding DiagnoseCommand}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,16,0"/>
+                            <CheckBox Content="Also show models that need an extra extension" IsChecked="{Binding ShowRegistry}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <DockPanel Grid.Row="1" Margin="0,10,0,8">
+                        <TextBlock Text="Models folder" VerticalAlignment="Center" Width="100"/>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                            <Button Content="Open folder" Command="{Binding OpenFolderCommand}" Margin="0,0,6,0"/>
+                            <Button Content="Downloads" Command="{Binding OpenDownloadsCommand}" ToolTip="Downloads in progress"/>
+                        </StackPanel>
+                        <TextBox Text="{Binding ModelsDir, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource Mono}" VerticalContentAlignment="Center"/>
+                    </DockPanel>
+
+                    <DataGrid Grid.Row="2" x:Name="ModelGrid" ItemsSource="{Binding Source={StaticResource GroupedRows}}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                              SelectionMode="Single" GridLinesVisibility="Horizontal" RowBackground="Transparent" Background="Transparent"
+                              MouseDoubleClick="ModelGrid_MouseDoubleClick">
+                        <DataGrid.GroupStyle>
+                            <GroupStyle>
+                                <!-- An explicit group template: the default one paints a light background in dark mode. -->
+                                <GroupStyle.ContainerStyle>
+                                    <Style TargetType="GroupItem">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="GroupItem">
+                                                    <StackPanel Background="Transparent">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource CobaltText}" Margin="4,8,0,4"/>
+                                                        <ItemsPresenter/>
+                                                    </StackPanel>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </GroupStyle.ContainerStyle>
+                            </GroupStyle>
+                        </DataGrid.GroupStyle>
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Installed}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource InstalledText}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding CanTick}" Value="False">
+                                        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Width="40">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanTick}"
+                                                  HorizontalAlignment="Center" MinWidth="0"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Model" Binding="{Binding Id}" Width="190" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="120" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Size" Binding="{Binding Size}" Width="80" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="220" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" IsReadOnly="True"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <WrapPanel Grid.Row="3" Margin="0,10,0,0">
+                        <Button Content="Download checked" Style="{StaticResource Primary}" Command="{Binding DownloadCheckedCommand}" Margin="0,0,6,0"/>
+                        <Button Content="Remove checked..." Command="{Binding RemoveCheckedCommand}" Margin="0,0,6,0"/>
+                        <Button Content="Verify checked" Command="{Binding VerifyCheckedCommand}" Margin="0,0,16,0"/>
+                        <TextBlock Text="{Binding SelectionText}" VerticalAlignment="Center" Style="{StaticResource Hint}"/>
+                    </WrapPanel>
+
+                    <DockPanel Grid.Row="4" Margin="0,10,0,6">
+                        <ProgressBar DockPanel.Dock="Right" Width="260" Height="10" Value="{Binding ProgressValue}"
+                                     Visibility="{Binding ProgressVisible, Converter={StaticResource BoolToVis}}" Margin="12,0,0,0"/>
+                        <TextBlock Text="{Binding ProgressText}" Foreground="{StaticResource CobaltText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <TextBox Grid.Row="5" x:Name="JobOutput" Style="{StaticResource Console}" Text="{Binding Jobs.Output, Mode=OneWay}"/>
+                </Grid>
+            </TabItem>
+
+            <!-- ============================================================ UPDATES -->
+            <TabItem Header="Updates" DataContext="{Binding Updates}">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Installed" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center">
+                            <Run Text="{Binding InstalledText, Mode=OneWay}" FontWeight="SemiBold"/>
+                            <Run Text="  in " Foreground="{StaticResource Muted}"/><Run Text="{Binding GufoDir, Mode=OneWay}" Foreground="{StaticResource Muted}"/>
+                        </TextBlock>
+                        <Button Grid.Column="2" Content="Open folder" Command="{Binding OpenGufoFolderCommand}"/>
+                        <TextBlock Grid.Row="1" Text="Latest" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,8,0,0"/>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LatestText}" VerticalAlignment="Center" Margin="0,8,0,0"/>
+                    </Grid>
+
+                    <WrapPanel Grid.Row="1" Margin="0,12,0,0">
+                        <Button Content="{Binding UpdateButtonText}" Style="{StaticResource Primary}" Command="{Binding UpdateCommand}" Margin="0,0,6,0"
+                                Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolToVis}}"/>
+                        <Button Content="Check now" Command="{Binding CheckCommand}" Margin="0,0,6,0"/>
+                        <Button Content="Install from ZIP file..." Command="{Binding InstallFromZipCommand}" Margin="0,0,6,0"
+                                ToolTip="Install a Gufo Windows release ZIP you downloaded yourself"/>
+                        <Button Content="Release page" Command="{Binding OpenReleasePageCommand}" Margin="0,0,6,0"/>
+                        <Button Content="Update extensions" Command="{Binding UpdateExtensionsCommand}"
+                                ToolTip="gufo extension update: rebuild extensions installed from the registry for this Gufo"/>
+                    </WrapPanel>
+
+                    <Border Grid.Row="2" Margin="0,12,0,0" Padding="12,8" CornerRadius="6" Background="#33FFBF5C" BorderBrush="#FFBF5C" BorderThickness="1"
+                            Visibility="{Binding HasBreaking, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding BreakingText}" TextWrapping="Wrap"/>
+                    </Border>
+
+                    <DockPanel Grid.Row="3" Margin="0,12,0,8">
+                        <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelCommand}" Margin="12,0,0,0"
+                                Visibility="{Binding Busy, Converter={StaticResource BoolToVis}}"/>
+                        <ProgressBar DockPanel.Dock="Right" Width="260" Height="10" Value="{Binding ProgressValue}" IsIndeterminate="{Binding ProgressIndeterminate}"
+                                     Visibility="{Binding Busy, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock Text="{Binding StepText}" Foreground="{StaticResource CobaltText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <Grid Grid.Row="4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="Release notes" Style="{StaticResource Section}"/>
+                            <TextBox Text="{Binding NotesText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                     VerticalContentAlignment="Top" FontSize="12.5"/>
+                        </DockPanel>
+                        <DockPanel Grid.Column="2">
+                            <TextBlock DockPanel.Dock="Top" Text="What happened" Style="{StaticResource Section}"/>
+                            <TextBox x:Name="UpdateLog" Style="{StaticResource Console}" Text="{Binding LogText, Mode=OneWay}"/>
+                        </DockPanel>
+                    </Grid>
+
+                    <StackPanel Grid.Row="5" Margin="0,12,0,0">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Open backups folder" Command="{Binding OpenBackupsCommand}"/>
+                            <TextBlock Text="Previous versions (for rollback)" Style="{StaticResource Section}" Margin="0"/>
+                        </DockPanel>
+                        <TextBlock Text="None yet. Each update keeps the version it replaced here." Margin="0,6,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Backups.Count}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ItemsControl ItemsSource="{Binding Backups}" Margin="0,6,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <Button DockPanel.Dock="Right" Content="Roll back to this"
+                                                Command="{Binding DataContext.RollbackCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}"/>
+                                        <TextBlock VerticalAlignment="Center">
+                                            <Run Text="{Binding Version, Mode=OneWay, StringFormat='Gufo {0}'}" FontWeight="SemiBold"/>
+                                            <Run Text="{Binding Created, Mode=OneWay, StringFormat='   saved {0:d MMM yyyy HH:mm}'}" Foreground="{StaticResource Muted}"/>
+                                            <Run Text="{Binding Path, Mode=OneWay, StringFormat='   {0}'}" Foreground="{StaticResource Muted}"/>
+                                        </TextBlock>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ============================================================ CONNECT -->
+            <TabItem Header="Connect apps" DataContext="{Binding TextServer}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16" MaxWidth="900" HorizontalAlignment="Left">
+                        <TextBlock Text="Point your apps at the text server" Style="{StaticResource Section}"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+                                   Text="Every app needs these three values. The model name is what the running server reports, not the install id. Any API key text works."/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Base URL" VerticalAlignment="Center"/>
+                            <TextBox Grid.Column="1" Text="{Binding BaseUrl, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource Mono}" Margin="0,3" Width="460" HorizontalAlignment="Left"/>
+                            <Button Grid.Column="2" Content="Copy" Command="{Binding CopyBaseUrlCommand}" Margin="8,3,0,3"/>
+                            <TextBlock Grid.Row="1" Text="Model name" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ServedModel, Mode=OneWay, TargetNullValue='(start the server to see it)', FallbackValue='(start the server to see it)'}"
+                                     IsReadOnly="True" FontFamily="{StaticResource Mono}" Margin="0,3" Width="460" HorizontalAlignment="Left"/>
+                            <Button Grid.Row="1" Grid.Column="2" Content="Copy" Command="{Binding CopyModelNameCommand}" Margin="8,3,0,3"/>
+                            <TextBlock Grid.Row="2" Text="API key" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="2" Grid.Column="1" Text="none" IsReadOnly="True" FontFamily="{StaticResource Mono}" Margin="0,3" Width="460" HorizontalAlignment="Left"/>
+                        </Grid>
+
+                        <TextBlock Text="VS Code (Copilot chat and agent mode)" Style="{StaticResource Section}" Margin="0,22,0,6"/>
+                        <TextBlock TextWrapping="Wrap" LineHeight="21">
+                            1. Command Palette &gt; "Chat: Manage Language Models" &gt; Custom Endpoint.<LineBreak/>
+                            2. Enter the base URL and model name. Turn on tool calling (tested: it works) and, if asked, vision.<LineBreak/>
+                            3. If you're not signed in to GitHub, VS Code asks for "BYOK utility models": pick the same model.<LineBreak/>
+                            4. Agents window sessions also need the setting chat.agentHost.byokModels.enabled (experimental).
+                        </TextBlock>
+
+                        <TextBlock Text="Hermes (Nous Research agent)" Style="{StaticResource Section}" Margin="0,18,0,6"/>
+                        <TextBlock TextWrapping="Wrap" LineHeight="21">
+                            Run "hermes model" (or the setup wizard), choose "Custom endpoint (enter URL manually)", enter the base URL,
+                            then pick the model from the list it fetches. If Hermes runs inside WSL, 127.0.0.1 may not reach Windows.
+                        </TextBlock>
+
+                        <TextBlock Text="Unsloth Studio" Style="{StaticResource Section}" Margin="0,18,0,6"/>
+                        <TextBlock TextWrapping="Wrap" LineHeight="21">
+                            Settings &gt; Connections &gt; Add Connection &gt; the llama.cpp / OpenAI-compatible server option &gt; the base URL.
+                            If Unsloth also loads its own model, stop Gufo first: they share the GPU's memory.
+                        </TextBlock>
+
+                        <TextBlock Text="Agents" Style="{StaticResource Section}" Margin="0,18,0,6"/>
+                        <TextBlock TextWrapping="Wrap" Text="Agent tools send long prompts. Keep Context at 131072 on the Server tab."/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ============================================================ SETTINGS -->
+            <TabItem Header="Settings" DataContext="{Binding Settings}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16" MaxWidth="920" HorizontalAlignment="Left">
+                        <TextBlock Text="Folders" Style="{StaticResource Section}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" MinWidth="170"/>
+                                <ColumnDefinition Width="520"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Gufo (gufo.exe)" VerticalAlignment="Center"/>
+                            <TextBox Grid.Column="1" Text="{Binding GufoDir}" Margin="0,3"/>
+                            <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseGufoCommand}" Margin="8,3,0,3"/>
+                            <TextBlock Grid.Row="1" Text="Models (GUFO_MODELS_DIR)" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ModelsDir}" Margin="0,3"/>
+                            <Button Grid.Row="1" Grid.Column="2" Content="Browse..." Command="{Binding BrowseModelsCommand}" Margin="8,3,0,3"/>
+                            <TextBlock Grid.Row="2" Text="Your GGUF files" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding GgufDir}" Margin="0,3"/>
+                            <Button Grid.Row="2" Grid.Column="2" Content="Browse..." Command="{Binding BrowseGgufCommand}" Margin="8,3,0,3"/>
+                            <TextBlock Grid.Row="3" Text="Hugging Face cache" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding HfHome}" Margin="0,3"/>
+                            <Button Grid.Row="3" Grid.Column="2" Content="Browse..." Command="{Binding BrowseHfCommand}" Margin="8,3,0,3"/>
+                            <TextBlock Grid.Row="4" Text="Server logs" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding LogDir}" Margin="0,3"/>
+                            <Button Grid.Row="4" Grid.Column="2" Content="Browse..." Command="{Binding BrowseLogsCommand}" Margin="8,3,0,3"/>
+                        </Grid>
+
+                        <TextBlock Text="Starting and closing" Style="{StaticResource Section}" Margin="0,20,0,8"/>
+                        <CheckBox Content="Start Gufo Manager when I sign in to Windows (in the notification area)" IsChecked="{Binding StartWithWindows}" Margin="0,2"/>
+                        <CheckBox Content="Closing the window keeps Gufo Manager running in the notification area" IsChecked="{Binding CloseToTray}" Margin="0,2"/>
+                        <CheckBox Content="Stop the servers when I quit Gufo Manager" IsChecked="{Binding StopServersOnExit}" Margin="0,2"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="28,2,0,0" Text="Off: servers keep running for your apps after Gufo Manager quits."/>
+
+                        <TextBlock Text="Gufo updates" Style="{StaticResource Section}" Margin="0,20,0,8"/>
+                        <CheckBox Content="Check for new Gufo releases when Gufo Manager starts" IsChecked="{Binding CheckForUpdatesOnStart}" Margin="0,2"/>
+                        <CheckBox Content="Include pre-releases" IsChecked="{Binding IncludePrereleases}" Margin="0,2"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Previous versions to keep" VerticalAlignment="Center" Width="170"/>
+                            <TextBox Width="60" Text="{Binding KeepBackups, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" Text="Each is about 1.5 GB."/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <TextBlock Text="Release repository" VerticalAlignment="Center" Width="170"/>
+                            <TextBox Width="260" Text="{Binding ReleaseRepo}" FontFamily="{StaticResource Mono}"/>
+                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" Text="GitHub owner/name"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                            <Button Content="Save settings" Style="{StaticResource Primary}" Command="{Binding SaveCommand}" Width="140"/>
+                            <TextBlock Text="{Binding SavedText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </StackPanel>
+
+                        <TextBlock Text="Terminal environment" Style="{StaticResource Section}" Margin="0,24,0,8"/>
+                        <TextBlock Text="{Binding EnvironmentText}" TextWrapping="Wrap" FontFamily="{StaticResource Mono}" FontSize="12"/>
+                        <Button Content="Fix environment variables..." Command="{Binding FixEnvironmentCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                Visibility="{Binding EnvironmentNeedsFix, Converter={StaticResource BoolToVis}}"/>
+
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,24,0,0">
+                            <Run Text="Settings are stored in "/><Run Text="{Binding SettingsFile, Mode=OneWay}"/>
+                        </TextBlock>
+                        <Button Content="Open settings folder" Command="{Binding OpenSettingsFileCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
     </Grid>
 </Window>

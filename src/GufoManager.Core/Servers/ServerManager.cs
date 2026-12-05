@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
 using GufoManager.Core.Gufo;
@@ -31,13 +31,30 @@ public sealed class ServerManager
     public static GufoProcess? FindProcess(ServerProfile p, IEnumerable<GufoProcess> processes) =>
         processes.FirstOrDefault(x => ServerArgs.ParseServe(x.CommandLine)?.Port == p.Port);
 
+    // Every /v1/models request is a line in the server's log, so once a server has answered,
+    // ask again only now and then: while the same process is alive it keeps serving the same model.
+    public static readonly TimeSpan RecheckRunningAfter = TimeSpan.FromSeconds(60);
+    private readonly Dictionary<int, (ServerStatus Status, DateTime At)> _lastRunning = new();
+
     public async Task<ServerStatus> GetStatusAsync(ServerProfile p, IReadOnlyList<GufoProcess> processes, CancellationToken ct = default)
     {
         var proc = FindProcess(p, processes);
-        if (proc is null) return ServerStatus.Stopped;
+        if (proc is null) { lock (_lastRunning) _lastRunning.Remove(p.Port); return ServerStatus.Stopped; }
+        lock (_lastRunning)
+        {
+            if (_lastRunning.TryGetValue(p.Port, out var last) && last.Status.Pid == proc.Pid
+                && DateTime.UtcNow - last.At < RecheckRunningAfter)
+                return last.Status;
+        }
         var (models, ctx) = await QueryModelsAsync(p.Port, p.Kind, ct).ConfigureAwait(false);
         var state = models is null ? ServerState.Starting : ServerState.Running;
-        return new ServerStatus(state, proc.Pid, proc.CommandLine, models ?? (IReadOnlyList<string>)Array.Empty<string>(), ctx);
+        var status = new ServerStatus(state, proc.Pid, proc.CommandLine, models ?? (IReadOnlyList<string>)Array.Empty<string>(), ctx);
+        lock (_lastRunning)
+        {
+            if (state == ServerState.Running) _lastRunning[p.Port] = (status, DateTime.UtcNow);
+            else _lastRunning.Remove(p.Port);
+        }
+        return status;
     }
 
     /// <summary>Asks the server what it serves; null while it isn't answering yet.</summary>
@@ -120,7 +137,9 @@ public sealed class ServerManager
     /// <summary>Stops the server on this profile's port and waits until it has released the GPU and its log.</summary>
     public async Task StopAsync(ServerProfile p)
     {
-        var procs = GufoProcesses.List().Where(x => ServerArgs.ParseServe(x.CommandLine)?.Port == p.Port).ToList();
+        // WMI off the caller's thread: a UI thread must never block.
+        var all = await Task.Run(GufoProcesses.List).ConfigureAwait(false);
+        var procs = all.Where(x => ServerArgs.ParseServe(x.CommandLine)?.Port == p.Port).ToList();
         if (procs.Count == 0) return;
         await GufoProcesses.KillAndWaitAsync(procs.Select(x => x.Pid), procs.Select(x => x.ParentPid)).ConfigureAwait(false);
     }
@@ -131,10 +150,13 @@ public sealed class ServerManager
         return Start(p);
     }
 
-    /// <summary>Stops every gufo process (servers, downloads), e.g. before replacing gufo.exe.</summary>
-    public static async Task StopAllGufoAsync()
+    /// <summary>
+    /// Stops every gufo process (servers, downloads) running from this Gufo folder, e.g. before
+    /// replacing it. Gufo copies elsewhere (another install, a test folder) are left alone.
+    /// </summary>
+    public static async Task StopAllGufoAsync(string gufoDir)
     {
-        var procs = GufoProcesses.List();
+        var procs = GufoProcesses.InFolder(await Task.Run(GufoProcesses.List).ConfigureAwait(false), gufoDir);
         if (procs.Count == 0) return;
         await GufoProcesses.KillAndWaitAsync(procs.Select(x => x.Pid), procs.Select(x => x.ParentPid)).ConfigureAwait(false);
     }

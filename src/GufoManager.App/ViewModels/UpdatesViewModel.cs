@@ -1,0 +1,249 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GufoManager.App.Services;
+using GufoManager.Core.Gufo;
+using GufoManager.Core.Updates;
+
+namespace GufoManager.App.ViewModels;
+
+/// <summary>The Updates tab: Gufo's version, new releases, installing them, and rolling back.</summary>
+public sealed partial class UpdatesViewModel : ObservableObject
+{
+    private readonly AppHost _host;
+    private readonly ConsoleBuffer _log = new(1000);
+    private CancellationTokenSource? _cts;
+
+    public ObservableCollection<BackupInfo> Backups { get; } = new();
+
+    [ObservableProperty] private string _installedText = "Checking...";
+    [ObservableProperty] private string _latestText = "Not checked yet.";
+    [ObservableProperty] private string _notesText = "";
+    [ObservableProperty] private string _breakingText = "";
+    [ObservableProperty] private bool _hasBreaking;
+    [ObservableProperty] private bool _updateAvailable;
+    [ObservableProperty] private string _updateButtonText = "Update";
+    [ObservableProperty] private bool _busy;
+    [ObservableProperty] private string _stepText = "";
+    [ObservableProperty] private double _progressValue;
+    [ObservableProperty] private bool _progressIndeterminate;
+    [ObservableProperty] private string _logText = "";
+    [ObservableProperty] private GufoRelease? _latest;
+    [ObservableProperty] private bool _gufoMissing;
+
+    /// <summary>Raised after Gufo changed (update or rollback), so other tabs refresh.</summary>
+    public event Action? GufoChanged;
+
+    public string GufoDir => _host.Settings.GufoDir;
+    public string BackupRoot => _host.Settings.BackupRoot;
+
+    public UpdatesViewModel(AppHost host) => _host = host;
+
+    partial void OnBusyChanged(bool value)
+    {
+        CheckCommand.NotifyCanExecuteChanged();
+        UpdateCommand.NotifyCanExecuteChanged();
+        InstallFromZipCommand.NotifyCanExecuteChanged();
+        RollbackCommand.NotifyCanExecuteChanged();
+        UpdateExtensionsCommand.NotifyCanExecuteChanged();
+        CancelCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnUpdateAvailableChanged(bool value) => UpdateCommand.NotifyCanExecuteChanged();
+
+    public async Task LoadInstalledAsync()
+    {
+        var v = await _host.Cli.GetVersionAsync();
+        GufoMissing = v is null;
+        InstalledText = v is null
+            ? (_host.Cli.Exists ? $"gufo.exe at {_host.Settings.GufoExe} didn't report a version." : $"Not installed (no gufo.exe in {GufoDir}).")
+            : $"Gufo {v.Version}" + (v.Commit is { Length: >= 7 } c ? $"  (build {c[..7]})" : "");
+        LoadBackups();
+        OnPropertyChanged(nameof(GufoDir));
+    }
+
+    private void LoadBackups()
+    {
+        Backups.Clear();
+        foreach (var b in _host.Updates.Installer.ListBackups()) Backups.Add(b);
+    }
+
+    private bool NotBusy() => !Busy;
+
+    [RelayCommand(CanExecute = nameof(NotBusy))]
+    private Task Check() => CheckForUpdatesAsync(quiet: false);
+
+    /// <summary>Checks GitHub for a newer release. Quiet mode reports problems only in the panel, and news as a notification.</summary>
+    public async Task CheckForUpdatesAsync(bool quiet)
+    {
+        if (Busy) return;
+        Busy = true;
+        try
+        {
+            StepText = "Checking GitHub for new Gufo releases...";
+            var check = await _host.Updates.CheckAsync();
+            GufoMissing = check.Installed is null;
+            Latest = check.Latest;
+            UpdateAvailable = check.UpdateAvailable;
+            if (check.Latest is null) { LatestText = "No Windows release found."; return; }
+            var r = check.Latest;
+            var date = r.Published?.ToLocalTime().ToString("d MMM yyyy") ?? "";
+            LatestText = check.UpdateAvailable
+                ? $"Gufo {r.VersionText} is available (released {date})."
+                : $"You have the latest version ({r.VersionText}, released {date}).";
+            UpdateButtonText = GufoMissing ? $"Install Gufo {r.VersionText}" : $"Update to {r.VersionText}";
+            NotesText = GitHubReleases.NotesAsText(r.Notes);
+            var breaking = r.BreakingChanges;
+            // Only worth a warning when it is about a release you don't have yet.
+            HasBreaking = check.UpdateAvailable && breaking.Count > 0;
+            BreakingText = HasBreaking ? "This release has breaking changes:\n" + string.Join("\n", breaking.Select(b => "  • " + b)) : "";
+            StepText = $"Checked {DateTime.Now:HH:mm}.";
+            if (check.UpdateAvailable && quiet) _host.RaiseNotify("Gufo update available", $"Gufo {r.VersionText} is out. Open Gufo Manager > Updates to install it.");
+        }
+        catch (Exception e)
+        {
+            StepText = "Couldn't check for updates: " + e.Message;
+            if (!quiet) Shell.Error(StepText);
+        }
+        finally { Busy = false; }
+    }
+
+    private bool CanUpdate() => !Busy && UpdateAvailable && Latest is not null;
+
+    [RelayCommand(CanExecute = nameof(CanUpdate))]
+    private async Task UpdateAsync()
+    {
+        var r = Latest!;
+        var msg = $"{(GufoMissing ? "Install" : "Update to")} Gufo {r.VersionText}?\n\n" +
+                  "Gufo Manager downloads it, checks its SHA-256, and tests it in a staging folder first. " +
+                  "Only then are running servers and downloads stopped, the folders swapped, and the servers started again. " +
+                  $"The current version is kept in {BackupRoot} so you can roll back.";
+        if (HasBreaking) msg += "\n\n" + BreakingText;
+        if (!Shell.Confirm(msg, "Update Gufo")) return;
+        await RunAsync($"Gufo {r.VersionText}", (p, ct) => _host.Updates.InstallReleaseAsync(r, p, ct));
+    }
+
+    [RelayCommand(CanExecute = nameof(NotBusy))]
+    private async Task InstallFromZipAsync()
+    {
+        var zip = Shell.PickFile("Choose a Gufo Windows release ZIP", "Gufo release (*.zip)|*.zip",
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + "\\Downloads");
+        if (zip is null) return;
+        Busy = true;
+        LocalZipCheck check;
+        try
+        {
+            StepText = "Checking the ZIP's SHA-256...";
+            ProgressIndeterminate = true;
+            check = await _host.Updates.CheckLocalZipAsync(zip, CancellationToken.None);
+        }
+        catch (Exception e) { Shell.Error("Couldn't read the ZIP: " + e.Message); Busy = false; ProgressIndeterminate = false; return; }
+        finally { ProgressIndeterminate = false; }
+        Busy = false;
+
+        if (check.Mismatch)
+        {
+            Shell.Error($"This ZIP does NOT match its published checksum ({check.Source}). It may be damaged or altered. Not installing it.\n\nExpected {check.ExpectedSha256}\nGot      {check.ActualSha256}");
+            return;
+        }
+        var verified = check.Verified
+            ? $"Its SHA-256 matches {check.Source}."
+            : "No published checksum was found for it (no .sha256 file beside it, and no GitHub release with this file name), so it can't be verified. Only continue if you trust where it came from.";
+        if (!Shell.Confirm($"Install {Path.GetFileName(zip)}{(check.Version is null ? "" : $" (Gufo {check.Version})")}?\n\n{verified}\n\n" +
+                           "It's tested in a staging folder first; the current version is kept for rollback.", "Install from ZIP")) return;
+        await RunAsync(Path.GetFileName(zip), (p, ct) => _host.Updates.InstallZipAsync(zip, check.Version, p, ct));
+    }
+
+    [RelayCommand(CanExecute = nameof(NotBusy))]
+    private async Task RollbackAsync(BackupInfo? b)
+    {
+        if (b is null) return;
+        if (!Shell.Confirm($"Go back to Gufo {b.Version} (saved {b.Created:d MMM HH:mm})?\n\nRunning servers are stopped and started again. The current version is kept as a backup.", "Roll back Gufo")) return;
+        await RunAsync($"rollback to {b.Version}", async (p, ct) => { await _host.Updates.RollbackAsync(b, p, ct); return null; });
+    }
+
+    [RelayCommand(CanExecute = nameof(NotBusy))]
+    private async Task UpdateExtensionsAsync()
+    {
+        Busy = true;
+        try
+        {
+            ClearLog("> gufo extension update");
+            StepText = "Updating extensions installed from the registry...";
+            ProgressIndeterminate = true;
+            var r = await Task.Run(() => _host.Cli.RunAsync(new[] { "extension", "update" }, AppendLog));
+            StepText = r.Ok ? "Extensions are up to date." : $"gufo extension update failed (exit code {r.ExitCode}); see below.";
+        }
+        catch (Exception e) { StepText = e.Message; }
+        finally { ProgressIndeterminate = false; Busy = false; }
+    }
+
+    private bool CanCancel() => Busy && _cts is not null;
+
+    [RelayCommand(CanExecute = nameof(CanCancel))]
+    private void Cancel() => _cts?.Cancel();
+
+    [RelayCommand] private void OpenBackups() => Shell.OpenFolder(BackupRoot);
+    [RelayCommand] private void OpenGufoFolder() => Shell.OpenFolder(GufoDir);
+
+    [RelayCommand]
+    private void OpenReleasePage()
+    {
+        var url = Latest?.HtmlUrl;
+        Shell.OpenUrl(string.IsNullOrEmpty(url) ? $"https://github.com/{_host.Settings.ReleaseRepo}/releases" : url);
+    }
+
+    private async Task RunAsync(string what, Func<IProgress<UpdateProgress>, CancellationToken, Task<BackupInfo?>> work)
+    {
+        Busy = true;
+        _cts = new CancellationTokenSource();
+        CancelCommand.NotifyCanExecuteChanged();
+        ClearLog($"{DateTime.Now:HH:mm:ss}  Installing {what}");
+        var progress = new Progress<UpdateProgress>(p =>
+        {
+            StepText = p.Step;
+            if (p.Fraction is { } f) { ProgressIndeterminate = false; ProgressValue = f * 100; } else ProgressIndeterminate = true;
+            if (p.Detail is not null && !p.Step.StartsWith("Downloading", StringComparison.Ordinal) && !p.Step.StartsWith("Unpacking", StringComparison.Ordinal))
+                AppendLog(p.Detail + "\n");
+            else if (p.Fraction is null || p.Fraction >= 1) AppendLog($"{DateTime.Now:HH:mm:ss}  {p.Step}\n");
+        });
+        try
+        {
+            await work(progress, _cts.Token);
+            AppendLog($"{DateTime.Now:HH:mm:ss}  Done.\n");
+            _host.RaiseNotify("Gufo updated", StepText);
+        }
+        catch (OperationCanceledException)
+        {
+            StepText = "Cancelled. Nothing was changed.";
+            AppendLog("Cancelled.\n");
+        }
+        catch (Exception e)
+        {
+            StepText = "Not installed: " + e.Message;
+            AppendLog("ERROR: " + e.Message + "\n");
+            Shell.Error(StepText);
+        }
+        finally
+        {
+            ProgressIndeterminate = false;
+            _cts.Dispose(); _cts = null;
+            Busy = false;
+            await LoadInstalledAsync();
+            if (Latest is not null)
+            {
+                var v = await _host.Cli.GetVersionAsync();
+                UpdateAvailable = Latest.Version is { } lv && (v?.Parsed is not { } iv || lv > iv);
+                if (!UpdateAvailable) HasBreaking = false;
+            }
+            GufoChanged?.Invoke();
+        }
+    }
+
+    private void ClearLog(string first) { _log.Clear(); _log.AppendLine(first); LogText = _log.Text; }
+
+    private void AppendLog(string text)
+    {
+        System.Windows.Application.Current.Dispatcher.BeginInvoke(() => { _log.Append(text); LogText = _log.Text; });
+    }
+}

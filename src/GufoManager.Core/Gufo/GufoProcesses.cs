@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Management;
 
 namespace GufoManager.Core.Gufo;
@@ -30,6 +30,17 @@ public static class GufoProcesses
         catch (ManagementException) { }
         catch (System.Runtime.InteropServices.COMException) { }
         return result;
+    }
+
+    /// <summary>
+    /// The processes whose gufo.exe lives in this folder. One whose path can't be read is
+    /// included, since it might be holding files in the folder.
+    /// </summary>
+    public static List<GufoProcess> InFolder(IEnumerable<GufoProcess> processes, string folder)
+    {
+        var dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        return processes.Where(p => p.ExePath is null ||
+            Path.GetFullPath(p.ExePath).StartsWith(dir, StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
     /// <summary>Kills the processes and waits until they (and the given extra processes) are gone.</summary>

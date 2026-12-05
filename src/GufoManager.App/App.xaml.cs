@@ -1,13 +1,140 @@
-﻿using System.Configuration;
-using System.Data;
+﻿using System.ComponentModel;
 using System.Windows;
+using GufoManager.App.Services;
+using GufoManager.App.ViewModels;
+using GufoManager.Core.Gufo;
+using GufoManager.Core.Servers;
+using GufoManager.Core.Util;
 
 namespace GufoManager.App;
 
-/// <summary>
-/// Interaction logic for App.xaml
-/// </summary>
 public partial class App : Application
 {
-}
+    private const string MutexName = @"Local\GufoManager.SingleInstance";
+    private const string ShowEventName = @"Local\GufoManager.Show";
 
+    private Mutex? _mutex;
+    private EventWaitHandle? _showEvent;
+    private AppHost? _host;
+    private MainViewModel? _vm;
+    private MainWindow? _window;
+    private TrayIcon? _tray;
+    private bool _quitting;
+    private bool _toldAboutTray;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        bool background = e.Args.Contains(Autostart.BackgroundFlag, StringComparer.OrdinalIgnoreCase);
+
+        // One Gufo Manager at a time: a second start just brings the first one's window up.
+        _mutex = new Mutex(true, MutexName, out bool first);
+        if (!first)
+        {
+            try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch (WaitHandleCannotBeOpenedException) { }
+            Shutdown();
+            return;
+        }
+        _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        ThreadPool.RegisterWaitForSingleObject(_showEvent, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, -1, false);
+
+        DispatcherUnhandledException += (_, a) =>
+        {
+            var log = WriteErrorLog(a.Exception);
+            Shell.Error($"Something went wrong: {a.Exception.Message}\n\nDetails: {log}");
+            a.Handled = true;
+        };
+
+        _host = new AppHost();
+        _vm = new MainViewModel(_host);
+        _tray = new TrayIcon();
+        _tray.OpenRequested += ShowWindow;
+        _tray.ToggleServerRequested += async () => await _vm.TextServer.ToggleAsync();
+        _tray.CheckUpdatesRequested += async () => { ShowWindow(); _vm.SelectedTab = 2; await _vm.Updates.CheckForUpdatesAsync(quiet: false); };
+        _tray.QuitRequested += async () => await QuitAsync();
+        _host.Notify += (title, text) => _tray.ShowNotification(title, text);
+        _vm.StatusUpdated += () => _tray.SetStatus($"Gufo Manager: {_vm.TextServer.StatusText}", _vm.TextServer.IsRunning);
+
+        if (!background) ShowWindow();
+        await _vm.StartAsync();
+        await StartAutomaticServersAsync();
+        if (_host.Settings.CheckForUpdatesOnStart) await _vm.Updates.CheckForUpdatesAsync(quiet: true);
+    }
+
+    public static string ErrorLogPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GufoManager", "errors.log");
+
+    private static string WriteErrorLog(Exception e)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ErrorLogPath)!);
+            File.AppendAllText(ErrorLogPath, $"==== {DateTime.Now:yyyy-MM-dd HH:mm:ss}\r\n{e}\r\n\r\n");
+        }
+        catch (IOException) { }
+        return ErrorLogPath;
+    }
+
+    private async Task StartAutomaticServersAsync()
+    {
+        var procs = await Task.Run(GufoProcesses.List);
+        foreach (var p in _host!.Settings.Servers.Where(p => p.StartAutomatically))
+        {
+            if (ServerManager.FindProcess(p, procs) is not null) continue;
+            var err = await Task.Run(() => _host.Servers.Start(p));
+            if (err is not null) _host.RaiseNotify("Couldn't start a Gufo server", $"{p.Name}: {err}");
+        }
+    }
+
+    private void ShowWindow()
+    {
+        if (_vm is null) return;
+        if (_window is null)
+        {
+            _window = new MainWindow { DataContext = _vm };
+            _window.Closing += OnWindowClosing;
+            MainWindow = _window;
+        }
+        _window.Show();
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+        _window.Activate();
+    }
+
+    private async void OnWindowClosing(object? sender, CancelEventArgs e)
+    {
+        if (_quitting) return;
+        if (_host!.Settings.CloseToTray)
+        {
+            e.Cancel = true;
+            _window!.Hide();
+            if (!_toldAboutTray)
+            {
+                _toldAboutTray = true;
+                _tray!.ShowNotification("Gufo Manager is still running", "It's in the notification area. Servers keep running; right-click the owl to quit.");
+            }
+            return;
+        }
+        e.Cancel = true;
+        await QuitAsync();
+    }
+
+    private async Task QuitAsync()
+    {
+        if (_quitting) return;
+        _quitting = true;
+        _vm?.StopPolling();
+        if (_host?.Settings.StopServersOnExit == true)
+            foreach (var p in _host.Settings.Servers) await _host.Servers.StopAsync(p);
+        _tray?.Dispose();
+        _window?.Close();
+        Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _tray?.Dispose();
+        _showEvent?.Dispose();
+        if (_mutex is not null) { try { _mutex.ReleaseMutex(); } catch (ApplicationException) { } _mutex.Dispose(); }
+        base.OnExit(e);
+    }
+}
