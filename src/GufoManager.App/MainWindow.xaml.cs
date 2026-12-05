@@ -17,9 +17,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         // Layout check: GUFOMANAGER_UI_SCALE=1.25 draws everything 25% larger in the same window,
-        // a stricter test than Windows' Text size at 125% (which enlarges text only).
+        // a stricter test than Windows' Text size at 125% (which enlarges text only). Below 1 it draws smaller,
+        // so a small screen can show the layout a larger one would get (0.5 in a 1280-wide window = 2560 wide).
         if (double.TryParse(Environment.GetEnvironmentVariable("GUFOMANAGER_UI_SCALE"), System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out var scale) && scale is > 1 and <= 2
+                System.Globalization.CultureInfo.InvariantCulture, out var scale) && scale is >= 0.4 and <= 2 and not 1
             && Content is FrameworkElement root)
         {
             root.LayoutTransform = new System.Windows.Media.ScaleTransform(scale, scale);

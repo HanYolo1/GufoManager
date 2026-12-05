@@ -44,7 +44,7 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
      (15 min to 2 h). Unused = no connection seen and no new log line since the last of those or
      the start; the row then says "stopped after 30 min unused (17:42)" and crash restart doesn't
      undo it. Not offered for the text server.
-- **In progress: GUI cleanup, in this order (plan and mock-up approved by the user 5 Dec 2026;
+- **Done: GUI cleanup (waiting for the user's check on the undocked Z13), in this order (plan and mock-up approved by the user 5 Dec 2026;
   push after each step):**
   11. [x] Server page sub-pages: Overview (text server as a wide card, extra servers as wrapping
       small cards: dot, name, model, port, GPU memory, one short line; Start/Stop plus a "..." menu;
@@ -59,8 +59,11 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   13. [x] Models page: status icons per row with details on hover; toolbar keeps main actions.
   14. [x] Settings page: Folders, Startup and closing, Updates, Diagnostics and data; less-used collapsed.
   15. [x] Consistency: one button hierarchy, same confirmation wording, empty states.
-  16. [ ] Before/after screenshots: Z13 (1280x800), 1366x768, 1920x1080 at 125%/150%, 4K, 125% text;
-      then ask the user to undock for a real check.
+  16. [x] Before/after screenshots: Z13 (1280x800), 1366x768, 1920x1080 at 125%/150%, 4K, 125% text;
+      then ask the user to undock for a real check. (Done as simulations on the docked 4K TV at 300%: the
+      window gets the target's work area and GUFOMANAGER_UI_SCALE, which now also goes below 1 (0.4-2),
+      gives the layout the target's size in DIP. Still open: the user's own check on the undocked Z13
+      after reinstall.ps1; the "later GUI ideas" wait for that.)
 - **The approved direction behind it:** The user: "The Server page is definitely too cluttered and needs too much
   scrolling."
   - Server page in sub-pages: Overview (default; one compact card per server with status dot,

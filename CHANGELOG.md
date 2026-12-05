@@ -24,6 +24,8 @@ First version, used day to day on one PC.
 - Consistency: one blue (main) button per page; questions that delete files, open a server to the network
   or change environment variables show a warning sign and name the action in their title; an empty Models
   table and an empty log say why they're empty.
+- Layout check: GUFOMANAGER_UI_SCALE also takes values below 1 (0.4 to 2), so a small screen can show the
+  layout a larger one gets.
 
 ### Review fixes (5 Dec 2026)
 
