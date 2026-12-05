@@ -145,13 +145,62 @@ public sealed class ServerManager
         return Directory.EnumerateFiles(dir, "*00001-of-*.gguf", SearchOption.AllDirectories).FirstOrDefault();
     }
 
-    public List<string> ArgumentsFor(ServerProfile p) => ServerArgs.Build(p, MtpFileFor(p));
+    public bool SupportsDraft(string model) =>
+        ServerArgs.SupportsDraft(model, Catalog, InstalledManifest.Load(_settings().ModelsDir));
 
-    /// <summary>Where a profile's MTP head comes from, and the separate MTP file Gufo offers if it isn't installed.</summary>
+    /// <summary>
+    /// The draft model a profile runs with: MTP for models that have an MTP head (as before),
+    /// otherwise an installed DFlash2 or DSpark part from the model's install record. The
+    /// option that passes the file is the one the catalog gives for that part.
+    /// </summary>
+    public ServerArgs.Draft? DraftFor(ServerProfile p)
+    {
+        var mtp = MtpFileFor(p);
+        if (mtp is not null) return ServerArgs.Draft.Mtp(mtp);
+        if (p.Kind != ServerKind.Llm || !p.Mtp || ServerArgs.IsGgufPath(p.Model)) return null;
+        var s = _settings();
+        var man = InstalledManifest.Load(s.ModelsDir);
+        foreach (var c in man?.Find(p.Model.Trim())?.Components ?? Enumerable.Empty<InstalledComponent>())
+        {
+            if (ServerArgs.SpeculativeMode(c.Role) is not { } mode || mode == "mtp") continue;
+            if (man!.ComponentPath(s.ModelsDir, p.Model.Trim(), c.Role) is not { } file) continue;
+            var option = c.Option is { Length: > 0 } o && o.StartsWith("--", StringComparison.Ordinal) ? o : ServerArgs.DraftOption(mode);
+            return new ServerArgs.Draft(mode, option, file);
+        }
+        return null;
+    }
+
+    /// <summary>The prompt-cache folder: the profile's own, or "cache" beside the models folder.</summary>
+    public string DiskCacheDirFor(ServerProfile p)
+    {
+        if (!string.IsNullOrWhiteSpace(p.DiskCacheDir)) return p.DiskCacheDir.Trim();
+        var models = _settings().ModelsDir.TrimEnd('\\', '/');
+        return Path.Combine(Path.GetDirectoryName(models) ?? models, "cache");
+    }
+
+    public List<string> ArgumentsFor(ServerProfile p) =>
+        ServerArgs.Build(p, DraftFor(p), p.DiskCache ? DiskCacheDirFor(p) : null);
+
+    /// <summary>
+    /// Where a profile's draft model comes from (MTP file, main weights' MTP part, DFlash2...),
+    /// and a draft part Gufo offers that isn't installed.
+    /// </summary>
     public MtpSource DescribeMtp(ServerProfile p)
     {
         var file = MtpFileFor(p);
-        if (file is null) return new MtpSource(MtpSourceKind.None, null, null);
+        if (file is null)
+        {
+            var draft = DraftFor(p);
+            if (draft is not null)
+                return new MtpSource(draft.Mode == "dspark" ? MtpSourceKind.DSpark : MtpSourceKind.DFlash2, draft.File, null);
+            if (p.Kind != ServerKind.Llm || !p.Mtp || ServerArgs.IsGgufPath(p.Model)) return new MtpSource(MtpSourceKind.None, null, null);
+            // A draft part the catalog lists for this model but that isn't on disk: offer it.
+            var s0 = _settings();
+            var man0 = InstalledManifest.Load(s0.ModelsDir);
+            var missing = Catalog?.Find(p.Model.Trim())?.Components.FirstOrDefault(c =>
+                ServerArgs.SpeculativeMode(c.Role) is { } m && m != "mtp" && !ModelParts.IsInstalled(man0, s0.ModelsDir, p.Model.Trim(), c.Role));
+            return new MtpSource(MtpSourceKind.None, null, missing);
+        }
         if (ServerArgs.IsGgufPath(p.Model)) return new MtpSource(MtpSourceKind.HandPicked, file, null);
         var s = _settings();
         var man = InstalledManifest.Load(s.ModelsDir);
@@ -180,6 +229,13 @@ public sealed class ServerManager
         try { Directory.CreateDirectory(Path.GetDirectoryName(log)!); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         { return $"Couldn't create the log folder {Path.GetDirectoryName(log)}: {Util.ErrorHints.Explain(e)}"; }
+        if (p.Kind == ServerKind.Llm && p.DiskCache)
+        {
+            var cache = DiskCacheDirFor(p);
+            try { Directory.CreateDirectory(cache); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            { return $"Couldn't create the prompt-cache folder {cache}: {Util.ErrorHints.Explain(e)}"; }
+        }
         var args = ArgumentsFor(p);
         foreach (var a in args)
             if (a.IndexOfAny(new[] { '&', '|', '<', '>', '^', '%', '\r', '\n' }) >= 0)
@@ -238,7 +294,7 @@ public sealed class ServerManager
     }
 }
 
-public enum MtpSourceKind { None, SeparateFile, MainWeights, HandPicked }
+public enum MtpSourceKind { None, SeparateFile, MainWeights, HandPicked, DFlash2, DSpark }
 
 /// <param name="File">The file passed as --mtp-model.</param>
 /// <param name="Offered">The optional separate MTP file in Gufo's catalog, when it isn't installed.</param>

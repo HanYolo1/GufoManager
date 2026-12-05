@@ -20,11 +20,62 @@ public static partial class ServerArgs
             || installed?.Find(id)?.Components.Any(c => c.Role == "mtp") == true;
     }
 
+    /// <summary>
+    /// Whether a model has any draft part for speculative decoding (MTP, DFlash2, DSpark) in its
+    /// catalog entry or install record. A hand-picked GGUF file is left to the user (MTP).
+    /// </summary>
+    public static bool SupportsDraft(string model, ModelCatalog? catalog, InstalledManifest? installed)
+    {
+        if (IsGgufPath(model)) return true;
+        var id = model.Trim();
+        return catalog?.Find(id)?.Components.Any(c => SpeculativeMode(c.Role) is not null) == true
+            || installed?.Find(id)?.Components.Any(c => SpeculativeMode(c.Role) is not null) == true;
+    }
+
     public static bool IsGgufPath(string model) => model.Trim().EndsWith(".gguf", StringComparison.OrdinalIgnoreCase);
 
-    /// <param name="mtpModel">First weight shard to pass as --mtp-model, or null to run without MTP.</param>
-    public static List<string> Build(ServerProfile p, string? mtpModel)
+    /// <summary>
+    /// The --speculative mode for a draft part's catalog role ("mtp", "dflash", "dspark"),
+    /// or null for a part that isn't a draft model.
+    /// </summary>
+    public static string? SpeculativeMode(string role) => role.ToLowerInvariant() switch
     {
+        "mtp" => "mtp",
+        "dflash" or "dflash2" => "dflash2",
+        "dspark" => "dspark",
+        _ => null,
+    };
+
+    /// <summary>The option that passes a draft file, for when the catalog doesn't name one.</summary>
+    public static string DraftOption(string mode) => mode switch
+    {
+        "dflash2" => "--dflash-model",
+        "dspark" => "--dspark-model",
+        _ => "--mtp-model",
+    };
+
+    /// <summary>Draft-file options a running server's command line may carry.</summary>
+    public static readonly string[] DraftOptions = { "--mtp-model", "--dflash-model", "--dspark-model" };
+
+    /// <summary>The draft model a text server runs with: --speculative MODE OPTION FILE.</summary>
+    public sealed record Draft(string Mode, string Option, string File)
+    {
+        public static Draft Mtp(string file) => new("mtp", "--mtp-model", file);
+    }
+
+    /// <param name="mtpModel">First weight shard to pass as --mtp-model, or null to run without MTP.</param>
+    public static List<string> Build(ServerProfile p, string? mtpModel) =>
+        Build(p, mtpModel is null ? null : Draft.Mtp(mtpModel), null);
+
+    /// <param name="draft">The draft model for speculative decoding, or null to run without.</param>
+    /// <param name="diskCacheDir">The --cache-disk folder when the profile keeps its cache on disk.</param>
+    public static List<string> Build(ServerProfile p, Draft? draft, string? diskCacheDir)
+    {
+        var extra = Split(p.ExtraArgs);
+        // An option typed under Extra options wins over the same one set by a form field.
+        bool Typed(string option) => extra.Any(x => x.Equals(option, StringComparison.OrdinalIgnoreCase)
+                                                    || x.StartsWith(option + "=", StringComparison.OrdinalIgnoreCase));
+
         var a = new List<string> { "serve", "--port", p.Port.ToString() };
         if (!string.IsNullOrWhiteSpace(p.Host)) { a.Add("--host"); a.Add(p.Host.Trim()); }
         a.Add(p.Kind.Subcommand());
@@ -32,17 +83,30 @@ public static partial class ServerArgs
         a.Add(p.Model.Trim());
         if (p.Kind == ServerKind.Llm)
         {
-            if (p.Mtp && mtpModel is not null) { a.AddRange(new[] { "--speculative", "mtp", "--mtp-model", mtpModel }); }
+            if (p.Mtp && draft is not null && !Typed("--speculative")) { a.AddRange(new[] { "--speculative", draft.Mode, draft.Option, draft.File }); }
             if (p.Sessions > 0) { a.Add("--sessions"); a.Add(p.Sessions.ToString()); }
             if (p.Context > 0) { a.Add("--context"); a.Add(p.Context.ToString()); }
+            if (p.StallTimeout && !Typed("--stall-timeout-ms"))
+            {
+                a.Add("--stall-timeout-ms");
+                a.Add(((long)Math.Max(MinStallSeconds, p.StallTimeoutSeconds) * 1000).ToString());
+            }
+            if (p.DiskCache && !string.IsNullOrWhiteSpace(diskCacheDir) && !Typed("--cache-disk"))
+            {
+                a.Add("--cache-disk"); a.Add(diskCacheDir.Trim());
+                if (!Typed("--cache-disk-bytes")) { a.Add("--cache-disk-bytes"); a.Add(((long)Math.Max(1, p.DiskCacheGb) << 30).ToString()); }
+            }
         }
         else if (p.Sessions > 0)
         {
             a.Add("--sessions"); a.Add(p.Sessions.ToString());
         }
-        a.AddRange(Split(p.ExtraArgs));
+        a.AddRange(extra);
         return a;
     }
+
+    /// <summary>Gufo's smallest stall timeout, in seconds.</summary>
+    public const int MinStallSeconds = 60;
 
     /// <summary>Splits a typed command line into arguments; double quotes group words.</summary>
     public static List<string> Split(string? line)
@@ -84,18 +148,18 @@ public static partial class ServerArgs
 
     public static string Join(IEnumerable<string> args) => string.Join(' ', args.Select(Quote));
 
+    /// <summary>The draft file (--mtp-model, --dflash-model or --dspark-model) in a running server's command line, or null.</summary>
+    public static string? DraftFileIn(string? commandLine)
+    {
+        var a = Split(commandLine);
+        var i = a.FindIndex(x => DraftOptions.Contains(x, StringComparer.OrdinalIgnoreCase));
+        return i >= 0 && i + 1 < a.Count ? a[i + 1] : null;
+    }
+
     /// <summary>
     /// Whether a running gufo's command line ("gufo.exe" serve ...) carries exactly these
     /// arguments. An unknown command line counts as the same, so no change is claimed.
     /// </summary>
-    /// <summary>The --mtp-model file in a running server's command line, or null.</summary>
-    public static string? MtpModelIn(string? commandLine)
-    {
-        var a = Split(commandLine);
-        var i = a.FindIndex(x => x.Equals("--mtp-model", StringComparison.OrdinalIgnoreCase));
-        return i >= 0 && i + 1 < a.Count ? a[i + 1] : null;
-    }
-
     public static bool SameArguments(string? commandLine, IReadOnlyList<string> args)
     {
         var running = Split(commandLine);

@@ -168,8 +168,8 @@
                         </Grid>
 
                         <WrapPanel Grid.Row="3" Margin="0,12,0,0">
-                            <CheckBox Content="MTP speed-up" IsChecked="{Binding Mtp}" IsEnabled="{Binding MtpAvailable}" Margin="0,0,24,0"
-                                      ToolTip="For models with an MTP head (from Gufo's catalog): drafts tokens ahead, about 45% faster here"/>
+                            <CheckBox Content="Speed-up (draft model)" IsChecked="{Binding Mtp}" IsEnabled="{Binding MtpAvailable}" Margin="0,0,24,0"
+                                      ToolTip="Speculative decoding with the model's draft part from Gufo's catalog: MTP (Qwen4), DFlash2 (Qwen3.8 27B) or DSpark. Drafts tokens ahead; about 45% faster with MTP here."/>
                             <CheckBox Content="Start when Gufo Manager starts" IsChecked="{Binding StartAutomatically}" Margin="0,0,24,0"/>
                             <CheckBox Content="Restart it if it stops unexpectedly" IsChecked="{Binding RestartOnCrash}"
                                       ToolTip="Up to 3 times in 5 minutes. A stop from outside Gufo Manager (a terminal, Task Manager) counts too: untick this if you stop it that way."/>
@@ -187,6 +187,23 @@
                                 <CheckBox Content="Use the main weights' MTP part instead" IsChecked="{Binding MtpFromWeights}" FontSize="12.5" MinWidth="0"
                                           Visibility="{Binding MtpChoiceVisible, Converter={StaticResource BoolToVis}}"
                                           ToolTip="Measured on Qwen4 35B-A3B (5 Dec 2026): the same speed either way; the separate file uses about 300 MB more GPU memory. Applies at the next restart."/>
+                            </WrapPanel>
+                            <!-- Text servers: stop a hung server, and keep the prompt cache on disk -->
+                            <WrapPanel Margin="0,10,0,0" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
+                                <CheckBox Content="Stop it if it hangs for" IsChecked="{Binding StallTimeout}" MinWidth="0" Margin="0,0,6,0" VerticalAlignment="Center"
+                                          ToolTip="Passes --stall-timeout-ms: the server exits when generation makes no progress this long, and 'Restart it if it stops unexpectedly' can start it again. At least 60 seconds."/>
+                                <TextBox Width="64" Text="{Binding StallSecondsText, UpdateSourceTrigger=PropertyChanged, Delay=600}" IsEnabled="{Binding StallTimeout}" VerticalAlignment="Center"/>
+                                <TextBlock Text="seconds" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="6,0,24,0"/>
+                            </WrapPanel>
+                            <WrapPanel Margin="0,8,0,0" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
+                                <CheckBox Content="Keep the prompt cache on disk" IsChecked="{Binding DiskCache}" MinWidth="0" Margin="0,0,10,0" VerticalAlignment="Center"
+                                          ToolTip="Passes --cache-disk: long prompts (agent apps) stay cached across restarts and Gufo updates. Uses disk space up to the size given."/>
+                                <TextBox Width="260" Text="{Binding DiskCacheDir, UpdateSourceTrigger=PropertyChanged, Delay=800}" IsEnabled="{Binding DiskCache}" VerticalAlignment="Center"
+                                         ToolTip="{Binding DefaultDiskCacheDir, StringFormat='Folder for the cache. Empty uses {0}'}"/>
+                                <TextBlock Text="up to" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,6,0"/>
+                                <TextBox Width="56" Text="{Binding DiskCacheGbText, UpdateSourceTrigger=PropertyChanged, Delay=600}" IsEnabled="{Binding DiskCache}" VerticalAlignment="Center"/>
+                                <TextBlock Text="GB" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                <TextBlock Text="{Binding DefaultDiskCacheDir, StringFormat='(an empty folder box uses {0})'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0"/>
                             </WrapPanel>
                             <TextBlock Text="{Binding ValidationText}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
                                        Visibility="{Binding ValidationText, Converter={StaticResource TextToVisible}}"/>

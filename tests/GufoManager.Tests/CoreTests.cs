@@ -72,6 +72,109 @@ public class ServerArgsTests
         Assert.True(ServerArgs.SupportsMtp("some-new-model", cat, null));       // no name rule needed
         Assert.False(ServerArgs.SupportsMtp("qwen4-35b-a3b-q4", null, null));   // unknown until the catalog is read
         Assert.True(ServerArgs.SupportsMtp(@"C:\llm\gguf\Any-00001-of-00002.gguf", null, null)); // hand-picked file: user's call
+        Assert.True(ServerArgs.SupportsDraft("qwen27-q8", cat, null));          // DFlash2 counts as a speed-up
+        Assert.False(ServerArgs.SupportsDraft("unknown", cat, null));
+    }
+
+    [Theory]
+    [InlineData("mtp", "mtp")]
+    [InlineData("dflash", "dflash2")]
+    [InlineData("DFlash2", "dflash2")]
+    [InlineData("dspark", "dspark")]
+    [InlineData("mmproj", null)]
+    [InlineData("weights", null)]
+    public void Speculative_mode_follows_the_part_role(string role, string? mode) => Assert.Equal(mode, ServerArgs.SpeculativeMode(role));
+
+    [Fact]
+    public void Builds_a_dflash2_server_like_gufo_help_describes()
+    {
+        var p = new ServerProfile { Model = "qwen27-q8", Port = 8090, Context = 65536, Sessions = 1, Mtp = true };
+        var args = ServerArgs.Build(p, new ServerArgs.Draft("dflash2", "--dflash-model", @"C:\llm\gufo\qwen27-q8\Qwen3.8-27B-DFlash2-Q4_K_M.gguf"), null);
+        Assert.Equal(@"serve --port 8090 llm --model qwen27-q8 --speculative dflash2 --dflash-model C:\llm\gufo\qwen27-q8\Qwen3.8-27B-DFlash2-Q4_K_M.gguf --sessions 1 --context 65536",
+            ServerArgs.Join(args));
+        p.Mtp = false;   // speed-up off: no draft options at all
+        Assert.DoesNotContain("--speculative", ServerArgs.Build(p, new ServerArgs.Draft("dflash2", "--dflash-model", "x.gguf"), null));
+    }
+
+    [Fact]
+    public void Adds_stall_timeout_and_disk_cache_when_ticked()
+    {
+        var p = new ServerProfile { Model = "m", Mtp = false, Sessions = 0, Context = 0 };
+        Assert.Equal("serve --port 8080 llm --model m", ServerArgs.Join(ServerArgs.Build(p, null, @"C:\llm\cache")));
+        p.StallTimeout = true; p.StallTimeoutSeconds = 30;   // below Gufo's minimum: raised to 60 s
+        p.DiskCache = true; p.DiskCacheGb = 8;
+        Assert.Equal(@"serve --port 8080 llm --model m --stall-timeout-ms 60000 --cache-disk C:\llm\cache --cache-disk-bytes 8589934592",
+            ServerArgs.Join(ServerArgs.Build(p, null, @"C:\llm\cache")));
+        p.StallTimeoutSeconds = 120;
+        Assert.Contains("120000", ServerArgs.Build(p, null, @"C:\llm\cache"));
+    }
+
+    [Fact]
+    public void Options_typed_under_extra_options_win()
+    {
+        var p = new ServerProfile { Model = "m", Mtp = true, Sessions = 0, Context = 0, StallTimeout = true, DiskCache = true,
+                                    ExtraArgs = "--speculative off --stall-timeout-ms=0 --cache-disk D:\\c" };
+        var args = ServerArgs.Build(p, ServerArgs.Draft.Mtp("x.gguf"), @"C:\llm\cache");
+        Assert.Equal("serve --port 8080 llm --model m --speculative off --stall-timeout-ms=0 --cache-disk D:\\c", ServerArgs.Join(args));
+    }
+
+    [Fact]
+    public void Reads_any_draft_file_from_a_running_command_line()
+    {
+        Assert.Equal(@"C:\d.gguf", ServerArgs.DraftFileIn(@"gufo.exe serve llm --model m --speculative dflash2 --dflash-model C:\d.gguf"));
+        Assert.Equal(@"C:\x.gguf", ServerArgs.DraftFileIn(@"gufo.exe serve llm --model m --speculative mtp --mtp-model C:\x.gguf"));
+        Assert.Null(ServerArgs.DraftFileIn("gufo.exe serve llm --model m"));
+    }
+}
+
+public class DraftChoiceTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "gm-draft-" + Guid.NewGuid().ToString("N"));
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+    private ServerManager Manager(string catalogJson)
+    {
+        var s = new AppSettings { ModelsDir = Path.Combine(_dir, "gufo") };
+        return new ServerManager(() => s, new GufoCli(() => s)) { Catalog = ModelCatalog.Parse(catalogJson) };
+    }
+
+    [Fact]
+    public void Qwen27_gets_its_installed_dflash2_part()
+    {
+        var models = Path.Combine(_dir, "gufo");
+        Directory.CreateDirectory(Path.Combine(models, "qwen27-q8"));
+        File.WriteAllText(Path.Combine(models, "qwen27-q8", "w.gguf"), "x");
+        File.WriteAllText(Path.Combine(models, "installed.json"), """
+            {"schema":1,"models":[{"id":"qwen27-q8","extension":"qwen3_8_27b","components":[
+              {"role":"weights","option":"--model","entry":"w.gguf"},
+              {"role":"dflash","option":"--dflash-model","entry":"Qwen3.8-27B-DFlash2-Q4_K_M.gguf"}]}]}
+            """);
+        var m = Manager("""{"models":[{"id":"qwen27-q8","components":[{"role":"weights","option":"--model"},{"role":"dflash","option":"--dflash-model","install":"default","bytes":100}]}]}""");
+        var p = new ServerProfile { Model = "qwen27-q8", Mtp = true };
+
+        // Listed but not on disk yet: no draft, and the part is offered.
+        Assert.Null(m.DraftFor(p));
+        var src = m.DescribeMtp(p);
+        Assert.Equal(MtpSourceKind.None, src.Kind);
+        Assert.Equal("dflash", src.Offered?.Role);
+
+        File.WriteAllText(Path.Combine(models, "qwen27-q8", "Qwen3.8-27B-DFlash2-Q4_K_M.gguf"), "x");
+        var d = m.DraftFor(p)!;
+        Assert.Equal(("dflash2", "--dflash-model"), (d.Mode, d.Option));
+        Assert.EndsWith("Qwen3.8-27B-DFlash2-Q4_K_M.gguf", d.File);
+        Assert.Equal(MtpSourceKind.DFlash2, m.DescribeMtp(p).Kind);
+        Assert.Contains("--speculative", m.ArgumentsFor(p));
+
+        p.Mtp = false;
+        Assert.Null(m.DraftFor(p));
+    }
+
+    [Fact]
+    public void Disk_cache_folder_defaults_beside_the_models_folder()
+    {
+        var m = Manager("""{"models":[]}""");
+        Assert.Equal(Path.Combine(_dir, "cache"), m.DiskCacheDirFor(new ServerProfile()));
+        Assert.Equal(@"D:\c", m.DiskCacheDirFor(new ServerProfile { DiskCacheDir = @" D:\c " }));
     }
 }
 
@@ -622,8 +725,8 @@ public class ModelPartsTests : IDisposable
     public void MtpModelIn_ReadsTheRunningCommandLine()
     {
         Assert.Equal(@"C:\llm\gufo\m\w-00001-of-00002.gguf",
-            ServerArgs.MtpModelIn(@"C:\Gufo\gufo.exe  serve --port 8080 llm --model m --speculative mtp --mtp-model C:\llm\gufo\m\w-00001-of-00002.gguf --sessions 2"));
-        Assert.Null(ServerArgs.MtpModelIn(@"C:\Gufo\gufo.exe serve --port 8080 llm --model m"));
+            ServerArgs.DraftFileIn(@"C:\Gufo\gufo.exe  serve --port 8080 llm --model m --speculative mtp --mtp-model C:\llm\gufo\m\w-00001-of-00002.gguf --sessions 2"));
+        Assert.Null(ServerArgs.DraftFileIn(@"C:\Gufo\gufo.exe serve --port 8080 llm --model m"));
     }
 }
 public class ModelCheckTests : IDisposable

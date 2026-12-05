@@ -89,6 +89,14 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - Regular checks: "Check all" on the Models page; a check of every installed model once a month
   when the app has been open 10 minutes and nothing else is running; "Check the model's files"
   offered after a server crash.
+- Draft models beyond MTP: the speed-up option uses the model's draft part from its install
+  record, so Qwen3.8 27B runs with `--speculative dflash2 --dflash-model <its DFlash2 file>` (it
+  ran without a draft model before); DSpark works the same way. A listed draft part that isn't
+  downloaded is offered on the Server page. Speed with and without DFlash2 not yet measured.
+- Server page options, off by default: "Stop it if it hangs" (`--stall-timeout-ms`, at least
+  60 s; moved up from Release 2) and "Keep the prompt cache on disk" (`--cache-disk`, default
+  folder "cache" beside the models folder, `--cache-disk-bytes`, 8 GB). The same option typed
+  under Extra options wins.
 ## Releases
 
 Each release is one or more sessions; start one only when asked.
@@ -112,8 +120,7 @@ Done when: each is visible in the app, with tests where there is logic.
 - Server tab becomes a server list (text, ASR, TTS, embeddings, rerank, image), each
   with its own settings, log, Start/Stop and auto-start; default ports by kind, no clashes.
 - Log viewer that understands Gufo's `key=value` lines (errors / requests / loads).
-- Health probe plus `--stall-timeout-ms`, so a stuck server exits and the crash restart
-  takes over.
+- Health probe (the `--stall-timeout-ms` option is done, see above).
 - "Stop when idle": wait for in-progress requests before a restart.
 
 Done when: the installed voice, search and image servers run beside Qwen4 with correct status.
@@ -123,7 +130,9 @@ Done when: the installed voice, search and image servers run beside Qwen4 with c
 - Task profiles (Coding, Writing, Voice, Art): one click stops and starts servers, with a
   preview ("will stop: text server, 1 request in progress").
 - GPU memory planner: used / about to be used / free bar from `state_capacity` and
-  `gpu_device_used_mib`; warn before overcommitting and suggest what to stop.
+  `gpu_device_used_mib`; warn before overcommitting and suggest what to stop. Include host RAM:
+  `gufo diagnose` showed about 9 GB free with Qwen4 loaded, and Gufo's RAM cache takes half
+  of free RAM by default (`--cache-ram-bytes`).
 - Battery awareness (lighter profile on battery); keep the PC awake while serving
   (`SetThreadExecutionState`); global hotkey.
 

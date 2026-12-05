@@ -56,6 +56,11 @@ public sealed partial class ServerViewModel : ObservableObject
     [ObservableProperty] private string _extraArgs = "";
     [ObservableProperty] private bool _startAutomatically;
     [ObservableProperty] private bool _restartOnCrash;
+    [ObservableProperty] private bool _stallTimeout;
+    [ObservableProperty] private string _stallSecondsText = "";
+    [ObservableProperty] private bool _diskCache;
+    [ObservableProperty] private string _diskCacheDir = "";
+    [ObservableProperty] private string _diskCacheGbText = "";
     [ObservableProperty] private string _validationText = "";
     [ObservableProperty] private bool _pendingRestart;
 
@@ -86,7 +91,9 @@ public sealed partial class ServerViewModel : ObservableObject
     public string LogFile => _host.Settings.LogFileFor(Profile);
     public bool IsRunning => State != ServerState.Stopped;
     public bool IsManagedRunning => State is ServerState.Starting or ServerState.Running;
-    public bool MtpAvailable => _host.Servers.SupportsMtp(Model);
+    public bool MtpAvailable => _host.Servers.SupportsDraft(Model);
+    /// <summary>The folder used when none is typed, shown as the field's hint.</summary>
+    public string DefaultDiskCacheDir => _host.Servers.DiskCacheDirFor(new ServerProfile());
     public string ToggleText => IsManagedRunning ? "Stop" : "Start";
 
     /// <summary>The model's friendly name, for the header.</summary>
@@ -127,6 +134,11 @@ public sealed partial class ServerViewModel : ObservableObject
     partial void OnServedModelChanged(string value) { ShowLastSpeed(); MeasureSpeedCommand.NotifyCanExecuteChanged(); }
     partial void OnStartAutomaticallyChanged(bool value) => Save();
     partial void OnRestartOnCrashChanged(bool value) => Save();
+    partial void OnStallTimeoutChanged(bool value) => Save();
+    partial void OnStallSecondsTextChanged(string value) => Save();
+    partial void OnDiskCacheChanged(bool value) => Save();
+    partial void OnDiskCacheDirChanged(string value) => Save();
+    partial void OnDiskCacheGbTextChanged(string value) => Save();
 
     partial void OnExtraArgsChanged(string value)
     {
@@ -168,6 +180,11 @@ public sealed partial class ServerViewModel : ObservableObject
         ExtraArgs = Profile.ExtraArgs;
         StartAutomatically = Profile.StartAutomatically;
         RestartOnCrash = Profile.RestartOnCrash;
+        StallTimeout = Profile.StallTimeout;
+        StallSecondsText = Profile.StallTimeoutSeconds.ToString();
+        DiskCache = Profile.DiskCache;
+        DiskCacheDir = Profile.DiskCacheDir;
+        DiskCacheGbText = Profile.DiskCacheGb.ToString();
         _loading = false;
     }
 
@@ -183,6 +200,14 @@ public sealed partial class ServerViewModel : ObservableObject
         if (!int.TryParse(SessionsText.Trim(), out var sessions) || sessions is < 0 or > 64) problems.Add("Sessions must be a number from 0 to 64.");
         if (!int.TryParse(PortText.Trim(), out var port) || port is < 1024 or > 65535) problems.Add("Port must be between 1024 and 65535.");
         if (string.IsNullOrWhiteSpace(Model)) problems.Add("Choose a model.");
+        int stall = Profile.StallTimeoutSeconds;
+        if (StallTimeout && (!int.TryParse(StallSecondsText.Trim(), out stall) || stall < ServerArgs.MinStallSeconds || stall > 3600))
+            problems.Add($"The hang time must be {ServerArgs.MinStallSeconds} to 3600 seconds.");
+        int cacheGb = Profile.DiskCacheGb;
+        if (DiskCache && (!int.TryParse(DiskCacheGbText.Trim(), out cacheGb) || cacheGb is < 1 or > 1024))
+            problems.Add("The prompt cache size must be 1 to 1024 GB.");
+        if (DiskCache && DiskCacheDir.Trim().Length > 0 && !Path.IsPathFullyQualified(DiskCacheDir.Trim()))
+            problems.Add("The prompt cache folder must be a full path, for example C:\\llm\\cache.");
         ValidationText = string.Join("  ", problems);
         if (problems.Count > 0) return;
 
@@ -195,6 +220,11 @@ public sealed partial class ServerViewModel : ObservableObject
         Profile.ExtraArgs = ExtraArgs.Trim();
         Profile.StartAutomatically = StartAutomatically;
         Profile.RestartOnCrash = RestartOnCrash;
+        Profile.StallTimeout = StallTimeout;
+        if (StallTimeout) Profile.StallTimeoutSeconds = stall;
+        Profile.DiskCache = DiskCache;
+        Profile.DiskCacheDir = DiskCacheDir.Trim();
+        if (DiskCache) Profile.DiskCacheGb = cacheGb;
         _host.Save();
         OnPropertyChanged(nameof(BaseUrl));
         OnPropertyChanged(nameof(ConnectLine));
@@ -209,6 +239,7 @@ public sealed partial class ServerViewModel : ObservableObject
     [ObservableProperty] private bool _mtpOfferVisible;
     [ObservableProperty] private string _mtpOfferText = "";
     private bool _mtpDownloadRequested;
+    private string _offeredRole = "mtp";
 
     /// <summary>Asks the Models page to download one optional part (model id, role).</summary>
     public event Action<string, string>? AddPartRequested;
@@ -217,7 +248,7 @@ public sealed partial class ServerViewModel : ObservableObject
     private void DownloadMtpFile()
     {
         _mtpDownloadRequested = true;
-        AddPartRequested?.Invoke(Profile.Model, "mtp");
+        AddPartRequested?.Invoke(Profile.Model, _offeredRole);
         UpdateMtpSource();
     }
 
@@ -226,24 +257,37 @@ public sealed partial class ServerViewModel : ObservableObject
         MtpSource src;
         try { src = _host.Servers.DescribeMtp(Profile); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { src = new MtpSource(MtpSourceKind.None, null, null); }
-        var inUse = IsManagedRunning ? ServerArgs.MtpModelIn(_runningCommandLine) : null;
+        var inUse = IsManagedRunning ? ServerArgs.DraftFileIn(_runningCommandLine) : null;
         bool runningOld = inUse is not null && src.File is not null && !string.Equals(Path.GetFullPath(inUse), Path.GetFullPath(src.File), StringComparison.OrdinalIgnoreCase);
+        // Running without a draft model, but one would be used now (e.g. started before DFlash2 support).
+        bool runningWithout = IsManagedRunning && _runningCommandLine is not null && inUse is null && src.File is not null;
         MtpText = src.Kind switch
         {
             MtpSourceKind.SeparateFile when runningOld => "MTP: the separate MTP file is installed; the server switches to it at its next restart.",
             MtpSourceKind.SeparateFile => "MTP: using the separate MTP file.",
             MtpSourceKind.MainWeights => "MTP: using the MTP part of the main weights.",
             MtpSourceKind.HandPicked => "MTP: using the GGUF file itself.",
+            MtpSourceKind.DFlash2 => "Speed-up: using the DFlash2 draft model.",
+            MtpSourceKind.DSpark => "Speed-up: using the DSpark draft model.",
             _ => "",
         };
+        if (runningWithout && MtpText.Length > 0)
+            MtpText = MtpText.Replace("using", "the server uses").TrimEnd('.') + " from its next restart (it runs without one now).";
         MtpChoiceVisible = src.SeparateInstalled;
         if (src.Kind == MtpSourceKind.MainWeights && src.SeparateInstalled && !runningOld) MtpText = "MTP: using the MTP part of the main weights (the separate MTP file is installed but not used).";
         if (src.Kind == MtpSourceKind.MainWeights && src.SeparateInstalled && runningOld) MtpText = "MTP: the server switches to the MTP part of the main weights at its next restart.";
-        bool downloading = _mtpDownloadRequested && src.Kind == MtpSourceKind.MainWeights && !src.SeparateInstalled;
-        if (src.Kind != MtpSourceKind.MainWeights || src.SeparateInstalled) _mtpDownloadRequested = false;
+        bool downloading = _mtpDownloadRequested && src.Offered is not null;
+        if (src.Offered is null) _mtpDownloadRequested = false;
+        _offeredRole = src.Offered?.Role ?? "mtp";
+        var partName = src.Offered is { } op ? ModelParts.Describe(op.Role) : "";
+        if (partName.StartsWith("Separate", StringComparison.Ordinal)) partName = "s" + partName[1..];
         MtpOfferVisible = src.Offered is not null && !downloading;
-        MtpOfferText = src.Offered is { } o ? $"Gufo also offers a separate MTP file ({Format.Size(o.Bytes)})." : "";
-        if (downloading) MtpText += " Downloading the separate MTP file; progress is on the Models page.";
+        MtpOfferText = src.Offered is { } o
+            ? (src.Kind == MtpSourceKind.None
+                ? $"Speed-up needs the {partName}, which isn't installed ({Format.Size(o.Bytes)})."
+                : $"Gufo also offers a separate MTP file ({Format.Size(o.Bytes)}).")
+            : "";
+        if (downloading) MtpText = (MtpText + $" Downloading the {partName}; progress is on the Models page.").Trim();
     }
 
     private void UpdatePendingRestart()
@@ -328,6 +372,25 @@ public sealed partial class ServerViewModel : ObservableObject
     [ObservableProperty] private string _speedText = "";
     [ObservableProperty] private bool _measuring;
 
+    /// <summary>
+    /// The draft model the running server was started with (its command line), so a measurement
+    /// is labelled by what ran, not by settings that apply at the next restart.
+    /// </summary>
+    private string RunningDraftName()
+    {
+        var a = ServerArgs.Split(_runningCommandLine);
+        var i = a.FindIndex(x => x.Equals("--speculative", StringComparison.OrdinalIgnoreCase));
+        var mode = i >= 0 && i + 1 < a.Count ? a[i + 1].ToLowerInvariant() : null;
+        if (_runningCommandLine is null || mode == "mtp") return Profile.Mtp ? MtpSourceName() : "speed-up off";
+        return mode switch
+        {
+            "dflash2" => "DFlash2 draft model",
+            "dspark" => "DSpark draft model",
+            null or "off" => "speed-up off",
+            _ => mode,
+        };
+    }
+
     private string MtpSourceName()
     {
         try
@@ -337,7 +400,9 @@ public sealed partial class ServerViewModel : ObservableObject
                 MtpSourceKind.SeparateFile => "separate MTP file",
                 MtpSourceKind.MainWeights => "MTP part of the main weights",
                 MtpSourceKind.HandPicked => "MTP from the GGUF file",
-                _ => "MTP off",
+                MtpSourceKind.DFlash2 => "DFlash2 draft model",
+                MtpSourceKind.DSpark => "DSpark draft model",
+                _ => "no draft model",
             };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "MTP unknown"; }
@@ -366,7 +431,7 @@ public sealed partial class ServerViewModel : ObservableObject
         {
             var version = (await _host.Cli.GetVersionAsync())?.Version;
             var progress = new Progress<string>(s => SpeedText = "Measuring: " + s);
-            await _speedTest.RunAsync(BaseUrl, ServedModel, Profile.Mtp ? MtpSourceName() : "MTP off", version, ServedContext ?? Profile.Context, Profile.Sessions, progress);
+            await _speedTest.RunAsync(BaseUrl, ServedModel, RunningDraftName(), version, ServedContext ?? Profile.Context, Profile.Sessions, progress);
             ShowLastSpeed();
         }
         catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)

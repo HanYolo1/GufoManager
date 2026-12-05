@@ -45,7 +45,10 @@ public sealed class ServerProfile
     /// <summary>Preallocated GPU request sessions; 0 uses Gufo's default.</summary>
     public int Sessions { get; set; } = 2;
 
-    /// <summary>Text servers: use the model's MTP head for speculative decoding (Qwen4 models).</summary>
+    /// <summary>
+    /// Text servers: speculative decoding with the model's draft part, as Gufo's catalog lists it:
+    /// MTP (Qwen4), DFlash2 (Qwen3.8 27B) or DSpark. The name is kept for saved settings.
+    /// </summary>
     public bool Mtp { get; set; } = true;
 
     /// <summary>
@@ -53,6 +56,24 @@ public sealed class ServerProfile
     /// (measured the same speed on Qwen4 35B-A3B, with about 300 MB less GPU memory).
     /// </summary>
     public bool MtpFromWeights { get; set; }
+
+    /// <summary>
+    /// Text servers: pass --stall-timeout-ms, so a server whose generation stops making progress
+    /// exits (and "restart if it stops unexpectedly" can take over).
+    /// </summary>
+    public bool StallTimeout { get; set; }
+    /// <summary>Seconds without progress before it exits; Gufo needs at least 60.</summary>
+    public int StallTimeoutSeconds { get; set; } = 120;
+
+    /// <summary>
+    /// Text servers: keep the prompt cache on disk (--cache-disk), so long prompts survive
+    /// restarts and updates. Off by default; it uses disk space up to <see cref="DiskCacheGb"/>.
+    /// </summary>
+    public bool DiskCache { get; set; }
+    /// <summary>The cache folder; empty uses "cache" beside the models folder.</summary>
+    public string DiskCacheDir { get; set; } = "";
+    /// <summary>Most disk space the cache may use, in GB (Gufo's default is 8 GiB).</summary>
+    public int DiskCacheGb { get; set; } = 8;
 
     /// <summary>Any further `gufo serve` options, as typed on a command line.</summary>
     public string ExtraArgs { get; set; } = "";
