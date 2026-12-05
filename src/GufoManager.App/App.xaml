@@ -162,12 +162,21 @@
                                 <Border x:Name="Bar" Width="3" Height="16" CornerRadius="1.5" Margin="-10,0,7,0"
                                         Background="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden"/>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                    <TextBlock Text="{TemplateBinding Tag}" Style="{StaticResource Icon}" Margin="0,0,12,0" Width="16"/>
-                                    <ContentPresenter ContentSource="Header" VerticalAlignment="Center" TextElement.FontSize="13.5"/>
+                                    <TextBlock x:Name="Glyph" Text="{TemplateBinding Tag}" Style="{StaticResource Icon}" Margin="0,0,12,0" Width="16"/>
+                                    <ContentPresenter x:Name="Label" ContentSource="Header" VerticalAlignment="Center" TextElement.FontSize="13.5"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <!-- Narrow window: icon only, the name as a tooltip (and still the item's name for Narrator) -->
+                            <Trigger Property="ui:Narrow.IsOn" Value="True">
+                                <Setter TargetName="Label" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="Glyph" Property="Margin" Value="0"/>
+                                <Setter TargetName="Glyph" Property="FontSize" Value="16"/>
+                                <Setter TargetName="Bd" Property="Padding" Value="8,13"/>
+                                <Setter Property="ToolTip" Value="{Binding Header, RelativeSource={RelativeSource Self}}"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Header, RelativeSource={RelativeSource Self}}"/>
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                             </Trigger>
@@ -193,18 +202,24 @@
                     <ControlTemplate TargetType="TabControl">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="176"/>
+                                <ColumnDefinition x:Name="NavColumn" Width="176"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10,0,0">
                                 <DockPanel>
-                                    <ContentPresenter DockPanel.Dock="Bottom" Content="{TemplateBinding Tag}" Margin="16,0,12,12"/>
+                                    <ContentPresenter x:Name="Footer" DockPanel.Dock="Bottom" Content="{TemplateBinding Tag}" Margin="16,0,12,12"/>
                                     <StackPanel IsItemsHost="True" KeyboardNavigation.TabNavigation="Once"/>
                                 </DockPanel>
                             </Border>
                             <!-- The name lets UI Automation (Narrator, test tools) see the page's content. -->
                             <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Column="1" ContentSource="SelectedContent" Margin="0"/>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="ui:Narrow.IsOn" Value="True">
+                                <Setter TargetName="NavColumn" Property="Width" Value="60"/>
+                                <Setter TargetName="Footer" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>

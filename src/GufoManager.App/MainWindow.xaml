@@ -321,13 +321,13 @@
         <Border Background="{StaticResource HeaderBackground}" Padding="20,12,20,12" DataContext="{Binding TextServer}"
                 BorderBrush="#2A2F38" BorderThickness="0,0,0,1">
             <StackPanel>
-                <StackPanel Orientation="Horizontal">
+                <WrapPanel>
                     <Ellipse Style="{StaticResource Dot}" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
                     <TextBlock Text="{Binding StateLabel}" Foreground="{StaticResource HeaderText}" FontSize="15" FontWeight="SemiBold"/>
                     <TextBlock Text="  ·  " Foreground="{StaticResource HeaderSubtext}" FontSize="15" x:Name="Sep"/>
                     <TextBlock Text="{Binding ModelName}" Foreground="{StaticResource HeaderText}" FontSize="15"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="18,5,0,0">
+                </WrapPanel>
+                <WrapPanel Margin="18,5,0,0">
                     <TextBlock Text="{Binding ConnectLine}" Foreground="{StaticResource HeaderSubtext}" FontFamily="{StaticResource Mono}" FontSize="12.5" VerticalAlignment="Center"/>
                     <TextBlock Text="{Binding GpuText, StringFormat='  ·  {0}'}" Foreground="{StaticResource HeaderSubtext}" FontFamily="{StaticResource Mono}" FontSize="12.5" VerticalAlignment="Center"
                                Visibility="{Binding GpuText, Converter={StaticResource TextToVisible}}"
@@ -338,7 +338,7 @@
                             <TextBlock Text="Copy"/>
                         </StackPanel>
                     </Button>
-                </StackPanel>
+                </WrapPanel>
             </StackPanel>
         </Border>
 

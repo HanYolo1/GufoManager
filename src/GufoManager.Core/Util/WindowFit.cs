@@ -30,6 +30,20 @@ public static class WindowFit
         return new WindowBounds(primary.Left + (primary.Width - w) / 2, primary.Top + (primary.Height - h) / 2, w, h);
     }
 
+    /// <summary>
+    /// For a window already shown: null when it lies inside the work area (give or take <paramref name="slack"/>,
+    /// since Windows counts its invisible resize borders as part of the window); otherwise the window moved, and
+    /// shrunk if it is larger, to fit inside. Any units, as long as both use the same.
+    /// </summary>
+    public static WindowBounds? Inside(WindowBounds window, WindowBounds area, double slack = 24)
+    {
+        if (window.Left >= area.Left - slack && window.Top >= area.Top - slack &&
+            window.Right <= area.Right + slack && window.Bottom <= area.Bottom + slack) return null;
+        var w = Math.Min(window.Width, area.Width);
+        var h = Math.Min(window.Height, area.Height);
+        return new WindowBounds(Math.Clamp(window.Left, area.Left, area.Right - w), Math.Clamp(window.Top, area.Top, area.Bottom - h), w, h);
+    }
+
     private static WindowBounds Fit(WindowBounds b, WindowBounds area, double minWidth, double minHeight)
     {
         var w = Math.Min(Math.Max(b.Width, Math.Min(minWidth, area.Width)), area.Width);

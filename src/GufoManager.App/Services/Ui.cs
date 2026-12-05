@@ -141,3 +141,15 @@ public static class MenuButton
         menu.IsOpen = true;
     }
 }
+
+/// <summary>
+/// Set on the window when it is narrow (small screens, big text): inherited, so templates such as the left
+/// navigation can show icons only.
+/// </summary>
+public static class Narrow
+{
+    public static readonly DependencyProperty IsOnProperty = DependencyProperty.RegisterAttached(
+        "IsOn", typeof(bool), typeof(Narrow), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+    public static bool GetIsOn(DependencyObject d) => (bool)d.GetValue(IsOnProperty);
+    public static void SetIsOn(DependencyObject d, bool value) => d.SetValue(IsOnProperty, value);
+}

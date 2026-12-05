@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using GufoManager.App.ViewModels;
@@ -9,6 +9,9 @@ namespace GufoManager.App;
 public partial class MainWindow : Window
 {
     private const double PreferredWidth = 1180, PreferredHeight = 860;
+    /// <summary>Below this width (in layout units, after the test scale) the left navigation shows icons only.</summary>
+    private const double NarrowBelow = 960;
+    private double _uiScale = 1;
 
     public MainWindow()
     {
@@ -18,10 +21,18 @@ public partial class MainWindow : Window
         if (double.TryParse(Environment.GetEnvironmentVariable("GUFOMANAGER_UI_SCALE"), System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var scale) && scale is > 1 and <= 2
             && Content is FrameworkElement root)
+        {
             root.LayoutTransform = new System.Windows.Media.ScaleTransform(scale, scale);
+            _uiScale = scale;
+        }
         // Output boxes follow new text unless you've scrolled up to read.
         foreach (var box in new[] { JobOutput, UpdateLog }) FollowTail(box);
-        SourceInitialized += (_, _) => Place();
+        SourceInitialized += (_, _) => { Place(); KeepOnScreen(); };
+        // Docking, undocking or changing the resolution can leave the window off-screen or larger than the screen.
+        EventHandler displays = (_, _) => Dispatcher.BeginInvoke(KeepOnScreen, System.Windows.Threading.DispatcherPriority.Background);
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += displays;
+        Closed += (_, _) => Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= displays;
+        SizeChanged += (_, _) => Services.Narrow.SetIsOn(this, ActualWidth / _uiScale < NarrowBelow);
         Closing += (_, _) => SaveBounds();
         IsVisibleChanged += (_, _) => { if (!IsVisible) SaveBounds(); };
         // Also a moment after moving or resizing, so the place survives the app being ended abruptly.
@@ -54,6 +65,35 @@ public partial class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = b.Left; Top = b.Top; Width = b.Width; Height = b.Height;
         if (b.Maximized) WindowState = WindowState.Maximized;
+    }
+
+    /// <summary>
+    /// Moves and shrinks the window so it lies inside the work area of the screen it is mostly on. Works in
+    /// physical pixels, so screens with different scaling don't matter.
+    /// </summary>
+    private void KeepOnScreen()
+    {
+        if (WindowState != WindowState.Normal) return;
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero || !Native.GetWindowRect(hwnd, out var r)) return;
+        var mon = Native.MonitorFromWindow(hwnd, 2 /* nearest */);
+        var info = new Native.MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<Native.MonitorInfo>() };
+        if (mon == IntPtr.Zero || !Native.GetMonitorInfo(mon, ref info)) return;
+        var fit = WindowFit.Inside(new WindowBounds(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top),
+            new WindowBounds(info.Work.Left, info.Work.Top, info.Work.Right - info.Work.Left, info.Work.Bottom - info.Work.Top));
+        if (fit is null) return;
+        Native.SetWindowPos(hwnd, IntPtr.Zero, (int)fit.Left, (int)fit.Top, (int)fit.Width, (int)fit.Height, 0x0014 /* no z-order, no activate */);
+    }
+
+    private static class Native
+    {
+        public struct Rect { public int Left, Top, Right, Bottom; }
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        public struct MonitorInfo { public int Size; public Rect Monitor; public Rect Work; public uint Flags; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out Rect r);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool GetMonitorInfo(IntPtr m, ref MonitorInfo i);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int cy, uint flags);
     }
 
     private void SaveBounds()

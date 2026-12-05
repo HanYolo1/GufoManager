@@ -52,8 +52,10 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
       Performance / Reliability, "More options" collapsed), Log (full height), Speed.
       Clicking a card selects the server for Settings and Log. (Sub-pages are one-item ItemsControls so each
       server gets fresh controls; a reused ContentControl blanked the model box when switching.)
-  12. [ ] Fit every screen: MinWidth/MinHeight, wrapping, icon-only sidebar when narrow, saved
+  12. [x] Fit every screen: MinWidth/MinHeight, wrapping, icon-only sidebar when narrow, saved
       position clamped to the work area (also on DisplaySettingsChanged), per-monitor DPI checked.
+      (Done: app.manifest PerMonitorV2; icons-only navigation below 960 layout units; header rows wrap;
+      after placing, and on display changes, the window is fitted to its screen's work area in physical pixels.)
   13. [ ] Models page: status icons per row with details on hover; toolbar keeps main actions.
   14. [ ] Settings page: Folders, Startup and closing, Updates, Diagnostics and data; less-used collapsed.
   15. [ ] Consistency: one button hierarchy, same confirmation wording, empty states.

@@ -10,6 +10,9 @@ First version, used day to day on one PC.
   card and other servers as small cards (Start/Stop and a "..." menu); click a card to pick the server
   that Settings, Log and Speed show. Settings lists what differs from Gufo's defaults, then Model,
   Performance, Reliability and a folded "More options". The log uses the full height.
+- Fits small and mixed screens: sharp text on each screen at its own scaling (per-monitor DPI), icons-only
+  navigation when the window is narrow, a header that wraps, and after docking, undocking or a resolution
+  change the window is moved and shrunk back onto its screen.
 
 ### Review fixes (5 Dec 2026)
 

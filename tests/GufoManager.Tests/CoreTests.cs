@@ -636,6 +636,31 @@ public class WindowFitTests
         var b = WindowFit.Place(new WindowBounds(1500, 100, 1000, 700, true), new[] { Z13, second }, 1100, 820, 820, 600);
         Assert.Equal(new WindowBounds(1500, 100, 1000, 700, true), b);
     }
+
+    // After undocking: the TV's 3840 x 2112 work area (physical pixels) becomes the Z13's 2560 x 1504.
+    private static readonly WindowBounds Z13Physical = new(0, 0, 2560, 1504);
+
+    [Fact]
+    public void A_window_inside_the_screen_is_left_alone()
+    {
+        // Windows 11 counts about 7 px of invisible border on each side as part of the window.
+        Assert.Null(WindowFit.Inside(new WindowBounds(-7, 0, 2574, 1511), Z13Physical));
+        Assert.Null(WindowFit.Inside(new WindowBounds(100, 100, 1800, 1000), Z13Physical));
+    }
+
+    [Fact]
+    public void A_window_too_big_after_undocking_is_shrunk_and_moved_in()
+    {
+        var b = WindowFit.Inside(new WindowBounds(0, 0, 3840, 2016), Z13Physical);
+        Assert.Equal(new WindowBounds(0, 0, 2560, 1504), b);
+    }
+
+    [Fact]
+    public void A_window_partly_off_the_screen_is_moved_back()
+    {
+        var b = WindowFit.Inside(new WindowBounds(2000, 900, 1800, 1000), Z13Physical);
+        Assert.Equal(new WindowBounds(760, 504, 1800, 1000), b);
+    }
 }
 public class DisplayTests
 {
