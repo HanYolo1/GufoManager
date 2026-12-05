@@ -203,9 +203,13 @@ public sealed partial class ModelsViewModel : ObservableObject
         var sizes = await Task.Run(() => installed.Select(r => DiskSpace.FolderBytes(Path.Combine(dir, r.Id))).ToList());
         for (int i = 0; i < installed.Count; i++) installed[i].OnDiskBytes = sizes[i];
         var free = DiskSpace.FreeBytes(dir);
-        DiskText = $"Installed models use {Format.Size(sizes.Sum())} on {DiskSpace.DriveOf(dir)}" +
-                   (free is { } f ? $" ({Format.Size(f)} free)." : ".") +
-                   " The files in blobs are the same files as in the model folders (hardlinks): remove models with Remove checked, never by deleting files by hand.";
+        var drive = DiskSpace.DriveOf(dir);
+        var freeText = free is { } f ? $"{Format.Size(f)} free on {drive}." : "";
+        // Nothing installed: just the free space, and no word about blobs yet.
+        DiskText = installed.Count == 0
+            ? ("No models installed yet. " + freeText).Trim()
+            : $"Installed models use {(sizes.Sum() > 0 ? Format.Size(sizes.Sum()) : "0 MB")} on {drive}" + (free is { } f2 ? $" ({Format.Size(f2)} free)." : ".") +
+              " The files in blobs are the same files as in the model folders (hardlinks): remove models with Remove checked, never by deleting files by hand.";
     }
 
     [RelayCommand] private void HideOutput() => OutputVisible = false;

@@ -568,16 +568,22 @@
                     </Grid.RowDefinitions>
 
                     <DockPanel Margin="0,0,0,12">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Content="Update all" Command="{Binding UpdateAllCommand}" Margin="0,0,6,0"
+                        <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
+                            <Button Content="Update all" Command="{Binding UpdateAllCommand}" Margin="0,0,6,4"
                                     ToolTip="gufo model update: move installed models to the files their extensions pin now"/>
-                            <Button Content="Check all" Command="{Binding CheckAllCommand}" Margin="0,0,6,0" ToolTip="Check every installed model's files against Gufo's SHA-256 sums (also done monthly)"/>
-                            <Button Content="Diagnose" Command="{Binding DiagnoseCommand}" Margin="0,0,6,0" ToolTip="gufo diagnose"/>
-                            <Button Content="Open folder" Command="{Binding OpenFolderCommand}" Margin="0,0,6,0" ToolTip="{Binding ModelsDir}"/>
-                            <Button Command="{Binding RefreshCommand}" ToolTip="Read Gufo's model list again">
+                            <Button Content="Check all" Command="{Binding CheckAllCommand}" Margin="0,0,6,4" ToolTip="Check every installed model's files against Gufo's SHA-256 sums (also done monthly)"/>
+                            <Button Command="{Binding RefreshCommand}" Margin="0,0,6,4" ToolTip="Read Gufo's model list again" AutomationProperties.Name="Refresh">
                                 <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}"/>
                             </Button>
-                        </StackPanel>
+                            <Button Content="..." ui:MenuButton.IsEnabled="True" Margin="0,0,0,4" Padding="12,0" ToolTip="More" AutomationProperties.Name="More model actions">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Open models folder" Command="{Binding OpenFolderCommand}" ToolTip="{Binding ModelsDir}"/>
+                                        <MenuItem Header="Diagnose (gufo diagnose)" Command="{Binding DiagnoseCommand}"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </WrapPanel>
                         <StackPanel VerticalAlignment="Center">
                             <CheckBox IsChecked="{Binding ShowRegistry}" Margin="0,0,12,0"><TextBlock Text="Also show models that need an extra extension" TextWrapping="Wrap"/></CheckBox>
                         </StackPanel>
@@ -655,46 +661,68 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel VerticalAlignment="Center" Margin="0,4">
-                                            <Border CornerRadius="10" Padding="9,2" HorizontalAlignment="Left" Background="#2E3FB950"
-                                                    Visibility="{Binding Installed, Converter={StaticResource BoolToVis}}" ToolTip="{Binding Status}">
-                                                <TextBlock Text="Installed" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
-                                            </Border>
-                                            <TextBlock Text="{Binding Status}" FontSize="12.5" TextWrapping="Wrap"
-                                                       Visibility="{Binding Installed, Converter={StaticResource FalseToVisible}}"/>
-                                            <!-- An installed model getting an extra part or a repair: what's happening -->
+                                            <WrapPanel>
+                                                <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" Background="#2E3FB950" VerticalAlignment="Center"
+                                                        Visibility="{Binding Installed, Converter={StaticResource BoolToVis}}" ToolTip="{Binding Status}">
+                                                    <TextBlock Text="Installed" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                </Border>
+                                                <TextBlock Text="{Binding Status}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                           Visibility="{Binding Installed, Converter={StaticResource FalseToVisible}}"/>
+                                                <!-- Icons; the words are in the tooltip (and the name Narrator reads) -->
+                                                <!-- The last file check (gufo model verify): a tick, or a red mark when it failed -->
+                                                <TextBlock FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center" Cursor="Help"
+                                                           AutomationProperties.Name="{Binding CheckText}"
+                                                           Visibility="{Binding CheckText, Converter={StaticResource TextToVisible}}">
+                                                    <TextBlock.ToolTip>
+                                                        <StackPanel MaxWidth="380">
+                                                            <TextBlock Text="{Binding CheckText}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                            <TextBlock Text="{Binding CheckTip}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                                       Visibility="{Binding CheckTip, Converter={StaticResource TextToVisible}}"/>
+                                                        </StackPanel>
+                                                    </TextBlock.ToolTip>
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                            <Setter Property="Text" Value="&#xE73E;"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding CheckFailed}" Value="True">
+                                                                    <Setter Property="Text" Value="&#xE783;"/>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <!-- After a Gufo update: newer pinned files for this model -->
+                                                <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" Margin="0,0,8,0" Cursor="Help"
+                                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                           ToolTip="{Binding UpdateText}" AutomationProperties.Name="{Binding UpdateText}"
+                                                           Visibility="{Binding UpdateText, Converter={StaticResource TextToVisible}}"/>
+                                                <!-- Recommended setup: required or default parts that aren't on disk -->
+                                                <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" Margin="0,0,8,0" Cursor="Help"
+                                                           Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                           ToolTip="{Binding MissingText}" AutomationProperties.Name="{Binding MissingText}"
+                                                           Visibility="{Binding MissingText, Converter={StaticResource TextToVisible}}"/>
+                                            </WrapPanel>
+                                            <!-- An installed model getting an extra part or a repair: what's happening (stays as words) -->
                                             <TextBlock Text="{Binding StatusNote}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"
                                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                        Visibility="{Binding StatusNote, Converter={StaticResource TextToVisible}}"/>
-                                            <!-- The last file check (gufo model verify) -->
-                                            <TextBlock Text="{Binding CheckText}" ToolTip="{Binding CheckTip}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"
-                                                       Visibility="{Binding CheckText, Converter={StaticResource TextToVisible}}">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding CheckFailed}" Value="True">
-                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                            <!-- After a Gufo update: newer pinned files for this model -->
-                                            <TextBlock Text="{Binding UpdateText}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                       Visibility="{Binding UpdateText, Converter={StaticResource TextToVisible}}"/>
-                                            <Button Content="Update" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="10,1" FontSize="12.5"
-                                                    Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
-                                                    Command="{Binding DataContext.UpdateModelCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
-                                                    ToolTip="gufo model update: moves this model to the files the installed Gufo version pins"/>
-                                            <!-- Recommended setup: required or default parts that aren't on disk -->
-                                            <TextBlock Text="{Binding MissingText}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"
-                                                       Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                                       Visibility="{Binding MissingText, Converter={StaticResource TextToVisible}}"/>
-                                            <Button Content="Download again" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="10,1" FontSize="12.5"
-                                                    Visibility="{Binding NeedsRepair, Converter={StaticResource BoolToVis}}"
-                                                    Command="{Binding DataContext.RepairCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
-                                                    ToolTip="Gufo downloads the damaged or missing files again and checks them"/>
+                                            <!-- A failed check stays visible as words too (it needs attention); which files, on hover -->
+                                            <TextBlock Text="Files damaged" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0" Cursor="Help"
+                                                       ToolTip="{Binding CheckTip}"
+                                                       Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                                       Visibility="{Binding CheckFailed, Converter={StaticResource BoolToVis}}"/>
+                                            <WrapPanel>
+                                                <Button Content="Update" Margin="0,4,6,0" Padding="10,1" FontSize="12.5"
+                                                        Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
+                                                        Command="{Binding DataContext.UpdateModelCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                                                        ToolTip="gufo model update: moves this model to the files the installed Gufo version pins"/>
+                                                <Button Content="Download again" Margin="0,4,6,0" Padding="10,1" FontSize="12.5"
+                                                        Visibility="{Binding NeedsRepair, Converter={StaticResource BoolToVis}}"
+                                                        Command="{Binding DataContext.RepairCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                                                        ToolTip="Gufo downloads the damaged or missing files again and checks them"/>
+                                            </WrapPanel>
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>

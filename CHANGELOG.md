@@ -13,6 +13,11 @@ First version, used day to day on one PC.
 - Fits small and mixed screens: sharp text on each screen at its own scaling (per-monitor DPI), icons-only
   navigation when the window is narrow, a header that wraps, and after docking, undocking or a resolution
   change the window is moved and shrunk back onto its screen.
+- Models: the status column shows small icons (file check passed or failed, update available, parts
+  missing) with the details on hover; a failed check still says "Files damaged" next to Download again.
+  The toolbar keeps Update all, Check all and refresh; Open models folder and Diagnose moved to "...".
+- With no models installed, the Models page says so instead of "Installed models use  on C:".
+- The file-check history (checks.json) lives in the app's data folder, so a test copy keeps its own.
 
 ### Review fixes (5 Dec 2026)
 

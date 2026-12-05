@@ -14,7 +14,8 @@ public sealed class AppHost
     public ServerManager Servers { get; }
     public UpdateService Updates { get; }
     /// <summary>The last `gufo model verify` result per model.</summary>
-    public ModelCheckHistory Checks { get; } = new();
+    /// (In the app's data folder, so a test copy with GUFOMANAGER_TEST_ROOT keeps its own.)
+    public ModelCheckHistory Checks { get; }
     /// <summary>"Started by" for servers started elsewhere (servers-seen.json).</summary>
     public ServerOrigins Origins { get; }
     /// <summary>"Used by": programs connected to each server's port, and who used it last.</summary>
@@ -33,6 +34,7 @@ public sealed class AppHost
         Servers = new ServerManager(() => Settings, Cli);
         Updates = new UpdateService(() => Settings, Cli, Servers);
         Origins = new ServerOrigins(Path.Combine(Store.Machine.AppData, "servers-seen.json"));
+        Checks = new ModelCheckHistory(Path.Combine(Store.Machine.AppData, "checks.json"));
         StartWatcher.Started += (p, parent, grand) => Origins.Seen(p, parent, grand, DateTime.Now);
         StartWatcher.Start();
     }
