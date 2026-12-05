@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows;
 using GufoManager.App.Services;
 using GufoManager.App.ViewModels;
@@ -21,6 +21,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private bool _quitting;
     private bool _toldAboutTray;
+    private RunMarker? _marker;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -43,6 +44,15 @@ public partial class App : Application
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
         ThreadPool.RegisterWaitForSingleObject(_showEvent, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, -1, false);
 
+        // A note in errors.log when the app closes unexpectedly: a crash now, or a previous run
+        // that never got to close normally (ended from Task Manager, power loss).
+        AppDomain.CurrentDomain.UnhandledException += (_, a) =>
+            WriteErrorLog($"Gufo Manager closed unexpectedly because of an error:\r\n{a.ExceptionObject}");
+        TaskScheduler.UnobservedTaskException += (_, a) => { WriteErrorLog(a.Exception); a.SetObserved(); };
+        _marker = new RunMarker(Path.Combine(Path.GetDirectoryName(ErrorLogPath)!, "running.marker"));
+        if (_marker.Begin(DateTime.Now) is { } lastStart)
+            WriteErrorLog($"The previous run (started {lastStart:yyyy-MM-dd HH:mm:ss}) didn't close normally: it was ended from Task Manager, crashed, or Windows stopped it (for example a power cut).");
+
         DispatcherUnhandledException += (_, a) =>
         {
             var log = WriteErrorLog(a.Exception);
@@ -52,6 +62,12 @@ public partial class App : Application
 
         _host = new AppHost();
         _vm = new MainViewModel(_host);
+        var notWritable = WriteCheck.Describe(new[]
+        {
+            ("Settings folder", Path.GetDirectoryName(_host.Store.FilePath)!),
+            ("Server log folder", _host.Settings.LogDir),
+            ("Gufo Manager's own log folder", Path.GetDirectoryName(ErrorLogPath)!),
+        });
         _tray = new TrayIcon();
         _tray.OpenRequested += ShowWindow;
         _tray.ToggleServerRequested += async () => await _vm.TextServer.ToggleAsync();
@@ -61,6 +77,8 @@ public partial class App : Application
         _vm.StatusUpdated += () => _tray.SetStatus($"Gufo Manager: {_vm.TextServer.StateLabel}", _vm.TextServer.IsRunning);
 
         if (!background) ShowWindow();
+        if (notWritable is not null)
+            Shell.Error("Gufo Manager can't save to these folders, so settings or logs may be lost:\n\n" + notWritable);
         await _vm.StartAsync();
         await StartAutomaticServersAsync();
         if (_host.Settings.CheckForUpdatesOnStart) await _vm.Updates.CheckForUpdatesAsync(quiet: true);
@@ -69,14 +87,17 @@ public partial class App : Application
     public static string ErrorLogPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GufoManager", "errors.log");
 
-    private static string WriteErrorLog(Exception e)
+    private static string WriteErrorLog(Exception e) => WriteErrorLog(e.ToString());
+
+    private static string WriteErrorLog(string text)
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ErrorLogPath)!);
-            File.AppendAllText(ErrorLogPath, $"==== {DateTime.Now:yyyy-MM-dd HH:mm:ss}\r\n{e}\r\n\r\n");
+            File.AppendAllText(ErrorLogPath, $"==== {DateTime.Now:yyyy-MM-dd HH:mm:ss}\r\n{text}\r\n\r\n");
         }
         catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
         return ErrorLogPath;
     }
 
@@ -139,6 +160,7 @@ public partial class App : Application
     {
         _tray?.Dispose();
         _showEvent?.Dispose();
+        _marker?.End();
         if (_mutex is not null) { try { _mutex.ReleaseMutex(); } catch (ApplicationException) { } _mutex.Dispose(); }
         base.OnExit(e);
     }

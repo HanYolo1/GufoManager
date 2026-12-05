@@ -25,7 +25,11 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 ## Principles
 
 - Gufo is the source of truth: read `--version`, `model list --json`, `--help`, the logs and
-  `installed.json`; don't duplicate what Gufo reports.
+  `installed.json`; don't duplicate what Gufo reports. When Gufo adds something the app works
+  around (API key support, a status endpoint), drop the workaround and use Gufo's.
+- One release at a time, then real use: use each release for a few days and collect the rough
+  spots as one batch before starting the next (especially before Releases 2 and 3).
+- Keep it quiet: notify only for crashes, finished updates and failures.
 - Fail loudly, recover easily: clear results with Gufo's output one click away; preview and
   undo for destructive actions.
 - Connected apps come first: warn before anything interrupts a server.

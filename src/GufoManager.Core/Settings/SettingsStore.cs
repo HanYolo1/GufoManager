@@ -52,6 +52,32 @@ public sealed class SettingsStore
         File.Move(tmp, FilePath, overwrite: true);
     }
 
+    /// <summary>
+    /// Saves a copy of the settings as they are now, next to settings.json
+    /// (settings.backup-yyyyMMdd-HHmmss.json), and returns its path.
+    /// </summary>
+    public string Backup(AppSettings current, DateTime now)
+    {
+        var dir = Path.GetDirectoryName(FilePath)!;
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, $"settings.backup-{now:yyyyMMdd-HHmmss}.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(current, Json));
+        return path;
+    }
+
+    /// <summary>
+    /// Puts the Settings page's options (folders, startup, updates) back to their defaults.
+    /// Server settings and the window's place are kept.
+    /// </summary>
+    public static void ResetAppOptions(AppSettings s)
+    {
+        var d = CreateDefaults();
+        s.GufoDir = d.GufoDir; s.ModelsDir = d.ModelsDir; s.GgufDir = d.GgufDir; s.HfHome = d.HfHome; s.LogDir = d.LogDir;
+        s.StartWithWindows = d.StartWithWindows; s.CloseToTray = d.CloseToTray; s.StopServersOnExit = d.StopServersOnExit;
+        s.CheckForUpdatesOnStart = d.CheckForUpdatesOnStart; s.IncludePrereleases = d.IncludePrereleases;
+        s.KeepBackups = d.KeepBackups; s.ReleaseRepo = d.ReleaseRepo;
+    }
+
     /// <summary>Defaults, preferring the user's environment variables where set.</summary>
     public static AppSettings CreateDefaults()
     {

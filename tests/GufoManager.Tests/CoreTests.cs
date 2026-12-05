@@ -482,3 +482,63 @@ public class SameArgumentsTests
         Assert.True(ServerArgs.SameArguments(null, args));
     }
 }
+public class AppHealthTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "gm-health-" + Guid.NewGuid().ToString("N"));
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+    [Fact]
+    public void RunMarker_ReportsOnlyARunThatDidNotEnd()
+    {
+        var m = new RunMarker(Path.Combine(_dir, "running.marker"));
+        var first = new DateTime(2026, 12, 5, 9, 0, 0);
+        Assert.Null(m.Begin(first));                       // first run ever
+        m.End();
+        Assert.Null(m.Begin(first.AddHours(1)));           // previous run closed normally
+        Assert.Equal(first.AddHours(1), m.Begin(first.AddHours(2))); // previous run never ended
+    }
+
+    [Fact]
+    public void WriteCheck_PassesForAWritableFolderAndLeavesNothingBehind()
+    {
+        var folder = Path.Combine(_dir, "logs");
+        Assert.Null(WriteCheck.Probe(folder));
+        Assert.Empty(Directory.GetFiles(folder));
+        Assert.Null(WriteCheck.Describe(new[] { ("Logs", folder), ("Same logs", folder.ToUpperInvariant()), ("Unset", "") }));
+    }
+
+    [Fact]
+    public void WriteCheck_NamesAFolderThatCannotBeCreated()
+    {
+        Directory.CreateDirectory(_dir);
+        var file = Path.Combine(_dir, "a-file");
+        File.WriteAllText(file, "x");
+        var text = WriteCheck.Describe(new[] { ("Server log folder", Path.Combine(file, "logs")) });
+        Assert.NotNull(text);
+        Assert.Contains("Server log folder", text);
+    }
+
+    [Fact]
+    public void ResetAppOptions_KeepsServersAndWindow_AndBackupHasTheOldValues()
+    {
+        var store = new SettingsStore(Path.Combine(_dir, "settings.json"));
+        var s = new AppSettings { GufoDir = @"D:\Elsewhere", CloseToTray = false, KeepBackups = 7, ReleaseRepo = "me/fork",
+            Window = new WindowBounds(1, 2, 300, 400) };
+        s.Servers.Add(new ServerProfile { Id = "text", Model = "custom-model", Port = 9000 });
+
+        var backup = store.Backup(s, new DateTime(2026, 12, 5, 10, 11, 12));
+        SettingsStore.ResetAppOptions(s);
+
+        Assert.Equal(@"C:\Gufo", s.GufoDir);
+        Assert.True(s.CloseToTray);
+        Assert.Equal(2, s.KeepBackups);
+        Assert.Equal("gufo-org/gufo", s.ReleaseRepo);
+        Assert.Equal("custom-model", Assert.Single(s.Servers).Model);
+        Assert.Equal(300, s.Window!.Width);
+
+        Assert.EndsWith("settings.backup-20261205-101112.json", backup);
+        var old = new SettingsStore(backup).Load();
+        Assert.Equal(@"D:\Elsewhere", old.GufoDir);
+        Assert.Equal(7, old.KeepBackups);
+    }
+}

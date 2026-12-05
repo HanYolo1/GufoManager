@@ -95,6 +95,30 @@ public sealed partial class SettingsViewModel : ObservableObject
         RefreshEnvironment();
     }
 
+    public string AppVersion => MainViewModel.AppVersion;
+    public string AppPath => AppHost.ExePath;
+
+    [RelayCommand]
+    private void ResetToDefaults()
+    {
+        if (!Shell.Confirm(
+            "Put the options on this page back to their defaults?\n\n" +
+            "The folders, starting with Windows, closing to the tray, stopping servers on quit and the update options are reset. " +
+            "Server settings (model, context, port and so on) and running servers aren't touched.\n\n" +
+            "A copy of your current settings is saved first, next to settings.json.", "Reset to defaults")) return;
+        string backup;
+        try { backup = _host.Store.Backup(_host.Settings, DateTime.Now); }
+        catch (Exception e) { Shell.Error("Couldn't save a copy of the current settings, so nothing was reset: " + ErrorHints.Explain(e)); return; }
+
+        SettingsStore.ResetAppOptions(_host.Settings);
+        try { Autostart.Set(_host.Settings.StartWithWindows, AppHost.ExePath); }
+        catch (Exception e) { Shell.Error("Couldn't change starting with Windows: " + ErrorHints.Explain(e)); }
+        _host.Save();
+        Load();
+        SavedText = $"Reset to defaults at {DateTime.Now:HH:mm:ss}. Your previous settings: {Path.GetFileName(backup)}";
+        Saved?.Invoke();
+    }
+
     [RelayCommand] private void BrowseGufo() { if (Shell.PickFolder("Gufo folder (where gufo.exe is)", GufoDir) is { } d) GufoDir = d; }
     [RelayCommand] private void BrowseModels() { if (Shell.PickFolder("Models folder (GUFO_MODELS_DIR)", ModelsDir) is { } d) ModelsDir = d; }
     [RelayCommand] private void BrowseGguf() { if (Shell.PickFolder("Folder of your own GGUF files", GgufDir) is { } d) GgufDir = d; }
