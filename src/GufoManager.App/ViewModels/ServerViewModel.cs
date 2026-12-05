@@ -263,7 +263,7 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         if (_loading) return;
         if (ExposesToNetwork(value) && !ExposesToNetwork(Profile.ExtraArgs) &&
-            !Shell.Confirm("These options make the server reachable from other devices on your network, not just this PC.\n\n" +
+            !Shell.ConfirmRisky("These options make the server reachable from other devices on your network, not just this PC.\n\n" +
                            "Anyone who can reach it can use your model. Windows Firewall will ask about gufo.exe: allow Private networks only, never Public.\n\n" +
                            "Use these options?"))
         {

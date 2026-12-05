@@ -129,7 +129,7 @@ public partial class App : Application
         bool install = false;
         // Gufo moved (or Settings point at an old folder) but there's one in the usual places: offer that one.
         if (GufoLocator.Find(store.Machine, store.PathVariable) is { } found &&
-            Shell.Confirm($"There's no gufo.exe in {_host.Settings.GufoDir} any more, but there is one in {found}.\n\nUse the Gufo in {found}?", "Gufo Manager"))
+            Shell.Confirm($"There's no gufo.exe in {_host.Settings.GufoDir} any more, but there is one in {found}.\n\nUse the Gufo in {found}?"))
             chosen = found;
         else
         {

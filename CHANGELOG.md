@@ -21,6 +21,9 @@ First version, used day to day on one PC.
 - Settings page in four sections: Startup and closing first; Folders and Updates folded (the Gufo folder
   shows in the Folders header); then Save; then Diagnostics and data (export and import, Copy diagnostics,
   Check this PC, the terminal environment, and where settings and the app live).
+- Consistency: one blue (main) button per page; questions that delete files, open a server to the network
+  or change environment variables show a warning sign and name the action in their title; an empty Models
+  table and an empty log say why they're empty.
 
 ### Review fixes (5 Dec 2026)
 

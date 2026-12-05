@@ -128,6 +128,9 @@ public sealed partial class ModelsViewModel : ObservableObject
 
     [ObservableProperty] private bool _showRegistry;
     [ObservableProperty] private string _selectionText = "Tick models to download, remove or verify them.";
+    /// <summary>Shown in place of the empty table: why there are no rows (or that the list is still being read).</summary>
+    public string EmptyText => Rows.Count > 0 ? "" : _emptyReason ?? "Reading Gufo's model list...";
+    private string? _emptyReason;
     [ObservableProperty] private string _progressText = "";
     [ObservableProperty] private double _progressValue;
     [ObservableProperty] private bool _progressVisible;
@@ -143,6 +146,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     {
         _host = host;
         Jobs = new JobQueue(host.Cli);
+        Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(EmptyText));
         Jobs.JobFinished += async (job, code) =>
         {
             AfterJob(job, code);
@@ -170,7 +174,12 @@ public sealed partial class ModelsViewModel : ObservableObject
             if (cat is not null) { _host.Servers.Catalog = cat; CatalogChanged?.Invoke(); }
             Rows.Clear();
             OnPropertyChanged(nameof(ModelsDir));
-            if (cat is null) { SelectionText = _host.Cli.Exists ? "Couldn't run gufo to list models." : $"gufo.exe isn't at {_host.Settings.GufoExe}. Install Gufo on the Updates tab."; return; }
+            if (cat is null)
+            {
+                SelectionText = _host.Cli.Exists ? "Couldn't run gufo to list models." : $"gufo.exe isn't at {_host.Settings.GufoExe}. Install Gufo on the Updates tab.";
+                _emptyReason = SelectionText; OnPropertyChanged(nameof(EmptyText));
+                return;
+            }
             foreach (var m in cat.Models.OrderBy(m => m.IsInstalled ? 0 : m.NeedsExtension ? 2 : 1).ThenBy(m => m.Kind).ThenBy(m => m.Id))
             {
                 _sizes[m.Id] = m.DefaultBytes;
@@ -188,6 +197,9 @@ public sealed partial class ModelsViewModel : ObservableObject
                 Rows.Add(row);
             }
             UpdateSelectionText();
+            _emptyReason = ShowRegistry ? "Gufo lists no models."
+                : "Gufo lists no models that work without an extra extension. Tick 'Also show models that need an extra extension' to see the others.";
+            OnPropertyChanged(nameof(EmptyText));
             _ = MeasureDiskUseAsync(Rows.Where(r => r.Installed).ToList());
         }
         finally { Loading = false; }
@@ -363,7 +375,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         var rows = Rows.Where(r => r.IsChecked && r.Installed).ToList();
         if (rows.Count == 0) { Shell.Info("Tick one or more installed models to remove."); return; }
         var list = string.Join("\n", rows.Select(r => $"   {r.Id}"));
-        if (!Shell.Confirm($"Delete the files of these models from {ModelsDir}?\n\n{list}\n\nThis can't be undone; you'd have to download them again.")) return;
+        if (!Shell.ConfirmRisky($"Delete the files of these models from {ModelsDir}?\n\n{list}\n\nThis can't be undone; you'd have to download them again.", "Remove models")) return;
         var procs = await Task.Run(GufoProcesses.List);
         var serving = _host.Settings.Servers.Where(p => rows.Any(r => r.Id == p.Model) && Core.Servers.ServerManager.FindProcess(p, procs) is not null).ToList();
         if (serving.Count > 0)

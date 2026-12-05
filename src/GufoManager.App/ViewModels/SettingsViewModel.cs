@@ -92,7 +92,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         var plan = EnvironmentSetup.Plan(_host.Settings);
         if (plan.Count == 0) { RefreshEnvironment(); return; }
-        if (!Shell.Confirm(EnvironmentText + "\n\nChange them now? Terminals you open afterwards see the change.")) return;
+        if (!Shell.ConfirmRisky(EnvironmentText + "\n\nChange them now? Terminals you open afterwards see the change.", "Fix environment variables")) return;
         try
         {
             EnvironmentSetup.EnsureFolders(_host.Settings);

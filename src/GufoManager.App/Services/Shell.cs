@@ -30,8 +30,13 @@ public static class Shell
 
     public static void Error(string text) => Show(text, "Gufo Manager", MessageBoxButton.OK, MessageBoxImage.Warning);
 
+    /// <summary>A Yes/No question. The title names the action ("Stop managing"), or is just "Gufo Manager".</summary>
     public static bool Confirm(string text, string title = "Gufo Manager") =>
         Show(text, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+    /// <summary>The same, with a warning sign, for what can't be undone or reaches beyond this PC.</summary>
+    public static bool ConfirmRisky(string text, string title = "Gufo Manager") =>
+        Show(text, title, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
 
     private static MessageBoxResult Show(string text, string title, MessageBoxButton buttons, MessageBoxImage image) =>
         Application.Current?.MainWindow is { IsVisible: true } w
