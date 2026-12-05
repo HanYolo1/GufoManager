@@ -28,31 +28,23 @@ public sealed partial class OtherServerRow : ObservableObject
     [ObservableProperty] private string _usedBy = "";
     public bool HasUsedBy => UsedBy.Length > 0;
 
-    /// <summary>Saves the settings after a change to the options below.</summary>
+    /// <summary>Saves the settings after a change.</summary>
     public Action? SaveSettings { get; init; }
     /// <summary>Restarts after an unexpected stop, within limits (managed servers only).</summary>
     public CrashGuard Guard { get; } = new();
     /// <summary>Set by Stop, so the next "it's gone" isn't taken for a crash.</summary>
     public bool StopRequested { get; set; }
 
-    /// <summary>Start it whenever Gufo Manager starts (managed servers only).</summary>
-    public bool StartAutomatically
-    {
-        get => Profile?.StartAutomatically ?? false;
-        set { if (Profile is null || Profile.StartAutomatically == value) return; Profile.StartAutomatically = value; OnPropertyChanged(); SaveSettings?.Invoke(); }
-    }
-
-    /// <summary>Start it again if it stops without Gufo Manager stopping it (managed servers only).</summary>
-    public bool RestartOnCrash
-    {
-        get => Profile?.RestartOnCrash ?? false;
-        set { if (Profile is null || Profile.RestartOnCrash == value) return; Profile.RestartOnCrash = value; OnPropertyChanged(); SaveSettings?.Invoke(); }
-    }
+    /// <summary>Picked on the Overview, for the Settings and Log sub-pages.</summary>
+    [ObservableProperty] private bool _isSelected;
 
     public bool IsManaged => Profile is not null;
     public bool IsRunning => Pid is not null;
     public bool CanStart => IsManaged && !IsRunning;
+    public StatusTone Tone => IsRunning ? StatusTone.Good : StatusTone.Off;
     public string Title => $"{Kind.DisplayName()}  ·  port {Port}";
+    public string BaseUrl => $"http://127.0.0.1:{Port}/v1";
+    public string KindTitle => Kind.DisplayName();
     public string Detail => string.Join("  ·  ", new[]
     {
         Model,
@@ -60,27 +52,37 @@ public sealed partial class OtherServerRow : ObservableObject
         GpuText,
     }.Where(x => x.Length > 0));
 
-    partial void OnModelChanged(string value) => OnPropertyChanged(nameof(Detail));
-    partial void OnPidChanged(int? value) { OnPropertyChanged(nameof(IsRunning)); OnPropertyChanged(nameof(CanStart)); OnPropertyChanged(nameof(Detail)); }
-    partial void OnGpuTextChanged(string value) => OnPropertyChanged(nameof(Detail));
+    /// <summary>Card, first line: "qwen3-asr  ·  port 8081  ·  6.4 GB".</summary>
+    public string CardLine1 => string.Join("  ·  ", new[] { Model, $"port {Port}", GpuText.Replace(" GPU memory", "") }.Where(x => x.Length > 0));
+
+    /// <summary>Card, second line: who uses it, else why it's stopped, else who started it.</summary>
+    public string CardLine2 => Sentence(
+        UsedBy.Length > 0 ? UsedBy
+        : IsManaged ? (IsRunning ? "running" : IdleNote ?? "stopped")
+        : StartedBy);
+
+    /// <summary>The card's tooltip: who started it and its command line.</summary>
+    public string Tip => Outside is { } o
+        ? $"{Sentence(StartedBy)}.\ngufo {o.Arguments}"
+        : "Managed by Gufo Manager: it starts, stops and restarts it.";
+
+    private static string Sentence(string s) => s.Length == 0 ? s : char.ToUpper(s[0]) + s[1..];
+
+    partial void OnModelChanged(string value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(CardLine1)); }
+    partial void OnPidChanged(int? value)
+    {
+        OnPropertyChanged(nameof(IsRunning)); OnPropertyChanged(nameof(CanStart)); OnPropertyChanged(nameof(Detail));
+        OnPropertyChanged(nameof(Tone)); OnPropertyChanged(nameof(CardLine2));
+    }
+    partial void OnGpuTextChanged(string value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(CardLine1)); }
     partial void OnLogPathChanged(string? value) => OnPropertyChanged(nameof(HasLog));
-    partial void OnStartedByChanged(string value) => OnPropertyChanged(nameof(Detail));
-    partial void OnIdleNoteChanged(string? value) => OnPropertyChanged(nameof(Detail));
+    partial void OnStartedByChanged(string value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(CardLine2)); OnPropertyChanged(nameof(Tip)); }
+    partial void OnIdleNoteChanged(string? value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(CardLine2)); }
 
     /// <summary>"stopped after 30 min unused (17:40)" after an idle stop, until it's started again.</summary>
     [ObservableProperty] private string? _idleNote;
 
-    private static readonly IReadOnlyList<KeyValuePair<int, string>> AllIdleChoices =
-        IdleStop.Choices.Select(m => new KeyValuePair<int, string>(m, IdleStop.Describe(m))).ToList();
-    public IReadOnlyList<KeyValuePair<int, string>> IdleChoices => AllIdleChoices;
-
-    /// <summary>Stop it after this many minutes unused; 0 never (managed servers only).</summary>
-    public int StopWhenIdleMinutes
-    {
-        get => Profile?.StopWhenIdleMinutes ?? 0;
-        set { if (Profile is null || Profile.StopWhenIdleMinutes == value) return; Profile.StopWhenIdleMinutes = value; OnPropertyChanged(); SaveSettings?.Invoke(); }
-    }
-    partial void OnUsedByChanged(string value) => OnPropertyChanged(nameof(HasUsedBy));
+    partial void OnUsedByChanged(string value) { OnPropertyChanged(nameof(HasUsedBy)); OnPropertyChanged(nameof(CardLine2)); }
     public bool HasLog => LogPath is not null;
 }
 

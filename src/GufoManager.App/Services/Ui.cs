@@ -96,3 +96,48 @@ public static class FollowEnd
         return null;
     }
 }
+
+/// <summary>Visible when the value's name equals the parameter (for sub-pages chosen by an enum).</summary>
+public sealed class EnumToVisible : IValueConverter
+{
+    /// <summary>A parameter "NotX" is visible for every value but X.</summary>
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var p = parameter?.ToString() ?? "";
+        bool not = p.StartsWith("Not", StringComparison.Ordinal) && p.Length > 3 && char.IsUpper(p[3]);
+        bool match = value?.ToString() == (not ? p[3..] : p);
+        return match != not ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>
+/// A button that opens its ContextMenu below itself on click (the "..." menus on server cards).
+/// The menu gets the button's DataContext; its items reach page-level commands through the
+/// button's Tag (PlacementTarget.Tag).
+/// </summary>
+public static class MenuButton
+{
+    public static readonly DependencyProperty IsEnabledProperty = DependencyProperty.RegisterAttached(
+        "IsEnabled", typeof(bool), typeof(MenuButton), new PropertyMetadata(false, OnChanged));
+
+    public static bool GetIsEnabled(DependencyObject d) => (bool)d.GetValue(IsEnabledProperty);
+    public static void SetIsEnabled(DependencyObject d, bool value) => d.SetValue(IsEnabledProperty, value);
+
+    private static void OnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not Button b) return;
+        b.Click -= Open;
+        if (e.NewValue is true) b.Click += Open;
+    }
+
+    private static void Open(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } b) return;
+        menu.PlacementTarget = b;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.DataContext = b.DataContext;
+        menu.IsOpen = true;
+    }
+}

@@ -4,6 +4,13 @@
 
 First version, used day to day on one PC.
 
+### GUI cleanup (5 Dec 2026)
+
+- Server page split into Overview, Settings, Log and Speed. The Overview shows the text server as a wide
+  card and other servers as small cards (Start/Stop and a "..." menu); click a card to pick the server
+  that Settings, Log and Speed show. Settings lists what differs from Gufo's defaults, then Model,
+  Performance, Reliability and a folded "More options". The log uses the full height.
+
 ### Review fixes (5 Dec 2026)
 
 - An unreadable settings.json is kept as settings.corrupt-<time>.json, and Gufo Manager says so.

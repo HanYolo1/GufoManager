@@ -46,11 +46,12 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
      undo it. Not offered for the text server.
 - **In progress: GUI cleanup, in this order (plan and mock-up approved by the user 5 Dec 2026;
   push after each step):**
-  11. [ ] Server page sub-pages: Overview (text server as a wide card, extra servers as wrapping
+  11. [x] Server page sub-pages: Overview (text server as a wide card, extra servers as wrapping
       small cards: dot, name, model, port, GPU memory, one short line; Start/Stop plus a "..." menu;
       Apply now only when pending; empty state), Settings (changed-from-defaults summary, Model /
       Performance / Reliability, "More options" collapsed), Log (full height), Speed.
-      Clicking a card selects the server for Settings and Log.
+      Clicking a card selects the server for Settings and Log. (Sub-pages are one-item ItemsControls so each
+      server gets fresh controls; a reused ContentControl blanked the model box when switching.)
   12. [ ] Fit every screen: MinWidth/MinHeight, wrapping, icon-only sidebar when narrow, saved
       position clamped to the work area (also on DisplaySettingsChanged), per-monitor DPI checked.
   13. [ ] Models page: status icons per row with details on hover; toolbar keeps main actions.

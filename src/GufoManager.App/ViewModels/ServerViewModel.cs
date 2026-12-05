@@ -90,6 +90,25 @@ public sealed partial class ServerViewModel : ObservableObject
     public string Name => Profile.Name;
     public string KindName => Profile.Kind.DisplayName();
     public bool IsText => Profile.Kind == ServerKind.Llm;
+    /// <summary>An extra server (speech, voice, embeddings...), not a text one.</summary>
+    public bool IsExtra => !IsText;
+
+    /// <summary>Picked on the Overview, for the Settings and Log sub-pages.</summary>
+    [ObservableProperty] private bool _isSelected;
+
+    private static readonly IReadOnlyList<KeyValuePair<int, string>> AllIdleChoices =
+        IdleStop.Choices.Select(m => new KeyValuePair<int, string>(m, IdleStop.Describe(m))).ToList();
+    public IReadOnlyList<KeyValuePair<int, string>> IdleChoices => AllIdleChoices;
+
+    /// <summary>Stop it after this many minutes unused; 0 never. Offered for extra servers only.</summary>
+    public int StopWhenIdleMinutes
+    {
+        get => Profile.StopWhenIdleMinutes;
+        set { if (Profile.StopWhenIdleMinutes == value) return; Profile.StopWhenIdleMinutes = value; OnPropertyChanged(); _host.Save(); }
+    }
+
+    /// <summary>The Overview card's title: "Text  ·  Qwen4 35B-A3B".</summary>
+    public string CardTitle => $"{(IsText ? "Text" : KindName)}  ·  {ModelName}";
     public string BaseUrl => $"http://127.0.0.1:{Profile.Port}/v1";
 
     /// <summary>Ports the other gufo servers use, so this one isn't moved onto one of them.</summary>
@@ -336,7 +355,7 @@ public sealed partial class ServerViewModel : ObservableObject
         RefreshChanges();
         OnPropertyChanged(nameof(BaseUrl));
         OnPropertyChanged(nameof(ConnectLine));
-        OnPropertyChanged(nameof(ModelName));
+        OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle));
         UpdatePendingRestart();
     }
 
@@ -459,7 +478,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Model = current;
         _loading = false;
         if (autoPick is not null) Model = autoPick;   // saved like a choice the user made
-        OnPropertyChanged(nameof(ModelName));        UpdatePendingRestart();   // installed parts may have changed (e.g. a separate MTP file)
+        OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle));        UpdatePendingRestart();   // installed parts may have changed (e.g. a separate MTP file)
 
     }
 

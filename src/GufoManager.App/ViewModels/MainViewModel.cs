@@ -7,6 +7,9 @@ using GufoManager.Core.Servers;
 
 namespace GufoManager.App.ViewModels;
 
+/// <summary>The Server page's sub-pages.</summary>
+public enum ServerPage { Overview, Settings, Log, Speed }
+
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly AppHost _host;
@@ -21,6 +24,85 @@ public sealed partial class MainViewModel : ObservableObject
     private DateTime _lastGpuLook;
 
     [ObservableProperty] private int _selectedTab;
+
+    // ---- Server page: sub-page, and the server picked on the Overview for Settings and Log
+    [ObservableProperty] private ServerPage _serverPage = ServerPage.Overview;
+    /// <summary>The managed server shown on Settings, Log and Speed (the text server until another card is picked).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectedServerItems))] private ServerViewModel _selectedServer = null!;
+    /// <summary>
+    /// The selected server as a one-item list. The sub-pages show it through an ItemsControl so each server gets
+    /// its own controls: a ContentControl would reuse one set, and while switching, the model box would write the
+    /// old server's (now missing) choice back as empty.
+    /// </summary>
+    public IReadOnlyList<ServerViewModel> SelectedServerItems => [SelectedServer];
+    /// <summary>Set instead when the picked card is a server started elsewhere (no settings here).</summary>
+    [ObservableProperty] private OtherServerRow? _selectedOutside;
+    private readonly Dictionary<ServerProfile, ServerViewModel> _extraServers = new();
+
+    /// <summary>"Text  ·  Qwen4 35B-A3B" or "Speech to text  ·  port 8081", above Settings and Log.</summary>
+    public string SelectedTitle => SelectedOutside?.Title ?? SelectedServer.CardTitle;
+    public bool OutsideSelected => SelectedOutside is not null;
+    public bool ManagedSelected => SelectedOutside is null;
+    /// <summary>The "started elsewhere" panel shows on Settings, Log and Speed when such a server is picked.</summary>
+    public bool OutsidePanelVisible => SelectedOutside is not null && ServerPage != ServerPage.Overview;
+    partial void OnServerPageChanged(ServerPage value) => OnPropertyChanged(nameof(OutsidePanelVisible));
+    partial void OnSelectedServerChanged(ServerViewModel value) { OnPropertyChanged(nameof(SelectedTitle)); MarkSelection(); if (value != TextServer) value.RefreshLog(); }
+    partial void OnSelectedOutsideChanged(OtherServerRow? value)
+    {
+        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(OutsideSelected)); OnPropertyChanged(nameof(ManagedSelected)); OnPropertyChanged(nameof(OutsidePanelVisible));
+        MarkSelection();
+    }
+
+    /// <summary>Picks a card: the text server, a managed extra server or one started elsewhere.</summary>
+    [RelayCommand]
+    private void SelectServer(object? card)
+    {
+        switch (card)
+        {
+            case ServerViewModel vm: SelectedOutside = null; SelectedServer = vm; break;
+            case OtherServerRow { Profile: { } p }: SelectedOutside = null; SelectedServer = ExtraServer(p); break;
+            case OtherServerRow r: SelectedOutside = r; break;
+        }
+    }
+
+    [RelayCommand] private void OpenSettingsFor(object? card) { SelectServer(card); ServerPage = ServerPage.Settings; }
+    [RelayCommand] private void OpenLogFor(object? card) { SelectServer(card); ServerPage = ServerPage.Log; }
+
+    /// <summary>The settings view model of a managed extra server (made once, kept while it's managed).</summary>
+    private ServerViewModel ExtraServer(ServerProfile p)
+    {
+        if (!_extraServers.TryGetValue(p, out var vm))
+        {
+            vm = new ServerViewModel(_host, p) { OtherPorts = () => _host.Settings.Servers.Where(x => x != p).Select(x => x.Port).Concat(OtherServers.Ports).Where(x => x != p.Port).ToList() };
+            vm.FillModelChoices();
+            _extraServers[p] = vm;
+        }
+        return vm;
+    }
+
+    /// <summary>Keeps the selection marks right after the rows are rebuilt; falls back to the text server when the pick is gone.</summary>
+    private void MarkSelection()
+    {
+        if (SelectedServer is null) return;
+        if (SelectedOutside is { } o && !OtherServers.Rows.Any(r => r.Outside?.Pid == o.Outside?.Pid && r.Outside is not null))
+        {
+            var managedNow = OtherServers.Rows.FirstOrDefault(r => r.Port == o.Port && r.Profile is not null);
+            SelectedOutside = null;
+            if (managedNow is not null) SelectedServer = ExtraServer(managedNow.Profile!);
+            return;
+        }
+        if (SelectedServer != TextServer && !_host.Settings.Servers.Contains(SelectedServer.Profile)) { _extraServers.Remove(SelectedServer.Profile); SelectedServer = TextServer; return; }
+        TextServer.IsSelected = SelectedOutside is null && SelectedServer == TextServer;
+        foreach (var r in OtherServers.Rows)
+            r.IsSelected = SelectedOutside is { } so ? r.Outside is not null && r.Outside.Pid == so.Outside?.Pid
+                                                     : r.Profile is not null && r.Profile == SelectedServer.Profile;
+    }
+
+    [RelayCommand] private void CopyUrl(object? card)
+    {
+        if (card is OtherServerRow r) Shell.Copy(r.BaseUrl);
+        else if (card is ServerViewModel vm) Shell.Copy(vm.BaseUrl);
+    }
 
     /// <summary>
     /// Gufo Manager should run as a normal user: elevated and normal processes can't see or stop
@@ -119,6 +201,8 @@ public sealed partial class MainViewModel : ObservableObject
         TextServer = new ServerViewModel(host, host.Settings.Servers[0]);
         OtherServers = new OtherServersViewModel(host, () => TextServer.Profile);
         TextServer.OtherPorts = () => OtherServers.Ports;
+        _selectedServer = TextServer;
+        TextServer.IsSelected = true;
         Models = new ModelsViewModel(host);
         Updates = new UpdatesViewModel(host);
         Settings = new SettingsViewModel(host);
@@ -182,6 +266,7 @@ public sealed partial class MainViewModel : ObservableObject
             var st = await _host.Servers.GetStatusAsync(TextServer.Profile, procs);
             TextServer.ApplyStatus(st);
             if (SelectedTab == 0) TextServer.RefreshLog();
+            if (SelectedTab == 0 && SelectedServer != TextServer) SelectedServer.RefreshLog();
             // GPU memory per process is a slower query: every 10 seconds, and only while the Server page shows.
             Dictionary<int, long>? gpu = null;
             if (SelectedTab == 0 && DateTime.Now - _lastGpuLook > TimeSpan.FromSeconds(10))
@@ -192,6 +277,7 @@ public sealed partial class MainViewModel : ObservableObject
             await TrackStartersAndUsersAsync(procs);
             OtherServers.Update(procs, gpu);
             OtherServers.StopIdle(procs, DateTime.Now);
+            MarkSelection();
             TextServer.UsedByText = _host.Users.Text(TextServer.Profile.Port, DateTime.Now);
             await Models.PollDownloadsAsync(procs);
             MaybeRunMonthlyCheck(procs);

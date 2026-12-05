@@ -40,6 +40,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <ui:ToneToBrush x:Key="ToneToBrush"/>
         <ui:EnumEquals x:Key="EnumEquals"/>
+        <ui:EnumToVisible x:Key="EnumToVisible"/>
         <ui:FalseToVisible x:Key="FalseToVisible"/>
         <ui:TextToVisible x:Key="TextToVisible"/>
 
