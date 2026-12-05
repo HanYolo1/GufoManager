@@ -57,8 +57,10 @@ public sealed class ServerProfile
     public bool? Mtp { get; set; }
 
     /// <summary>
-    /// MTP from the separate MTP file (an optional download) instead of the MTP part of the main
-    /// weights. Off by default: measured the same speed on Qwen4 35B-A3B, with about 300 MB more GPU memory.
+    /// MTP from the separate MTP file instead of the MTP part of the main weights. Downloading the
+    /// file is opt-in as Gufo's catalog says (install "optional"). Gufo says nothing about using it
+    /// once installed; off by default because of our own measurement on this machine (Qwen4 35B-A3B,
+    /// 5 Dec 2026: 96.3 vs 97.2 tokens/s, about 300 MB more GPU memory with the file).
     /// </summary>
     public bool UseSeparateMtpFile { get; set; }
 

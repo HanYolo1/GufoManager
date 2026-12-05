@@ -103,7 +103,10 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - Gufo's recommended setup by default: a new server passes only port, kind and model, so Gufo's
   own defaults apply (context = the model's own, sessions, sampling, queue, cache). The speed-up
   defaults to on only when the catalog downloads the draft part by default (DFlash2 for Qwen3.8
-  27B); with no option Gufo itself runs with speculative=off. The separate MTP file is opt-in.
+  27B); with no option Gufo itself runs with speculative=off. The separate MTP file: downloading
+  it is opt-in (Gufo's catalog: mtp install "optional"); not using it once installed is our own
+  choice from a measurement on this machine (96.3 vs 97.2 tokens/s, about 300 MB more GPU
+  memory), not Gufo's recommendation. MTP on for Qwen4 is the user's own change (Gufo: off).
   Settings changed from Gufo's defaults show "changed · reset", the page lists them with
   "Reset to Gufo defaults" and shows what the running server loaded with (from load_completed),
   and Settings → Reset to defaults resets the servers' Gufo options too. Gufo 0.40.0 with no

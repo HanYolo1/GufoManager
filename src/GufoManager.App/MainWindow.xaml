@@ -207,7 +207,7 @@
                                         ToolTip="Downloads just this file; the server keeps running and can switch to it at a restart"/>
                                 <CheckBox Content="Use the separate MTP file" IsChecked="{Binding UseSeparateMtpFile}" FontSize="12.5" MinWidth="0"
                                           Visibility="{Binding MtpChoiceVisible, Converter={StaticResource BoolToVis}}"
-                                          ToolTip="An optional download. Measured on Qwen4 35B-A3B (5 Dec 2026): the same speed as the main weights' MTP part, with about 300 MB more GPU memory. Applies at the next restart."/>
+                                          ToolTip="Gufo lists this file as an optional download. Gufo doesn't say whether to use it once installed; off here because of a measurement on this machine (Qwen4 35B-A3B, 5 Dec 2026): 96.3 tokens/s with the file, 97.2 with the main weights' MTP part, and the file uses about 300 MB more GPU memory. Applies at the next restart."/>
                             </WrapPanel>
                             <!-- Text servers: stop a hung server, and keep the prompt cache on disk -->
                             <WrapPanel Margin="0,10,0,0" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
