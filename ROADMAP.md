@@ -44,8 +44,21 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
      (15 min to 2 h). Unused = no connection seen and no new log line since the last of those or
      the start; the row then says "stopped after 30 min unused (17:42)" and crash restart doesn't
      undo it. Not offered for the text server.
-- **Next, queued (direction approved by the user; show a plan with a mock-up and get a yes
-  before building).** The user: "The Server page is definitely too cluttered and needs too much
+- **In progress: GUI cleanup, in this order (plan and mock-up approved by the user 5 Dec 2026;
+  push after each step):**
+  11. [ ] Server page sub-pages: Overview (text server as a wide card, extra servers as wrapping
+      small cards: dot, name, model, port, GPU memory, one short line; Start/Stop plus a "..." menu;
+      Apply now only when pending; empty state), Settings (changed-from-defaults summary, Model /
+      Performance / Reliability, "More options" collapsed), Log (full height), Speed.
+      Clicking a card selects the server for Settings and Log.
+  12. [ ] Fit every screen: MinWidth/MinHeight, wrapping, icon-only sidebar when narrow, saved
+      position clamped to the work area (also on DisplaySettingsChanged), per-monitor DPI checked.
+  13. [ ] Models page: status icons per row with details on hover; toolbar keeps main actions.
+  14. [ ] Settings page: Folders, Startup and closing, Updates, Diagnostics and data; less-used collapsed.
+  15. [ ] Consistency: one button hierarchy, same confirmation wording, empty states.
+  16. [ ] Before/after screenshots: Z13 (1280x800), 1366x768, 1920x1080 at 125%/150%, 4K, 125% text;
+      then ask the user to undock for a real check.
+- **The approved direction behind it:** The user: "The Server page is definitely too cluttered and needs too much
   scrolling."
   - Server page in sub-pages: Overview (default; one compact card per server with status dot,
     name and model, port, GPU memory, "Used by", Start/Stop; six servers fit on the Z13 screen
