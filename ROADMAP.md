@@ -92,7 +92,10 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - Draft models beyond MTP: the speed-up option uses the model's draft part from its install
   record, so Qwen3.8 27B runs with `--speculative dflash2 --dflash-model <its DFlash2 file>` (it
   ran without a draft model before); DSpark works the same way. A listed draft part that isn't
-  downloaded is offered on the Server page. Speed with and without DFlash2 not yet measured.
+  downloaded is offered on the Server page. Measured 5 Dec 2026 (Gufo 0.40.0, started from the
+  app, 128k context, 2 sessions, same prompt as the Qwen4 test): 13.2 tokens/s with DFlash2
+  (43% of draft tokens accepted) against 7.2 tokens/s without, about 1.8x; DFlash2 uses about
+  4.7 GB more GPU memory (63.1 vs 58.4 GB).
 - Server page options, off by default: "Stop it if it hangs" (`--stall-timeout-ms`, at least
   60 s; moved up from Release 2) and "Keep the prompt cache on disk" (`--cache-disk`, default
   folder "cache" beside the models folder, `--cache-disk-bytes`, 8 GB). The same option typed
