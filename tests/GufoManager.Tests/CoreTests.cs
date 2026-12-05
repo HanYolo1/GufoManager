@@ -56,11 +56,21 @@ public class ServerArgsTests
     }
 
     [Fact]
-    public void Mtp_only_for_qwen4()
+    public void Mtp_follows_the_catalog_components_not_the_model_name()
     {
-        Assert.True(ServerArgs.SupportsMtp("qwen4-35b-a3b-q4"));
-        Assert.True(ServerArgs.SupportsMtp(@"C:\llm\gguf\Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf"));
-        Assert.False(ServerArgs.SupportsMtp("qwen27-q8"));
+        // Shapes as `gufo model list --json` reports them (0.40.0).
+        var cat = ModelCatalog.Parse("""
+            {"models":[
+              {"id":"qwen4-35b-a3b-q4","components":[{"role":"weights","option":"--model"},{"role":"mtp","option":"--mtp-model","install":"optional"},{"role":"mmproj","option":"--mmproj"}]},
+              {"id":"qwen27-q8","components":[{"role":"weights","option":"--model"},{"role":"dflash","option":"--dflash-model"}]},
+              {"id":"some-new-model","components":[{"role":"weights","option":"--model"},{"role":"mtp","option":"--mtp-model"}]}
+            ]}
+            """);
+        Assert.True(ServerArgs.SupportsMtp("qwen4-35b-a3b-q4", cat, null));
+        Assert.False(ServerArgs.SupportsMtp("qwen27-q8", cat, null));
+        Assert.True(ServerArgs.SupportsMtp("some-new-model", cat, null));       // no name rule needed
+        Assert.False(ServerArgs.SupportsMtp("qwen4-35b-a3b-q4", null, null));   // unknown until the catalog is read
+        Assert.True(ServerArgs.SupportsMtp(@"C:\llm\gguf\Any-00001-of-00002.gguf", null, null)); // hand-picked file: user's call
     }
 }
 
@@ -285,5 +295,48 @@ public class GufoProcessesTests
         };
         Assert.Equal(new[] { 1, 4, 5 }, GufoProcesses.InFolder(procs, @"C:\Gufo\").Select(p => p.Pid));
         Assert.Equal(new[] { 3, 4 }, GufoProcesses.InFolder(procs, @"C:\Temp\sandbox").Select(p => p.Pid));
+    }
+}
+
+public class CrashGuardTests
+{
+    [Fact]
+    public void Allows_three_restarts_in_five_minutes_then_stops_until_they_age_out()
+    {
+        var g = new CrashGuard();
+        var t0 = new DateTime(2026, 12, 5, 12, 0, 0);
+        Assert.True(g.TryRestart(t0));
+        Assert.True(g.TryRestart(t0.AddMinutes(1)));
+        Assert.True(g.TryRestart(t0.AddMinutes(2)));
+        Assert.False(g.TryRestart(t0.AddMinutes(3)));
+        Assert.True(g.TryRestart(t0.AddMinutes(5.5)));   // the first one is now over 5 minutes old
+        g.Reset();
+        Assert.True(g.TryRestart(t0.AddMinutes(5.6)));
+    }
+}
+
+public class LogRotationTests
+{
+    [Fact]
+    public void Rolls_over_large_logs_and_keeps_three_old_ones()
+    {
+        var dir = Directory.CreateTempSubdirectory("gm-log-").FullName;
+        try
+        {
+            var log = Path.Combine(dir, "text.log");
+            File.WriteAllText(log, "small");
+            Assert.False(GufoManager.Core.Util.LogRotation.RollIfLarge(log, maxBytes: 10));
+            for (int i = 1; i <= 5; i++)
+            {
+                File.WriteAllText(log, $"run {i} " + new string('x', 20));
+                Assert.True(GufoManager.Core.Util.LogRotation.RollIfLarge(log, maxBytes: 10, keep: 3));
+            }
+            Assert.False(File.Exists(log));
+            Assert.StartsWith("run 5", File.ReadAllText(Path.Combine(dir, "text.1.log")));
+            Assert.StartsWith("run 4", File.ReadAllText(Path.Combine(dir, "text.2.log")));
+            Assert.StartsWith("run 3", File.ReadAllText(Path.Combine(dir, "text.3.log")));
+            Assert.False(File.Exists(Path.Combine(dir, "text.4.log")));
+        }
+        finally { Directory.Delete(dir, true); }
     }
 }

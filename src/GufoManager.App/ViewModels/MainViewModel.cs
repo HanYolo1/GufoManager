@@ -1,4 +1,4 @@
-using System.Windows.Media;
+﻿using System.Windows.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GufoManager.App.Services;
@@ -23,6 +23,25 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private Brush _headerDot = Brushes.Gray;
     [ObservableProperty] private int _selectedTab;
 
+    /// <summary>
+    /// Gufo Manager should run as a normal user: elevated and normal processes can't see or stop
+    /// each other's servers, and anything it starts would run as administrator too.
+    /// </summary>
+    public static bool RunningElevated
+    {
+        get
+        {
+            using var id = System.Security.Principal.WindowsIdentity.GetCurrent();
+            return new System.Security.Principal.WindowsPrincipal(id).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        }
+    }
+
+    public string AppWarning { get; } = RunningElevated
+        ? "Gufo Manager is running as administrator. Close it and start it normally (not \"Run as administrator\"): " +
+          "servers it starts now run as administrator, and a normal Gufo Manager or terminal can't see or stop them. Nothing it does needs admin rights."
+        : "";
+    public bool HasAppWarning => AppWarning.Length > 0;
+
     public static string AppVersion => $"Gufo Manager {typeof(MainViewModel).Assembly.GetName().Version?.ToString(3)}";
 
     /// <summary>Raised after every status poll (for the tray icon).</summary>
@@ -37,6 +56,7 @@ public sealed partial class MainViewModel : ObservableObject
         Settings = new SettingsViewModel(host);
 
         Models.ModelsChanged += () => TextServer.FillModelChoices();
+        Models.CatalogChanged += () => TextServer.CatalogChanged();
         Updates.GufoChanged += async () => { await Models.RefreshAsync(); TextServer.FillModelChoices(); };
         Settings.Saved += async () => { await Updates.LoadInstalledAsync(); await Models.RefreshAsync(); TextServer.FillModelChoices(); };
 
@@ -87,6 +107,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             ServerState.Running => new SolidColorBrush(Color.FromRgb(60, 220, 130)),
             ServerState.Starting => new SolidColorBrush(Color.FromRgb(255, 191, 92)),
+            ServerState.External => new SolidColorBrush(Color.FromRgb(255, 99, 99)),
             _ => Brushes.Gray,
         };
     }

@@ -60,6 +60,7 @@ public sealed partial class UpdateService
     /// <summary>Installs a ZIP that is already on disk (verified by the caller).</summary>
     public async Task<BackupInfo?> InstallZipAsync(string zipPath, string? expectedVersion, IProgress<UpdateProgress> progress, CancellationToken ct)
     {
+        EnsureNoAdminGufo();
         progress.Report(new UpdateProgress("Unpacking into a staging folder", 0));
         await Installer.StageAsync(zipPath, new Progress<double>(f => progress.Report(new UpdateProgress("Unpacking into a staging folder", f))), ct).ConfigureAwait(false);
 
@@ -97,6 +98,7 @@ public sealed partial class UpdateService
 
     public async Task RollbackAsync(BackupInfo target, IProgress<UpdateProgress> progress, CancellationToken ct)
     {
+        EnsureNoAdminGufo();
         var current = await _cli.GetVersionAsync(ct).ConfigureAwait(false);
         var s = _settings();
         var processes = GufoProcesses.InFolder(GufoProcesses.List(), s.GufoDir);
@@ -117,6 +119,18 @@ public sealed partial class UpdateService
             }
         }
         progress.Report(new UpdateProgress($"Gufo {target.Version} is the current version again", 1));
+    }
+
+    /// <summary>
+    /// A gufo started from an administrator window can't be stopped from here and would keep
+    /// the Gufo folder locked, so the swap would fail halfway: refuse before changing anything.
+    /// </summary>
+    private static void EnsureNoAdminGufo()
+    {
+        if (GufoProcesses.List().Any(p => !p.CanRead))
+            throw new InvalidOperationException(
+                "A Gufo is running as administrator (started from an admin window), and Gufo Manager can't stop it. " +
+                "Close it in that window, then try again. Nothing was changed.");
     }
 
     /// <summary>

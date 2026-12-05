@@ -1,4 +1,4 @@
-using GufoManager.Core.Gufo;
+﻿using GufoManager.Core.Gufo;
 using GufoManager.Core.Servers;
 using GufoManager.Core.Settings;
 using GufoManager.Core.Updates;
@@ -25,6 +25,9 @@ public sealed class AppHost
         Servers = new ServerManager(() => Settings, Cli);
         Updates = new UpdateService(() => Settings, Cli, Servers);
     }
+
+    /// <summary>True while an update or rollback is stopping and restarting servers itself.</summary>
+    public bool PauseAutoRestart { get; set; }
 
     public void Save() => Store.Save(Settings);
 

@@ -3,7 +3,14 @@ using System.Management;
 
 namespace GufoManager.Core.Gufo;
 
-public sealed record GufoProcess(int Pid, int ParentPid, string CommandLine, string? ExePath);
+public sealed record GufoProcess(int Pid, int ParentPid, string CommandLine, string? ExePath)
+{
+    /// <summary>
+    /// False for a gufo this app can't inspect: one started elevated (from an administrator
+    /// window) shows no command line or path to a normal process, and can't be stopped by it.
+    /// </summary>
+    public bool CanRead => CommandLine.Length > 0 && ExePath is not null;
+}
 
 /// <summary>Finds running gufo.exe processes, whoever started them.</summary>
 public static class GufoProcesses

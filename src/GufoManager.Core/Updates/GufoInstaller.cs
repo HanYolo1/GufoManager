@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text.RegularExpressions;
 using GufoManager.Core.Gufo;
 using GufoManager.Core.Settings;
@@ -231,9 +231,12 @@ public sealed partial class GufoInstaller
                 await Task.Delay(500).ConfigureAwait(false);
             }
         }
+        var hint = last is not null && Util.ErrorHints.IsAccessDenied(last)
+            ? "\n\nIf nothing has it open: " + Util.ErrorHints.ControlledFolderAccess
+            : "";
         throw new IOException(
             $"Couldn't move {from}. Something is still using it: an Explorer or terminal window open in that folder, " +
-            $"the old PowerShell launcher, or a program started from it. Close it and try again. ({last?.Message})", last);
+            $"the old PowerShell launcher, or a program started from it. Close it and try again. ({last?.Message}){hint}", last);
     }
 
     private static async Task DeleteDirectoryAsync(string dir)

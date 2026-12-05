@@ -6,10 +6,15 @@ using GufoManager.Core.Settings;
 
 namespace GufoManager.Core.Servers;
 
-public enum ServerState { Stopped, Starting, Running }
+/// <summary>
+/// External: something this app can't control is using the profile's port, typically a gufo
+/// started from an administrator window (its command line can't be read, nor can it be stopped).
+/// </summary>
+public enum ServerState { Stopped, Starting, Running, External }
 
 public sealed record ServerStatus(
-    ServerState State, int? Pid, string? CommandLine, IReadOnlyList<string> ServedModels, int? ContextLength)
+    ServerState State, int? Pid, string? CommandLine, IReadOnlyList<string> ServedModels, int? ContextLength,
+    string? ExternalReason = null)
 {
     public static readonly ServerStatus Stopped = new(ServerState.Stopped, null, null, Array.Empty<string>(), null);
 }
@@ -39,7 +44,14 @@ public sealed class ServerManager
     public async Task<ServerStatus> GetStatusAsync(ServerProfile p, IReadOnlyList<GufoProcess> processes, CancellationToken ct = default)
     {
         var proc = FindProcess(p, processes);
-        if (proc is null) { lock (_lastRunning) _lastRunning.Remove(p.Port); return ServerStatus.Stopped; }
+        if (proc is null)
+        {
+            lock (_lastRunning) _lastRunning.Remove(p.Port);
+            if (!PortInUse(p.Port)) return ServerStatus.Stopped;
+            var (m, c) = await QueryModelsAsync(p.Port, p.Kind, ct).ConfigureAwait(false);
+            return new ServerStatus(ServerState.External, null, null, m ?? (IReadOnlyList<string>)Array.Empty<string>(), c,
+                ExternalReasonFor(p.Port, processes));
+        }
         lock (_lastRunning)
         {
             if (_lastRunning.TryGetValue(p.Port, out var last) && last.Status.Pid == proc.Pid
@@ -56,6 +68,23 @@ public sealed class ServerManager
         }
         return status;
     }
+
+    /// <summary>Whether anything is listening on this TCP port on this machine.</summary>
+    public static bool PortInUse(int port)
+    {
+        try
+        {
+            return System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties()
+                .GetActiveTcpListeners().Any(e => e.Port == port);
+        }
+        catch (System.Net.NetworkInformation.NetworkInformationException) { return false; }
+    }
+
+    /// <summary>Explains who holds a port that no gufo this app can see is serving.</summary>
+    public static string ExternalReasonFor(int port, IEnumerable<GufoProcess> processes) =>
+        processes.Any(x => !x.CanRead)
+            ? $"A Gufo server is running as administrator (started from an admin window), so Gufo Manager can't see or stop it. Stop it in that window, then start it here."
+            : $"Another program is already using port {port}. Stop it, or choose a different port.";
 
     /// <summary>Asks the server what it serves; null while it isn't answering yet.</summary>
     public static async Task<(List<string>? Models, int? Context)> QueryModelsAsync(int port, ServerKind kind, CancellationToken ct = default)
@@ -86,13 +115,29 @@ public sealed class ServerManager
         }
     }
 
-    /// <summary>The --mtp-model file for a profile: the installed model's first shard, or the GGUF itself.</summary>
+    /// <summary>Gufo's model catalog as last read (set by whoever reads it; read here on first need).</summary>
+    public ModelCatalog? Catalog { get; set; }
+
+    public bool SupportsMtp(string model) =>
+        ServerArgs.SupportsMtp(model, Catalog, InstalledManifest.Load(_settings().ModelsDir));
+
+    /// <summary>
+    /// The --mtp-model file for a profile: the model's installed MTP component if it has one,
+    /// else its weights (whose GGUF carries the MTP head), or a hand-picked GGUF itself.
+    /// </summary>
     public string? MtpFileFor(ServerProfile p)
     {
-        if (p.Kind != ServerKind.Llm || !p.Mtp || !ServerArgs.SupportsMtp(p.Model)) return null;
+        if (p.Kind != ServerKind.Llm || !p.Mtp) return null;
         var s = _settings();
-        if (p.Model.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase)) return File.Exists(p.Model) ? p.Model : null;
-        var fromManifest = InstalledManifest.Load(s.ModelsDir)?.WeightsPath(s.ModelsDir, p.Model);
+        if (ServerArgs.IsGgufPath(p.Model)) return File.Exists(p.Model) ? p.Model : null;
+        if (Catalog is null)
+        {
+            try { Catalog = _cli.GetCatalogAsync(registry: false).GetAwaiter().GetResult(); }
+            catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception) { }
+        }
+        var man = InstalledManifest.Load(s.ModelsDir);
+        if (!ServerArgs.SupportsMtp(p.Model, Catalog, man)) return null;
+        var fromManifest = man?.ComponentPath(s.ModelsDir, p.Model, "mtp") ?? man?.WeightsPath(s.ModelsDir, p.Model);
         if (fromManifest is not null) return fromManifest;
         var dir = Path.Combine(s.ModelsDir, p.Model);
         if (!Directory.Exists(dir)) return null;
@@ -113,14 +158,18 @@ public sealed class ServerManager
         if (string.IsNullOrWhiteSpace(p.Model)) return "Choose a model first.";
         var running = FindProcess(p, GufoProcesses.List());
         if (running is not null) return $"Something is already serving on port {p.Port}.";
+        if (PortInUse(p.Port)) return ExternalReasonFor(p.Port, GufoProcesses.List());
 
         var log = s.LogFileFor(p);
-        Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+        try { Directory.CreateDirectory(Path.GetDirectoryName(log)!); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        { return $"Couldn't create the log folder {Path.GetDirectoryName(log)}: {Util.ErrorHints.Explain(e)}"; }
         var args = ArgumentsFor(p);
         foreach (var a in args)
             if (a.IndexOfAny(new[] { '&', '|', '<', '>', '^', '%', '\r', '\n' }) >= 0)
                 return $"This option can't be passed safely: {a}";
 
+        GufoManager.Core.Util.LogRotation.RollIfLarge(log);
         AppendHeader(log, $"gufo {ServerArgs.Join(args)}");
         var cmd = $"/d /s /c \"{ServerArgs.Quote(s.GufoExe)} {ServerArgs.Join(args)} < nul >> {ServerArgs.Quote(log)} 2>&1\"";
         var psi = new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe", cmd)
@@ -168,6 +217,7 @@ public sealed class ServerManager
         {
             try { File.AppendAllText(log, text); return; }
             catch (IOException) { Thread.Sleep(250); }
+            catch (UnauthorizedAccessException) { return; }   // gufo's own write will fail visibly in the status
         }
     }
 }

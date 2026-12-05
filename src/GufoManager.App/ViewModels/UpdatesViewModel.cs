@@ -1,3 +1,4 @@
+﻿using GufoManager.Core.Util;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -137,7 +138,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             ProgressIndeterminate = true;
             check = await _host.Updates.CheckLocalZipAsync(zip, CancellationToken.None);
         }
-        catch (Exception e) { Shell.Error("Couldn't read the ZIP: " + e.Message); Busy = false; ProgressIndeterminate = false; return; }
+        catch (Exception e) { Shell.Error("Couldn't read the ZIP: " + ErrorHints.Explain(e)); Busy = false; ProgressIndeterminate = false; return; }
         finally { ProgressIndeterminate = false; }
         Busy = false;
 
@@ -174,7 +175,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             var r = await Task.Run(() => _host.Cli.RunAsync(new[] { "extension", "update" }, AppendLog));
             StepText = r.Ok ? "Extensions are up to date." : $"gufo extension update failed (exit code {r.ExitCode}); see below.";
         }
-        catch (Exception e) { StepText = e.Message; }
+        catch (Exception e) { StepText = ErrorHints.Explain(e); }
         finally { ProgressIndeterminate = false; Busy = false; }
     }
 
@@ -196,6 +197,8 @@ public sealed partial class UpdatesViewModel : ObservableObject
     private async Task RunAsync(string what, Func<IProgress<UpdateProgress>, CancellationToken, Task<BackupInfo?>> work)
     {
         Busy = true;
+        // The update stops and restarts servers itself; the crash restart must not race it.
+        _host.PauseAutoRestart = true;
         _cts = new CancellationTokenSource();
         CancelCommand.NotifyCanExecuteChanged();
         ClearLog($"{DateTime.Now:HH:mm:ss}  Installing {what}");
@@ -220,7 +223,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            StepText = "Not installed: " + e.Message;
+            StepText = "Not installed: " + ErrorHints.Explain(e);
             AppendLog("ERROR: " + e.Message + "\n");
             Shell.Error(StepText);
         }
@@ -229,6 +232,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             ProgressIndeterminate = false;
             _cts.Dispose(); _cts = null;
             Busy = false;
+            _host.PauseAutoRestart = false;
             await LoadInstalledAsync();
             if (Latest is not null)
             {

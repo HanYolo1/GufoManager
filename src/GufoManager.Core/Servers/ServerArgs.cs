@@ -1,3 +1,4 @@
+﻿using GufoManager.Core.Gufo;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -6,9 +7,20 @@ namespace GufoManager.Core.Servers;
 /// <summary>Builds and reads `gufo serve` command lines.</summary>
 public static partial class ServerArgs
 {
-    /// <summary>Only Qwen4 models carry an MTP head; other models refuse to start with --speculative mtp.</summary>
-    public static bool SupportsMtp(string model) =>
-        model.Contains("qwen4", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Whether a model can use MTP speculative decoding, as Gufo describes it: its catalog entry
+    /// (or install record) has an "mtp" component. A GGUF file chosen by hand can't be checked,
+    /// so that is left to the user. Unknown (no catalog yet) counts as no.
+    /// </summary>
+    public static bool SupportsMtp(string model, ModelCatalog? catalog, InstalledManifest? installed)
+    {
+        if (IsGgufPath(model)) return true;
+        var id = model.Trim();
+        return catalog?.Find(id)?.Components.Any(c => c.Role == "mtp") == true
+            || installed?.Find(id)?.Components.Any(c => c.Role == "mtp") == true;
+    }
+
+    public static bool IsGgufPath(string model) => model.Trim().EndsWith(".gguf", StringComparison.OrdinalIgnoreCase);
 
     /// <param name="mtpModel">First weight shard to pass as --mtp-model, or null to run without MTP.</param>
     public static List<string> Build(ServerProfile p, string? mtpModel)

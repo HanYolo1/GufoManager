@@ -22,12 +22,18 @@
                 <Ellipse Width="16" Height="16" Fill="{Binding HeaderDot}" Margin="0,0,14,0" VerticalAlignment="Center"/>
                 <StackPanel>
                     <TextBlock Text="{Binding HeaderTitle}" Foreground="White" FontSize="17" FontWeight="SemiBold"/>
-                    <TextBlock Text="{Binding HeaderDetail}" Foreground="#DCE4FF" FontSize="12.5" Margin="0,2,0,0"/>
+                    <TextBlock Text="{Binding HeaderDetail}" Foreground="#DCE4FF" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTab}" Margin="8,6,8,8">
+        <!-- Warnings about how the app itself is running (e.g. as administrator) -->
+        <Border Grid.Row="1" Margin="8,8,8,0" Padding="12,8" CornerRadius="6" Background="#33FF6363" BorderBrush="#FF6363" BorderThickness="1"
+                Visibility="{Binding HasAppWarning, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding AppWarning}" TextWrapping="Wrap"/>
+        </Border>
+
+        <TabControl Grid.Row="2" SelectedIndex="{Binding SelectedTab}" Margin="8,6,8,8">
 
             <!-- ============================================================ SERVER -->
             <TabItem Header="Server" DataContext="{Binding TextServer}">
@@ -44,7 +50,9 @@
                         <Button Content="Stop" Width="96" Command="{Binding StopCommand}" Margin="0,0,8,0"/>
                         <Button Content="Apply &amp; restart" Command="{Binding ApplyAndRestartCommand}" Margin="0,0,20,0"
                                 ToolTip="Save the settings below and restart the server with them"/>
-                        <CheckBox Content="Start this server whenever Gufo Manager starts" IsChecked="{Binding StartAutomatically}" VerticalAlignment="Center"/>
+                        <CheckBox Content="Start this server whenever Gufo Manager starts" IsChecked="{Binding StartAutomatically}" VerticalAlignment="Center" Margin="0,0,20,0"/>
+                        <CheckBox Content="Restart it if it stops unexpectedly" IsChecked="{Binding RestartOnCrash}" VerticalAlignment="Center"
+                                  ToolTip="Up to 3 times in 5 minutes. A stop from outside Gufo Manager (a terminal, Task Manager) counts too: untick this if you stop it that way."/>
                     </WrapPanel>
 
                     <Border Grid.Row="1" Margin="0,12,0,0" Padding="14,10" CornerRadius="6" BorderThickness="1"

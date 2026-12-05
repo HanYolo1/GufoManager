@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GufoManager.App.Services;
 using GufoManager.Core.Settings;
@@ -73,7 +73,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.KeepBackups = Math.Clamp(KeepBackups, 0, 10); s.ReleaseRepo = ReleaseRepo.Trim();
         s.StartWithWindows = StartWithWindows;
         try { Autostart.Set(StartWithWindows, AppHost.ExePath); }
-        catch (Exception e) { Shell.Error("Couldn't change starting with Windows: " + e.Message); }
+        catch (Exception e) { Shell.Error("Couldn't change starting with Windows: " + ErrorHints.Explain(e)); }
         _host.Save();
         RefreshEnvironment();
         SavedText = $"Saved at {DateTime.Now:HH:mm:ss}.";
@@ -91,7 +91,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             EnvironmentSetup.EnsureFolders(_host.Settings);
             EnvironmentSetup.Apply(plan);
         }
-        catch (Exception e) { Shell.Error("Couldn't change the environment: " + e.Message); }
+        catch (Exception e) { Shell.Error("Couldn't change the environment: " + ErrorHints.Explain(e)); }
         RefreshEnvironment();
     }
 

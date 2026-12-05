@@ -1,4 +1,4 @@
-namespace GufoManager.Core.Servers;
+﻿namespace GufoManager.Core.Servers;
 
 /// <summary>The kinds of server `gufo serve` can run; the value is its subcommand.</summary>
 public enum ServerKind { Llm, Asr, Tts, Embedding, Rerank, Image, Video, Decision }
@@ -53,6 +53,12 @@ public sealed class ServerProfile
 
     /// <summary>Start this server whenever Gufo Manager starts.</summary>
     public bool StartAutomatically { get; set; }
+
+    /// <summary>
+    /// Start it again if it stops without Gufo Manager stopping it (a crash, or a stop from
+    /// outside), up to <see cref="CrashGuard.MaxRestarts"/> times in <see cref="CrashGuard.Window"/>.
+    /// </summary>
+    public bool RestartOnCrash { get; set; } = true;
 
     public ServerProfile Clone() => (ServerProfile)MemberwiseClone();
 }

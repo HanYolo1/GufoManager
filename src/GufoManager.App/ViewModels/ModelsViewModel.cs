@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GufoManager.App.Services;
@@ -48,6 +48,8 @@ public sealed partial class ModelsViewModel : ObservableObject
 
     /// <summary>Raised after the installed models may have changed.</summary>
     public event Action? ModelsChanged;
+    /// <summary>Raised after Gufo's catalog has been read again.</summary>
+    public event Action? CatalogChanged;
 
     [ObservableProperty] private bool _showRegistry;
     [ObservableProperty] private string _selectionText = "Tick models to download, remove or verify.";
@@ -76,6 +78,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         {
             var ticked = Rows.Where(r => r.IsChecked).Select(r => r.Id).ToHashSet();
             var cat = await _host.Cli.GetCatalogAsync(ShowRegistry);
+            if (cat is not null) { _host.Servers.Catalog = cat; CatalogChanged?.Invoke(); }
             Rows.Clear();
             OnPropertyChanged(nameof(ModelsDir));
             if (cat is null) { SelectionText = _host.Cli.Exists ? "Couldn't run gufo to list models." : $"gufo.exe isn't at {_host.Settings.GufoExe}. Install Gufo on the Updates tab."; return; }

@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using GufoManager.Core.Servers;
 
 namespace GufoManager.Core.Gufo;
@@ -26,10 +26,13 @@ public sealed class InstalledManifest
     public InstalledModel? Find(string id) => Models.FirstOrDefault(m => m.Id == id);
 
     /// <summary>The file gufo loads for a model's weights (for split GGUFs, the first shard).</summary>
-    public string? WeightsPath(string modelsDir, string id)
+    public string? WeightsPath(string modelsDir, string id) => ComponentPath(modelsDir, id, "weights");
+
+    /// <summary>The installed file of one of a model's components (weights, mtp, dflash, mmproj...).</summary>
+    public string? ComponentPath(string modelsDir, string id, string role)
     {
-        var w = Find(id)?.Components.FirstOrDefault(c => c.Role == "weights");
-        if (w?.Entry is not { Length: > 0 } entry) return null;
+        var c = Find(id)?.Components.FirstOrDefault(c => c.Role == role);
+        if (c?.Entry is not { Length: > 0 } entry) return null;
         var p = Path.Combine(modelsDir, id, entry.Replace('/', Path.DirectorySeparatorChar));
         return File.Exists(p) ? p : null;
     }
