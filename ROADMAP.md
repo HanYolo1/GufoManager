@@ -65,6 +65,11 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   output only once a task runs. Updates: one status card, release notes as the main area,
   "What happened" only from an update until the next check. Connect apps: value rows with
   Copy, an expander per app. Settings: labels above fields, a line under each folder.
+- Checked in the app (5 Dec 2026): Stopped, Loading, Crashed (gufo ended from outside),
+  "Changes apply on restart" with Apply now (MTP off and back on), light theme on every page.
+- Settings page: Gufo Manager's version and path; Reset to defaults (copy of the old settings
+  first). Startup check that the settings and log folders can be written to. errors.log notes
+  crashes and runs that never closed normally. Pages are visible to UI Automation (Narrator).
 ## Releases
 
 Each release is one or more sessions; start one only when asked.

@@ -171,7 +171,8 @@
                                     <StackPanel IsItemsHost="True" KeyboardNavigation.TabNavigation="Once"/>
                                 </DockPanel>
                             </Border>
-                            <ContentPresenter Grid.Column="1" ContentSource="SelectedContent" Margin="0"/>
+                            <!-- The name lets UI Automation (Narrator, test tools) see the page's content. -->
+                            <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Column="1" ContentSource="SelectedContent" Margin="0"/>
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
