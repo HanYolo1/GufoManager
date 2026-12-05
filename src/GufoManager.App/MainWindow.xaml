@@ -47,11 +47,13 @@
         <!-- ================================================================ ONE SERVER
              Kept as a template so a list of servers can reuse it. -->
         <DataTemplate DataType="{x:Type vm:ServerViewModel}">
+            <!-- The page scrolls when the window is shorter than its content, so nothing is cut off -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <Grid Margin="24,20,24,20">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*" MinHeight="150"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
                 <!-- State and the two actions -->
@@ -212,7 +214,7 @@
                 </Border>
 
                 <!-- Log -->
-                <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16,12,8,8">
+                <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16,12,8,8" Height="340">
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,8,8">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -238,6 +240,7 @@
                     </DockPanel>
                 </Border>
             </Grid>
+            </ScrollViewer>
         </DataTemplate>
     </Window.Resources>
 
