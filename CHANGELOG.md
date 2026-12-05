@@ -12,6 +12,9 @@ First version, used day to day on one PC.
   and start them again afterwards with the same options (output to `outside-<port>.log`).
 - Server page: an "Other servers" list with kind, model, port and GPU memory, View log, Stop
   (asks first) and "Manage this server"; the text server's port check skips ports they use.
+- Server page: "started by hermes.exe (seen at 16:40)" for servers started elsewhere while Gufo
+  Manager was running, and "used by Hermes (2)" / "last used by Hermes, 5 min ago" for every
+  server. Stop and Restart ask first when programs are connected.
 - A new text server picks the first installed text model; the hardware message uses
   `gufo diagnose`'s required values; the PATH check includes the machine PATH.
 

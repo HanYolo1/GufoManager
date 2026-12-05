@@ -15,6 +15,10 @@ public sealed class AppHost
     public UpdateService Updates { get; }
     /// <summary>The last `gufo model verify` result per model.</summary>
     public ModelCheckHistory Checks { get; } = new();
+    /// <summary>"Started by" for servers started elsewhere (servers-seen.json).</summary>
+    public ServerOrigins Origins { get; }
+    /// <summary>"Used by": programs connected to each server's port, and who used it last.</summary>
+    public ServerUsers Users { get; } = new();
 
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>
     public event Action<string, string>? Notify;
@@ -26,6 +30,30 @@ public sealed class AppHost
         Cli = new GufoCli(() => Settings);
         Servers = new ServerManager(() => Settings, Cli);
         Updates = new UpdateService(() => Settings, Cli, Servers);
+        Origins = new ServerOrigins(Path.Combine(Store.Machine.AppData, "servers-seen.json"));
+    }
+
+    private readonly Dictionary<int, string> _names = new();
+
+    /// <summary>A program's friendly name ("Visual Studio Code"), else its file name without .exe.</summary>
+    public string ProgramName(int pid)
+    {
+        if (_names.TryGetValue(pid, out var n)) return n;
+        n = $"process {pid}";
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            n = p.ProcessName;
+            try
+            {
+                var d = p.MainModule?.FileVersionInfo.FileDescription?.Trim();
+                if (!string.IsNullOrEmpty(d) && d.Length <= 40) n = d;
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
+        if (_names.Count > 500) _names.Clear();
+        return _names[pid] = n;
     }
 
     /// <summary>True while an update or rollback is stopping and restarting servers itself.</summary>

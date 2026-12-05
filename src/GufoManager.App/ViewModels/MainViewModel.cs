@@ -189,13 +189,35 @@ public sealed partial class MainViewModel : ObservableObject
                 _lastGpuLook = DateTime.Now;
                 gpu = await Task.Run(Core.Util.GpuMemory.ByProcess);
             }
+            await TrackStartersAndUsersAsync(procs);
             OtherServers.Update(procs, gpu);
+            TextServer.UsedByText = _host.Users.Text(TextServer.Profile.Port, DateTime.Now);
             await Models.PollDownloadsAsync(procs);
             MaybeRunMonthlyCheck(procs);
             StatusUpdated?.Invoke();
         }
         catch (Exception) { /* a failed poll is retried on the next tick */ }
         finally { _polling = false; }
+    }
+
+    /// <summary>
+    /// "Started by": a server started elsewhere has its starter looked up the first time it's seen
+    /// (the starter often exits soon after). "Used by": the programs connected to each server's port.
+    /// </summary>
+    private async Task TrackStartersAndUsersAsync(IReadOnlyList<GufoProcess> procs)
+    {
+        var s = _host.Settings;
+        var outside = OutsideServers.Find(GufoProcesses.InFolder(procs, s.GufoDir), s.Servers).Select(o => o.Pid).ToHashSet();
+        var outsideProcs = procs.Where(p => outside.Contains(p.Pid)).ToList();
+        await Task.Run(() => _host.Origins.Update(outsideProcs, GufoProcesses.Info, DateTime.Now));
+
+        var tcp = await Task.Run(Core.Util.TcpTable.Read);
+        var now = DateTime.Now;
+        var ports = s.Servers.Select(p => p.Port)
+            .Concat(procs.Select(p => ServerArgs.ParseServe(p.CommandLine)?.Port).OfType<int>())
+            .Distinct();
+        foreach (var port in ports)
+            _host.Users.Record(port, ServerUsers.Find(tcp, port, Environment.ProcessId), _host.ProgramName, now);
     }
 
     public void StopPolling() => _timer.Stop();

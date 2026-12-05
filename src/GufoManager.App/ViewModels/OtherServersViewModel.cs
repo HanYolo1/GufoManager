@@ -22,6 +22,11 @@ public sealed partial class OtherServerRow : ObservableObject
     [ObservableProperty] private int? _pid;
     [ObservableProperty] private string _gpuText = "";
     [ObservableProperty] private string? _logPath;
+    /// <summary>"started by hermes.exe (seen at 16:40)" or "started outside Gufo Manager".</summary>
+    [ObservableProperty] private string _startedBy = "started outside Gufo Manager";
+    /// <summary>"used by Hermes (2)", "last used by Hermes, 5 min ago", or "".</summary>
+    [ObservableProperty] private string _usedBy = "";
+    public bool HasUsedBy => UsedBy.Length > 0;
 
     public bool IsManaged => Profile is not null;
     public bool IsRunning => Pid is not null;
@@ -30,7 +35,7 @@ public sealed partial class OtherServerRow : ObservableObject
     public string Detail => string.Join("  ·  ", new[]
     {
         Model,
-        IsManaged ? (IsRunning ? "running" : "stopped") : "started outside Gufo Manager",
+        IsManaged ? (IsRunning ? "running" : "stopped") : StartedBy,
         GpuText,
     }.Where(x => x.Length > 0));
 
@@ -38,6 +43,8 @@ public sealed partial class OtherServerRow : ObservableObject
     partial void OnPidChanged(int? value) { OnPropertyChanged(nameof(IsRunning)); OnPropertyChanged(nameof(CanStart)); OnPropertyChanged(nameof(Detail)); }
     partial void OnGpuTextChanged(string value) => OnPropertyChanged(nameof(Detail));
     partial void OnLogPathChanged(string? value) => OnPropertyChanged(nameof(HasLog));
+    partial void OnStartedByChanged(string value) => OnPropertyChanged(nameof(Detail));
+    partial void OnUsedByChanged(string value) => OnPropertyChanged(nameof(HasUsedBy));
     public bool HasLog => LogPath is not null;
 }
 
@@ -88,6 +95,9 @@ public sealed partial class OtherServersViewModel : ObservableObject
             var w = wanted.First(x => x.Port == r.Port && x.Profile == r.Profile);
             r.Model = w.Model;
             r.Pid = w.Pid;
+            if (r.Outside is not null)
+                r.StartedBy = ServerOrigins.Label(_host.Origins.For(r.Outside.Pid, procs.FirstOrDefault(p => p.Pid == r.Outside.Pid)?.StartedAt));
+            r.UsedBy = r.IsRunning ? _host.Users.Text(r.Port, DateTime.Now) : "";
             if (gpu is not null) r.GpuText = w.Pid is { } pid && gpu.TryGetValue(pid, out var b) && b > 0 ? $"{Format.Size(b)} GPU memory" : "";
             r.LogPath = (r.Profile is { } prof && File.Exists(s.LogFileFor(prof)) && new FileInfo(s.LogFileFor(prof)).Length > 0)
                 ? s.LogFileFor(prof)
@@ -108,12 +118,14 @@ public sealed partial class OtherServersViewModel : ObservableObject
         if (r is null) return;
         if (r.Profile is { } p)
         {
-            if (!Shell.Confirm($"Stop the {r.Kind.DisplayName()} server on port {r.Port}? Apps using it lose it until it's started again.", "Stop server")) return;
+            if (!Shell.Confirm($"Stop the {r.Kind.DisplayName()} server on port {r.Port}? Apps using it lose it until it's started again." +
+                           (_host.Users.Warning(r.Port) is { } u ? "\n\n" + u : ""), "Stop server")) return;
             await _host.Servers.StopAsync(p);
             return;
         }
         if (r.Outside is not { } o) return;
         if (!Shell.Confirm($"Stop the {r.Kind.DisplayName()} server on port {r.Port} ({r.Model})?\n\n" +
+                           $"{char.ToUpper(r.StartedBy[0])}{r.StartedBy[1..]}." + (_host.Users.Warning(r.Port) is { } w ? " " + w : "") + "\n\n" +
                            "Another app started it (for example an agent) and may be using it. Gufo Manager can't start it again " +
                            "unless you choose \"Manage this server\" first.", "Stop a server started elsewhere")) return;
         await GufoProcesses.KillAndWaitAsync(new[] { o.Pid }, new[] { o.ParentPid });

@@ -22,6 +22,12 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   5. [x] Server page: list servers started elsewhere (kind, model, port, GPU memory, "started
      outside Gufo Manager") with View log, Stop (confirmed) and "Manage this server"; don't
      offer ports already in use.
+  6. [x] "Started by" and "Used by" (asked for by the user after step 5): the first time Gufo
+     Manager sees a server started elsewhere it records the starter and its parent in
+     `%LOCALAPPDATA%\GufoManager\servers-seen.json` (pid + start time); servers whose starter had
+     already exited stay "started outside Gufo Manager". Each server, the text server too, shows
+     the programs connected to its port now, or the last ones seen; Stop and Restart ask first
+     when something is connected. No process-creation auditing (needs admin).
 - **After that:** a few days of real use, the "Before sharing" list below, then Releases 2-5,
   each only when the user asks.
 - **The user's standing choices:**
@@ -37,6 +43,8 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   copy). Try changes with GUFOMANAGER_TEST_ROOT; the user reinstalls from their own terminal:
   `dotnet publish src\GufoManager.App -c Release -o "$env:LOCALAPPDATA\Programs\GufoManager"`
   (quit Gufo Manager first).
+- **Testing note:** a test copy whose Gufo folder is a fake still shows the real 8080 server as
+  the text server, with a working Stop button: never press it there.
 - **The user's own job:** run "Check all installed models" at a quiet time.
 
 ## How it works (as built)

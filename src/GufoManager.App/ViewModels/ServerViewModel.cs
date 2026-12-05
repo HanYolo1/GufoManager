@@ -102,6 +102,18 @@ public sealed partial class ServerViewModel : ObservableObject
     public string DefaultDiskCacheDir => _host.Servers.DiskCacheDirFor(new ServerProfile());
     public string ToggleText => IsManagedRunning ? "Stop" : "Start";
 
+    /// <summary>"Used by Hermes (2)", "Last used by Hermes, 5 min ago", or "" (set by the poll).</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUsedBy))] private string _usedByText = "";
+    public bool HasUsedBy => UsedByText.Length > 0;
+    partial void OnUsedByTextChanged(string value)
+    {
+        if (value.Length > 0 && char.IsLower(value[0])) UsedByText = char.ToUpper(value[0]) + value[1..];
+    }
+
+    /// <summary>Asks first when programs are connected right now; true to go ahead.</summary>
+    private bool OkToCutOff(string action) =>
+        _host.Users.Warning(Profile.Port) is not { } w || Shell.Confirm($"{action} the {Name} server?\n\n{w}", $"{action} server");
+
     /// <summary>The model's friendly name, for the header.</summary>
     public string ModelName => ModelChoices.FirstOrDefault(c => c.Value == Profile.Model)?.Name
                                ?? (ServerArgs.IsGgufPath(Profile.Model) ? Path.GetFileNameWithoutExtension(Profile.Model) : Profile.Model);
@@ -463,7 +475,7 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         if (State == ServerState.External) { Shell.Info(StatusDetail); return; }
         if (State == ServerState.Stopped) await StartAsync();
-        else await StopAsync();
+        else if (OkToCutOff("Stop")) await StopAsync();
     }
 
     // ---- Speed measurement ------------------------------------------------------------
@@ -600,7 +612,9 @@ public sealed partial class ServerViewModel : ObservableObject
     private async Task RestartAsync()
     {
         Save();
-        if (ValidationText.Length > 0) { Shell.Info(ValidationText); return; }        if (!OkToRunModel()) return;
+        if (ValidationText.Length > 0) { Shell.Info(ValidationText); return; }
+        if (!OkToRunModel()) return;
+        if (!OkToCutOff("Restart")) return;
 
         Busy = true;
         try

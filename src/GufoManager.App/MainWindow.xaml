@@ -73,6 +73,9 @@
                                 <TextBlock Text="{Binding KindName, StringFormat='{}{0} server'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0"/>
                             </StackPanel>
                             <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource Hint}" Margin="18,4,0,0"/>
+                            <TextBlock Text="{Binding UsedByText}" Style="{StaticResource Hint}" Margin="18,2,0,0"
+                                       Visibility="{Binding HasUsedBy, Converter={StaticResource BoolToVis}}"
+                                       ToolTip="Programs on this PC with a connection to this server's port right now (or the last ones seen)"/>
                             <Button Content="Check the model's files" Command="{Binding CheckModelFilesCommand}" HorizontalAlignment="Left" Margin="18,8,0,0"
                                     Visibility="{Binding CrashCheckOffered, Converter={StaticResource BoolToVis}}"
                                     ToolTip="Damaged files can make a model crash: gufo model verify checks them against Gufo's SHA-256 sums"/>
@@ -309,6 +312,9 @@
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
                                                     <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding UsedBy}" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                                               Visibility="{Binding HasUsedBy, Converter={StaticResource BoolToVis}}"
+                                                               ToolTip="Programs on this PC with a connection to this server's port right now (or the last ones seen)"/>
                                                 </StackPanel>
                                             </DockPanel>
                                         </DataTemplate>

@@ -10,7 +10,13 @@ public sealed record GufoProcess(int Pid, int ParentPid, string CommandLine, str
     /// window) shows no command line or path to a normal process, and can't be stopped by it.
     /// </summary>
     public bool CanRead => CommandLine.Length > 0 && ExePath is not null;
+
+    /// <summary>When the process started (local time); null when unknown. With the pid it identifies the process, since pids are reused.</summary>
+    public DateTime? StartedAt { get; init; }
 }
+
+/// <summary>Any process, as far as the "started by" record needs it.</summary>
+public sealed record ProcessInfo(int Pid, int ParentPid, string Name, string? ExePath, DateTime? StartedAt);
 
 /// <summary>Finds running gufo.exe processes, whoever started them.</summary>
 public static class GufoProcesses
@@ -21,7 +27,7 @@ public static class GufoProcesses
         try
         {
             using var q = new ManagementObjectSearcher(
-                "SELECT ProcessId, ParentProcessId, CommandLine, ExecutablePath FROM Win32_Process WHERE Name='gufo.exe'");
+                "SELECT ProcessId, ParentProcessId, CommandLine, ExecutablePath, CreationDate FROM Win32_Process WHERE Name='gufo.exe'");
             foreach (ManagementObject o in q.Get())
             {
                 using (o)
@@ -30,13 +36,40 @@ public static class GufoProcesses
                         Convert.ToInt32(o["ProcessId"]),
                         Convert.ToInt32(o["ParentProcessId"]),
                         o["CommandLine"] as string ?? "",
-                        o["ExecutablePath"] as string));
+                        o["ExecutablePath"] as string)
+                    { StartedAt = WmiTime(o["CreationDate"]) });
                 }
             }
         }
         catch (ManagementException) { }
         catch (System.Runtime.InteropServices.COMException) { }
         return result;
+    }
+
+    internal static DateTime? WmiTime(object? value)
+    {
+        if (value is not string s || s.Length == 0) return null;
+        try { return ManagementDateTimeConverter.ToDateTime(s); }
+        catch (FormatException) { return null; }
+        catch (ArgumentOutOfRangeException) { return null; }
+    }
+
+    /// <summary>Name, parent and start time of one process (any program); null when it's gone.</summary>
+    public static ProcessInfo? Info(int pid)
+    {
+        if (pid <= 0) return null;
+        try
+        {
+            using var q = new ManagementObjectSearcher(
+                $"SELECT ProcessId, ParentProcessId, Name, ExecutablePath, CreationDate FROM Win32_Process WHERE ProcessId={pid}");
+            foreach (ManagementObject o in q.Get())
+                using (o)
+                    return new ProcessInfo(pid, Convert.ToInt32(o["ParentProcessId"]), o["Name"] as string ?? "",
+                        o["ExecutablePath"] as string, WmiTime(o["CreationDate"]));
+        }
+        catch (ManagementException) { }
+        catch (System.Runtime.InteropServices.COMException) { }
+        return null;
     }
 
     /// <summary>
