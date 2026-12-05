@@ -1,0 +1,155 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GufoManager.App.Services;
+using GufoManager.Core.Gufo;
+using GufoManager.Core.Servers;
+using GufoManager.Core.Util;
+
+namespace GufoManager.App.ViewModels;
+
+/// <summary>One row of "Other servers": a server started elsewhere, or one Gufo Manager manages besides the text server.</summary>
+public sealed partial class OtherServerRow : ObservableObject
+{
+    public required int Port { get; init; }
+    public required ServerKind Kind { get; init; }
+    /// <summary>Set for a server Gufo Manager manages; null for one started elsewhere.</summary>
+    public ServerProfile? Profile { get; init; }
+    /// <summary>Set for a server started elsewhere.</summary>
+    public OutsideServer? Outside { get; init; }
+
+    [ObservableProperty] private string _model = "";
+    [ObservableProperty] private int? _pid;
+    [ObservableProperty] private string _gpuText = "";
+    [ObservableProperty] private string? _logPath;
+
+    public bool IsManaged => Profile is not null;
+    public bool IsRunning => Pid is not null;
+    public bool CanStart => IsManaged && !IsRunning;
+    public string Title => $"{Kind.DisplayName()}  ·  port {Port}";
+    public string Detail => string.Join("  ·  ", new[]
+    {
+        Model,
+        IsManaged ? (IsRunning ? "running" : "stopped") : "started outside Gufo Manager",
+        GpuText,
+    }.Where(x => x.Length > 0));
+
+    partial void OnModelChanged(string value) => OnPropertyChanged(nameof(Detail));
+    partial void OnPidChanged(int? value) { OnPropertyChanged(nameof(IsRunning)); OnPropertyChanged(nameof(CanStart)); OnPropertyChanged(nameof(Detail)); }
+    partial void OnGpuTextChanged(string value) => OnPropertyChanged(nameof(Detail));
+    partial void OnLogPathChanged(string? value) => OnPropertyChanged(nameof(HasLog));
+    public bool HasLog => LogPath is not null;
+}
+
+/// <summary>
+/// The Server page's list of other gufo servers: ones started by other apps (an agent, a terminal), with
+/// their GPU memory, log, Stop and "Manage this server"; and ones Gufo Manager manages besides the text server.
+/// </summary>
+public sealed partial class OtherServersViewModel : ObservableObject
+{
+    private readonly AppHost _host;
+    private readonly Func<ServerProfile> _textServer;
+
+    public ObservableCollection<OtherServerRow> Rows { get; } = new();
+    public bool HasRows => Rows.Count > 0;
+
+    /// <summary>Ports other servers use (for the text server's port check).</summary>
+    public IReadOnlyCollection<int> Ports => Rows.Select(r => r.Port).ToList();
+
+    public OtherServersViewModel(AppHost host, Func<ServerProfile> textServer)
+    {
+        _host = host;
+        _textServer = textServer;
+        Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasRows));
+    }
+
+    /// <summary>Updates the rows from a process list; GPU memory only when asked (it's a slower query).</summary>
+    public void Update(IReadOnlyList<GufoProcess> procs, Dictionary<int, long>? gpu)
+    {
+        var s = _host.Settings;
+        var inFolder = GufoProcesses.InFolder(procs, s.GufoDir);
+        var wanted = new List<(int Port, ServerKind Kind, ServerProfile? Profile, OutsideServer? Outside, string Model, int? Pid)>();
+        foreach (var p in s.Servers.Where(p => p != _textServer()))
+            wanted.Add((p.Port, p.Kind, p, null, p.Model, ServerManager.FindProcess(p, procs)?.Pid));
+        foreach (var o in OutsideServers.Find(inFolder, s.Servers))
+            wanted.Add((o.Port, o.Kind, null, o, o.Model ?? "", o.Pid));
+
+        // Rebuild only when the set of servers changed, so buttons don't flicker.
+        var key = string.Join(",", wanted.Select(w => $"{w.Port}:{w.Profile?.Id}:{w.Outside?.Pid}"));
+        if (key != _key)
+        {
+            _key = key;
+            Rows.Clear();
+            foreach (var w in wanted.OrderBy(w => w.Port))
+                Rows.Add(new OtherServerRow { Port = w.Port, Kind = w.Kind, Profile = w.Profile, Outside = w.Outside });
+        }
+        foreach (var r in Rows)
+        {
+            var w = wanted.First(x => x.Port == r.Port && x.Profile == r.Profile);
+            r.Model = w.Model;
+            r.Pid = w.Pid;
+            if (gpu is not null) r.GpuText = w.Pid is { } pid && gpu.TryGetValue(pid, out var b) && b > 0 ? $"{Format.Size(b)} GPU memory" : "";
+            r.LogPath = (r.Profile is { } prof && File.Exists(s.LogFileFor(prof)) && new FileInfo(s.LogFileFor(prof)).Length > 0)
+                ? s.LogFileFor(prof)
+                : OutsideServers.FindLog(s.LogDir, r.Port, r.Kind, r.Profile?.Id);
+        }
+    }
+    private string _key = "";
+
+    [RelayCommand]
+    private void ViewLog(OtherServerRow? r)
+    {
+        if (r?.LogPath is { } path) Shell.OpenFile(path);
+    }
+
+    [RelayCommand]
+    private async Task Stop(OtherServerRow? r)
+    {
+        if (r is null) return;
+        if (r.Profile is { } p)
+        {
+            if (!Shell.Confirm($"Stop the {r.Kind.DisplayName()} server on port {r.Port}? Apps using it lose it until it's started again.", "Stop server")) return;
+            await _host.Servers.StopAsync(p);
+            return;
+        }
+        if (r.Outside is not { } o) return;
+        if (!Shell.Confirm($"Stop the {r.Kind.DisplayName()} server on port {r.Port} ({r.Model})?\n\n" +
+                           "Another app started it (for example an agent) and may be using it. Gufo Manager can't start it again " +
+                           "unless you choose \"Manage this server\" first.", "Stop a server started elsewhere")) return;
+        await GufoProcesses.KillAndWaitAsync(new[] { o.Pid }, new[] { o.ParentPid });
+    }
+
+    [RelayCommand]
+    private void Start(OtherServerRow? r)
+    {
+        if (r?.Profile is not { } p) return;
+        if (_host.Servers.Start(p) is { } err) Shell.Error($"Couldn't start the {r.Kind.DisplayName()} server: {err}");
+    }
+
+    /// <summary>Turns a server started elsewhere into one Gufo Manager manages; it keeps running.</summary>
+    [RelayCommand]
+    private void Manage(OtherServerRow? r)
+    {
+        if (r?.Outside is not { } o) return;
+        var p = OutsideServers.ToProfile(o, _host.Settings.Servers);
+        if (!Shell.Confirm($"Let Gufo Manager manage the {r.Kind.DisplayName()} server on port {r.Port}?\n\n" +
+                           $"It keeps running as it is. Gufo Manager then starts and stops it here, and starts it again after Gufo updates " +
+                           $"with the same options:\n   gufo {ServerArgs.Join(ServerArgs.Build(p, null, null))}\n" +
+                           $"From its next start its log is {_host.Settings.LogFileFor(p)}.", "Manage this server")) return;
+        _host.Settings.Servers.Add(p);
+        _host.Save();
+        _key = "";   // rebuild the rows on the next update
+    }
+
+    /// <summary>Removes a managed server from Gufo Manager; a running one keeps running (and shows as started elsewhere).</summary>
+    [RelayCommand]
+    private void Forget(OtherServerRow? r)
+    {
+        if (r?.Profile is not { } p) return;
+        if (!Shell.Confirm($"Stop managing the {r.Kind.DisplayName()} server on port {r.Port}? It keeps running if it is; " +
+                           "Gufo Manager no longer starts or stops it here; it then shows as started elsewhere.", "Stop managing")) return;
+        _host.Settings.Servers.Remove(p);
+        _host.Save();
+        _key = "";
+    }
+}

@@ -281,6 +281,42 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Other gufo servers: started elsewhere, or managed besides this one -->
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16,12,16,8"
+                                DataContext="{Binding DataContext.OtherServers, RelativeSource={RelativeSource AncestorType=Window}}"
+                                Visibility="{Binding HasRows, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="Other servers" Style="{StaticResource Section}"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" TextWrapping="Wrap"
+                                           Text="Gufo servers from the same Gufo folder. Ones started elsewhere (for example by an agent) are stopped by a Gufo update and started again afterwards with the same options."/>
+                                <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,6,0,6">
+                                                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                                    <Button Content="View log" Margin="8,0,0,0" IsEnabled="{Binding HasLog}"
+                                                            Command="{Binding DataContext.ViewLogCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                                    <Button Content="Start" Margin="8,0,0,0" Visibility="{Binding IsManaged, Converter={StaticResource BoolToVis}}" IsEnabled="{Binding CanStart}"
+                                                            Command="{Binding DataContext.StartCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                                    <Button Content="Stop..." Margin="8,0,0,0" IsEnabled="{Binding IsRunning}"
+                                                            Command="{Binding DataContext.StopCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                                    <Button Content="Manage this server..." Margin="8,0,0,0" Visibility="{Binding IsManaged, Converter={StaticResource FalseToVisible}}"
+                                                            ToolTip="Gufo Manager then starts and stops it here, and starts it again after Gufo updates with the same options"
+                                                            Command="{Binding DataContext.ManageCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                                    <Button Content="Stop managing..." Margin="8,0,0,0" Visibility="{Binding IsManaged, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding DataContext.ForgetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                                </WrapPanel>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Log -->
                         <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16,12,8,8" Height="340">
                             <DockPanel>

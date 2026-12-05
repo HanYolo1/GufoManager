@@ -17,6 +17,8 @@ public sealed partial class MainViewModel : ObservableObject
     public ModelsViewModel Models { get; }
     public UpdatesViewModel Updates { get; }
     public SettingsViewModel Settings { get; }
+    public OtherServersViewModel OtherServers { get; }
+    private DateTime _lastGpuLook;
 
     [ObservableProperty] private int _selectedTab;
 
@@ -115,6 +117,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         _host = host;
         TextServer = new ServerViewModel(host, host.Settings.Servers[0]);
+        OtherServers = new OtherServersViewModel(host, () => TextServer.Profile);
+        TextServer.OtherPorts = () => OtherServers.Ports;
         Models = new ModelsViewModel(host);
         Updates = new UpdatesViewModel(host);
         Settings = new SettingsViewModel(host);
@@ -178,6 +182,14 @@ public sealed partial class MainViewModel : ObservableObject
             var st = await _host.Servers.GetStatusAsync(TextServer.Profile, procs);
             TextServer.ApplyStatus(st);
             if (SelectedTab == 0) TextServer.RefreshLog();
+            // GPU memory per process is a slower query: every 10 seconds, and only while the Server page shows.
+            Dictionary<int, long>? gpu = null;
+            if (SelectedTab == 0 && DateTime.Now - _lastGpuLook > TimeSpan.FromSeconds(10))
+            {
+                _lastGpuLook = DateTime.Now;
+                gpu = await Task.Run(Core.Util.GpuMemory.ByProcess);
+            }
+            OtherServers.Update(procs, gpu);
             await Models.PollDownloadsAsync(procs);
             MaybeRunMonthlyCheck(procs);
             StatusUpdated?.Invoke();

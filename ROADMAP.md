@@ -6,9 +6,9 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 
 ## Resume here (5 Dec 2026)
 
-- **State:** Release 1 and the portable install are done and pushed to main. The installed app
-  (`%LOCALAPPDATA%\Programs\GufoManager`) runs the portable-install version (6ab44db).
-- **In progress, in this order (approved by the user; push after each step):**
+- **State:** Release 1, the portable install and the five review steps below are done and pushed to main. The installed app
+  (`%LOCALAPPDATA%\Programs\GufoManager`) runs the portable-install version (6ab44db) until the user reinstalls.
+- **Done, in this order (approved by the user; pushed after each step):**
   1. [x] Don't wipe an unreadable settings.json: keep it as settings.corrupt-<time>.json and say so.
   2. [x] Diagnostics: remove the "Fingerprint ID" line (and real pciId values).
   3. [x] Gufo updates and servers started outside Gufo Manager (5 run from C:\Gufo on 8081-8085,
@@ -19,7 +19,7 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   4. [x] The other review fixes: default model (first installed text model, or none), hardware
      message from diagnose's "Required" values, PATH check including the machine PATH,
      InstallFolderFor only as-is when empty or holding gufo.exe. (The legacy-import comment is done.)
-  5. [ ] Server page: list servers started elsewhere (kind, model, port, GPU memory, "started
+  5. [x] Server page: list servers started elsewhere (kind, model, port, GPU memory, "started
      outside Gufo Manager") with View log, Stop (confirmed) and "Manage this server"; don't
      offer ports already in use.
 - **After that:** a few days of real use, the "Before sharing" list below, then Releases 2-5,

@@ -95,4 +95,51 @@ public static class OutsideServers
                $"\nGufo Manager starts {(outside.Count == 1 ? "it" : "them")} again afterwards with the same options; " +
                $"their output then goes to {Path.Combine(s.LogDir, "outside-<port>.log")}.";
     }
-}
+
+    /// <summary>
+    /// The newest non-empty log in the log folder that is probably this server's: outside-&lt;port&gt;.log
+    /// (after a restart by Gufo Manager), &lt;id or kind&gt;.err.log or &lt;id or kind&gt;.log. Null when none is found.
+    /// </summary>
+    public static string? FindLog(string logDir, int port, ServerKind kind, string? id = null)
+    {
+        var k = kind.ToString().ToLowerInvariant();
+        var names = new List<string> { $"outside-{port}.log" };
+        if (id is not null) names.AddRange(new[] { $"{id}.log", $"{id}.err.log" });
+        names.AddRange(new[] { $"{k}.err.log", $"{k}.log", $"{k}-{port}.log", $"{port}.log" });
+        return names.Select(n => new FileInfo(Path.Combine(logDir, n)))
+            .Where(f => f.Exists && f.Length > 0)
+            .OrderByDescending(f => f.LastWriteTimeUtc)
+            .FirstOrDefault()?.FullName;
+    }
+
+    /// <summary>
+    /// A Gufo Manager server with the same kind, port, model and other options as this one, so it can be
+    /// managed (started, stopped, restarted after updates) like the text server. Options other than
+    /// --port and --model go under Extra options.
+    /// </summary>
+    public static ServerProfile ToProfile(OutsideServer o, IEnumerable<ServerProfile> existing)
+    {
+        var args = ServerArgs.Split(o.Arguments);
+        var rest = new List<string>();
+        for (int i = 0; i < args.Count; i++)
+        {
+            var a = args[i];
+            if (i == 0 && a.Equals("serve", StringComparison.OrdinalIgnoreCase)) continue;
+            if (a.Equals(o.Kind.Subcommand(), StringComparison.OrdinalIgnoreCase) && !rest.Any()) continue;
+            if ((a.Equals("--port", StringComparison.OrdinalIgnoreCase) || a.Equals("--model", StringComparison.OrdinalIgnoreCase)) && i + 1 < args.Count) { i++; continue; }
+            if (a.StartsWith("--port=", StringComparison.OrdinalIgnoreCase) || a.StartsWith("--model=", StringComparison.OrdinalIgnoreCase)) continue;
+            rest.Add(a);
+        }
+        var kind = o.Kind.ToString().ToLowerInvariant();
+        var id = kind;
+        for (int n = 2; existing.Any(p => p.Id == id); n++) id = $"{kind}-{n}";
+        return new ServerProfile
+        {
+            Id = id,
+            Name = o.Kind.DisplayName(),
+            Kind = o.Kind,
+            Port = o.Port,
+            Model = o.Model ?? "",
+            ExtraArgs = ServerArgs.Join(rest),
+        };
+    }}

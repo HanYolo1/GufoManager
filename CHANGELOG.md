@@ -4,6 +4,17 @@
 
 First version, used day to day on one PC.
 
+### Review fixes (5 Dec 2026)
+
+- An unreadable settings.json is kept as settings.corrupt-<time>.json, and Gufo Manager says so.
+- Copy diagnostics hides the machine fingerprint and PCI ids.
+- Gufo updates and rollbacks warn about servers started by other apps (for example an agent),
+  and start them again afterwards with the same options (output to `outside-<port>.log`).
+- Server page: an "Other servers" list with kind, model, port and GPU memory, View log, Stop
+  (asks first) and "Manage this server"; the text server's port check skips ports they use.
+- A new text server picks the first installed text model; the hardware message uses
+  `gufo diagnose`'s required values; the PATH check includes the machine PATH.
+
 ### Any Windows PC with Gufo (5 Dec 2026)
 
 - New installs no longer assume this PC's folders: gufo.exe is looked for on PATH,

@@ -91,6 +91,9 @@ public sealed partial class ServerViewModel : ObservableObject
     public string KindName => Profile.Kind.DisplayName();
     public bool IsText => Profile.Kind == ServerKind.Llm;
     public string BaseUrl => $"http://127.0.0.1:{Profile.Port}/v1";
+
+    /// <summary>Ports the other gufo servers use, so this one isn't moved onto one of them.</summary>
+    public Func<IReadOnlyCollection<int>>? OtherPorts { get; set; }
     public string LogFile => _host.Settings.LogFileFor(Profile);
     public bool IsRunning => State != ServerState.Stopped;
     public bool IsManagedRunning => State is ServerState.Starting or ServerState.Running;
@@ -290,6 +293,7 @@ public sealed partial class ServerViewModel : ObservableObject
         int sessions = 0;
         if (SessionsText.Trim().Length > 0 && (!int.TryParse(SessionsText.Trim(), out sessions) || sessions is < 0 or > 64)) problems.Add("Sessions must be a number from 1 to 64, or empty for Gufo's default.");
         if (!int.TryParse(PortText.Trim(), out var port) || port is < 1024 or > 65535) problems.Add("Port must be between 1024 and 65535.");
+        else if (port != Profile.Port && OtherPorts?.Invoke().Contains(port) == true) problems.Add($"Port {port} is used by another Gufo server (see Other servers below); choose a different one.");
         if (string.IsNullOrWhiteSpace(Model)) problems.Add("Choose a model.");
         int stall = Profile.StallTimeoutSeconds;
         if (StallTimeout && (!int.TryParse(StallSecondsText.Trim(), out stall) || stall < ServerArgs.MinStallSeconds || stall > 3600))
