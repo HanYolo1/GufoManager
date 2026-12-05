@@ -431,6 +431,8 @@ public sealed partial class ServerViewModel : ObservableObject
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
+        // A new server (no model yet) gets the first installed Gufo model it can serve.
+        var autoPick = current.Length == 0 && man is not null ? choices.FirstOrDefault(c => !ServerArgs.IsGgufPath(c.Value))?.Value : null;
         if (current.Length > 0 && choices.All(c => c.Value != current))
             choices.Add(ServerArgs.IsGgufPath(current) ? GgufChoice(current) : new ModelChoice(current, current, "not installed"));
 
@@ -440,6 +442,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Model = "";          // re-select, so the ComboBox shows the refreshed item
         Model = current;
         _loading = false;
+        if (autoPick is not null) Model = autoPick;   // saved like a choice the user made
         OnPropertyChanged(nameof(ModelName));        UpdatePendingRestart();   // installed parts may have changed (e.g. a separate MTP file)
 
     }

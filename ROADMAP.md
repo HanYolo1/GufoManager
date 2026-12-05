@@ -16,7 +16,7 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
      settings and say "This also stops N servers started by other apps"; afterwards start each
      again with its exact command line (logs to <log folder>\outside-<port>.log, since their
      own redirection can't be read). Test with a fake gufo.exe; don't stop the real ones.
-  4. [ ] The other review fixes: default model (first installed text model, or none), hardware
+  4. [x] The other review fixes: default model (first installed text model, or none), hardware
      message from diagnose's "Required" values, PATH check including the machine PATH,
      InstallFolderFor only as-is when empty or holding gufo.exe. (The legacy-import comment is done.)
   5. [ ] Server page: list servers started elsewhere (kind, model, port, GPU memory, "started

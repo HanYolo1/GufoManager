@@ -16,10 +16,11 @@ public static class EnvironmentSetup
     public static List<EnvChange> Plan(AppSettings s)
     {
         var (path, _) = ReadRawUserPath();
-        return Plan(s, Machine.Current(), path);
+        return Plan(s, Machine.Current(), path, Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine));
     }
 
-    public static List<EnvChange> Plan(AppSettings s, Machine m, string? userPath)
+    /// <param name="machinePath">The system PATH: a Gufo folder already on it isn't added to the user PATH.</param>
+    public static List<EnvChange> Plan(AppSettings s, Machine m, string? userPath, string? machinePath = null)
     {
         var list = new List<EnvChange>();
         if (!SamePath(m.GufoModelsDir, s.ModelsDir))
@@ -28,7 +29,7 @@ public static class EnvironmentSetup
         if (!SamePath(m.HfHome, s.HfHome))
             list.Add(new EnvChange("HF_HOME", m.Env("HF_HOME"), s.HfHome,
                 $"every app that uses Hugging Face then caches downloads here instead of {m.HfHome}"));
-        var parts = (userPath ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries);
+        var parts = ((userPath ?? "") + ";" + (machinePath ?? "")).Split(';', StringSplitOptions.RemoveEmptyEntries);
         if (!parts.Any(p => SamePath(Environment.ExpandEnvironmentVariables(p), s.GufoDir)))
             list.Add(new EnvChange("PATH", null, s.GufoDir, $"adds {s.GufoDir} so `gufo` works in any terminal"));
         return list;

@@ -68,15 +68,16 @@ public static class GufoLocator
     }
 
     /// <summary>
-    /// Where to install Gufo when the user picks a folder: an empty folder, or one named Gufo, as it is;
-    /// anything else gets a Gufo folder inside it (so an update never replaces a folder of other files).
+    /// Where to install Gufo when the user picks a folder: an empty folder, or one that already holds
+    /// gufo.exe, as it is; anything else gets a Gufo folder inside it (an update replaces the whole
+    /// folder, so it must never be one with other files in it, whatever its name).
     /// </summary>
     public static string InstallFolderFor(string picked)
     {
         picked = picked.TrimEnd('\\', '/');
         bool empty = !Directory.Exists(picked) || !Directory.EnumerateFileSystemEntries(picked).Any();
-        bool named = string.Equals(Path.GetFileName(picked), "Gufo", StringComparison.OrdinalIgnoreCase);
-        return empty || named ? picked : Path.Combine(picked, "Gufo");
+        bool hasGufo = File.Exists(Path.Combine(picked, "gufo.exe"));
+        return empty || hasGufo ? picked : Path.Combine(picked, "Gufo");
     }
 
     /// <summary>The folder holding gufo.exe, or null when it isn't in any of the usual places.</summary>

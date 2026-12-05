@@ -12,7 +12,7 @@ public class ServerArgsTests
     [Fact]
     public void Builds_text_server_with_mtp_like_the_working_command()
     {
-        var p = SettingsStore.DefaultTextServer();
+        var p = SettingsStore.DefaultTextServer(); p.Model = "qwen4-35b-a3b-q4";
         p.Context = 131072; p.Sessions = 2; p.Mtp = true;   // the user's own changes are passed
         var args = ServerArgs.Build(p, @"C:\llm\gufo\qwen4\UD\shard-00001-of-00002.gguf");
         Assert.Equal(
@@ -24,7 +24,7 @@ public class ServerArgsTests
     public void Default_profile_passes_only_what_Gufo_needs()
     {
         // Gufo's recommended setup: no context, sessions or speed-up options, so Gufo's own defaults apply.
-        var p = SettingsStore.DefaultTextServer();
+        var p = SettingsStore.DefaultTextServer(); p.Model = "qwen4-35b-a3b-q4";
         Assert.Equal("serve --port 8080 llm --model qwen4-35b-a3b-q4", ServerArgs.Join(ServerArgs.Build(p, null)));
         Assert.Empty(p.ChangesFromGufoDefaults());
     }
@@ -45,7 +45,7 @@ public class ServerArgsTests
     [Fact]
     public void Leaves_out_mtp_without_a_file_and_adds_extra_args()
     {
-        var p = SettingsStore.DefaultTextServer();
+        var p = SettingsStore.DefaultTextServer(); p.Model = "qwen4-35b-a3b-q4";
         p.ExtraArgs = "--think off --trace \"C:\\my logs\\t.jsonl\"";
         var args = ServerArgs.Build(p, null);
         Assert.DoesNotContain("--speculative", args);

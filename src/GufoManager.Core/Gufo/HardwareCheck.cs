@@ -44,9 +44,12 @@ public static class HardwareCheck
             details.Add(line.ToString());
         }
 
-        return "Gufo says this PC isn't supported, so its servers can't run here. Gufo needs an AMD Strix Halo GPU " +
-               "(gfx1151, such as the Radeon 8060S) with the AMD display driver." +
-               (details.Count > 0 ? "\n\nWhat gufo diagnose found:\n" + string.Join("\n", details) : "") +
+        // What Gufo itself says it needs; the fixed wording only when diagnose doesn't list it
+        // (so a later Gufo that supports more GPUs isn't contradicted).
+        return "Gufo says this PC isn't supported, so its servers can't run here." +
+               (details.Count > 0
+                   ? "\n\nWhat gufo diagnose found:\n" + string.Join("\n", details)
+                   : " Gufo 0.40 needs an AMD Strix Halo GPU (gfx1151, such as the Radeon 8060S) with the AMD display driver.") +
                "\n\nIf this is wrong (for example after a driver update), check again on the Settings page.";
     }
 
