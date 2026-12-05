@@ -1,4 +1,4 @@
-﻿# Gufo Manager roadmap
+# Gufo Manager roadmap
 
 A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 [Gufo](https://github.com/gufo-org/gufo). Installed at
@@ -51,40 +51,94 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - Exposing a server with `--host` (not 127.0.0.1) asks first and says to allow Private
   networks only in the Windows Firewall prompt.
 
-## Next (priority order)
+## Releases
 
-1. **Task profiles**: a named set of servers and settings (Coding, Writing, Voice, Art)
-   switched with one click, stopping and starting servers as needed. Needs multi-server UI.
-2. **GPU memory planner**: loaded / needed / free from `state_capacity` and
-   `gpu_device_used_mib` log lines; warn before overcommitting; optionally unload idle models.
-3. **Single-port proxy** (optional) routing by model name, so apps use one URL.
-4. **Release notes against your setup**: flag BREAKING lines that touch options your
-   profiles use.
-5. **After an update**, check each profile's options against the new `--help` and flag
-   removed or renamed ones.
-6. **Benchmark history** per version and settings, as a chart.
-7. **Quick test chat** for any running server (after 1 to 3).
+Each release is one or more sessions; start one only when asked.
 
-Smaller:
+### Release 1: Quick wins (independent, about one session)
 
-- Tray icon colour by state (grey / amber / green / red; the header dot already does this).
+- Tray icon colour by state (reuse the header dot logic).
 - "Copy settings for VS Code / Hermes / Continue" buttons.
-- Log viewer that understands Gufo's `key=value` lines (filter errors, requests, loads).
-- Disk use per model; warn that deleting files from `blobs` by hand breaks models (hardlinks).
-- "Copy diagnostics" bundle (version, `gufo diagnose`, recent logs, settings).
+- "Copy diagnostics": version, `gufo diagnose`, log tails, settings (paths only, no secrets).
 - Export / import settings.
+- Disk use per model, with the warning that deleting files from `blobs` by hand breaks
+  models (they are hardlinks).
+- Free-space check before an update.
+- Project hygiene: README and changelog; keep the project folder and push it to a private
+  GitHub repo.
 
-Later:
+Done when: each is visible in the app, with tests where there is logic.
 
-- Health probe for a running-but-stuck server; consider `--stall-timeout-ms` so it exits
-  and the crash restart takes over.
-- "Stop when idle": wait for in-progress requests before a restart or update.
-- Updates: free-space check before staging, scheduled updates ("tonight", "when idle"),
-  version pinning, a self-update check for Gufo Manager.
-- Global hotkey; battery awareness (lighter profile on battery); keep the PC awake while
-  serving requests (`SetThreadExecutionState`).
-- First-run summary (Gufo version, models, servers, imported launcher settings).
-- Network exposure as a deliberate switch with an API key, if Gufo supports one.
-- Test with a fake `gufo.exe` before each build.
+### Design pass (before Release 2)
 
-Deferred: home automation (MQTT, `/status`).
+Keep Server tab changes compatible with the server list Release 2 brings.
+
+- Bugs first: open centred and sized to the work area, remember position and size
+  (clamped to a visible screen); the Server log hides the app's own health checks,
+  wraps lines, colours WARN/ERROR, filters All / Requests / Errors, and is smaller.
+- Style: dark header bar instead of saturated blue; one softer accent; green / amber /
+  red / grey only for status, as labelled states (Running, Loading, Stopped, Crashed);
+  monospace only for paths and logs; consistent spacing; brighter hint text; light and
+  dark themes following Windows.
+- Header: "http://127.0.0.1:8080/v1 · 131k context" with a Copy button; tabs with a clear
+  selected state and small icons.
+- Server: one Start/Stop toggle plus Restart; settings save as you edit with "Changes
+  apply on restart" and an Apply button enabled only when something changed; friendly
+  model names with the id in grey; context presets 8k / 32k / 64k / 128k / 256k / custom.
+- Models: table full height, output only while a task runs; installed rows in normal
+  text with a green "Installed" tag; "Download checked" disabled until something is
+  ticked; descriptions wrap or show in a tooltip.
+- Updates: one status card ("You're up to date: 0.40.0 · checked 03:33"), release notes as
+  the main area, "What happened" only during an update, BREAKING CHANGES in amber.
+- Connect apps: each value and its Copy button on one row (API key too), values styled
+  read-only; each app's instructions in an expandable section.
+- Settings: labels no longer overlap fields; no field focused on open; a one-line
+  explanation under each folder.
+
+Done when: screenshots of every tab at the Z13's resolution look right.
+
+### Release 2: Several servers (needed by most of what follows)
+
+- Server tab becomes a server list (text, ASR, TTS, embeddings, rerank, image), each
+  with its own settings, log, Start/Stop and auto-start; default ports by kind, no clashes.
+- Log viewer that understands Gufo's `key=value` lines (errors / requests / loads).
+- Health probe plus `--stall-timeout-ms`, so a stuck server exits and the crash restart
+  takes over.
+- "Stop when idle": wait for in-progress requests before a restart.
+
+Done when: the installed voice, search and image servers run beside Qwen4 with correct status.
+
+### Release 3: Task profiles and memory planner
+
+- Task profiles (Coding, Writing, Voice, Art): one click stops and starts servers, with a
+  preview ("will stop: text server, 1 request in progress").
+- GPU memory planner: used / about to be used / free bar from `state_capacity` and
+  `gpu_device_used_mib`; warn before overcommitting and suggest what to stop.
+- Battery awareness (lighter profile on battery); keep the PC awake while serving
+  (`SetThreadExecutionState`); global hotkey.
+
+Done when: Coding -> Art -> Coding switches without running out of memory, and the planner
+matches Gufo's figures.
+
+### Release 4: Safer updates (independent of 2 and 3; any time after 1)
+
+- Release notes checked against the profiles' options (flag BREAKING items).
+- After an update, validate each profile's options against the new `--help`.
+- Version pinning, scheduled updates ("tonight", "when idle"), a self-update check for
+  Gufo Manager.
+- End-to-end updater test in the app: install 0.39.0 in a scratch folder, update to
+  0.40.0, roll back. (The Core update code already passed this in a scratch copy on
+  5 Dec 2026, 0.40.0 -> 0.39.0 -> rollback; the user's own test through the app is deferred
+  to here.)
+
+### Release 5: Measuring and trying
+
+- Benchmark history (`gufo bench` from the app; chart by version, profile, power mode).
+- Quick test chat for any running server.
+- Optional single-port proxy routing by model name.
+- First-run summary screen.
+
+### Not planned now
+
+- Home automation (MQTT, `/status`).
+- Network exposure with an API key, unless Gufo adds key support.
