@@ -28,6 +28,27 @@ public sealed partial class OtherServerRow : ObservableObject
     [ObservableProperty] private string _usedBy = "";
     public bool HasUsedBy => UsedBy.Length > 0;
 
+    /// <summary>Saves the settings after a change to the options below.</summary>
+    public Action? SaveSettings { get; init; }
+    /// <summary>Restarts after an unexpected stop, within limits (managed servers only).</summary>
+    public CrashGuard Guard { get; } = new();
+    /// <summary>Set by Stop, so the next "it's gone" isn't taken for a crash.</summary>
+    public bool StopRequested { get; set; }
+
+    /// <summary>Start it whenever Gufo Manager starts (managed servers only).</summary>
+    public bool StartAutomatically
+    {
+        get => Profile?.StartAutomatically ?? false;
+        set { if (Profile is null || Profile.StartAutomatically == value) return; Profile.StartAutomatically = value; OnPropertyChanged(); SaveSettings?.Invoke(); }
+    }
+
+    /// <summary>Start it again if it stops without Gufo Manager stopping it (managed servers only).</summary>
+    public bool RestartOnCrash
+    {
+        get => Profile?.RestartOnCrash ?? false;
+        set { if (Profile is null || Profile.RestartOnCrash == value) return; Profile.RestartOnCrash = value; OnPropertyChanged(); SaveSettings?.Invoke(); }
+    }
+
     public bool IsManaged => Profile is not null;
     public bool IsRunning => Pid is not null;
     public bool CanStart => IsManaged && !IsRunning;
@@ -88,13 +109,19 @@ public sealed partial class OtherServersViewModel : ObservableObject
             _key = key;
             Rows.Clear();
             foreach (var w in wanted.OrderBy(w => w.Port))
-                Rows.Add(new OtherServerRow { Port = w.Port, Kind = w.Kind, Profile = w.Profile, Outside = w.Outside });
+                Rows.Add(new OtherServerRow { Port = w.Port, Kind = w.Kind, Profile = w.Profile, Outside = w.Outside, SaveSettings = _host.Save });
         }
         foreach (var r in Rows)
         {
             var w = wanted.First(x => x.Port == r.Port && x.Profile == r.Profile);
             r.Model = w.Model;
+            var before = r.Pid;
             r.Pid = w.Pid;
+            if (r.Profile is not null && before is not null && w.Pid is null)
+            {
+                if (r.StopRequested) r.StopRequested = false;
+                else OnStoppedUnexpectedly(r);
+            }
             if (r.Outside is not null)
                 r.StartedBy = ServerOrigins.Label(_host.Origins.For(r.Outside.Pid, procs.FirstOrDefault(p => p.Pid == r.Outside.Pid)?.StartedAt));
             r.UsedBy = r.IsRunning ? _host.Users.Text(r.Port, DateTime.Now) : "";
@@ -120,6 +147,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         {
             if (!Shell.Confirm($"Stop the {r.Kind.DisplayName()} server on port {r.Port}? Apps using it lose it until it's started again." +
                            (_host.Users.Warning(r.Port) is { } u ? "\n\n" + u : ""), "Stop server")) return;
+            r.StopRequested = true;
             await _host.Servers.StopAsync(p);
             return;
         }
@@ -131,10 +159,29 @@ public sealed partial class OtherServersViewModel : ObservableObject
         await GufoProcesses.KillAndWaitAsync(new[] { o.Pid }, new[] { o.ParentPid });
     }
 
+    /// <summary>A managed server ended without Gufo Manager stopping it: restart it if that's turned on, within limits.</summary>
+    private void OnStoppedUnexpectedly(OtherServerRow r)
+    {
+        if (_host.PauseAutoRestart || r.Profile is not { } p) return;
+        var name = $"{r.Kind.DisplayName()} server (port {r.Port})";
+        if (!p.RestartOnCrash) { _host.RaiseNotify("Gufo server stopped", $"The {name} stopped by itself. The end of its log says why."); return; }
+        if (!r.Guard.TryRestart(DateTime.UtcNow))
+        {
+            _host.RaiseNotify("Gufo server keeps stopping",
+                $"The {name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. The end of its log says why.");
+            return;
+        }
+        var err = _host.Servers.Start(p);
+        _host.RaiseNotify(err is null ? "Gufo server restarted" : "Gufo server stopped",
+            err is null ? $"The {name} stopped unexpectedly and was started again." : $"The {name} stopped and couldn't be restarted: {err}");
+    }
+
     [RelayCommand]
     private void Start(OtherServerRow? r)
     {
         if (r?.Profile is not { } p) return;
+        r.StopRequested = false;
+        r.Guard.Reset();
         if (_host.Servers.Start(p) is { } err) Shell.Error($"Couldn't start the {r.Kind.DisplayName()} server: {err}");
     }
 

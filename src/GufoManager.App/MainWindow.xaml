@@ -315,6 +315,11 @@
                                                     <TextBlock Text="{Binding UsedBy}" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                                                Visibility="{Binding HasUsedBy, Converter={StaticResource BoolToVis}}"
                                                                ToolTip="Programs on this PC with a connection to this server's port right now (or the last ones seen)"/>
+                                                    <WrapPanel Visibility="{Binding IsManaged, Converter={StaticResource BoolToVis}}" Margin="0,2,0,0">
+                                                        <CheckBox Content="Start with Gufo Manager" IsChecked="{Binding StartAutomatically}" Margin="0,0,16,0"/>
+                                                        <CheckBox Content="Restart it if it stops unexpectedly" IsChecked="{Binding RestartOnCrash}"
+                                                                  ToolTip="Within limits. A stop by another app looks the same as a crash, so it's undone too."/>
+                                                    </WrapPanel>
                                                 </StackPanel>
                                             </DockPanel>
                                         </DataTemplate>
@@ -847,6 +852,12 @@
                                             then pick the model from the list it fetches. If Hermes runs inside WSL, 127.0.0.1 may not reach Windows.
                                         </TextBlock>
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="hermes" AutomationProperties.Name="Copy for Hermes" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="Endpoint URL, model and API key"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Hermes"/></StackPanel></Button>
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,0,4,8">
+                                            Speech, voice, embedding, rerank or image servers: rather than letting Hermes start its own gufo servers,
+                                            let Gufo Manager run them (Server page, Other servers: "Manage this server", then "Start with Gufo Manager"
+                                            and "Restart it if it stops unexpectedly") and give Hermes their addresses, http://127.0.0.1:&lt;port&gt;/v1.
+                                            They then survive Gufo updates and crashes, and the Server page shows what uses them.
+                                        </TextBlock>
                                     </StackPanel>
                                 </Expander>
                                 <Separator Margin="0,2"/>

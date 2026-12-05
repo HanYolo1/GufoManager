@@ -16,6 +16,9 @@ First version, used day to day on one PC.
   Manager was running, and "used by Hermes (2)" / "last used by Hermes, 5 min ago" for every
   server. Stop and Restart ask first when programs are connected. New gufo servers are noticed
   within about a second (a Windows event), so short-lived starters are named more often.
+- Managed extra servers: "Start with Gufo Manager" and "Restart it if it stops unexpectedly" in
+  their row (crash restart within the same limits as the text server). README and Connect apps
+  explain letting Gufo Manager run an agent's servers.
 - `reinstall.ps1` rebuilds and reinstalls Gufo Manager (servers keep running); `GufoManager.exe --quit`
   closes a running Gufo Manager without stopping servers.
 - A new text server picks the first installed text model; the hardware message uses

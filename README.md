@@ -69,6 +69,15 @@ starts it again.
 The published app is self-contained (one `GufoManager.exe`, no .NET install needed to run it).
 Start it as a normal user, not "Run as administrator".
 
+## Agents and other servers
+
+Agents such as Hermes can start their own gufo servers (speech, voice, embeddings, rerank,
+images). Gufo Manager lists those on the Server page under "Other servers", with who started them
+(when it saw the start) and what is connected. Better: let Gufo Manager run them. Choose
+"Manage this server" (it keeps running), tick "Start with Gufo Manager" and "Restart it if it
+stops unexpectedly", and point the agent at `http://127.0.0.1:<port>/v1` instead of letting it
+start its own. They then survive Gufo updates and crashes in one place.
+
 ## Where things are
 
 - Settings: `%APPDATA%\GufoManager\settings.json` (Settings → Export settings makes a copy).
