@@ -1,0 +1,32 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+First version, used day to day on one PC.
+
+### Release 1 (5 Dec 2026)
+
+- Tray icon shows the text server's state with a coloured dot.
+- Connect apps: "Copy for VS Code / Continue / Hermes" and "Copy environment variables" buttons.
+- Settings: "Copy diagnostics" (versions, server state, disk space, settings, `gufo diagnose`, log
+  ends; user name and tokens removed), and export / import of settings (shows what changes and
+  keeps a copy of the current settings first).
+- Models: disk use per installed model and in total, with free space and a warning not to delete
+  files from `blobs` by hand; a free-space check before downloads.
+- Updates: a free-space check before installing a Gufo update.
+- README and this changelog.
+
+### Before Release 1
+
+- Server page: start, stop, restart, apply; model, port, context, sessions, speed-up (MTP,
+  DFlash2, DSpark), separate MTP file, hang timeout, prompt cache on disk, extra options.
+  Gufo's recommended setup by default, with changes marked and a reset. Sections with a pinned
+  action strip; plain-language hints.
+- Header: state, model, connection line, context and GPU memory in use.
+- Measure speed with a history.
+- Models: catalog, downloads with progress, remove, update, optional parts, `gufo model verify`
+  after downloads and monthly.
+- Updates: GitHub releases, SHA-256 check, staging test, swap, rollback, install from ZIP,
+  extension updates.
+- Crash restart, log rollover, starting with Windows, closing to the tray, single instance.
+- Touch targets of at least 40 px; checked at the smallest window size and at 125% scale.

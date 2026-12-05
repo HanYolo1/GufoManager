@@ -520,7 +520,7 @@
                             </DataGridTextColumn>
                             <DataGridTextColumn Header="Size" Binding="{Binding Size}" Width="80" MinWidth="80" IsReadOnly="True">
                                 <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
+                                    <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="ToolTip" Value="{Binding SizeTip}"/></Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
                             <DataGridTemplateColumn Header="Description" Width="2.4*" MinWidth="160">
@@ -558,6 +558,8 @@
                     </DataGrid>
 
                     <DockPanel Grid.Row="2" Margin="0,12,0,0">
+                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding DiskText}" Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                   Visibility="{Binding DiskText, Converter={StaticResource TextToVisible}}"/>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" MaxWidth="460" VerticalAlignment="Center"/>
                             <ProgressBar Width="160" Height="6" Value="{Binding ProgressValue}" Margin="12,0,0,0"
@@ -772,23 +774,38 @@
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="Set up an app" Style="{StaticResource Section}" Margin="0,24,0,8"/>
+                        <TextBlock Text="Set up an app" Style="{StaticResource Section}" Margin="0,24,0,4"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="Each app's Copy button puts its settings on the clipboard, with the model the server is running now."/>
                         <Border Style="{StaticResource Card}" Padding="12,6">
                             <StackPanel>
                                 <Expander Header="VS Code (Copilot chat and agent mode)" IsExpanded="True" Margin="0,4">
-                                    <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8">
-                                        1. Command Palette &gt; "Chat: Manage Language Models" &gt; Custom Endpoint.<LineBreak/>
-                                        2. Enter the base URL and model name. Turn on tool calling (tested: it works) and, if asked, vision.<LineBreak/>
-                                        3. If you're not signed in to GitHub, VS Code asks for "BYOK utility models": pick the same model.<LineBreak/>
-                                        4. Agents window sessions also need the setting chat.agentHost.byokModels.enabled (experimental).
-                                    </TextBlock>
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8">
+                                            1. Command Palette &gt; "Chat: Manage Language Models" &gt; Custom Endpoint.<LineBreak/>
+                                            2. Enter the base URL and model name. Turn on tool calling (tested: it works) and, if asked, vision.<LineBreak/>
+                                            3. If you're not signed in to GitHub, VS Code asks for "BYOK utility models": pick the same model.<LineBreak/>
+                                            4. Agents window sessions also need the setting chat.agentHost.byokModels.enabled (experimental).
+                                        </TextBlock>
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="vscode" AutomationProperties.Name="Copy for VS Code" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="Base URL, model and API key, in the order the Custom Endpoint dialog asks"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for VS Code"/></StackPanel></Button>
+                                    </StackPanel>
+                                </Expander>
+                                <Separator Margin="0,2"/>
+                                <Expander Header="Continue (VS Code and JetBrains extension)" Margin="0,4">
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8"
+                                                   Text="Open Continue's config.yaml (the gear in Continue's panel, then the config file) and paste the entry under models: (if the file already has a models: line, paste only the lines from the dash on)."/>
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="continue" AutomationProperties.Name="Copy for Continue" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="A model entry for config.yaml: provider openai, apiBase, model, apiKey"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Continue"/></StackPanel></Button>
+                                    </StackPanel>
                                 </Expander>
                                 <Separator Margin="0,2"/>
                                 <Expander Header="Hermes (Nous Research agent)" Margin="0,4">
-                                    <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8">
-                                        Run "hermes model" (or the setup wizard), choose "Custom endpoint (enter URL manually)", enter the base URL,
-                                        then pick the model from the list it fetches. If Hermes runs inside WSL, 127.0.0.1 may not reach Windows.
-                                    </TextBlock>
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8">
+                                            Run "hermes model" (or the setup wizard), choose "Custom endpoint (enter URL manually)", enter the base URL,
+                                            then pick the model from the list it fetches. If Hermes runs inside WSL, 127.0.0.1 may not reach Windows.
+                                        </TextBlock>
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="hermes" AutomationProperties.Name="Copy for Hermes" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="Endpoint URL, model and API key"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Hermes"/></StackPanel></Button>
+                                    </StackPanel>
                                 </Expander>
                                 <Separator Margin="0,2"/>
                                 <Expander Header="Unsloth Studio" Margin="0,4">
@@ -799,11 +816,15 @@
                                 </Expander>
                                 <Separator Margin="0,2"/>
                                 <Expander Header="Other agent tools" Margin="0,4">
-                                    <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8"
-                                               Text="Any OpenAI-compatible client works with the three values above. Agent tools send long prompts: keep Context at 128k on the Server page."/>
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8"
+                                                   Text="Any OpenAI-compatible client works with the three values above. Many read OPENAI_BASE_URL and OPENAI_API_KEY from the environment: paste the copied lines into the PowerShell window you start the tool from. Agent tools send long prompts, so give the server a large context on the Server page."/>
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="env" AutomationProperties.Name="Copy environment variables" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="PowerShell lines: OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL (for this PowerShell window only)"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy environment variables"/></StackPanel></Button>
+                                    </StackPanel>
                                 </Expander>
                             </StackPanel>
                         </Border>
+                        <TextBlock Text="{Binding CopiedText}" Style="{StaticResource Hint}" Margin="0,8,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -911,6 +932,23 @@
                             </StackPanel>
                         </Border>
 
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Move settings and ask for help" Style="{StaticResource Section}"/>
+                                <WrapPanel>
+                                    <Button Content="Export settings..." Command="{Binding ExportCommand}" Margin="0,0,8,8"
+                                            ToolTip="Save the folders, options and servers to a file (to keep, or to set up another PC)"/>
+                                    <Button Content="Import settings..." Command="{Binding ImportCommand}" Margin="0,0,8,8"
+                                            ToolTip="Use settings from an exported file; shows what changes first and keeps a copy of the current ones"/>
+                                    <Button Command="{Binding DataContext.CopyDiagnosticsCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8" AutomationProperties.Name="Copy diagnostics"
+                                            ToolTip="Versions, the server's state, disk space, settings, gufo diagnose and the ends of the logs, for a bug report">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy diagnostics"/></StackPanel>
+                                    </Button>
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Hint}" Text="{Binding DataContext.DiagnosticsText, RelativeSource={RelativeSource AncestorType=Window}}"
+                                           Visibility="{Binding DataContext.DiagnosticsText, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource TextToVisible}}"/>
+                            </StackPanel>
+                        </Border>
                         <DockPanel Margin="0,16,0,0">
                             <Button DockPanel.Dock="Right" Content="Open settings folder" Command="{Binding OpenSettingsFileCommand}"/>
                             <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center">

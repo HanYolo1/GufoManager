@@ -70,7 +70,15 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public string Name => GufoManager.Core.Util.Display.ModelName(Model.Id, Model.Description);
     public string Variant => GufoManager.Core.Util.Display.ModelVariant(Model.Description);
     public string Kind => Model.Kind;
-    public string Size => Format.Size(Model.DefaultBytes);
+    /// <summary>Installed: what the model's folder takes on disk now; otherwise the download size from Gufo's catalog.</summary>
+    public string Size => Installed && OnDiskBytes > 0 ? Format.Size(OnDiskBytes.Value) : Format.Size(Model.DefaultBytes);
+    public string SizeTip => Installed && OnDiskBytes > 0
+        ? $"On disk now. Gufo's catalog lists {Format.Size(Model.DefaultBytes)} for the default download."
+        : "Download size of the default files (from Gufo's catalog).";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Size), nameof(SizeTip))]
+    private long? _onDiskBytes;
     public string Description => Model.Description;
     public bool Installed => Model.IsInstalled;
     public bool CanTick => Installed || Model.CanDownload;
@@ -124,6 +132,8 @@ public sealed partial class ModelsViewModel : ObservableObject
     [ObservableProperty] private double _progressValue;
     [ObservableProperty] private bool _progressVisible;
     [ObservableProperty] private bool _loading;
+    /// <summary>Disk use of the installed models and free space on their drive.</summary>
+    [ObservableProperty] private string _diskText = "";
     /// <summary>The task output panel: shown when a task starts, kept until hidden so results can be read.</summary>
     [ObservableProperty] private bool _outputVisible;
 
@@ -178,8 +188,24 @@ public sealed partial class ModelsViewModel : ObservableObject
                 Rows.Add(row);
             }
             UpdateSelectionText();
+            _ = MeasureDiskUseAsync(Rows.Where(r => r.Installed).ToList());
         }
         finally { Loading = false; }
+    }
+
+    /// <summary>
+    /// Sizes of the installed models' folders (in the background). The files in blobs are the same
+    /// files (hardlinks), so they aren't counted again.
+    /// </summary>
+    private async Task MeasureDiskUseAsync(List<ModelRowViewModel> installed)
+    {
+        var dir = ModelsDir;
+        var sizes = await Task.Run(() => installed.Select(r => DiskSpace.FolderBytes(Path.Combine(dir, r.Id))).ToList());
+        for (int i = 0; i < installed.Count; i++) installed[i].OnDiskBytes = sizes[i];
+        var free = DiskSpace.FreeBytes(dir);
+        DiskText = $"Installed models use {Format.Size(sizes.Sum())} on {DiskSpace.DriveOf(dir)}" +
+                   (free is { } f ? $" ({Format.Size(f)} free)." : ".") +
+                   " The files in blobs are the same files as in the model folders (hardlinks): remove models with Remove checked, never by deleting files by hand.";
     }
 
     [RelayCommand] private void HideOutput() => OutputVisible = false;
@@ -296,6 +322,11 @@ public sealed partial class ModelsViewModel : ObservableObject
         var total = rows.Sum(r => (double)r.Model.DefaultBytes + Chosen(r).Sum(p => (double)p.Component.Bytes));
         var list = string.Join("\n", rows.Select(r => $"   {r.Id}  ({r.Size})" +
             string.Concat(Chosen(r).Select(p => $"\n      + {p.Label} ({p.Size})"))));
+        if (DiskSpace.FreeBytes(ModelsDir) is { } free && free < total + DiskSpace.Margin)
+        {
+            Shell.Error($"There isn't room for these downloads: {DiskSpace.DriveOf(ModelsDir)} has {Format.Size(free)} free and they need about {Format.Size(total)} (plus 1 GB to spare).\n\nRemove a model you don't use, or untick some, and try again.");
+            return;
+        }
         if (!Shell.Confirm($"Download these models (about {Format.Size(total)} in all)?\n\n{list}\n\nThey download one at a time; you can keep using Gufo Manager.")) return;
         foreach (var r in rows)
         {

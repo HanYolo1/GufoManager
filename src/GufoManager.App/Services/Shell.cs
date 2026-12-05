@@ -51,4 +51,11 @@ public static class Shell
         if (!string.IsNullOrEmpty(start) && Directory.Exists(start)) dlg.InitialDirectory = start;
         return dlg.ShowDialog() == true ? dlg.FileName : null;
     }
+
+    public static string? PickSaveFile(string title, string filter, string fileName, string? start)
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog { Title = title, Filter = filter, FileName = fileName };
+        if (!string.IsNullOrEmpty(start) && Directory.Exists(start)) dlg.InitialDirectory = start;
+        return dlg.ShowDialog() == true ? dlg.FileName : null;
+    }
 }

@@ -88,11 +88,12 @@ public partial class App : Application
         });
         _tray = new TrayIcon();
         _tray.OpenRequested += ShowWindow;
+        _tray.IconFailed += e => WriteErrorLog("Couldn't draw the tray icon's status dot (showing the plain owl):\r\n" + e);
         _tray.ToggleServerRequested += async () => await _vm.TextServer.ToggleAsync();
         _tray.CheckUpdatesRequested += async () => { ShowWindow(); _vm.SelectedTab = 2; await _vm.Updates.CheckForUpdatesAsync(quiet: false); };
         _tray.QuitRequested += async () => await QuitAsync();
         _host.Notify += (title, text) => _tray.ShowNotification(title, text);
-        _vm.StatusUpdated += () => _tray.SetStatus($"Gufo Manager: {_vm.TextServer.StateLabel}", _vm.TextServer.IsRunning);
+        _vm.StatusUpdated += () => _tray.SetStatus($"Gufo Manager: {_vm.TextServer.StateLabel}", _vm.TextServer.IsRunning, _vm.TextServer.StateTone);
 
         if (!background) ShowWindow();
         if (notWritable is not null)

@@ -1,0 +1,93 @@
+using System.Reflection;
+using System.Text.Json;
+using GufoManager.Core.Servers;
+
+namespace GufoManager.Core.Settings;
+
+/// <summary>Export and import of Gufo Manager's settings (the same JSON as settings.json).</summary>
+public static class SettingsTransfer
+{
+    /// <summary>The settings as a file to keep or move to another PC; the window's place is left out.</summary>
+    public static string Export(AppSettings s)
+    {
+        var copy = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(s, SettingsStore.Json), SettingsStore.Json)!;
+        copy.Window = null;
+        return JsonSerializer.Serialize(copy, SettingsStore.Json);
+    }
+
+    /// <summary>Reads an exported file. Throws <see cref="InvalidDataException"/> with a plain message if it isn't one.</summary>
+    public static AppSettings Read(string json)
+    {
+        AppSettings? s;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                !doc.RootElement.EnumerateObject().Any(p => p.NameEquals("GufoDir") || p.NameEquals("gufoDir") || p.NameEquals("Servers") || p.NameEquals("servers")))
+                throw new InvalidDataException("This file isn't a Gufo Manager settings file.");
+            s = JsonSerializer.Deserialize<AppSettings>(json, SettingsStore.Json);
+        }
+        catch (JsonException e) { throw new InvalidDataException("This file isn't valid settings JSON: " + e.Message); }
+        if (s is null) throw new InvalidDataException("This file is empty.");
+        if (string.IsNullOrWhiteSpace(s.GufoDir) || string.IsNullOrWhiteSpace(s.ModelsDir))
+            throw new InvalidDataException("This file has no Gufo or models folder.");
+        return s;
+    }
+
+    /// <summary>
+    /// Copies imported settings into the ones in use, in place (pages keep their references).
+    /// Servers are matched by id: a matching one takes the imported options, a new one is added,
+    /// and one not in the file is kept. The window's place stays as it is.
+    /// </summary>
+    public static void ApplyInto(AppSettings target, AppSettings imported)
+    {
+        CopyProperties(imported, target, nameof(AppSettings.Servers), nameof(AppSettings.Window));
+        foreach (var p in imported.Servers)
+        {
+            if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);
+            else target.Servers.Add(p);
+        }
+    }
+
+    private static void CopyProperties<T>(T from, T to, params string[] skip)
+    {
+        foreach (var prop in typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (!prop.CanRead || !prop.CanWrite || prop.GetIndexParameters().Length > 0 || skip.Contains(prop.Name)) continue;
+            prop.SetValue(to, prop.GetValue(from));
+        }
+    }
+
+    /// <summary>A short list of what differs, for the confirmation before an import.</summary>
+    public static List<string> Differences(AppSettings current, AppSettings imported)
+    {
+        var d = new List<string>();
+        void Cmp(string name, object? a, object? b) { if (!Equals(a, b)) d.Add($"{name}: {a} → {b}"); }
+        Cmp("Gufo folder", current.GufoDir, imported.GufoDir);
+        Cmp("Models folder", current.ModelsDir, imported.ModelsDir);
+        Cmp("GGUF folder", current.GgufDir, imported.GgufDir);
+        Cmp("Hugging Face cache", current.HfHome, imported.HfHome);
+        Cmp("Log folder", current.LogDir, imported.LogDir);
+        Cmp("Start with Windows", current.StartWithWindows, imported.StartWithWindows);
+        Cmp("Close to the notification area", current.CloseToTray, imported.CloseToTray);
+        Cmp("Stop servers on quit", current.StopServersOnExit, imported.StopServersOnExit);
+        Cmp("Check for updates on start", current.CheckForUpdatesOnStart, imported.CheckForUpdatesOnStart);
+        Cmp("Include pre-releases", current.IncludePrereleases, imported.IncludePrereleases);
+        Cmp("Previous versions to keep", current.KeepBackups, imported.KeepBackups);
+        Cmp("Release repository", current.ReleaseRepo, imported.ReleaseRepo);
+        foreach (var p in imported.Servers)
+        {
+            var c = current.FindServer(p.Id);
+            if (c is null) { d.Add($"New server: {p.Name} ({p.Model}, port {p.Port})"); continue; }
+            var before = Describe(c); var after = Describe(p);
+            if (before != after) d.Add($"{p.Name}: {before} → {after}");
+        }
+        return d;
+    }
+
+    private static string Describe(ServerProfile p)
+    {
+        var changes = p.ChangesFromGufoDefaults();
+        return $"{p.Model}, port {p.Port}" + (changes.Count > 0 ? ", " + string.Join(", ", changes) : "");
+    }
+}

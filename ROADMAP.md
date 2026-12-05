@@ -144,6 +144,15 @@ Each release is one or more sessions; start one only when asked.
 
 Done when: each is visible in the app, with tests where there is logic.
 
+Done 5 Dec 2026 (see CHANGELOG.md). Notes: VS Code and Hermes are set up in a dialog, so their
+Copy buttons copy the values in the order the dialog asks; Continue gets a config.yaml model
+entry; other tools get OPENAI_BASE_URL / OPENAI_API_KEY / OPENAI_MODEL lines. Diagnostics replace
+the user's profile folder, user name and token-like values. Import matches servers by id and keeps
+the objects in use. Disk use counts each model folder once (blobs are the same files, hardlinked).
+The update space check needs the unpacked size beside the Gufo folder (the current folder's size
+or three times the ZIP) plus 1 GB, and the download on the cache drive. The tray dot is drawn with
+WPF (System.Drawing can't read gufo.ico's PNG-compressed sizes).
+
 ### Sharing with the Gufo maintainers (after Release 1 and a few days of use)
 
 Gufo is MIT-licensed. Gufo Manager stays a separate community tool, not part of Gufo's code.

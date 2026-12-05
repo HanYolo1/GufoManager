@@ -125,4 +125,53 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand] private void BrowseHf() { if (Shell.PickFolder("Hugging Face cache (HF_HOME)", HfHome) is { } d) HfHome = d; }
     [RelayCommand] private void BrowseLogs() { if (Shell.PickFolder("Folder for server logs", LogDir) is { } d) LogDir = d; }
     [RelayCommand] private void OpenSettingsFile() => Shell.OpenFolder(Path.GetDirectoryName(SettingsFile)!);
+
+    private static string Documents => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+
+    /// <summary>Saves the settings (folders, options, servers) to a file to keep or move to another PC.</summary>
+    [RelayCommand]
+    private void Export()
+    {
+        var path = Shell.PickSaveFile("Export Gufo Manager settings", "Gufo Manager settings (*.json)|*.json",
+            $"gufo-manager-settings-{DateTime.Now:yyyy-MM-dd}.json", Documents);
+        if (path is null) return;
+        try
+        {
+            File.WriteAllText(path, SettingsTransfer.Export(_host.Settings));
+            SavedText = $"Exported to {path}.";
+        }
+        catch (Exception e) { Shell.Error("Couldn't export the settings: " + ErrorHints.Explain(e)); }
+    }
+
+    /// <summary>
+    /// Reads an exported file, shows what would change, keeps a copy of the current settings,
+    /// then applies it. Servers running now keep their settings until they restart.
+    /// </summary>
+    [RelayCommand]
+    private void Import()
+    {
+        var path = Shell.PickFile("Import Gufo Manager settings", "Gufo Manager settings (*.json)|*.json", Documents);
+        if (path is null) return;
+        AppSettings imported;
+        try { imported = SettingsTransfer.Read(File.ReadAllText(path)); }
+        catch (InvalidDataException e) { Shell.Error(e.Message); return; }
+        catch (Exception e) { Shell.Error("Couldn't read the file: " + ErrorHints.Explain(e)); return; }
+
+        var diff = SettingsTransfer.Differences(_host.Settings, imported);
+        if (diff.Count == 0) { Shell.Info("These settings are the same as the ones in use. Nothing to import."); return; }
+        if (!Shell.Confirm($"Import the settings from {Path.GetFileName(path)}?\n\nThese change:\n   " + string.Join("\n   ", diff) +
+            "\n\nA copy of your current settings is saved first, next to settings.json. Running servers keep their settings until they restart.",
+            "Import settings")) return;
+
+        string backup;
+        try { backup = _host.Store.Backup(_host.Settings, DateTime.Now); }
+        catch (Exception e) { Shell.Error("Couldn't save a copy of the current settings, so nothing was imported: " + ErrorHints.Explain(e)); return; }
+        SettingsTransfer.ApplyInto(_host.Settings, imported);
+        try { Autostart.Set(_host.Settings.StartWithWindows, AppHost.ExePath); }
+        catch (Exception e) { Shell.Error("Couldn't change starting with Windows: " + ErrorHints.Explain(e)); }
+        _host.Save();
+        Load();
+        SavedText = $"Imported at {DateTime.Now:HH:mm:ss}. Your previous settings: {Path.GetFileName(backup)}";
+        Saved?.Invoke();
+    }
 }

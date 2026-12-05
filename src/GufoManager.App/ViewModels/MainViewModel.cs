@@ -1,5 +1,6 @@
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using GufoManager.App.Services;
 using GufoManager.Core.Gufo;
 using GufoManager.Core.Servers;
@@ -131,4 +132,49 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     public void StopPolling() => _timer.Stop();
+
+    [ObservableProperty] private string _diagnosticsText = "";
+
+    /// <summary>
+    /// Puts a report for asking for help on the clipboard: versions, the text server's state and
+    /// command line, disk space, settings, `gufo diagnose` and the ends of the logs. The user's
+    /// name and anything that looks like a token are replaced.
+    /// </summary>
+    [RelayCommand]
+    private async Task CopyDiagnosticsAsync()
+    {
+        DiagnosticsText = "Collecting (gufo diagnose takes a few seconds)...";
+        try
+        {
+            var s = _host.Settings;
+            var version = await _host.Cli.GetVersionAsync();
+            string? diagnose = null;
+            if (_host.Cli.Exists)
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                try { diagnose = (await _host.Cli.RunAsync(new[] { "diagnose" }, null, cts.Token)).Output; }
+                catch (OperationCanceledException) { diagnose = "(gufo diagnose didn't finish within 60 seconds)"; }
+            }
+            static IReadOnlyList<string> Tail(string path, int n) =>
+                Core.Util.FileTail.Read(path).Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 0).TakeLast(n).ToList();
+            string Disk(string label, string dir) =>
+                $"{label}: {dir} ({Core.Util.DiskSpace.DriveOf(dir)} {(Core.Util.DiskSpace.FreeBytes(dir) is { } f ? Core.Util.Format.Size(f) + " free" : "free space unknown")})";
+            var input = new Core.Util.DiagnosticsInput(
+                AppVersion,
+                $"{Environment.OSVersion.VersionString} ({System.Runtime.InteropServices.RuntimeInformation.OSArchitecture})",
+                version is null ? null : $"{version.Version}{(version.Commit is null ? "" : " (" + version.Commit + ")")}",
+                $"{TextServer.StateLabel}{(TextServer.ServedModel.Length > 0 ? ", serving " + TextServer.ServedModel : "")}",
+                TextServer.RunningCommandLine,
+                Core.Settings.SettingsTransfer.Export(s),
+                Disk("Gufo", s.GufoDir) + "\r\n" + Disk("Models", s.ModelsDir),
+                diagnose,
+                Tail(TextServer.LogFile, 60),
+                Tail(App.ErrorLogPath, 30));
+            var text = Core.Util.Diagnostics.Build(input,
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.UserName);
+            Shell.Copy(text);
+            DiagnosticsText = $"Copied ({text.Split('\n').Length} lines). Your user name and anything that looks like a token are replaced; read it before posting it anywhere.";
+        }
+        catch (Exception e) { DiagnosticsText = "Couldn't collect diagnostics: " + Core.Util.ErrorHints.Explain(e); }
+    }
 }

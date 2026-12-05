@@ -168,6 +168,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
                   "Only then are running servers and downloads stopped, the folders swapped, and the servers started again. " +
                   $"The current version is kept in {BackupRoot} so you can roll back.";
         if (HasBreaking) msg += "\n\n" + BreakingText;
+        if (await NotEnoughSpaceAsync(r.Zip?.Size ?? 0, GufoManager.Core.Updates.ReleaseDownloader.DefaultCacheDir)) return;
         if (!Shell.Confirm(msg, "Update Gufo")) return;
         await RunAsync($"Gufo {r.VersionText}", (p, ct) => _host.Updates.InstallReleaseAsync(r, p, ct));
     }
@@ -198,6 +199,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         var verified = check.Verified
             ? $"Its SHA-256 matches {check.Source}."
             : "No published checksum was found for it (no .sha256 file beside it, and no GitHub release with this file name), so it can't be verified. Only continue if you trust where it came from.";
+        if (await NotEnoughSpaceAsync(new FileInfo(zip).Length, null)) return;
         if (!Shell.Confirm($"Install {Path.GetFileName(zip)}{(check.Version is null ? "" : $" (Gufo {check.Version})")}?\n\n{verified}\n\n" +
                            "It's tested in a staging folder first; the current version is kept for rollback.", "Install from ZIP")) return;
         await RunAsync(Path.GetFileName(zip), (p, ct) => _host.Updates.InstallZipAsync(zip, check.Version, p, ct));
@@ -226,6 +228,18 @@ public sealed partial class UpdatesViewModel : ObservableObject
         }
         catch (Exception e) { StepText = ErrorHints.Explain(e); }
         finally { ProgressIndeterminate = false; Busy = false; }
+    }
+
+    /// <summary>Says so (and returns true) if the drives are too full for an update; nothing is changed then.</summary>
+    private async Task<bool> NotEnoughSpaceAsync(long zipBytes, string? cacheDir)
+    {
+        var s = _host.Settings;
+        var current = await Task.Run(() => DiskSpace.FolderBytes(s.GufoDir));
+        var msg = DiskSpace.CheckUpdate(zipBytes, current, s.GufoDir, DiskSpace.FreeBytes(s.GufoDir),
+            cacheDir, cacheDir is null ? null : DiskSpace.FreeBytes(cacheDir));
+        if (msg is null) return false;
+        Shell.Error(msg);
+        return true;
     }
 
     private bool CanCancel() => Busy && _cts is not null;

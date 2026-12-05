@@ -27,6 +27,8 @@ public sealed partial class ServerViewModel : ObservableObject
     private bool _loading;
     private bool _crashed;
     private string? _runningCommandLine;
+    /// <summary>The command line the running server was started with (for diagnostics).</summary>
+    public string? RunningCommandLine => _runningCommandLine;
     private List<GufoLogLine> _allLines = new();
     private readonly CrashGuard _crashGuard = new();
 
@@ -651,6 +653,29 @@ public sealed partial class ServerViewModel : ObservableObject
     [RelayCommand] private void CopyBaseUrl() => Shell.Copy(BaseUrl);
     [RelayCommand] private void CopyModelName() { if (ServedModel.Length > 0) Shell.Copy(ServedModel); }
     [RelayCommand] private void CopyApiKey() => Shell.Copy("none");
+
+    /// <summary>What the last "Copy for ..." button put on the clipboard (shown under the buttons).</summary>
+    [ObservableProperty] private string _copiedText = "";
+
+    /// <summary>Copies ready-to-paste settings for one app (vscode, hermes, continue, env).</summary>
+    [RelayCommand]
+    private void CopyFor(string app)
+    {
+        if (ServedModel.Length == 0)
+        {
+            CopiedText = "Start the text server first: the model name comes from the running server.";
+            return;
+        }
+        var (text, what) = app switch
+        {
+            "vscode" => (Core.Util.AppSnippets.VsCode(BaseUrl, ServedModel), "the values VS Code's Custom Endpoint asks for"),
+            "hermes" => (Core.Util.AppSnippets.Hermes(BaseUrl, ServedModel), "the values Hermes' custom endpoint asks for"),
+            "continue" => (Core.Util.AppSnippets.Continue(BaseUrl, ServedModel), "a model entry for Continue's config.yaml"),
+            _ => (Core.Util.AppSnippets.EnvironmentVariables(BaseUrl, ServedModel), "PowerShell lines setting OPENAI_BASE_URL, OPENAI_API_KEY and OPENAI_MODEL"),
+        };
+        Shell.Copy(text);
+        CopiedText = $"Copied {what} ({ServedModel}).";
+    }
 
     private void RefreshCommands()
     {
