@@ -28,6 +28,19 @@ public class AppSnippetTests
 
 public class DiagnosticsTests
 {
+    [Fact]
+    public void The_machine_fingerprint_and_pci_ids_are_hidden()
+    {
+        const string diagnose = "=== Machine Fingerprint ===\r\nFingerprint ID      : e5fed50843a8c81656d12208104dcb2befaf39812d2c538a0a015d22a2874177\r\n" +
+                                "      - pciId: 0000:c5:00.0\r\n      - pciId: unavailable\r\n      - pciId: \r\n      - computeUnits: 20\r\n";
+        var r = Diagnostics.Redact(diagnose, null, null);
+        Assert.DoesNotContain("e5fed508", r);
+        Assert.DoesNotContain("c5:00.0", r);
+        Assert.Contains("Fingerprint ID      : <hidden>", r);
+        Assert.Contains("- pciId: unavailable", r);   // nothing to hide
+        Assert.Contains("- computeUnits: 20", r);
+        Assert.Contains("=== Machine Fingerprint ===", r); // the heading stays
+    }
     private static DiagnosticsInput Input(string settings = "{}", params string[] log) => new(
         "Gufo Manager 0.1.0", "Windows 11", "0.40.0", "Running", @"C:\Gufo\gufo.exe serve --port 8080",
         settings, @"C: 500 GB free", "all good", log, Array.Empty<string>());

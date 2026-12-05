@@ -49,7 +49,8 @@ public static partial class Diagnostics
 
     /// <summary>
     /// Replaces the user's profile folder with %USERPROFILE%, the user name with &lt;user&gt;, and
-    /// values that look like secrets (Hugging Face and GitHub tokens, --api-key / --hf-token / token= values).
+    /// values that look like secrets (Hugging Face and GitHub tokens, --api-key / --hf-token / token= values),
+    /// and what identifies this PC in `gufo diagnose` (its fingerprint and PCI ids).
     /// </summary>
     public static string Redact(string text, string? userProfile, string? userName)
     {
@@ -63,8 +64,13 @@ public static partial class Diagnostics
             text = Regex.Replace(text, @"(?<![\w])" + Regex.Escape(userName) + @"(?![\w])", "<user>", RegexOptions.IgnoreCase);
         text = TokenRegex().Replace(text, "<token>");
         text = SecretOptionRegex().Replace(text, m => m.Groups[1].Value + "<hidden>");
+        text = MachineIdRegex().Replace(text, m => m.Groups[1].Value + "<hidden>");
         return text;
     }
+
+    /// <summary>"Fingerprint ID : &lt;sha256&gt;" and "pciId: 0000:c5:00.0" (but not "unavailable" or empty).</summary>
+    [GeneratedRegex(@"^(\s*(?:-\s*)?(?:Fingerprint ID|Machine Fingerprint|pciId|pci_id|PCI ID)\s*:[ \t]*)(?!unavailable\b|<hidden>)(\S[^\r\n]*)(?=\r?\n|\z)", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex MachineIdRegex();
 
     [GeneratedRegex(@"\b(hf_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b")]
     private static partial Regex TokenRegex();
