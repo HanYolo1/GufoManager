@@ -8,14 +8,46 @@ using GufoManager.Core.Util;
 
 namespace GufoManager.App.ViewModels;
 
+/// <summary>One optional part of a model (from the catalog), e.g. a separate MTP file.</summary>
+public sealed partial class ModelPartViewModel : ObservableObject
+{
+    public ModelPartViewModel(ModelRowViewModel row, CatalogComponent c, bool installed)
+    {
+        Row = row; Component = c; Installed = installed;
+    }
+
+    public ModelRowViewModel Row { get; }
+    public CatalogComponent Component { get; }
+    public string Role => Component.Role;
+    public string Label => ModelParts.Describe(Component.Role);
+    public string Size => Format.Size(Component.Bytes);
+    public bool Installed { get; }
+    /// <summary>For an installed model: the part can be added on its own.</summary>
+    public bool CanAdd => Row.Installed && !Installed;
+    /// <summary>For a model not yet downloaded: a tick box, off by default.</summary>
+    public bool CanChoose => !Row.Installed && Row.Model.CanDownload;
+    public string ChooseText => $"Also download: {Label} ({Size}, optional)";
+    public string StateText => Installed ? ": installed" : "";
+
+    [ObservableProperty] private bool _isChosen;
+
+    // Choosing a part of a model to download ticks the model too.
+    partial void OnIsChosenChanged(bool value) { if (value && Row.CanTick) Row.IsChecked = true; }
+}
+
 public sealed partial class ModelRowViewModel : ObservableObject
 {
     public CatalogModel Model { get; }
-    public ModelRowViewModel(CatalogModel m, string status)
+    public ModelRowViewModel(CatalogModel m, string status, Func<string, bool>? partInstalled = null)
     {
         Model = m;
         _status = status;
+        Parts = m.OptionalComponents.Select(c => new ModelPartViewModel(this, c, partInstalled?.Invoke(c.Role) == true)).ToList();
     }
+
+    /// <summary>Optional parts Gufo installs only when asked.</summary>
+    public IReadOnlyList<ModelPartViewModel> Parts { get; }
+    public bool HasParts => Parts.Count > 0;
 
     public string Id => Model.Id;
     public string Name => GufoManager.Core.Util.Display.ModelName(Model.Id, Model.Description);
@@ -30,6 +62,10 @@ public sealed partial class ModelRowViewModel : ObservableObject
 
     [ObservableProperty] private string _status;
     [ObservableProperty] private bool _isChecked;
+
+    /// <summary>For an installed model: a task in progress (adding a part), shown under the Installed tag.</summary>
+    public string StatusNote => Installed && !Status.StartsWith("installed", StringComparison.OrdinalIgnoreCase) ? Status : "";
+    partial void OnStatusChanged(string value) => OnPropertyChanged(nameof(StatusNote));
 
     // Rows that can't be downloaded (they need an extension) never stay ticked.
     partial void OnIsCheckedChanged(bool value)
@@ -86,6 +122,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         {
             var ticked = Rows.Where(r => r.IsChecked).Select(r => r.Id).ToHashSet();
             var cat = await _host.Cli.GetCatalogAsync(ShowRegistry);
+            var manifest = InstalledManifest.Load(ModelsDir);
             if (cat is not null) { _host.Servers.Catalog = cat; CatalogChanged?.Invoke(); }
             Rows.Clear();
             OnPropertyChanged(nameof(ModelsDir));
@@ -93,12 +130,15 @@ public sealed partial class ModelsViewModel : ObservableObject
             foreach (var m in cat.Models.OrderBy(m => m.IsInstalled ? 0 : m.NeedsExtension ? 2 : 1).ThenBy(m => m.Kind).ThenBy(m => m.Id))
             {
                 _sizes[m.Id] = m.DefaultBytes;
+                foreach (var c in m.OptionalComponents)
+                    _sizes[m.Id + "+" + c.Role.ToLowerInvariant()] = (m.IsInstalled ? 0 : m.DefaultBytes) + c.Bytes;
                 var status = m.Status;
                 if (Jobs.Current?.ModelId == m.Id) status = "working on it...";
                 else if (Jobs.Pending.Any(j => j.ModelId == m.Id)) status = "queued";
-                var row = new ModelRowViewModel(m, status);
+                var row = new ModelRowViewModel(m, status, role => ModelParts.IsInstalled(manifest, ModelsDir, m.Id, role));
                 if (ticked.Contains(m.Id) && row.CanTick) row.IsChecked = true;
                 row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ModelRowViewModel.IsChecked)) UpdateSelectionText(); };
+                foreach (var part in row.Parts) part.PropertyChanged += (_, _) => UpdateSelectionText();
                 Rows.Add(row);
             }
             UpdateSelectionText();
@@ -119,7 +159,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         var ticked = Rows.Where(r => r.IsChecked).ToList();
         if (ticked.Count == 0) { SelectionText = "Tick models to download, remove or verify them."; return; }
         var missing = ticked.Where(r => !r.Installed).ToList();
-        SelectionText = $"{ticked.Count} ticked" + (missing.Count > 0 ? $"; downloading them fetches about {Format.Size(missing.Sum(r => (double)r.Model.DefaultBytes))}" : "");
+        SelectionText = $"{ticked.Count} ticked" + (missing.Count > 0 ? $"; downloading them fetches about {Format.Size(missing.Sum(r => (double)r.Model.DefaultBytes + r.Parts.Where(p => p.IsChosen).Sum(p => (double)p.Component.Bytes)))}" : "");
     }
 
     private void SetRowStatus(string id, string status)
@@ -133,16 +173,35 @@ public sealed partial class ModelsViewModel : ObservableObject
     {
         var rows = Rows.Where(r => r.IsChecked && !r.Installed && r.Model.CanDownload).ToList();
         if (rows.Count == 0) { Shell.Info("Tick one or more models that are not installed yet."); return; }
-        var total = rows.Sum(r => (double)r.Model.DefaultBytes);
-        var list = string.Join("\n", rows.Select(r => $"   {r.Id}  ({r.Size})"));
+        static List<ModelPartViewModel> Chosen(ModelRowViewModel r) => r.Parts.Where(p => p.IsChosen).ToList();
+        var total = rows.Sum(r => (double)r.Model.DefaultBytes + Chosen(r).Sum(p => (double)p.Component.Bytes));
+        var list = string.Join("\n", rows.Select(r => $"   {r.Id}  ({r.Size})" +
+            string.Concat(Chosen(r).Select(p => $"\n      + {p.Label} ({p.Size})"))));
         if (!Shell.Confirm($"Download these models (about {Format.Size(total)} in all)?\n\n{list}\n\nThey download one at a time; you can keep using Gufo Manager.")) return;
         foreach (var r in rows)
         {
-            Jobs.Enqueue(new GufoJob($"Downloading {r.Id}", new[] { "model", "install", r.Id }, r.Id));
+            Jobs.Enqueue(new GufoJob($"Downloading {r.Id}", ModelParts.InstallArgs(r.Id, Chosen(r).Select(p => p.Role)), r.Id));
             r.Status = Jobs.Current?.ModelId == r.Id ? "working on it..." : "queued";
             r.IsChecked = false;
         }
     }
+
+    /// <summary>Downloads one optional part of an installed model, e.g. its separate MTP file.</summary>
+    [RelayCommand]
+    public void AddPart(ModelPartViewModel? part)
+    {
+        if (part is not { CanAdd: true }) return;
+        var row = part.Row;
+        if (Jobs.Current?.ModelId == row.Id || Jobs.Pending.Any(j => j.ModelId == row.Id)) { Shell.Info($"{row.Name} already has a task queued; try again when it's done."); return; }
+        if (!Shell.Confirm($"Download this optional part of {row.Name}?\n\n   {part.Label} ({part.Size})\n\n" +
+            "Running servers keep running. A server that can use it switches to it at its next restart; the Server page offers to restart.")) return;
+        Jobs.Enqueue(new GufoJob($"Downloading {row.Id}: {part.Label}", ModelParts.InstallArgs(row.Id, new[] { part.Role }), row.Id));
+        row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
+    }
+
+    /// <summary>Adds an optional part by model id and role (from the Server page).</summary>
+    public void AddPartById(string modelId, string role) =>
+        AddPart(Rows.FirstOrDefault(r => r.Id == modelId)?.Parts.FirstOrDefault(p => p.Role.Equals(role, StringComparison.OrdinalIgnoreCase)));
 
     [RelayCommand(CanExecute = nameof(AnyInstalledTicked))]
     private async Task RemoveCheckedAsync()

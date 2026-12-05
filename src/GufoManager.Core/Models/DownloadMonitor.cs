@@ -64,7 +64,17 @@ public sealed partial class DownloadMonitor
         return m.Groups[2].Success ? m.Groups[2].Value : "models";
     }
 
-    /// <param name="catalogBytes">Download size per model id, to report against the full size.</param>
+    /// <summary>
+    /// The size key for a download: the model id, plus "+role" for each `--component ROLE`
+    /// (roles sorted), so adding one part to an installed model is measured against that part's size.
+    /// </summary>
+    public static string SizeKey(string commandLine, string what)
+    {
+        var roles = ComponentRegex().Matches(commandLine).Select(m => m.Groups[1].Value.ToLowerInvariant()).Distinct().Order().ToList();
+        return roles.Count == 0 ? what : what + "+" + string.Join("+", roles);
+    }
+
+    /// <param name="catalogBytes">Download size per <see cref="SizeKey"/>, to report against the full size.</param>
     public DownloadState? Poll(string modelsDir, IReadOnlyList<GufoProcess> processes, IReadOnlyDictionary<string, long> catalogBytes, DateTime? now = null)
     {
         var t = now ?? DateTime.UtcNow;
@@ -78,7 +88,7 @@ public sealed partial class DownloadMonitor
 
         var (left, parts) = ReadFolder(Path.Combine(modelsDir, "downloads"));
         double total = parts;
-        if (catalogBytes.TryGetValue(what, out var cat) && cat >= parts) total = cat;
+        if (catalogBytes.TryGetValue(SizeKey(proc.CommandLine, what), out var cat) && cat >= parts) total = cat;
         double done = parts > 0 ? total - left : 0;
 
         var key = $"{proc.Pid}:{what}";
@@ -97,4 +107,7 @@ public sealed partial class DownloadMonitor
 
     [GeneratedRegex(@"\smodel\s+(install|update)\b(?:\s+(?!--)(\S+))?")]
     private static partial Regex InstallRegex();
+
+    [GeneratedRegex(@"--component[\s=]+(\S+)")]
+    private static partial Regex ComponentRegex();
 }

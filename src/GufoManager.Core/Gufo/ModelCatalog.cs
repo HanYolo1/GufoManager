@@ -40,6 +40,38 @@ public sealed class CatalogModel
     [JsonIgnore] public bool CanDownload => Downloadable && !NeedsExtension;
     [JsonIgnore] public string Kind => ModelKinds.Describe(Extension);
     [JsonIgnore] public ServerKind? ServerKind => ModelKinds.ServerKindOf(Extension);
+
+    /// <summary>Parts Gufo installs only when asked (`--component ROLE`), e.g. a separate MTP file.</summary>
+    [JsonIgnore] public IEnumerable<CatalogComponent> OptionalComponents =>
+        Components.Where(c => c.Install.Equals("optional", StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>Optional model parts: what to call them and how to install them.</summary>
+public static class ModelParts
+{
+    /// <summary>A readable name for a component role; unknown roles keep their own name.</summary>
+    public static string Describe(string role) => role.ToLowerInvariant() switch
+    {
+        "mtp" => "Separate MTP file",
+        "dflash" => "DFlash draft model",
+        "mmproj" => "Image input (mmproj)",
+        _ => role,
+    };
+
+    /// <summary>`gufo model install ID [--component ROLE]...`</summary>
+    public static string[] InstallArgs(string id, IEnumerable<string>? roles = null)
+    {
+        var a = new List<string> { "model", "install", id };
+        foreach (var r in (roles ?? Enumerable.Empty<string>()).Distinct(StringComparer.OrdinalIgnoreCase)) { a.Add("--component"); a.Add(r); }
+        return a.ToArray();
+    }
+
+    /// <summary>
+    /// Whether one of a model's parts is installed, going by installed.json and the file on disk
+    /// (the catalog's own "installed" flag isn't reliable for this).
+    /// </summary>
+    public static bool IsInstalled(InstalledManifest? manifest, string modelsDir, string id, string role) =>
+        manifest?.ComponentPath(modelsDir, id, role) is not null;
 }
 
 public sealed class CatalogComponent

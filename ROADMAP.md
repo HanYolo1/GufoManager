@@ -70,6 +70,12 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - Settings page: Gufo Manager's version and path; Reset to defaults (copy of the old settings
   first). Startup check that the settings and log folders can be written to. errors.log notes
   crashes and runs that never closed normally. Pages are visible to UI Automation (Narrator).
+- Optional model parts (catalog components with install "optional", e.g. Qwen4's separate MTP
+  file): listed per model on the Models page with Add (installed models) or a tick box (new
+  downloads), installed with `gufo model install ID --component ROLE`. The Server page says which
+  MTP source is used and offers the separate file. Measured 5 Dec 2026 on Qwen4 35B-A3B: same
+  speed (about 97 tokens/s, 65% of draft tokens accepted) with either source; the separate file
+  uses about 300 MB more GPU memory.
 ## Releases
 
 Each release is one or more sessions; start one only when asked.

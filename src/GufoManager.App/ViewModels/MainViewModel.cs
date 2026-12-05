@@ -64,6 +64,7 @@ public sealed partial class MainViewModel : ObservableObject
         Settings = new SettingsViewModel(host);
 
         Models.ModelsChanged += () => TextServer.FillModelChoices();
+        TextServer.AddPartRequested += (id, role) => Models.AddPartById(id, role);
         Models.CatalogChanged += () => TextServer.CatalogChanged();
         Updates.GufoChanged += async () => { await Models.RefreshAsync(); TextServer.FillModelChoices(); };
         Settings.Saved += async () => { await Updates.LoadInstalledAsync(); await Models.RefreshAsync(); TextServer.FillModelChoices(); };

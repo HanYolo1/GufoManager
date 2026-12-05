@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
 using GufoManager.Core.Gufo;
@@ -146,6 +146,19 @@ public sealed class ServerManager
 
     public List<string> ArgumentsFor(ServerProfile p) => ServerArgs.Build(p, MtpFileFor(p));
 
+    /// <summary>Where a profile's MTP head comes from, and the separate MTP file Gufo offers if it isn't installed.</summary>
+    public MtpSource DescribeMtp(ServerProfile p)
+    {
+        var file = MtpFileFor(p);
+        if (file is null) return new MtpSource(MtpSourceKind.None, null, null);
+        if (ServerArgs.IsGgufPath(p.Model)) return new MtpSource(MtpSourceKind.HandPicked, file, null);
+        var s = _settings();
+        var man = InstalledManifest.Load(s.ModelsDir);
+        if (ModelParts.IsInstalled(man, s.ModelsDir, p.Model, "mtp")) return new MtpSource(MtpSourceKind.SeparateFile, file, null);
+        var offer = Catalog?.Find(p.Model)?.OptionalComponents.FirstOrDefault(c => c.Role.Equals("mtp", StringComparison.OrdinalIgnoreCase));
+        return new MtpSource(MtpSourceKind.MainWeights, file, offer);
+    }
+
     /// <summary>
     /// Starts the server in the background. Output goes straight to the profile's log file
     /// (through cmd.exe), so the server keeps running and logging when this app closes.
@@ -221,3 +234,9 @@ public sealed class ServerManager
         }
     }
 }
+
+public enum MtpSourceKind { None, SeparateFile, MainWeights, HandPicked }
+
+/// <param name="File">The file passed as --mtp-model.</param>
+/// <param name="Offered">The optional separate MTP file in Gufo's catalog, when it isn't installed.</param>
+public sealed record MtpSource(MtpSourceKind Kind, string? File, CatalogComponent? Offered);

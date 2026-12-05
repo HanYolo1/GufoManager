@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GufoManager.App.Services;
@@ -195,8 +195,49 @@ public sealed partial class ServerViewModel : ObservableObject
     }
 
     /// <summary>Whether the running server was started with different settings from the saved ones.</summary>
+    /// <summary>Which MTP file the server uses (or will use), shown under the MTP option.</summary>
+    [ObservableProperty] private string _mtpText = "";
+    /// <summary>Gufo offers a separate MTP file for this model that isn't installed.</summary>
+    [ObservableProperty] private bool _mtpOfferVisible;
+    [ObservableProperty] private string _mtpOfferText = "";
+    private bool _mtpDownloadRequested;
+
+    /// <summary>Asks the Models page to download one optional part (model id, role).</summary>
+    public event Action<string, string>? AddPartRequested;
+
+    [RelayCommand]
+    private void DownloadMtpFile()
+    {
+        _mtpDownloadRequested = true;
+        AddPartRequested?.Invoke(Profile.Model, "mtp");
+        UpdateMtpSource();
+    }
+
+    private void UpdateMtpSource()
+    {
+        MtpSource src;
+        try { src = _host.Servers.DescribeMtp(Profile); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { src = new MtpSource(MtpSourceKind.None, null, null); }
+        var inUse = IsManagedRunning ? ServerArgs.MtpModelIn(_runningCommandLine) : null;
+        bool runningOld = inUse is not null && src.File is not null && !string.Equals(Path.GetFullPath(inUse), Path.GetFullPath(src.File), StringComparison.OrdinalIgnoreCase);
+        MtpText = src.Kind switch
+        {
+            MtpSourceKind.SeparateFile when runningOld => "MTP: the separate MTP file is installed; the server switches to it at its next restart.",
+            MtpSourceKind.SeparateFile => "MTP: using the separate MTP file.",
+            MtpSourceKind.MainWeights => "MTP: using the MTP part of the main weights.",
+            MtpSourceKind.HandPicked => "MTP: using the GGUF file itself.",
+            _ => "",
+        };
+        bool downloading = _mtpDownloadRequested && src.Kind == MtpSourceKind.MainWeights;
+        if (src.Kind != MtpSourceKind.MainWeights) _mtpDownloadRequested = false;
+        MtpOfferVisible = src.Offered is not null && !downloading;
+        MtpOfferText = src.Offered is { } o ? $"Gufo also offers a separate MTP file ({Format.Size(o.Bytes)})." : "";
+        if (downloading) MtpText += " Downloading the separate MTP file; progress is on the Models page.";
+    }
+
     private void UpdatePendingRestart()
     {
+        UpdateMtpSource();
         if (!IsManagedRunning || _runningCommandLine is null) { PendingRestart = false; return; }
         // Working out the MTP file needs the catalog; until it's read, don't guess.
         if (_host.Servers.Catalog is null && Profile.Mtp && !ServerArgs.IsGgufPath(Profile.Model)) { PendingRestart = false; return; }
@@ -252,7 +293,8 @@ public sealed partial class ServerViewModel : ObservableObject
         Model = "";          // re-select, so the ComboBox shows the refreshed item
         Model = current;
         _loading = false;
-        OnPropertyChanged(nameof(ModelName));
+        OnPropertyChanged(nameof(ModelName));        UpdatePendingRestart();   // installed parts may have changed (e.g. a separate MTP file)
+
     }
 
     private static ModelChoice GgufChoice(string path) =>

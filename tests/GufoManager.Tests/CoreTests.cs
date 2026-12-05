@@ -542,3 +542,71 @@ public class AppHealthTests : IDisposable
         Assert.Equal(7, old.KeepBackups);
     }
 }
+public class ModelPartsTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "gm-parts-" + Guid.NewGuid().ToString("N"));
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+    private const string Catalog = """
+    {"models":[{"id":"qwen4-35b-a3b-q4","extension":"qwen4_35b_a3b","status":"installed","default_bytes":37142186528,
+      "components":[
+        {"role":"weights","option":"--model","install":"required","bytes":36239364384,"installed":false},
+        {"role":"mtp","option":"--mtp-model","install":"optional","bytes":2006805984,"installed":false},
+        {"role":"mmproj","option":"--mmproj","install":"default","bytes":902822144,"installed":false}]}]}
+    """;
+
+    [Fact]
+    public void OptionalComponents_AreTheOnesMarkedOptional()
+    {
+        var m = ModelCatalog.Parse(Catalog)!.Find("qwen4-35b-a3b-q4")!;
+        var opt = Assert.Single(m.OptionalComponents);
+        Assert.Equal("mtp", opt.Role);
+        Assert.Equal(2006805984, opt.Bytes);
+        Assert.Equal("Separate MTP file", ModelParts.Describe("mtp"));
+        Assert.Equal("someday", ModelParts.Describe("someday"));
+    }
+
+    [Fact]
+    public void InstallArgs_AddsOneComponentFlagPerRole()
+    {
+        Assert.Equal(new[] { "model", "install", "m" }, ModelParts.InstallArgs("m"));
+        Assert.Equal(new[] { "model", "install", "m", "--component", "mtp" }, ModelParts.InstallArgs("m", new[] { "mtp", "MTP" }));
+        Assert.Equal(new[] { "model", "install", "m", "--component", "mtp", "--component", "dflash" }, ModelParts.InstallArgs("m", new[] { "mtp", "dflash" }));
+    }
+
+    [Fact]
+    public void IsInstalled_GoesByTheManifestAndTheFile()
+    {
+        var id = "qwen4-35b-a3b-q4";
+        Directory.CreateDirectory(Path.Combine(_dir, id, "UD"));
+        File.WriteAllText(Path.Combine(_dir, id, "UD", "w.gguf"), "x");
+        File.WriteAllText(Path.Combine(_dir, "installed.json"), $$"""
+        {"schema":1,"models":[{"id":"{{id}}","extension":"qwen4_35b_a3b","components":[
+          {"role":"weights","option":"--model","entry":"UD/w.gguf"},
+          {"role":"mtp","option":"--mtp-model","entry":"mtp.gguf"}]}]}
+        """);
+        var man = InstalledManifest.Load(_dir);
+        Assert.True(ModelParts.IsInstalled(man, _dir, id, "weights"));
+        Assert.False(ModelParts.IsInstalled(man, _dir, id, "mtp"));       // listed, but the file isn't there
+        Assert.False(ModelParts.IsInstalled(man, _dir, id, "dflash"));    // not listed
+        File.WriteAllText(Path.Combine(_dir, id, "mtp.gguf"), "x");
+        Assert.True(ModelParts.IsInstalled(man, _dir, id, "mtp"));
+    }
+
+    [Fact]
+    public void DownloadSizeKey_IncludesComponents()
+    {
+        Assert.Equal("m", DownloadMonitor.SizeKey(@"C:\Gufo\gufo.exe model install m", "m"));
+        Assert.Equal("m+mtp", DownloadMonitor.SizeKey(@"C:\Gufo\gufo.exe model install m --component mtp", "m"));
+        Assert.Equal("m+dflash+mtp", DownloadMonitor.SizeKey(@"gufo.exe model install m --component mtp --component dflash", "m"));
+        Assert.Equal("m", DownloadMonitor.ParseInstallTarget(@"C:\Gufo\gufo.exe model install m --component mtp"));
+    }
+
+    [Fact]
+    public void MtpModelIn_ReadsTheRunningCommandLine()
+    {
+        Assert.Equal(@"C:\llm\gufo\m\w-00001-of-00002.gguf",
+            ServerArgs.MtpModelIn(@"C:\Gufo\gufo.exe  serve --port 8080 llm --model m --speculative mtp --mtp-model C:\llm\gufo\m\w-00001-of-00002.gguf --sessions 2"));
+        Assert.Null(ServerArgs.MtpModelIn(@"C:\Gufo\gufo.exe serve --port 8080 llm --model m"));
+    }
+}

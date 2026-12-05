@@ -1,4 +1,4 @@
-﻿using GufoManager.Core.Gufo;
+using GufoManager.Core.Gufo;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -88,6 +88,14 @@ public static partial class ServerArgs
     /// Whether a running gufo's command line ("gufo.exe" serve ...) carries exactly these
     /// arguments. An unknown command line counts as the same, so no change is claimed.
     /// </summary>
+    /// <summary>The --mtp-model file in a running server's command line, or null.</summary>
+    public static string? MtpModelIn(string? commandLine)
+    {
+        var a = Split(commandLine);
+        var i = a.FindIndex(x => x.Equals("--mtp-model", StringComparison.OrdinalIgnoreCase));
+        return i >= 0 && i + 1 < a.Count ? a[i + 1] : null;
+    }
+
     public static bool SameArguments(string? commandLine, IReadOnlyList<string> args)
     {
         var running = Split(commandLine);

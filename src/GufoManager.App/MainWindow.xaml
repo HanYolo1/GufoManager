@@ -163,8 +163,19 @@
                                       ToolTip="Up to 3 times in 5 minutes. A stop from outside Gufo Manager (a terminal, Task Manager) counts too: untick this if you stop it that way."/>
                         </WrapPanel>
 
-                        <TextBlock Grid.Row="4" Text="{Binding ValidationText}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
-                                   Visibility="{Binding ValidationText, Converter={StaticResource TextToVisible}}"/>
+                        <StackPanel Grid.Row="4">
+                            <!-- Which MTP file is used, and the separate MTP file Gufo offers if it isn't installed -->
+                            <WrapPanel Margin="0,8,0,0" Visibility="{Binding MtpText, Converter={StaticResource TextToVisible}}">
+                                <TextBlock Text="{Binding MtpText}" Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,6,0"/>
+                                <TextBlock Text="{Binding MtpOfferText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,10,0"
+                                           Visibility="{Binding MtpOfferVisible, Converter={StaticResource BoolToVis}}"/>
+                                <Button Content="Download it" Command="{Binding DownloadMtpFileCommand}" Padding="10,2" FontSize="12.5" MinHeight="0"
+                                        Visibility="{Binding MtpOfferVisible, Converter={StaticResource BoolToVis}}"
+                                        ToolTip="Downloads just this file; the server keeps running and can switch to it at a restart"/>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding ValidationText}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       Visibility="{Binding ValidationText, Converter={StaticResource TextToVisible}}"/>
+                        </StackPanel>
                     </Grid>
                 </Border>
 
@@ -354,6 +365,10 @@
                                             </Border>
                                             <TextBlock Text="{Binding Status}" FontSize="12.5" TextWrapping="Wrap"
                                                        Visibility="{Binding Installed, Converter={StaticResource FalseToVisible}}"/>
+                                            <!-- An installed model getting an extra part: what's happening, under the tag -->
+                                            <TextBlock Text="{Binding StatusNote}" FontSize="12" TextWrapping="Wrap" Margin="0,30,0,0"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Visibility="{Binding StatusNote, Converter={StaticResource TextToVisible}}"/>
                                         </Grid>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -371,8 +386,31 @@
                             <DataGridTemplateColumn Header="Description" Width="*" MinWidth="160">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Variant}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12.5"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip="{Binding Description}" Margin="0,4,8,4"/>
+                                        <StackPanel VerticalAlignment="Center" Margin="0,4,8,4">
+                                            <TextBlock Text="{Binding Variant}" TextWrapping="Wrap" FontSize="12.5"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip="{Binding Description}"/>
+                                            <!-- Optional parts from the catalog (e.g. a separate MTP file) -->
+                                            <ItemsControl ItemsSource="{Binding Parts}" Visibility="{Binding HasParts, Converter={StaticResource BoolToVis}}" Margin="0,4,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,2,0,0">
+                                                            <CheckBox Content="{Binding ChooseText}" IsChecked="{Binding IsChosen, UpdateSourceTrigger=PropertyChanged}" FontSize="12.5" MinWidth="0"
+                                                                      Visibility="{Binding CanChoose, Converter={StaticResource BoolToVis}}"
+                                                                      ToolTip="Gufo installs this part only when asked. Leave it off if you're not sure."/>
+                                                            <WrapPanel Visibility="{Binding Row.Installed, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                                                    <Run Text="+"/> <Run Text="{Binding Label, Mode=OneWay}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/><Run Text="{Binding Size, Mode=OneWay, StringFormat=' ({0})'}"/><Run Text="{Binding StateText, Mode=OneWay}"/>
+                                                                </TextBlock>
+                                                                <Button Content="Add" Margin="10,0,0,0" Padding="12,1" FontSize="12.5" MinHeight="0"
+                                                                        Visibility="{Binding CanAdd, Converter={StaticResource BoolToVis}}"
+                                                                        Command="{Binding DataContext.AddPartCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                                                                        ToolTip="Download just this part; the model's other files stay as they are"/>
+                                                            </WrapPanel>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
