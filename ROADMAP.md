@@ -28,7 +28,7 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
      already exited stay "started outside Gufo Manager". Each server, the text server too, shows
      the programs connected to its port now, or the last ones seen; Stop and Restart ask first
      when something is connected. No process-creation auditing (needs admin).
-- **Next, in this order (approved by the user 5 Dec 2026; push after each step):**
+- **Done, in this order (approved by the user 5 Dec 2026; pushed after each step):**
   7. [x] `reinstall.ps1`: build into a temp folder, quit Gufo Manager cleanly (`--quit`, servers keep
      running), copy into `%LOCALAPPDATA%\Programs\GufoManager`, start it again. README mentions it.
      Real self-update stays in Release 4.
@@ -40,8 +40,10 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   9. [x] One place to run servers: extra (managed) servers get crash restart and "Start
      automatically" like the text server; README / Connect apps explain pointing Hermes at Gufo
      Manager's ports instead of letting it start its own. Ask before taking over anything running.
-  10. [ ] Stop idle extra servers: per server, off by default, "Stop after N minutes unused" from
-     the used-by data; never the text server unless turned on; row says "stopped after 30 min idle".
+  10. [x] Stop idle extra servers: per managed extra server, off by default, "Stop when unused"
+     (15 min to 2 h). Unused = no connection seen and no new log line since the last of those or
+     the start; the row then says "stopped after 30 min unused (17:42)" and crash restart doesn't
+     undo it. Not offered for the text server.
 - **After that:** a few days of real use, the "Before sharing" list below, then Releases 2-5,
   each only when the user asks.
 - **The user's standing choices:**

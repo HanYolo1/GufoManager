@@ -55,6 +55,9 @@ public sealed class ServerUsers
             .Concat(use.FromOtherComputers > 0 ? new[] { "other computers" } : Array.Empty<string>())), now);
     }
 
+    /// <summary>When something was last seen connected to the port; null when never (since Gufo Manager started).</summary>
+    public DateTime? LastUsedAt(int port) => _last.TryGetValue(port, out var l) ? l.At : null;
+
     /// <summary>"Hermes (2), Code (1)" while connected; null when nothing is.</summary>
     public string? Current(int port) => _now.TryGetValue(port, out var s) ? s : null;
 

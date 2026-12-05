@@ -76,7 +76,8 @@ images). Gufo Manager lists those on the Server page under "Other servers", with
 (when it saw the start) and what is connected. Better: let Gufo Manager run them. Choose
 "Manage this server" (it keeps running), tick "Start with Gufo Manager" and "Restart it if it
 stops unexpectedly", and point the agent at `http://127.0.0.1:<port>/v1` instead of letting it
-start its own. They then survive Gufo updates and crashes in one place.
+start its own. They then survive Gufo updates and crashes in one place. "Stop when unused" in
+their row frees their GPU memory when nothing has used them for a while.
 
 ## Where things are
 

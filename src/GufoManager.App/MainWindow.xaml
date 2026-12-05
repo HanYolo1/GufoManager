@@ -318,7 +318,14 @@
                                                     <WrapPanel Visibility="{Binding IsManaged, Converter={StaticResource BoolToVis}}" Margin="0,2,0,0">
                                                         <CheckBox Content="Start with Gufo Manager" IsChecked="{Binding StartAutomatically}" Margin="0,0,16,0"/>
                                                         <CheckBox Content="Restart it if it stops unexpectedly" IsChecked="{Binding RestartOnCrash}"
-                                                                  ToolTip="Within limits. A stop by another app looks the same as a crash, so it's undone too."/>
+                                                                  ToolTip="Within limits. A stop by another app looks the same as a crash, so it's undone too." Margin="0,0,16,0"/>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="Stop when unused:" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                            <ComboBox ItemsSource="{Binding IdleChoices}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                                                      SelectedValue="{Binding StopWhenIdleMinutes}" MinWidth="200"
+                                                                      AutomationProperties.Name="Stop when unused"
+                                                                      ToolTip="Frees the GPU memory it holds. Unused means no connections and no new lines in its log. Start it again here, or it starts with Gufo Manager if that's ticked."/>
+                                                        </StackPanel>
                                                     </WrapPanel>
                                                 </StackPanel>
                                             </DockPanel>

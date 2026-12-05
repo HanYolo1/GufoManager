@@ -191,6 +191,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
             await TrackStartersAndUsersAsync(procs);
             OtherServers.Update(procs, gpu);
+            OtherServers.StopIdle(procs, DateTime.Now);
             TextServer.UsedByText = _host.Users.Text(TextServer.Profile.Port, DateTime.Now);
             await Models.PollDownloadsAsync(procs);
             MaybeRunMonthlyCheck(procs);

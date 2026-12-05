@@ -96,6 +96,12 @@ public sealed class ServerProfile
     /// </summary>
     public bool RestartOnCrash { get; set; }
 
+    /// <summary>
+    /// Stop it after this many minutes with no connections and no new log lines; 0 (the default) never.
+    /// Offered for extra servers, to free GPU memory they hold while nothing uses them.
+    /// </summary>
+    public int StopWhenIdleMinutes { get; set; }
+
     public ServerProfile Clone() => (ServerProfile)MemberwiseClone();
 
     /// <summary>

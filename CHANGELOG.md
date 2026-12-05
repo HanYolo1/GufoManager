@@ -19,6 +19,8 @@ First version, used day to day on one PC.
 - Managed extra servers: "Start with Gufo Manager" and "Restart it if it stops unexpectedly" in
   their row (crash restart within the same limits as the text server). README and Connect apps
   explain letting Gufo Manager run an agent's servers.
+- Managed extra servers can stop by themselves when unused (15 minutes to 2 hours; off by
+  default), to free GPU memory; the row says when.
 - `reinstall.ps1` rebuilds and reinstalls Gufo Manager (servers keep running); `GufoManager.exe --quit`
   closes a running Gufo Manager without stopping servers.
 - A new text server picks the first installed text model; the hardware message uses

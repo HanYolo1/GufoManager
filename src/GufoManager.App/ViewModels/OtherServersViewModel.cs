@@ -56,7 +56,7 @@ public sealed partial class OtherServerRow : ObservableObject
     public string Detail => string.Join("  ·  ", new[]
     {
         Model,
-        IsManaged ? (IsRunning ? "running" : "stopped") : StartedBy,
+        IsManaged ? (IsRunning ? "running" : IdleNote ?? "stopped") : StartedBy,
         GpuText,
     }.Where(x => x.Length > 0));
 
@@ -65,6 +65,21 @@ public sealed partial class OtherServerRow : ObservableObject
     partial void OnGpuTextChanged(string value) => OnPropertyChanged(nameof(Detail));
     partial void OnLogPathChanged(string? value) => OnPropertyChanged(nameof(HasLog));
     partial void OnStartedByChanged(string value) => OnPropertyChanged(nameof(Detail));
+    partial void OnIdleNoteChanged(string? value) => OnPropertyChanged(nameof(Detail));
+
+    /// <summary>"stopped after 30 min unused (17:40)" after an idle stop, until it's started again.</summary>
+    [ObservableProperty] private string? _idleNote;
+
+    private static readonly IReadOnlyList<KeyValuePair<int, string>> AllIdleChoices =
+        IdleStop.Choices.Select(m => new KeyValuePair<int, string>(m, IdleStop.Describe(m))).ToList();
+    public IReadOnlyList<KeyValuePair<int, string>> IdleChoices => AllIdleChoices;
+
+    /// <summary>Stop it after this many minutes unused; 0 never (managed servers only).</summary>
+    public int StopWhenIdleMinutes
+    {
+        get => Profile?.StopWhenIdleMinutes ?? 0;
+        set { if (Profile is null || Profile.StopWhenIdleMinutes == value) return; Profile.StopWhenIdleMinutes = value; OnPropertyChanged(); SaveSettings?.Invoke(); }
+    }
     partial void OnUsedByChanged(string value) => OnPropertyChanged(nameof(HasUsedBy));
     public bool HasLog => LogPath is not null;
 }
@@ -125,6 +140,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
             if (r.Outside is not null)
                 r.StartedBy = ServerOrigins.Label(_host.Origins.For(r.Outside.Pid, procs.FirstOrDefault(p => p.Pid == r.Outside.Pid)?.StartedAt));
             r.UsedBy = r.IsRunning ? _host.Users.Text(r.Port, DateTime.Now) : "";
+            if (r.IsRunning) r.IdleNote = null;
             if (gpu is not null) r.GpuText = w.Pid is { } pid && gpu.TryGetValue(pid, out var b) && b > 0 ? $"{Format.Size(b)} GPU memory" : "";
             r.LogPath = (r.Profile is { } prof && File.Exists(s.LogFileFor(prof)) && new FileInfo(s.LogFileFor(prof)).Length > 0)
                 ? s.LogFileFor(prof)
@@ -132,6 +148,31 @@ public sealed partial class OtherServersViewModel : ObservableObject
         }
     }
     private string _key = "";
+
+    /// <summary>Stops managed servers that have been unused for longer than their setting (checked on each update).</summary>
+    public void StopIdle(IReadOnlyList<GufoProcess> procs, DateTime now)
+    {
+        if (_host.PauseAutoRestart) return;
+        foreach (var r in Rows.ToList())
+        {
+            if (r.Profile is not { StopWhenIdleMinutes: > 0 } p || r.Pid is not { } pid || r.StopRequested) continue;
+            var started = procs.FirstOrDefault(x => x.Pid == pid)?.StartedAt;
+            var log = _host.Settings.LogFileFor(p);
+            DateTime? logWrite = File.Exists(log) ? File.GetLastWriteTime(log) : null;
+            if (!IdleStop.Due(p.StopWhenIdleMinutes, now, _host.Users.Current(r.Port) is not null,
+                              started, _host.Users.LastUsedAt(r.Port), logWrite)) continue;
+            _ = StopIdleAsync(r, p, now);
+        }
+    }
+
+    private async Task StopIdleAsync(OtherServerRow r, ServerProfile p, DateTime now)
+    {
+        r.StopRequested = true;
+        var what = IdleStop.Describe(p.StopWhenIdleMinutes).ToLowerInvariant();
+        await _host.Servers.StopAsync(p);
+        r.IdleNote = $"stopped {what} ({now:HH:mm})";
+        _host.RaiseNotify("Gufo server stopped", $"The {r.Kind.DisplayName()} server on port {r.Port} was stopped {what}, to free its memory.");
+    }
 
     [RelayCommand]
     private void ViewLog(OtherServerRow? r)
@@ -182,6 +223,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         if (r?.Profile is not { } p) return;
         r.StopRequested = false;
         r.Guard.Reset();
+        r.IdleNote = null;
         if (_host.Servers.Start(p) is { } err) Shell.Error($"Couldn't start the {r.Kind.DisplayName()} server: {err}");
     }
 
