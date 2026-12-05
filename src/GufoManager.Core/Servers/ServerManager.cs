@@ -1,0 +1,151 @@
+using System.Diagnostics;
+using System.Net.Http.Json;
+using System.Text.Json;
+using GufoManager.Core.Gufo;
+using GufoManager.Core.Settings;
+
+namespace GufoManager.Core.Servers;
+
+public enum ServerState { Stopped, Starting, Running }
+
+public sealed record ServerStatus(
+    ServerState State, int? Pid, string? CommandLine, IReadOnlyList<string> ServedModels, int? ContextLength)
+{
+    public static readonly ServerStatus Stopped = new(ServerState.Stopped, null, null, Array.Empty<string>(), null);
+}
+
+/// <summary>Starts, stops and watches `gufo serve` processes for the configured profiles.</summary>
+public sealed class ServerManager
+{
+    private readonly Func<AppSettings> _settings;
+    private readonly GufoCli _cli;
+    private static readonly HttpClient Http = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(1.5) };
+
+    public ServerManager(Func<AppSettings> settings, GufoCli cli)
+    {
+        _settings = settings;
+        _cli = cli;
+    }
+
+    /// <summary>The running gufo server on this profile's port, if any.</summary>
+    public static GufoProcess? FindProcess(ServerProfile p, IEnumerable<GufoProcess> processes) =>
+        processes.FirstOrDefault(x => ServerArgs.ParseServe(x.CommandLine)?.Port == p.Port);
+
+    public async Task<ServerStatus> GetStatusAsync(ServerProfile p, IReadOnlyList<GufoProcess> processes, CancellationToken ct = default)
+    {
+        var proc = FindProcess(p, processes);
+        if (proc is null) return ServerStatus.Stopped;
+        var (models, ctx) = await QueryModelsAsync(p.Port, p.Kind, ct).ConfigureAwait(false);
+        var state = models is null ? ServerState.Starting : ServerState.Running;
+        return new ServerStatus(state, proc.Pid, proc.CommandLine, models ?? (IReadOnlyList<string>)Array.Empty<string>(), ctx);
+    }
+
+    /// <summary>Asks the server what it serves; null while it isn't answering yet.</summary>
+    public static async Task<(List<string>? Models, int? Context)> QueryModelsAsync(int port, ServerKind kind, CancellationToken ct = default)
+    {
+        try
+        {
+            using var resp = await Http.GetAsync($"http://127.0.0.1:{port}/v1/models", ct).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+            {
+                // Servers without a model list still answer once they are up.
+                return kind == ServerKind.Llm ? (null, null) : (new List<string>(), null);
+            }
+            using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
+            var list = new List<string>(); int? ctx = null;
+            if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var m in data.EnumerateArray())
+                {
+                    if (m.TryGetProperty("id", out var id) && id.GetString() is { } s) list.Add(s);
+                    if (ctx is null && m.TryGetProperty("context_length", out var c) && c.TryGetInt32(out var ci)) ctx = ci;
+                }
+            }
+            return (list, ctx);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or IOException)
+        {
+            return (null, null);
+        }
+    }
+
+    /// <summary>The --mtp-model file for a profile: the installed model's first shard, or the GGUF itself.</summary>
+    public string? MtpFileFor(ServerProfile p)
+    {
+        if (p.Kind != ServerKind.Llm || !p.Mtp || !ServerArgs.SupportsMtp(p.Model)) return null;
+        var s = _settings();
+        if (p.Model.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase)) return File.Exists(p.Model) ? p.Model : null;
+        var fromManifest = InstalledManifest.Load(s.ModelsDir)?.WeightsPath(s.ModelsDir, p.Model);
+        if (fromManifest is not null) return fromManifest;
+        var dir = Path.Combine(s.ModelsDir, p.Model);
+        if (!Directory.Exists(dir)) return null;
+        return Directory.EnumerateFiles(dir, "*00001-of-*.gguf", SearchOption.AllDirectories).FirstOrDefault();
+    }
+
+    public List<string> ArgumentsFor(ServerProfile p) => ServerArgs.Build(p, MtpFileFor(p));
+
+    /// <summary>
+    /// Starts the server in the background. Output goes straight to the profile's log file
+    /// (through cmd.exe), so the server keeps running and logging when this app closes.
+    /// Returns an error message, or null on success.
+    /// </summary>
+    public string? Start(ServerProfile p)
+    {
+        var s = _settings();
+        if (!File.Exists(s.GufoExe)) return $"gufo.exe not found at {s.GufoExe}";
+        if (string.IsNullOrWhiteSpace(p.Model)) return "Choose a model first.";
+        var running = FindProcess(p, GufoProcesses.List());
+        if (running is not null) return $"Something is already serving on port {p.Port}.";
+
+        var log = s.LogFileFor(p);
+        Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+        var args = ArgumentsFor(p);
+        foreach (var a in args)
+            if (a.IndexOfAny(new[] { '&', '|', '<', '>', '^', '%', '\r', '\n' }) >= 0)
+                return $"This option can't be passed safely: {a}";
+
+        AppendHeader(log, $"gufo {ServerArgs.Join(args)}");
+        var cmd = $"/d /s /c \"{ServerArgs.Quote(s.GufoExe)} {ServerArgs.Join(args)} < nul >> {ServerArgs.Quote(log)} 2>&1\"";
+        var psi = new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe", cmd)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = s.GufoDir,
+        };
+        GufoCli.ApplyEnvironment(psi.Environment, s);
+        using var proc = Process.Start(psi);
+        return proc is null ? "Couldn't start cmd.exe." : null;
+    }
+
+    /// <summary>Stops the server on this profile's port and waits until it has released the GPU and its log.</summary>
+    public async Task StopAsync(ServerProfile p)
+    {
+        var procs = GufoProcesses.List().Where(x => ServerArgs.ParseServe(x.CommandLine)?.Port == p.Port).ToList();
+        if (procs.Count == 0) return;
+        await GufoProcesses.KillAndWaitAsync(procs.Select(x => x.Pid), procs.Select(x => x.ParentPid)).ConfigureAwait(false);
+    }
+
+    public async Task<string?> RestartAsync(ServerProfile p)
+    {
+        await StopAsync(p).ConfigureAwait(false);
+        return Start(p);
+    }
+
+    /// <summary>Stops every gufo process (servers, downloads), e.g. before replacing gufo.exe.</summary>
+    public static async Task StopAllGufoAsync()
+    {
+        var procs = GufoProcesses.List();
+        if (procs.Count == 0) return;
+        await GufoProcesses.KillAndWaitAsync(procs.Select(x => x.Pid), procs.Select(x => x.ParentPid)).ConfigureAwait(false);
+    }
+
+    private static void AppendHeader(string log, string line)
+    {
+        var text = $"\r\n==== {DateTime.Now:yyyy-MM-dd HH:mm:ss}  {line}\r\n";
+        for (int i = 0; i < 20; i++)
+        {
+            try { File.AppendAllText(log, text); return; }
+            catch (IOException) { Thread.Sleep(250); }
+        }
+    }
+}

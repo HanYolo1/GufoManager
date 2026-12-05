@@ -1,0 +1,271 @@
+using GufoManager.Core.Gufo;
+using GufoManager.Core.Models;
+using GufoManager.Core.Servers;
+using GufoManager.Core.Settings;
+using GufoManager.Core.Updates;
+
+namespace GufoManager.Tests;
+
+public class ServerArgsTests
+{
+    [Fact]
+    public void Builds_text_server_with_mtp_like_the_working_command()
+    {
+        var p = SettingsStore.DefaultTextServer();
+        var args = ServerArgs.Build(p, @"C:\llm\gufo\qwen4\UD\shard-00001-of-00002.gguf");
+        Assert.Equal(
+            @"serve --port 8080 llm --model qwen4-35b-a3b-q4 --speculative mtp --mtp-model C:\llm\gufo\qwen4\UD\shard-00001-of-00002.gguf --sessions 2 --context 131072",
+            ServerArgs.Join(args));
+    }
+
+    [Fact]
+    public void Leaves_out_mtp_without_a_file_and_adds_extra_args()
+    {
+        var p = SettingsStore.DefaultTextServer();
+        p.ExtraArgs = "--think off --trace \"C:\\my logs\\t.jsonl\"";
+        var args = ServerArgs.Build(p, null);
+        Assert.DoesNotContain("--speculative", args);
+        Assert.Equal(new[] { "--think", "off", "--trace", @"C:\my logs\t.jsonl" }, args.TakeLast(4));
+    }
+
+    [Fact]
+    public void Non_text_servers_get_no_context_or_mtp()
+    {
+        var p = new ServerProfile { Kind = ServerKind.Tts, Model = "qwen3-tts", Port = 8082, Sessions = 0, Mtp = true };
+        Assert.Equal("serve --port 8082 tts --model qwen3-tts", ServerArgs.Join(ServerArgs.Build(p, "x.gguf")));
+    }
+
+    [Theory]
+    [InlineData("plain", "plain")]
+    [InlineData(@"C:\a b\c", "\"C:\\a b\\c\"")]
+    [InlineData(@"C:\a b\", "\"C:\\a b\\\\\"")]
+    [InlineData("say \"hi\"", "\"say \\\"hi\\\"\"")]
+    [InlineData("", "\"\"")]
+    public void Quotes_like_windows_parses(string input, string expected) => Assert.Equal(expected, ServerArgs.Quote(input));
+
+    [Fact]
+    public void Reads_a_running_servers_command_line()
+    {
+        var cl = "\"C:\\Gufo\\gufo.exe\"  serve --port 8080 llm --model qwen4-35b-a3b-q4 --speculative mtp --mtp-model C:\\x.gguf --sessions 2 --context 131072  ";
+        var info = ServerArgs.ParseServe(cl);
+        Assert.NotNull(info);
+        Assert.Equal(8080, info!.Port);
+        Assert.Equal(ServerKind.Llm, info.Kind);
+        Assert.Equal("qwen4-35b-a3b-q4", info.Model);
+        Assert.Null(ServerArgs.ParseServe("\"C:\\Gufo\\gufo.exe\" model install qwen27-q8"));
+    }
+
+    [Fact]
+    public void Mtp_only_for_qwen4()
+    {
+        Assert.True(ServerArgs.SupportsMtp("qwen4-35b-a3b-q4"));
+        Assert.True(ServerArgs.SupportsMtp(@"C:\llm\gguf\Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf"));
+        Assert.False(ServerArgs.SupportsMtp("qwen27-q8"));
+    }
+}
+
+public class ConsoleBufferTests
+{
+    [Fact]
+    public void Keeps_only_the_latest_state_of_a_progress_line()
+    {
+        var b = new ConsoleBuffer();
+        b.Append("Installing x\r\n1 GB / 9 GB\r2 GB / 9 GB\r3 GB");
+        b.Append(" / 9 GB\r\ndone\n");
+        Assert.Equal("Installing x\r\n3 GB / 9 GB\r\ndone\r\n", b.Text);
+        Assert.Equal("done", b.LastLine);
+    }
+
+    [Fact]
+    public void Drops_old_lines_past_the_limit()
+    {
+        var b = new ConsoleBuffer(maxLines: 3);
+        for (int i = 0; i < 10; i++) b.AppendLine($"line {i}");
+        Assert.Equal("line 7\r\nline 8\r\nline 9\r\n", b.Text);
+    }
+}
+
+public class GufoCliTests
+{
+    [Fact]
+    public void Parses_version_output()
+    {
+        var v = GufoCli.ParseVersion("gufo version 0.40.0 (37f2000f4a46aea9a63e481c1fa26c7b014d4f21)\nExtension API: 0.3.67");
+        Assert.Equal("0.40.0", v!.Version);
+        Assert.Equal("37f2000f4a46aea9a63e481c1fa26c7b014d4f21", v.Commit);
+        Assert.Equal(new Version(0, 40, 0), v.Parsed);
+    }
+
+    [Theory]
+    [InlineData("v0.40.0", "0.40.0")]
+    [InlineData("0.41.0-rc.1", "0.41.0")]
+    [InlineData("v1.2", "1.2")]
+    public void Parses_version_numbers(string s, string expected) => Assert.Equal(Version.Parse(expected), GufoCli.ParseVersionNumber(s));
+
+    [Fact]
+    public void Finds_json_among_warnings() =>
+        Assert.Equal("{\"a\":{\"b\":1}}", GufoCli.ExtractJson("warning: x\n{\"a\":{\"b\":1}}\n"));
+
+    [Fact]
+    public void Parses_the_model_catalog()
+    {
+        const string json = """
+        {"store":"C:\\llm\\gufo","problems":[],"models":[
+          {"id":"qwen4-35b-a3b-q4","extension":"qwen4_35b_a3b","description":"Qwen4","status":"installed","downloadable":true,"extensionStatus":"built-in","defaultBytes":37142186528,"components":[{"role":"weights","option":"--model","install":"required","source":"x","bytes":1,"installed":true}]},
+          {"id":"lfm3-1.7b","extension":"lfm3","description":"LFM","status":"extension not installed","downloadable":true,"extensionStatus":"not installed","defaultBytes":1846238496,"components":[]}
+        ]}
+        """;
+        var c = ModelCatalog.Parse(json)!;
+        Assert.True(c.Find("qwen4-35b-a3b-q4")!.IsInstalled);
+        Assert.Equal(ServerKind.Llm, c.Find("qwen4-35b-a3b-q4")!.ServerKind);
+        var lfm = c.Find("lfm3-1.7b")!;
+        Assert.True(lfm.NeedsExtension);
+        Assert.False(lfm.CanDownload);
+    }
+}
+
+public class DownloadMonitorTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "gm-dl-" + Guid.NewGuid().ToString("N"));
+    public DownloadMonitorTests() => Directory.CreateDirectory(Path.Combine(_dir, "downloads"));
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+    private void Part(string name, long size, int chunksDone, long chunk = 64L << 20)
+    {
+        var dl = Path.Combine(_dir, "downloads");
+        using (var f = File.Create(Path.Combine(dl, name + ".part"))) f.SetLength(size);
+        if (chunksDone >= 0)
+            File.WriteAllText(Path.Combine(dl, name + ".progress"),
+                $"{{\"size\":{size},\"chunk\":{chunk},\"done\":[{string.Join(',', Enumerable.Range(0, chunksDone))}]}}");
+    }
+
+    [Fact]
+    public void Counts_finished_chunks_and_unstarted_files()
+    {
+        Part("a", 1000L << 20, 5);          // 320 MB of 1000 MB done
+        Part("b", 500L << 20, -1);          // not started
+        var (left, parts) = DownloadMonitor.ReadFolder(Path.Combine(_dir, "downloads"));
+        Assert.Equal((1500L << 20), parts);
+        Assert.Equal((1500L << 20) - (320L << 20), left);
+    }
+
+    [Fact]
+    public void Reports_against_the_catalog_size_once_files_have_left_the_folder()
+    {
+        Part("a", 1000L << 20, 10);  // 640 MB done, 360 MB left; 4000 MB already finished and moved away
+        var m = new DownloadMonitor();
+        var procs = new[] { new GufoProcess(42, 1, "\"C:\\Gufo\\gufo.exe\" model install qwen27-q8", null) };
+        var s = m.Poll(_dir, procs, new Dictionary<string, long> { ["qwen27-q8"] = 5000L << 20 })!;
+        Assert.Equal("qwen27-q8", s.What);
+        Assert.Equal(5000L << 20, s.TotalBytes);
+        Assert.Equal((5000L << 20) - (360L << 20), s.DoneBytes);
+    }
+
+    [Fact]
+    public void Measures_speed_over_the_window()
+    {
+        var m = new DownloadMonitor();
+        var procs = new[] { new GufoProcess(42, 1, "gufo.exe model install x", null) };
+        var t0 = new DateTime(2026, 12, 5, 0, 0, 0, DateTimeKind.Utc);
+        Part("a", 6400L << 20, 10);
+        m.Poll(_dir, procs, new Dictionary<string, long>(), t0);
+        Part("a", 6400L << 20, 20); // +640 MB in 10 s
+        var s = m.Poll(_dir, procs, new Dictionary<string, long>(), t0.AddSeconds(10))!;
+        Assert.Equal(64.0 * (1 << 20), s.BytesPerSecond, 1);
+        Assert.NotNull(s.Remaining);
+    }
+
+    [Theory]
+    [InlineData("\"C:\\Gufo\\gufo.exe\"  model install qwen27-q8 ", "qwen27-q8")]
+    [InlineData("gufo.exe model update", "models")]
+    [InlineData("gufo.exe model update --connections 8", "models")]
+    [InlineData("gufo.exe serve --port 8080 llm", null)]
+    public void Reads_install_targets(string cl, string? expected) => Assert.Equal(expected, DownloadMonitor.ParseInstallTarget(cl));
+}
+
+public class GitHubReleasesTests
+{
+    private const string Json = """
+    [
+     {"tag_name":"v0.41.0-rc.1","name":"rc","prerelease":true,"draft":false,"published_at":"2026-12-06T00:00:00Z","body":"","html_url":"u",
+      "assets":[{"name":"gufo-v0.41.0-rc.1-windows-x86_64.zip","browser_download_url":"https://x/rc.zip","size":5,"digest":"sha256:AA"}]},
+     {"tag_name":"v0.40.0","name":"v0.40.0","prerelease":false,"draft":false,"published_at":"2026-12-04T13:18:05Z",
+      "body":"## [0.40.0](https://x) (2026-12-04)\n\n### ⚠ BREAKING CHANGES\n\n* **cli:** parse every gufo command line in Rust with clap ([#1590](https://x))\n\n### Features\n\n* **loom:** run Loom",
+      "html_url":"https://github.com/gufo-org/gufo/releases/tag/v0.40.0",
+      "assets":[
+        {"name":"gufo-v0.40.0-windows-x86_64.zip","browser_download_url":"https://x/a.zip","size":359842382,"digest":"sha256:0bd8fb79a800366dbce4d7bce344d02d9eacaa06fe29e2a97b9c742e4aab523e"},
+        {"name":"gufo-v0.40.0-windows-x86_64.zip.sha256","browser_download_url":"https://x/a.zip.sha256","size":99,"digest":"sha256:f1"},
+        {"name":"gufo_0.40.0-1_amd64.deb","browser_download_url":"https://x/a.deb","size":1,"digest":null}]},
+     {"tag_name":"v0.39.0","name":"v0.39.0","prerelease":false,"draft":false,"published_at":"2026-12-02T16:38:29Z","body":"","html_url":"u",
+      "assets":[{"name":"gufo-v0.39.0-windows-x86_64.zip","browser_download_url":"https://x/b.zip","size":1,"digest":"sha256:bb"}]}
+    ]
+    """;
+
+    [Fact]
+    public void Finds_the_windows_zip_and_its_checksums()
+    {
+        var r = GitHubReleases.Parse(Json);
+        var v40 = r.Single(x => x.Tag == "v0.40.0");
+        Assert.Equal("gufo-v0.40.0-windows-x86_64.zip", v40.Zip!.Name);
+        Assert.Equal("0bd8fb79a800366dbce4d7bce344d02d9eacaa06fe29e2a97b9c742e4aab523e", v40.Zip.Sha256);
+        Assert.Equal("gufo-v0.40.0-windows-x86_64.zip.sha256", v40.ZipChecksumFile!.Name);
+    }
+
+    [Fact]
+    public void Latest_skips_prereleases_unless_asked()
+    {
+        var r = GitHubReleases.Parse(Json);
+        Assert.Equal("v0.40.0", GitHubReleases.Latest(r, false)!.Tag);
+        Assert.Equal("v0.41.0-rc.1", GitHubReleases.Latest(r, true)!.Tag);
+    }
+
+    [Fact]
+    public void Extracts_breaking_changes_as_plain_text()
+    {
+        var v40 = GitHubReleases.Parse(Json).Single(x => x.Tag == "v0.40.0");
+        Assert.Equal(new[] { "cli: parse every gufo command line in Rust with clap (#1590)" }, v40.BreakingChanges);
+    }
+
+    [Fact]
+    public void Reads_checksum_files()
+    {
+        const string h = "0bd8fb79a800366dbce4d7bce344d02d9eacaa06fe29e2a97b9c742e4aab523e";
+        Assert.Equal(h, ReleaseDownloader.ParseChecksumFile($"{h}  gufo-v0.40.0-windows-x86_64.zip\r\n", "gufo-v0.40.0-windows-x86_64.zip"));
+        Assert.Equal(h, ReleaseDownloader.ParseChecksumFile($"{h.ToUpperInvariant()} *gufo.zip\n", "gufo.zip"));
+        Assert.Equal(h, ReleaseDownloader.ParseChecksumFile(h, "anything.zip"));
+        Assert.Null(ReleaseDownloader.ParseChecksumFile("not a hash", "x.zip"));
+    }
+}
+
+public class SettingsStoreTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "gm-set-" + Guid.NewGuid().ToString("N"));
+    public SettingsStoreTests() => Directory.CreateDirectory(_dir);
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+    [Fact]
+    public void Imports_the_powershell_launchers_settings_on_first_run()
+    {
+        var legacy = Path.Combine(_dir, "config.json");
+        File.WriteAllText(legacy, """{"GufoExe":"D:\\Gufo\\gufo.exe","ModelsDir":"D:\\m","GgufDir":"D:\\g","Model":"qwen27-q8","Port":8090,"Context":65536,"Sessions":1,"Mtp":false,"ExtraArgs":"--think off","LogFile":"x"}""");
+        var store = new SettingsStore(Path.Combine(_dir, "settings.json")) { LegacyLauncherConfig = legacy };
+        var s = store.Load();
+        Assert.Equal(@"D:\Gufo", s.GufoDir);
+        Assert.Equal(@"D:\m", s.ModelsDir);
+        var p = Assert.Single(s.Servers);
+        Assert.Equal(("qwen27-q8", 8090, 65536, 1, false, "--think off"), (p.Model, p.Port, p.Context, p.Sessions, p.Mtp, p.ExtraArgs));
+    }
+
+    [Fact]
+    public void Round_trips_settings()
+    {
+        var store = new SettingsStore(Path.Combine(_dir, "settings.json")) { LegacyLauncherConfig = null };
+        var s = store.Load();
+        s.Servers.Add(new ServerProfile { Id = "voice", Kind = ServerKind.Tts, Model = "qwen3-tts", Port = 8082 });
+        s.KeepBackups = 3;
+        store.Save(s);
+        var back = store.Load();
+        Assert.Equal(3, back.KeepBackups);
+        Assert.Equal(ServerKind.Tts, back.FindServer("voice")!.Kind);
+    }
+}
