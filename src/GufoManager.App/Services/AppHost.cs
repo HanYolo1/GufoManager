@@ -1,4 +1,4 @@
-﻿using GufoManager.Core.Gufo;
+using GufoManager.Core.Gufo;
 using GufoManager.Core.Servers;
 using GufoManager.Core.Settings;
 using GufoManager.Core.Updates;
@@ -13,6 +13,8 @@ public sealed class AppHost
     public GufoCli Cli { get; }
     public ServerManager Servers { get; }
     public UpdateService Updates { get; }
+    /// <summary>The last `gufo model verify` result per model.</summary>
+    public ModelCheckHistory Checks { get; } = new();
 
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>
     public event Action<string, string>? Notify;

@@ -69,6 +69,18 @@
                                 <TextBlock Text="{Binding KindName, StringFormat='{}{0} server'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0"/>
                             </StackPanel>
                             <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource Hint}" Margin="18,4,0,0"/>
+                            <Button Content="Check the model's files" Command="{Binding CheckModelFilesCommand}" HorizontalAlignment="Left" Margin="18,8,0,0" Padding="10,2" FontSize="12.5" MinHeight="0"
+                                    Visibility="{Binding CrashCheckOffered, Converter={StaticResource BoolToVis}}"
+                                    ToolTip="Damaged files can make a model crash: gufo model verify checks them against Gufo's SHA-256 sums"/>
+                            <!-- Speed: the last measurement (and the one before), Measure speed, the history file -->
+                            <WrapPanel Margin="18,8,0,0" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding SpeedText}" Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0"
+                                           Visibility="{Binding SpeedText, Converter={StaticResource TextToVisible}}"/>
+                                <Button Content="Measure speed" Command="{Binding MeasureSpeedCommand}" Padding="10,2" FontSize="12.5" MinHeight="0" Margin="0,0,6,0"
+                                        ToolTip="Sends the same short coding prompt 4 times and saves tokens per second and MTP draft acceptance"/>
+                                <Button Content="History" Command="{Binding OpenSpeedHistoryCommand}" Padding="10,2" FontSize="12.5" MinHeight="0"
+                                        ToolTip="Open the saved measurements (one per line)"/>
+                            </WrapPanel>
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -172,6 +184,9 @@
                                 <Button Content="Download it" Command="{Binding DownloadMtpFileCommand}" Padding="10,2" FontSize="12.5" MinHeight="0"
                                         Visibility="{Binding MtpOfferVisible, Converter={StaticResource BoolToVis}}"
                                         ToolTip="Downloads just this file; the server keeps running and can switch to it at a restart"/>
+                                <CheckBox Content="Use the main weights' MTP part instead" IsChecked="{Binding MtpFromWeights}" FontSize="12.5" MinWidth="0"
+                                          Visibility="{Binding MtpChoiceVisible, Converter={StaticResource BoolToVis}}"
+                                          ToolTip="Measured on Qwen4 35B-A3B (5 Dec 2026): the same speed either way; the separate file uses about 300 MB more GPU memory. Applies at the next restart."/>
                             </WrapPanel>
                             <TextBlock Text="{Binding ValidationText}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
                                        Visibility="{Binding ValidationText, Converter={StaticResource TextToVisible}}"/>
@@ -276,6 +291,7 @@
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button Content="Update all" Command="{Binding UpdateAllCommand}" Margin="0,0,6,0"
                                     ToolTip="gufo model update: move installed models to the files their extensions pin now"/>
+                            <Button Content="Check all" Command="{Binding CheckAllCommand}" Margin="0,0,6,0" ToolTip="Check every installed model's files against Gufo's SHA-256 sums (also done monthly)"/>
                             <Button Content="Diagnose" Command="{Binding DiagnoseCommand}" Margin="0,0,6,0" ToolTip="gufo diagnose"/>
                             <Button Content="Open folder" Command="{Binding OpenFolderCommand}" Margin="0,0,6,0" ToolTip="{Binding ModelsDir}"/>
                             <Button Command="{Binding RefreshCommand}" ToolTip="Read Gufo's model list again">
@@ -358,18 +374,48 @@
                             <DataGridTemplateColumn Header="Status" Width="170" SortMemberPath="Status">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Grid VerticalAlignment="Center">
+                                        <StackPanel VerticalAlignment="Center" Margin="0,4">
                                             <Border CornerRadius="10" Padding="9,2" HorizontalAlignment="Left" Background="#2E3FB950"
                                                     Visibility="{Binding Installed, Converter={StaticResource BoolToVis}}" ToolTip="{Binding Status}">
                                                 <TextBlock Text="Installed" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
                                             </Border>
                                             <TextBlock Text="{Binding Status}" FontSize="12.5" TextWrapping="Wrap"
                                                        Visibility="{Binding Installed, Converter={StaticResource FalseToVisible}}"/>
-                                            <!-- An installed model getting an extra part: what's happening, under the tag -->
-                                            <TextBlock Text="{Binding StatusNote}" FontSize="12" TextWrapping="Wrap" Margin="0,30,0,0"
+                                            <!-- An installed model getting an extra part or a repair: what's happening -->
+                                            <TextBlock Text="{Binding StatusNote}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"
                                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                        Visibility="{Binding StatusNote, Converter={StaticResource TextToVisible}}"/>
-                                        </Grid>
+                                            <!-- The last file check (gufo model verify) -->
+                                            <TextBlock Text="{Binding CheckText}" ToolTip="{Binding CheckTip}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"
+                                                       Visibility="{Binding CheckText, Converter={StaticResource TextToVisible}}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding CheckFailed}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <!-- After a Gufo update: newer pinned files for this model -->
+                                            <TextBlock Text="{Binding UpdateText}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Visibility="{Binding UpdateText, Converter={StaticResource TextToVisible}}"/>
+                                            <Button Content="Update" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="10,1" FontSize="12.5" MinHeight="0"
+                                                    Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.UpdateModelCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                                                    ToolTip="gufo model update: moves this model to the files the installed Gufo version pins"/>
+                                            <!-- Recommended setup: required or default parts that aren't on disk -->
+                                            <TextBlock Text="{Binding MissingText}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"
+                                                       Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                       Visibility="{Binding MissingText, Converter={StaticResource TextToVisible}}"/>
+                                            <Button Content="Download again" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="10,1" FontSize="12.5" MinHeight="0"
+                                                    Visibility="{Binding NeedsRepair, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.RepairCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                                                    ToolTip="Gufo downloads the damaged or missing files again and checks them"/>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>

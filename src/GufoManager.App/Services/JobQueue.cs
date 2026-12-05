@@ -36,6 +36,9 @@ public sealed partial class JobQueue : ObservableObject
 
     public bool IsBusy => Current is not null;
 
+    /// <summary>The output of the job that just ended (read in <see cref="JobFinished"/>).</summary>
+    public string LastOutput { get; private set; } = "";
+
     public IEnumerable<GufoJob> Pending => _queue;
 
     public bool IsQueuedOrRunning(string args) =>
@@ -75,6 +78,7 @@ public sealed partial class JobQueue : ObservableObject
             }
             _incoming.Enqueue(code == 0 ? "\n[finished]\n" : $"\n[failed: exit code {code}]\n");
             FlushOutput();
+            LastOutput = _buffer.Text;
             Current = null;
             StatusText = code == 0 ? $"{job.Label}: finished." : $"{job.Label}: failed (exit code {code}); details below.";
             JobFinished?.Invoke(job, code);

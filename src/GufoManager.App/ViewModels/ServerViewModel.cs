@@ -49,6 +49,10 @@ public sealed partial class ServerViewModel : ObservableObject
     [ObservableProperty] private string _sessionsText = "";
     [ObservableProperty] private string _portText = "";
     [ObservableProperty] private bool _mtp;
+    /// <summary>Use the main weights' MTP part even when the separate MTP file is installed.</summary>
+    [ObservableProperty] private bool _mtpFromWeights;
+    /// <summary>The separate MTP file is installed, so the source can be chosen.</summary>
+    [ObservableProperty] private bool _mtpChoiceVisible;
     [ObservableProperty] private string _extraArgs = "";
     [ObservableProperty] private bool _startAutomatically;
     [ObservableProperty] private bool _restartOnCrash;
@@ -119,6 +123,8 @@ public sealed partial class ServerViewModel : ObservableObject
     partial void OnSessionsTextChanged(string value) => Save();
     partial void OnPortTextChanged(string value) => Save();
     partial void OnMtpChanged(bool value) => Save();
+    partial void OnMtpFromWeightsChanged(bool value) => Save();
+    partial void OnServedModelChanged(string value) { ShowLastSpeed(); MeasureSpeedCommand.NotifyCanExecuteChanged(); }
     partial void OnStartAutomaticallyChanged(bool value) => Save();
     partial void OnRestartOnCrashChanged(bool value) => Save();
 
@@ -158,6 +164,7 @@ public sealed partial class ServerViewModel : ObservableObject
         SessionsText = Profile.Sessions.ToString();
         PortText = Profile.Port.ToString();
         Mtp = Profile.Mtp;
+        MtpFromWeights = Profile.MtpFromWeights;
         ExtraArgs = Profile.ExtraArgs;
         StartAutomatically = Profile.StartAutomatically;
         RestartOnCrash = Profile.RestartOnCrash;
@@ -184,6 +191,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Profile.Sessions = sessions;
         Profile.Port = port;
         Profile.Mtp = Mtp;
+        Profile.MtpFromWeights = MtpFromWeights;
         Profile.ExtraArgs = ExtraArgs.Trim();
         Profile.StartAutomatically = StartAutomatically;
         Profile.RestartOnCrash = RestartOnCrash;
@@ -228,8 +236,11 @@ public sealed partial class ServerViewModel : ObservableObject
             MtpSourceKind.HandPicked => "MTP: using the GGUF file itself.",
             _ => "",
         };
-        bool downloading = _mtpDownloadRequested && src.Kind == MtpSourceKind.MainWeights;
-        if (src.Kind != MtpSourceKind.MainWeights) _mtpDownloadRequested = false;
+        MtpChoiceVisible = src.SeparateInstalled;
+        if (src.Kind == MtpSourceKind.MainWeights && src.SeparateInstalled && !runningOld) MtpText = "MTP: using the MTP part of the main weights (the separate MTP file is installed but not used).";
+        if (src.Kind == MtpSourceKind.MainWeights && src.SeparateInstalled && runningOld) MtpText = "MTP: the server switches to the MTP part of the main weights at its next restart.";
+        bool downloading = _mtpDownloadRequested && src.Kind == MtpSourceKind.MainWeights && !src.SeparateInstalled;
+        if (src.Kind != MtpSourceKind.MainWeights || src.SeparateInstalled) _mtpDownloadRequested = false;
         MtpOfferVisible = src.Offered is not null && !downloading;
         MtpOfferText = src.Offered is { } o ? $"Gufo also offers a separate MTP file ({Format.Size(o.Bytes)})." : "";
         if (downloading) MtpText += " Downloading the separate MTP file; progress is on the Models page.";
@@ -312,15 +323,92 @@ public sealed partial class ServerViewModel : ObservableObject
         else await StopAsync();
     }
 
+    // ---- Speed measurement ------------------------------------------------------------
+    private readonly SpeedTest _speedTest = new();
+    [ObservableProperty] private string _speedText = "";
+    [ObservableProperty] private bool _measuring;
+
+    private string MtpSourceName()
+    {
+        try
+        {
+            return _host.Servers.DescribeMtp(Profile).Kind switch
+            {
+                MtpSourceKind.SeparateFile => "separate MTP file",
+                MtpSourceKind.MainWeights => "MTP part of the main weights",
+                MtpSourceKind.HandPicked => "MTP from the GGUF file",
+                _ => "MTP off",
+            };
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "MTP unknown"; }
+    }
+
+    /// <summary>The last saved measurement for this model, and the one before it to compare.</summary>
+    private void ShowLastSpeed()
+    {
+        var h = _speedTest.History().Where(r => r.Model == ServedModel || r.Model == Profile.Model).ToList();
+        if (h.Count == 0) { SpeedText = ""; return; }
+        var last = h[^1];
+        SpeedText = $"Last measured {Format.When(last.Time)}: {last.Describe()}" +
+            (h.Count > 1 ? $". Before that: {h[^2].Describe()}" : "") + ".";
+    }
+
+    private bool CanMeasure() => !Busy && !Measuring && State == ServerState.Running && IsText && ServedModel.Length > 0;
+
+    [RelayCommand(CanExecute = nameof(CanMeasure))]
+    private async Task MeasureSpeedAsync()
+    {
+        if (!Shell.Confirm("Measure generation speed?\n\nGufo Manager sends the same short coding prompt 4 times (about 20 seconds). " +
+            "Apps using the server meanwhile get slower answers. The result is saved to the speed history.", "Measure speed")) return;
+        Measuring = true;
+        MeasureSpeedCommand.NotifyCanExecuteChanged();
+        try
+        {
+            var version = (await _host.Cli.GetVersionAsync())?.Version;
+            var progress = new Progress<string>(s => SpeedText = "Measuring: " + s);
+            await _speedTest.RunAsync(BaseUrl, ServedModel, Profile.Mtp ? MtpSourceName() : "MTP off", version, ServedContext ?? Profile.Context, Profile.Sessions, progress);
+            ShowLastSpeed();
+        }
+        catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
+        {
+            SpeedText = "Couldn't measure: " + e.Message;
+        }
+        finally { Measuring = false; MeasureSpeedCommand.NotifyCanExecuteChanged(); }
+    }
+
+    [RelayCommand] private void OpenSpeedHistory() { if (File.Exists(_speedTest.HistoryPath)) Shell.OpenFile(_speedTest.HistoryPath); else Shell.Info("No measurements yet."); }
+
+    /// <summary>After a crash: offer to check the model's files (damaged files can make it crash).</summary>
+    [ObservableProperty] private bool _crashCheckOffered;
+    public event Action<string>? CheckModelRequested;
+
+    [RelayCommand]
+    private void CheckModelFiles()
+    {
+        CrashCheckOffered = false;
+        CheckModelRequested?.Invoke(Profile.Model);
+        StatusDetail = "It stopped by itself. Checking the model's files; the result shows on the Models page.";
+    }
+
+    /// <summary>Asks before starting a model whose last file check failed.</summary>
+    private bool OkToRunModel()
+    {
+        if (_host.Checks.Get(Profile.Model) is not { Ok: false } c) return true;
+        return Shell.Confirm($"{ModelName}'s files failed their last check ({c.Time:yyyy-MM-dd HH:mm}):\n\n   " +
+            string.Join("\n   ", c.Problems.DefaultIfEmpty(c.Summary)) +
+            "\n\nIt may not load, or may give wrong answers. Use Download again on the Models page to repair it.\n\nStart it anyway?", "Damaged model files");
+    }
+
     private async Task StartAsync()
     {
         Save();
         if (ValidationText.Length > 0) { Shell.Info(ValidationText); return; }
+        if (!OkToRunModel()) return;
         Busy = true;
         try
         {
             _stopRequested = false;
-            _crashed = false;
+            _crashed = false; CrashCheckOffered = false;
             _crashGuard.Reset();
             var err = await Task.Run(() => _host.Servers.Start(Profile));
             if (err is not null) Shell.Info(err);
@@ -348,7 +436,8 @@ public sealed partial class ServerViewModel : ObservableObject
     private async Task RestartAsync()
     {
         Save();
-        if (ValidationText.Length > 0) { Shell.Info(ValidationText); return; }
+        if (ValidationText.Length > 0) { Shell.Info(ValidationText); return; }        if (!OkToRunModel()) return;
+
         Busy = true;
         try
         {
@@ -356,7 +445,7 @@ public sealed partial class ServerViewModel : ObservableObject
             StateLabel = "Restarting"; StateTone = StatusTone.Busy;
             var err = await _host.Servers.RestartAsync(Profile);
             _stopRequested = false;
-            _crashed = false;
+            _crashed = false; CrashCheckOffered = false;
             if (err is not null) Shell.Info(err);
             else ShowStarting("Loading the model...");
         }
@@ -382,9 +471,11 @@ public sealed partial class ServerViewModel : ObservableObject
         {
             StateLabel = "Crashed"; StateTone = StatusTone.Bad;
             StatusDetail = "It stopped by itself. The end of the log says why.";
+            CrashCheckOffered = !ServerArgs.IsGgufPath(Profile.Model);
         }
         else
         {
+            CrashCheckOffered = false;
             StateLabel = "Stopped"; StateTone = StatusTone.Off;
             StatusDetail = "Press Start to load the model.";
         }
@@ -408,6 +499,7 @@ public sealed partial class ServerViewModel : ObservableObject
 
     private void RefreshCommands()
     {
+        MeasureSpeedCommand.NotifyCanExecuteChanged();
         ToggleCommand.NotifyCanExecuteChanged();
         RestartCommand.NotifyCanExecuteChanged();
     }
@@ -470,7 +562,7 @@ public sealed partial class ServerViewModel : ObservableObject
         var err = _host.Servers.Start(Profile);
         if (err is null)
         {
-            _crashed = false;
+            _crashed = false; CrashCheckOffered = false;
             ShowStarting("Restarting after an unexpected stop.");
             _host.RaiseNotify("Gufo server restarted",
                 $"{Name} stopped unexpectedly and was started again. If you stopped it on purpose, untick \"Restart it if it stops unexpectedly\" on the Server tab.");

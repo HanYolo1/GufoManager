@@ -1,4 +1,4 @@
-﻿namespace GufoManager.Core.Servers;
+namespace GufoManager.Core.Servers;
 
 /// <summary>The kinds of server `gufo serve` can run; the value is its subcommand.</summary>
 public enum ServerKind { Llm, Asr, Tts, Embedding, Rerank, Image, Video, Decision }
@@ -47,6 +47,12 @@ public sealed class ServerProfile
 
     /// <summary>Text servers: use the model's MTP head for speculative decoding (Qwen4 models).</summary>
     public bool Mtp { get; set; } = true;
+
+    /// <summary>
+    /// Use the MTP part of the main weights even when the separate MTP file is installed
+    /// (measured the same speed on Qwen4 35B-A3B, with about 300 MB less GPU memory).
+    /// </summary>
+    public bool MtpFromWeights { get; set; }
 
     /// <summary>Any further `gufo serve` options, as typed on a command line.</summary>
     public string ExtraArgs { get; set; } = "";

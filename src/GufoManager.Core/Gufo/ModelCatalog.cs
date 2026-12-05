@@ -58,6 +58,29 @@ public static class ModelParts
         _ => role,
     };
 
+    /// <summary>
+    /// Installed parts whose files Gufo now pins at a different repository or revision than the
+    /// ones installed (catalog source "owner/name@revision" against installed.json), e.g. after a
+    /// Gufo update. `gufo model update ID` moves them.
+    /// </summary>
+    public static List<string> Outdated(CatalogModel catalog, InstalledModel? installed)
+    {
+        var result = new List<string>();
+        if (installed is null) return result;
+        foreach (var have in installed.Components)
+        {
+            var want = catalog.Components.FirstOrDefault(c => c.Role == have.Role);
+            if (want is null || string.IsNullOrEmpty(want.Source) || string.IsNullOrEmpty(have.Repo)) continue;
+            var at = want.Source.LastIndexOf('@');
+            var repo = at > 0 ? want.Source[..at] : want.Source;
+            var rev = at > 0 ? want.Source[(at + 1)..] : null;
+            bool sameRepo = string.Equals(repo, have.Repo, StringComparison.OrdinalIgnoreCase);
+            bool sameRev = rev is null || string.IsNullOrEmpty(have.Revision) || string.Equals(rev, have.Revision, StringComparison.OrdinalIgnoreCase);
+            if (!sameRepo || !sameRev) result.Add(have.Role);
+        }
+        return result;
+    }
+
     /// <summary>`gufo model install ID [--component ROLE]...`</summary>
     public static string[] InstallArgs(string id, IEnumerable<string>? roles = null)
     {
@@ -71,7 +94,7 @@ public static class ModelParts
     /// (the catalog's own "installed" flag isn't reliable for this).
     /// </summary>
     public static bool IsInstalled(InstalledManifest? manifest, string modelsDir, string id, string role) =>
-        manifest?.ComponentPath(modelsDir, id, role) is not null;
+        manifest?.HasComponent(modelsDir, id, role) == true;
 }
 
 public sealed class CatalogComponent

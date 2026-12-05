@@ -594,6 +594,22 @@ public class ModelPartsTests : IDisposable
     }
 
     [Fact]
+    public void IsInstalled_CountsAFolderEntry()
+    {
+        // Multi-file models (safetensors, diffusers) record their entry as the model's folder.
+        var id = "embeddinggemma-2";
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(Path.Combine(_dir, "installed.json"), $$"""
+        {"schema":1,"models":[{"id":"{{id}}","extension":"embeddinggemma","components":[
+          {"role":"weights","option":"--model","entry":"."}]}]}
+        """);
+        var man = InstalledManifest.Load(_dir);
+        Assert.False(ModelParts.IsInstalled(man, _dir, id, "weights"));   // folder not there yet
+        Directory.CreateDirectory(Path.Combine(_dir, id));
+        Assert.True(ModelParts.IsInstalled(man, _dir, id, "weights"));
+    }
+
+    [Fact]
     public void DownloadSizeKey_IncludesComponents()
     {
         Assert.Equal("m", DownloadMonitor.SizeKey(@"C:\Gufo\gufo.exe model install m", "m"));
@@ -608,5 +624,112 @@ public class ModelPartsTests : IDisposable
         Assert.Equal(@"C:\llm\gufo\m\w-00001-of-00002.gguf",
             ServerArgs.MtpModelIn(@"C:\Gufo\gufo.exe  serve --port 8080 llm --model m --speculative mtp --mtp-model C:\llm\gufo\m\w-00001-of-00002.gguf --sessions 2"));
         Assert.Null(ServerArgs.MtpModelIn(@"C:\Gufo\gufo.exe serve --port 8080 llm --model m"));
+    }
+}
+public class ModelCheckTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "gm-checks-" + Guid.NewGuid().ToString("N"));
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+    private static readonly DateTime T = new(2026, 12, 5, 12, 0, 0);
+
+    [Fact]
+    public void ACheckIsQueuedAfterEverySuccessfulDownload()
+    {
+        Assert.Equal("m", VerifyOutput.ModelToCheckAfter(new[] { "model", "install", "m" }, 0));
+        Assert.Equal("m", VerifyOutput.ModelToCheckAfter(new[] { "model", "install", "m", "--component", "mtp" }, 0));
+        Assert.Equal("m", VerifyOutput.ModelToCheckAfter(new[] { "model", "update", "m" }, 0));
+        Assert.Null(VerifyOutput.ModelToCheckAfter(new[] { "model", "install", "m" }, 1));     // failed download
+        Assert.Null(VerifyOutput.ModelToCheckAfter(new[] { "model", "update" }, 0));           // update all
+        Assert.Null(VerifyOutput.ModelToCheckAfter(new[] { "model", "verify", "m" }, 0));
+        Assert.Null(VerifyOutput.ModelToCheckAfter(new[] { "diagnose" }, 0));
+    }
+
+    [Fact]
+    public void Parse_ReadsOkAndFileProblems()
+    {
+        var output = "> gufo model verify a b\nqwen-x: ignored\na: ok\nb: generation_config.json: wrong size\nb: model.safetensors: missing\nRun gufo model install <ID> again to repair a model.\n\n[failed: exit code 1]\n";
+        var r = VerifyOutput.Parse(output, new[] { "a", "b" }, 1, T);
+        Assert.True(r["a"].Ok);
+        Assert.False(r["b"].Ok);
+        Assert.Equal(new[] { "generation_config.json: wrong size", "model.safetensors: missing" }, r["b"].Problems);
+        Assert.Equal("generation_config.json: wrong size (and 1 more)", r["b"].Summary);
+    }
+
+    [Fact]
+    public void Parse_ReportsAnErrorForModelsNotMentioned()
+    {
+        var r = VerifyOutput.Parse("Error: model gone is not installed\n", new[] { "gone" }, 1, T);
+        Assert.False(r["gone"].Ok);
+        Assert.Equal("model gone is not installed", r["gone"].Problems.Single());
+        Assert.True(VerifyOutput.Parse("", new[] { "quiet" }, 0, T)["quiet"].Ok);
+    }
+
+    [Fact]
+    public void History_RoundTripsAndKnowsWhenTheMonthlyCheckIsDue()
+    {
+        var path = Path.Combine(_dir, "checks.json");
+        var h = new ModelCheckHistory(path);
+        Assert.True(h.FullCheckDue(T, TimeSpan.FromDays(30)));
+        h.Record(new Dictionary<string, ModelCheck> { ["m"] = new(T, false, new() { "w.gguf: wrong size" }) });
+        h.LastFullCheck = T; h.Save();
+        var again = new ModelCheckHistory(path);
+        Assert.True(again.FailedLastCheck("m"));
+        Assert.False(again.FailedLastCheck("other"));
+        Assert.False(again.FullCheckDue(T.AddDays(29), TimeSpan.FromDays(30)));
+        Assert.True(again.FullCheckDue(T.AddDays(30), TimeSpan.FromDays(30)));
+    }
+
+    [Fact]
+    public void Outdated_ComparesPinnedRevisionsWithInstalledOnes()
+    {
+        var cat = new CatalogModel { Id = "m", Components = {
+            new CatalogComponent { Role = "weights", Source = "org/repo@new" },
+            new CatalogComponent { Role = "mmproj", Source = "org/repo@abc" } } };
+        var inst = new InstalledModel { Id = "m", Components = {
+            new InstalledComponent { Role = "weights", Repo = "org/repo", Revision = "old" },
+            new InstalledComponent { Role = "mmproj", Repo = "org/repo", Revision = "abc" } } };
+        Assert.Equal(new[] { "weights" }, ModelParts.Outdated(cat, inst));
+        Assert.Empty(ModelParts.Outdated(cat, null));
+    }
+
+    [Fact]
+    public void When_IsShortForTodayAndYesterday()
+    {
+        Assert.Equal("today 12:00", Format.When(T, T.AddHours(3)));
+        Assert.Equal("yesterday 12:00", Format.When(T, T.AddDays(1)));
+        Assert.Equal("5 Dec 2026", Format.When(T, T.AddDays(5)));
+    }
+}
+
+public class SpeedTestTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "gm-speed-" + Guid.NewGuid().ToString("N"));
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+    [Fact]
+    public void ReadReply_TakesTokensSpeedAndDraftAcceptance()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse("""{"usage":{"completion_tokens":400},"timings":{"predicted_per_second":96.6,"draft_n":384,"draft_n_accepted":252}}""");
+        var n = SpeedTest.ReadReply(doc.RootElement);
+        Assert.Equal(400, n.Tokens);
+        Assert.Equal(96.6, n.GenPerSecond);
+        Assert.Equal(384, n.DraftTokens);
+        Assert.Equal(252, n.DraftAccepted);
+        using var plain = System.Text.Json.JsonDocument.Parse("""{"usage":{"completion_tokens":5}}""");
+        Assert.Null(SpeedTest.ReadReply(plain.RootElement).DraftTokens);
+    }
+
+    [Fact]
+    public void Median_AndHistoryRoundTrip()
+    {
+        Assert.Equal(96.5, SpeedTest.Median(new[] { 98.0, 95.0, 96.5 }));
+        Assert.Equal(96.0, SpeedTest.Median(new[] { 95.0, 97.0 }));
+        var t = new SpeedTest(Path.Combine(_dir, "speed.jsonl"));
+        var r = new SpeedResult(new DateTime(2026, 12, 5, 12, 0, 0), "Qwen4-35B-A3B", "separate MTP file", "0.40.0", 131072, 2, 96.3, 400, 384, 252);
+        t.Save(r); t.Save(r with { MtpSource = "MTP part of the main weights", TokensPerSecond = 97.2 });
+        var h = t.History();
+        Assert.Equal(2, h.Count);
+        Assert.Equal(97.2, h[1].TokensPerSecond);
+        Assert.Equal("96.3 tokens/s, 66% of draft tokens accepted (separate MTP file)", h[0].Describe());
     }
 }

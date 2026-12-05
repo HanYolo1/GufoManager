@@ -38,12 +38,29 @@ public sealed partial class ModelPartViewModel : ObservableObject
 public sealed partial class ModelRowViewModel : ObservableObject
 {
     public CatalogModel Model { get; }
-    public ModelRowViewModel(CatalogModel m, string status, Func<string, bool>? partInstalled = null)
+    public ModelRowViewModel(CatalogModel m, string status, Func<string, bool>? partInstalled = null, IReadOnlyList<string>? outdated = null)
     {
+        Outdated = outdated ?? Array.Empty<string>();
         Model = m;
         _status = status;
         Parts = m.OptionalComponents.Select(c => new ModelPartViewModel(this, c, partInstalled?.Invoke(c.Role) == true)).ToList();
+        // Recommended setup: an installed model should have every required and default part on disk.
+        if (m.IsInstalled && partInstalled is not null)
+            Missing = m.Components.Where(c => !c.Install.Equals("optional", StringComparison.OrdinalIgnoreCase) && !partInstalled(c.Role))
+                                  .Select(c => $"{ModelParts.Describe(c.Role)} ({Format.Size(c.Bytes)})").ToList();
     }
+
+    /// <summary>Installed parts whose pinned files changed (e.g. after a Gufo update).</summary>
+    public IReadOnlyList<string> Outdated { get; }
+    public bool HasUpdate => Installed && Outdated.Count > 0;
+    public string UpdateText => HasUpdate ? "Gufo pins newer files: " + string.Join(", ", Outdated.Select(ModelParts.Describe)) : "";
+
+    /// <summary>Required or default parts of an installed model that aren't on disk.</summary>
+    public IReadOnlyList<string> Missing { get; } = Array.Empty<string>();
+    public string MissingText => Missing.Count == 0 ? "" : "Missing: " + string.Join(", ", Missing);
+    /// <summary>Something Download again would fix: damaged files or missing parts.</summary>
+    public bool NeedsRepair => CheckFailed || Missing.Count > 0;
+    public string RepairTip => string.Join("\n\n", new[] { CheckFailed ? CheckTip : "", MissingText }.Where(s => s.Length > 0));
 
     /// <summary>Optional parts Gufo installs only when asked.</summary>
     public IReadOnlyList<ModelPartViewModel> Parts { get; }
@@ -66,6 +83,18 @@ public sealed partial class ModelRowViewModel : ObservableObject
     /// <summary>For an installed model: a task in progress (adding a part), shown under the Installed tag.</summary>
     public string StatusNote => Installed && !Status.StartsWith("installed", StringComparison.OrdinalIgnoreCase) ? Status : "";
     partial void OnStatusChanged(string value) => OnPropertyChanged(nameof(StatusNote));
+
+    /// <summary>The last `gufo model verify` result for this model.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CheckText), nameof(CheckFailed), nameof(CheckTip), nameof(NeedsRepair), nameof(RepairTip))]
+    private ModelCheck? _check;
+
+    public bool CheckFailed => Installed && Check is { Ok: false };
+    public string CheckText => !Installed || Check is null ? ""
+        : Check.Ok ? $"Checked {Format.When(Check.Time)}" : "Damaged: " + Check.Summary;
+    public string CheckTip => Check is null ? "" : Check.Ok
+        ? $"gufo model verify found every file intact ({Check.Time:yyyy-MM-dd HH:mm})."
+        : $"gufo model verify ({Check.Time:yyyy-MM-dd HH:mm}):\n" + string.Join("\n", Check.Problems);
 
     // Rows that can't be downloaded (they need an extension) never stay ticked.
     partial void OnIsCheckedChanged(bool value)
@@ -104,7 +133,12 @@ public sealed partial class ModelsViewModel : ObservableObject
     {
         _host = host;
         Jobs = new JobQueue(host.Cli);
-        Jobs.JobFinished += async (job, _) => { await RefreshAsync(); ModelsChanged?.Invoke(); };
+        Jobs.JobFinished += async (job, code) =>
+        {
+            AfterJob(job, code);
+            await RefreshAsync();
+            ModelsChanged?.Invoke();
+        };
         Jobs.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(JobQueue.StatusText) && !_wasDownloading) ProgressText = Jobs.StatusText;
@@ -135,8 +169,10 @@ public sealed partial class ModelsViewModel : ObservableObject
                 var status = m.Status;
                 if (Jobs.Current?.ModelId == m.Id) status = "working on it...";
                 else if (Jobs.Pending.Any(j => j.ModelId == m.Id)) status = "queued";
-                var row = new ModelRowViewModel(m, status, role => ModelParts.IsInstalled(manifest, ModelsDir, m.Id, role));
+                var row = new ModelRowViewModel(m, status, role => ModelParts.IsInstalled(manifest, ModelsDir, m.Id, role),
+                    m.IsInstalled ? ModelParts.Outdated(m, manifest?.Find(m.Id)) : null);
                 if (ticked.Contains(m.Id) && row.CanTick) row.IsChecked = true;
+                row.Check = _host.Checks.Get(m.Id);
                 row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ModelRowViewModel.IsChecked)) UpdateSelectionText(); };
                 foreach (var part in row.Parts) part.PropertyChanged += (_, _) => UpdateSelectionText();
                 Rows.Add(row);
@@ -147,6 +183,89 @@ public sealed partial class ModelsViewModel : ObservableObject
     }
 
     [RelayCommand] private void HideOutput() => OutputVisible = false;
+
+    /// <summary>
+    /// Every finished download is checked against Gufo's pinned SHA-256 sums, and every
+    /// check's result is kept to show on the model's row.
+    /// </summary>
+    private void AfterJob(GufoJob job, int code)
+    {
+        if (VerifyOutput.ModelToCheckAfter(job.Args, code) is { } id)
+            Jobs.Enqueue(VerifyJob(new[] { id }, $"Checking the files of {id}"));
+        switch (job.Args)
+        {
+            case ["model", "verify", _, ..]:
+                var ids = job.Args.Skip(2).ToList();
+                var results = VerifyOutput.Parse(Jobs.LastOutput, ids, code, DateTime.Now);
+                _host.Checks.Record(results);
+                if (job.Label.StartsWith(FullCheckLabel, StringComparison.Ordinal))
+                {
+                    _host.Checks.LastFullCheck = DateTime.Now;
+                    _host.Checks.Save();
+                }
+                var bad = results.Where(r => !r.Value.Ok).Select(r => r.Key).ToList();
+                if (bad.Count > 0)
+                    _host.RaiseNotify("A model's files are damaged", $"{string.Join(", ", bad)}: see the Models page to download again.");
+                break;
+        }
+    }
+
+    public const string FullCheckLabel = "Checking all installed models";
+
+    private static GufoJob VerifyJob(IReadOnlyList<string> ids, string label) =>
+        new(label, new[] { "model", "verify" }.Concat(ids).ToArray(), ids.Count == 1 ? ids[0] : null);
+
+    /// <summary>Downloads a damaged model again (Gufo repairs it), with the optional parts it has.</summary>
+    [RelayCommand]
+    private void Repair(ModelRowViewModel? row)
+    {
+        if (row is not { Installed: true }) return;
+        if (!Shell.Confirm($"Download the damaged or missing files of {row.Name} again?\n\n{row.RepairTip}\n\nGufo fetches what's wrong or missing; the model's files are checked again afterwards.")) return;
+        var parts = row.Parts.Where(p => p.Installed).Select(p => p.Role);
+        Jobs.Enqueue(new GufoJob($"Repairing {row.Id}", ModelParts.InstallArgs(row.Id, parts), row.Id));
+        row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
+    }
+
+    /// <summary>Moves one model to the files Gufo pins now (`gufo model update ID`).</summary>
+    [RelayCommand]
+    private async Task UpdateModelAsync(ModelRowViewModel? row)
+    {
+        if (row is not { HasUpdate: true }) return;
+        if (!Shell.Confirm($"Update {row.Name} to the files this Gufo version pins?\n\n{row.UpdateText}\n\nGufo downloads what changed; the files are checked afterwards.")) return;
+        var procs = await Task.Run(GufoProcesses.List);
+        var serving = _host.Settings.Servers.Where(p => p.Model == row.Id && Core.Servers.ServerManager.FindProcess(p, procs) is not null).ToList();
+        if (serving.Count > 0)
+        {
+            if (!Shell.Confirm($"{string.Join(", ", serving.Select(s => s.Name))} is using {row.Name}, and updating replaces its files. Stop it first?\n\nStart it again from the Server page afterwards.")) return;
+            foreach (var p in serving) await _host.Servers.StopAsync(p);
+        }
+        Jobs.Enqueue(new GufoJob($"Updating {row.Id}", new[] { "model", "update", row.Id }, row.Id));
+        row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
+    }
+
+    /// <summary>Checks every installed model's files (the monthly check, or on request).</summary>
+    public void CheckAllInstalled(string why)
+    {
+        var ids = Rows.Where(r => r.Installed).Select(r => r.Id).ToList();
+        if (ids.Count == 0) return;
+        Jobs.Enqueue(VerifyJob(ids, $"{FullCheckLabel} ({why})"));
+    }
+
+    [RelayCommand]
+    private void CheckAll()
+    {
+        var rows = Rows.Where(r => r.Installed).ToList();
+        if (rows.Count == 0) { Shell.Info("No installed models to check."); return; }
+        var last = _host.Checks.LastFullCheck;
+        var bytes = rows.Sum(r => (double)r.Model.DefaultBytes + r.Parts.Where(p => p.Installed).Sum(p => (double)p.Component.Bytes));
+        if (!Shell.Confirm($"Check the files of all {rows.Count} installed models against Gufo's SHA-256 sums?\n\n" +
+            $"Gufo reads about {Format.Size(bytes)} from disk; that takes a few minutes. Servers keep running.\n\n" +
+            "Gufo Manager also does this once a month at a quiet moment.", "Check all installed models")) return;
+        CheckAllInstalled("on request");
+    }
+
+    /// <summary>Checks one model (offered after its server stopped unexpectedly).</summary>
+    public void CheckModel(string id) => Jobs.Enqueue(VerifyJob(new[] { id }, $"Checking the files of {id}"));
 
     private bool CanDownload() => Rows.Any(r => r.IsChecked && !r.Installed && r.Model.CanDownload);
     private bool AnyInstalledTicked() => Rows.Any(r => r.IsChecked && r.Installed);
@@ -231,7 +350,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         if (rows.Count == 0) { Shell.Info("Tick one or more installed models to verify."); return; }
         foreach (var r in rows)
         {
-            Jobs.Enqueue(new GufoJob($"Verifying {r.Id}", new[] { "model", "verify", r.Id }, r.Id));
+            Jobs.Enqueue(VerifyJob(new[] { r.Id }, $"Checking the files of {r.Id}"));
             r.IsChecked = false;
         }
     }

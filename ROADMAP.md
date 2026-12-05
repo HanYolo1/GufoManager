@@ -76,6 +76,19 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   MTP source is used and offers the separate file. Measured 5 Dec 2026 on Qwen4 35B-A3B: same
   speed (about 97 tokens/s, 65% of draft tokens accepted) with either source; the separate file
   uses about 300 MB more GPU memory.
+- Download checks: every download, added part, repair or per-model update is followed by
+  `gufo model verify ID`; the result shows on the row (kept in `checks.json`), with
+  "Download again" for damaged or missing files and a warning before starting a server on a
+  model whose last check failed. Multi-file models (entry ".") count their folder as present.
+- Recommended setup: the Server page says which MTP source is used and offers a tick box to use
+  the main weights' MTP part instead of the separate file.
+- Model updates: a model whose installed files differ from what its extension pins now shows
+  "Update" (`gufo model update ID`, asking to stop a server that uses it).
+- Measure speed on the Server page: fixed prompt, warm-up plus 3 runs, median tokens/s and draft
+  acceptance, saved to `speed-history.jsonl` with the Gufo version, MTP source, context and sessions.
+- Regular checks: "Check all" on the Models page; a check of every installed model once a month
+  when the app has been open 10 minutes and nothing else is running; "Check the model's files"
+  offered after a server crash.
 ## Releases
 
 Each release is one or more sessions; start one only when asked.
@@ -130,7 +143,8 @@ matches Gufo's figures.
 
 ### Release 5: Measuring and trying
 
-- Benchmark history (`gufo bench` from the app; chart by version, profile, power mode).
+- Benchmark history: chart the saved speed measurements by version, profile and power mode
+  (measuring and saving is done; `gufo bench` could be added as a second source).
 - Quick test chat for any running server.
 - Optional single-port proxy routing by model name.
 - First-run summary screen.

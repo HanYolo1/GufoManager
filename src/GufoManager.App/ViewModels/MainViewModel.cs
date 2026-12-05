@@ -65,6 +65,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         Models.ModelsChanged += () => TextServer.FillModelChoices();
         TextServer.AddPartRequested += (id, role) => Models.AddPartById(id, role);
+        TextServer.CheckModelRequested += id => Models.CheckModel(id);
         Models.CatalogChanged += () => TextServer.CatalogChanged();
         Updates.GufoChanged += async () => { await Models.RefreshAsync(); TextServer.FillModelChoices(); };
         Settings.Saved += async () => { await Updates.LoadInstalledAsync(); await Models.RefreshAsync(); TextServer.FillModelChoices(); };
@@ -89,6 +90,27 @@ public sealed partial class MainViewModel : ObservableObject
         if (value == 4) Settings.RefreshEnvironment();
     }
 
+    private readonly DateTime _startedAt = DateTime.Now;
+    private DateTime _lastCheckLook;
+    public static readonly TimeSpan FullCheckEvery = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// The monthly check of every installed model's files: at a quiet moment (no task or download
+    /// running, the app open for 10 minutes), looked at every 10 minutes. The first time, the clock
+    /// starts now; "Check all installed models" on the Models page runs it any time.
+    /// </summary>
+    private void MaybeRunMonthlyCheck(IReadOnlyList<GufoProcess> procs)
+    {
+        var now = DateTime.Now;
+        if (now - _lastCheckLook < TimeSpan.FromMinutes(10)) return;
+        _lastCheckLook = now;
+        var checks = _host.Checks;
+        if (checks.LastFullCheck is null) { checks.LastFullCheck = now; checks.Save(); return; }
+        if (!checks.FullCheckDue(now, FullCheckEvery) || now - _startedAt < TimeSpan.FromMinutes(10)) return;
+        if (Models.Jobs.IsBusy || procs.Any(p => Core.Models.DownloadMonitor.ParseInstallTarget(p.CommandLine) is not null)) return;
+        Models.CheckAllInstalled("monthly check");
+    }
+
     /// <summary>Every two seconds: server state, download progress, the log.</summary>
     private async Task PollAsync()
     {
@@ -101,6 +123,7 @@ public sealed partial class MainViewModel : ObservableObject
             TextServer.ApplyStatus(st);
             if (SelectedTab == 0) TextServer.RefreshLog();
             await Models.PollDownloadsAsync(procs);
+            MaybeRunMonthlyCheck(procs);
             StatusUpdated?.Invoke();
         }
         catch (Exception) { /* a failed poll is retried on the next tick */ }

@@ -137,7 +137,8 @@ public sealed class ServerManager
         }
         var man = InstalledManifest.Load(s.ModelsDir);
         if (!ServerArgs.SupportsMtp(p.Model, Catalog, man)) return null;
-        var fromManifest = man?.ComponentPath(s.ModelsDir, p.Model, "mtp") ?? man?.WeightsPath(s.ModelsDir, p.Model);
+        var separate = p.MtpFromWeights ? null : man?.ComponentPath(s.ModelsDir, p.Model, "mtp");
+        var fromManifest = separate ?? man?.WeightsPath(s.ModelsDir, p.Model);
         if (fromManifest is not null) return fromManifest;
         var dir = Path.Combine(s.ModelsDir, p.Model);
         if (!Directory.Exists(dir)) return null;
@@ -154,7 +155,9 @@ public sealed class ServerManager
         if (ServerArgs.IsGgufPath(p.Model)) return new MtpSource(MtpSourceKind.HandPicked, file, null);
         var s = _settings();
         var man = InstalledManifest.Load(s.ModelsDir);
-        if (ModelParts.IsInstalled(man, s.ModelsDir, p.Model, "mtp")) return new MtpSource(MtpSourceKind.SeparateFile, file, null);
+        bool hasSeparate = ModelParts.IsInstalled(man, s.ModelsDir, p.Model, "mtp");
+        if (hasSeparate && !p.MtpFromWeights) return new MtpSource(MtpSourceKind.SeparateFile, file, null, true);
+        if (hasSeparate) return new MtpSource(MtpSourceKind.MainWeights, file, null, true);
         var offer = Catalog?.Find(p.Model)?.OptionalComponents.FirstOrDefault(c => c.Role.Equals("mtp", StringComparison.OrdinalIgnoreCase));
         return new MtpSource(MtpSourceKind.MainWeights, file, offer);
     }
@@ -239,4 +242,5 @@ public enum MtpSourceKind { None, SeparateFile, MainWeights, HandPicked }
 
 /// <param name="File">The file passed as --mtp-model.</param>
 /// <param name="Offered">The optional separate MTP file in Gufo's catalog, when it isn't installed.</param>
-public sealed record MtpSource(MtpSourceKind Kind, string? File, CatalogComponent? Offered);
+/// <param name="SeparateInstalled">The separate MTP file is installed (so there is a choice).</param>
+public sealed record MtpSource(MtpSourceKind Kind, string? File, CatalogComponent? Offered, bool SeparateInstalled = false);

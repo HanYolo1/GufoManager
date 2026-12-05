@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using GufoManager.Core.Servers;
 
 namespace GufoManager.Core.Gufo;
@@ -37,6 +37,18 @@ public sealed class InstalledManifest
         return File.Exists(p) ? p : null;
     }
 
+    /// <summary>
+    /// Whether a component is on disk. Multi-file models (safetensors, diffusers) record their
+    /// entry as "." — the model's folder — so a folder counts as well as a file.
+    /// </summary>
+    public bool HasComponent(string modelsDir, string id, string role)
+    {
+        var c = Find(id)?.Components.FirstOrDefault(c => c.Role == role);
+        if (c?.Entry is not { Length: > 0 } entry) return false;
+        var p = Path.Combine(modelsDir, id, entry.Replace('/', Path.DirectorySeparatorChar));
+        return File.Exists(p) || Directory.Exists(p);
+    }
+
     /// <summary>Installed models a given kind of server can run.</summary>
     public IEnumerable<InstalledModel> ServableBy(ServerKind kind) =>
         Models.Where(m => ModelKinds.ServerKindOf(m.Extension) == kind
@@ -56,5 +68,6 @@ public sealed class InstalledComponent
     public string Role { get; set; } = "";
     public string Option { get; set; } = "";
     public string? Repo { get; set; }
+    public string? Revision { get; set; }
     public string? Entry { get; set; }
 }

@@ -9,4 +9,13 @@ public static class Format
         t.TotalMinutes >= 1 ? $"{(int)t.TotalMinutes}m{t.Seconds:00}s" : $"{Math.Max(0, (int)t.TotalSeconds)}s";
 
     public static string Speed(double bytesPerSecond) => $"{bytesPerSecond / 1e6:N0} MB/s";
+
+    /// <summary>"today 14:05", "yesterday 09:10", or "3 Dec 2026".</summary>
+    public static string When(DateTime t, DateTime? now = null)
+    {
+        var today = (now ?? DateTime.Now).Date;
+        if (t.Date == today) return $"today {t:HH:mm}";
+        if (t.Date == today.AddDays(-1)) return $"yesterday {t:HH:mm}";
+        return t.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+    }
 }
