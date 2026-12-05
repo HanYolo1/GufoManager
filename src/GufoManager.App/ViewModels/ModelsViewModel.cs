@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GufoManager.App.Services;
@@ -18,6 +18,8 @@ public sealed partial class ModelRowViewModel : ObservableObject
     }
 
     public string Id => Model.Id;
+    public string Name => GufoManager.Core.Util.Display.ModelName(Model.Id, Model.Description);
+    public string Variant => GufoManager.Core.Util.Display.ModelVariant(Model.Description);
     public string Kind => Model.Kind;
     public string Size => Format.Size(Model.DefaultBytes);
     public string Description => Model.Description;
@@ -52,11 +54,13 @@ public sealed partial class ModelsViewModel : ObservableObject
     public event Action? CatalogChanged;
 
     [ObservableProperty] private bool _showRegistry;
-    [ObservableProperty] private string _selectionText = "Tick models to download, remove or verify.";
+    [ObservableProperty] private string _selectionText = "Tick models to download, remove or verify them.";
     [ObservableProperty] private string _progressText = "";
     [ObservableProperty] private double _progressValue;
     [ObservableProperty] private bool _progressVisible;
     [ObservableProperty] private bool _loading;
+    /// <summary>The task output panel: shown when a task starts, kept until hidden so results can be read.</summary>
+    [ObservableProperty] private bool _outputVisible;
 
     public string ModelsDir => _host.Settings.ModelsDir;
 
@@ -65,7 +69,11 @@ public sealed partial class ModelsViewModel : ObservableObject
         _host = host;
         Jobs = new JobQueue(host.Cli);
         Jobs.JobFinished += async (job, _) => { await RefreshAsync(); ModelsChanged?.Invoke(); };
-        Jobs.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(JobQueue.StatusText) && !_wasDownloading) ProgressText = Jobs.StatusText; };
+        Jobs.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(JobQueue.StatusText) && !_wasDownloading) ProgressText = Jobs.StatusText;
+            if (e.PropertyName == nameof(JobQueue.Current) && Jobs.IsBusy) OutputVisible = true;
+        };
     }
 
     partial void OnShowRegistryChanged(bool value) => _ = RefreshAsync();
@@ -98,10 +106,18 @@ public sealed partial class ModelsViewModel : ObservableObject
         finally { Loading = false; }
     }
 
+    [RelayCommand] private void HideOutput() => OutputVisible = false;
+
+    private bool CanDownload() => Rows.Any(r => r.IsChecked && !r.Installed && r.Model.CanDownload);
+    private bool AnyInstalledTicked() => Rows.Any(r => r.IsChecked && r.Installed);
+
     private void UpdateSelectionText()
     {
+        DownloadCheckedCommand.NotifyCanExecuteChanged();
+        RemoveCheckedCommand.NotifyCanExecuteChanged();
+        VerifyCheckedCommand.NotifyCanExecuteChanged();
         var ticked = Rows.Where(r => r.IsChecked).ToList();
-        if (ticked.Count == 0) { SelectionText = "Tick models to download, remove or verify."; return; }
+        if (ticked.Count == 0) { SelectionText = "Tick models to download, remove or verify them."; return; }
         var missing = ticked.Where(r => !r.Installed).ToList();
         SelectionText = $"{ticked.Count} ticked" + (missing.Count > 0 ? $"; downloading them fetches about {Format.Size(missing.Sum(r => (double)r.Model.DefaultBytes))}" : "");
     }
@@ -112,7 +128,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         if (r is not null) r.Status = status;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanDownload))]
     private void DownloadChecked()
     {
         var rows = Rows.Where(r => r.IsChecked && !r.Installed && r.Model.CanDownload).ToList();
@@ -128,7 +144,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(AnyInstalledTicked))]
     private async Task RemoveCheckedAsync()
     {
         var rows = Rows.Where(r => r.IsChecked && r.Installed).ToList();
@@ -149,7 +165,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(AnyInstalledTicked))]
     private void VerifyChecked()
     {
         var rows = Rows.Where(r => r.IsChecked && r.Installed).ToList();

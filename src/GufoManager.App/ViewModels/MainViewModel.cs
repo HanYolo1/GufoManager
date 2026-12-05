@@ -1,4 +1,3 @@
-﻿using System.Windows.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GufoManager.App.Services;
@@ -18,9 +17,6 @@ public sealed partial class MainViewModel : ObservableObject
     public UpdatesViewModel Updates { get; }
     public SettingsViewModel Settings { get; }
 
-    [ObservableProperty] private string _headerTitle = "Checking...";
-    [ObservableProperty] private string _headerDetail = "";
-    [ObservableProperty] private Brush _headerDot = Brushes.Gray;
     [ObservableProperty] private int _selectedTab;
 
     /// <summary>
@@ -41,6 +37,18 @@ public sealed partial class MainViewModel : ObservableObject
           "servers it starts now run as administrator, and a normal Gufo Manager or terminal can't see or stop them. Nothing it does needs admin rights."
         : "";
     public bool HasAppWarning => AppWarning.Length > 0;
+
+    /// <summary>The main window's last position and size (saved with the settings).</summary>
+    public GufoManager.Core.Util.WindowBounds? SavedWindow
+    {
+        get => _host.Settings.Window;
+        set
+        {
+            if (Equals(_host.Settings.Window, value)) return;
+            _host.Settings.Window = value;
+            _host.Save();
+        }
+    }
 
     public static string AppVersion => $"Gufo Manager {typeof(MainViewModel).Assembly.GetName().Version?.ToString(3)}";
 
@@ -90,26 +98,12 @@ public sealed partial class MainViewModel : ObservableObject
             var procs = await Task.Run(GufoProcesses.List);
             var st = await _host.Servers.GetStatusAsync(TextServer.Profile, procs);
             TextServer.ApplyStatus(st);
-            UpdateHeader(st);
             if (SelectedTab == 0) TextServer.RefreshLog();
             await Models.PollDownloadsAsync(procs);
             StatusUpdated?.Invoke();
         }
         catch (Exception) { /* a failed poll is retried on the next tick */ }
         finally { _polling = false; }
-    }
-
-    private void UpdateHeader(ServerStatus st)
-    {
-        HeaderTitle = TextServer.StatusText;
-        HeaderDetail = TextServer.StatusDetail;
-        HeaderDot = st.State switch
-        {
-            ServerState.Running => new SolidColorBrush(Color.FromRgb(60, 220, 130)),
-            ServerState.Starting => new SolidColorBrush(Color.FromRgb(255, 191, 92)),
-            ServerState.External => new SolidColorBrush(Color.FromRgb(255, 99, 99)),
-            _ => Brushes.Gray,
-        };
     }
 
     public void StopPolling() => _timer.Stop();

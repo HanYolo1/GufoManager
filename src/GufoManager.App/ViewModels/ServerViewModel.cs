@@ -8,14 +8,30 @@ using GufoManager.Core.Util;
 
 namespace GufoManager.App.ViewModels;
 
-/// <summary>One server profile: its settings as edited, its live state and its log.</summary>
+/// <summary>How a state reads at a glance: grey, amber, green or red.</summary>
+public enum StatusTone { Off, Busy, Good, Bad }
+
+/// <summary>A model to serve: its value (id or GGUF path), friendly name, and grey detail.</summary>
+public sealed record ModelChoice(string Value, string Name, string Detail);
+
+/// <summary>
+/// One server profile: its settings (saved as you edit; they take effect at the next start),
+/// its live state and its log. Self-contained so a list of servers can reuse it.
+/// </summary>
 public sealed partial class ServerViewModel : ObservableObject
 {
     private readonly AppHost _host;
     private string _lastLog = "";
     private ServerState? _lastState;
     private bool _stopRequested;
+    private bool _loading;
+    private bool _crashed;
+    private string? _runningCommandLine;
+    private List<GufoLogLine> _allLines = new();
     private readonly CrashGuard _crashGuard = new();
+
+    /// <summary>Most log lines kept in the view.</summary>
+    private const int MaxLogLines = 1500;
 
     public ServerProfile Profile { get; }
 
@@ -26,26 +42,38 @@ public sealed partial class ServerViewModel : ObservableObject
         LoadFromProfile();
     }
 
-    // ---- settings as shown in the form (applied on Start / Apply & restart)
+    // ---- settings as shown in the form; saved as they change
     [ObservableProperty] private string _model = "";
+    [ObservableProperty] private ContextPreset? _selectedContext;
     [ObservableProperty] private string _contextText = "";
-    [ObservableProperty] private int _sessions;
-    [ObservableProperty] private int _port;
+    [ObservableProperty] private string _sessionsText = "";
+    [ObservableProperty] private string _portText = "";
     [ObservableProperty] private bool _mtp;
     [ObservableProperty] private string _extraArgs = "";
     [ObservableProperty] private bool _startAutomatically;
     [ObservableProperty] private bool _restartOnCrash;
+    [ObservableProperty] private string _validationText = "";
+    [ObservableProperty] private bool _pendingRestart;
 
-    public ObservableCollection<string> ModelChoices { get; } = new();
-    public IReadOnlyList<string> ContextChoices { get; } = new[] { "8192", "32768", "65536", "131072", "262144" };
+    public static readonly ContextPreset CustomContext = new("Custom", -1);
+    public IReadOnlyList<ContextPreset> ContextChoices { get; } = Display.ContextPresets.Append(CustomContext).ToList();
+    public bool IsCustomContext => SelectedContext == CustomContext;
+
+    public ObservableCollection<ModelChoice> ModelChoices { get; } = new();
 
     // ---- live state
     [ObservableProperty] private ServerState _state = ServerState.Stopped;
-    [ObservableProperty] private string _statusText = "Checking...";
+    [ObservableProperty] private string _stateLabel = "Checking";
+    [ObservableProperty] private StatusTone _stateTone = StatusTone.Off;
     [ObservableProperty] private string _statusDetail = "";
     [ObservableProperty] private string _servedModel = "";
-    [ObservableProperty] private string _logText = "";
+    [ObservableProperty] private int? _servedContext;
     [ObservableProperty] private bool _busy;
+
+    // ---- log
+    public ObservableCollection<GufoLogLine> LogLines { get; } = new();
+    [ObservableProperty] private LogFilter _logFilter = LogFilter.All;
+    [ObservableProperty] private bool _hideStatusChecks = true;
 
     public string Name => Profile.Name;
     public string KindName => Profile.Kind.DisplayName();
@@ -53,54 +81,128 @@ public sealed partial class ServerViewModel : ObservableObject
     public string BaseUrl => $"http://127.0.0.1:{Profile.Port}/v1";
     public string LogFile => _host.Settings.LogFileFor(Profile);
     public bool IsRunning => State != ServerState.Stopped;
+    public bool IsManagedRunning => State is ServerState.Starting or ServerState.Running;
     public bool MtpAvailable => _host.Servers.SupportsMtp(Model);
+    public string ToggleText => IsManagedRunning ? "Stop" : "Start";
 
-    /// <summary>Call when the catalog has been (re)read, so the MTP option follows it.</summary>
-    public void CatalogChanged() => OnPropertyChanged(nameof(MtpAvailable));
+    /// <summary>The model's friendly name, for the header.</summary>
+    public string ModelName => ModelChoices.FirstOrDefault(c => c.Value == Profile.Model)?.Name
+                               ?? (ServerArgs.IsGgufPath(Profile.Model) ? Path.GetFileNameWithoutExtension(Profile.Model) : Profile.Model);
 
-    partial void OnModelChanged(string value) => OnPropertyChanged(nameof(MtpAvailable));
+    /// <summary>"http://127.0.0.1:8080/v1 · 128k context": what apps need, for the header.</summary>
+    public string ConnectLine => IsText
+        ? $"{BaseUrl}  ·  {Display.ContextShort(ServedContext ?? Profile.Context)} context"
+        : BaseUrl;
+
+    /// <summary>Call when the catalog has been (re)read, so MTP and model names follow it.</summary>
+    public void CatalogChanged()
+    {
+        OnPropertyChanged(nameof(MtpAvailable));
+        FillModelChoices();
+        UpdatePendingRestart();
+    }
+
+    partial void OnModelChanged(string value)
+    {
+        OnPropertyChanged(nameof(MtpAvailable));
+        Save();
+    }
+
+    partial void OnSelectedContextChanged(ContextPreset? value)
+    {
+        OnPropertyChanged(nameof(IsCustomContext));
+        if (value is not null && value != CustomContext) ContextText = value.Tokens.ToString();
+        Save();
+    }
+
+    partial void OnContextTextChanged(string value) => Save();
+    partial void OnSessionsTextChanged(string value) => Save();
+    partial void OnPortTextChanged(string value) => Save();
+    partial void OnMtpChanged(bool value) => Save();
+    partial void OnStartAutomaticallyChanged(bool value) => Save();
+    partial void OnRestartOnCrashChanged(bool value) => Save();
+
+    partial void OnExtraArgsChanged(string value)
+    {
+        if (_loading) return;
+        if (ExposesToNetwork(value) && !ExposesToNetwork(Profile.ExtraArgs) &&
+            !Shell.Confirm("These options make the server reachable from other devices on your network, not just this PC.\n\n" +
+                           "Anyone who can reach it can use your model. Windows Firewall will ask about gufo.exe: allow Private networks only, never Public.\n\n" +
+                           "Use these options?"))
+        {
+            // Put the saved options back (after this change notification has finished).
+            System.Windows.Application.Current.Dispatcher.BeginInvoke(() => { _loading = true; ExtraArgs = Profile.ExtraArgs; _loading = false; });
+            return;
+        }
+        Save();
+    }
 
     partial void OnStateChanged(ServerState value)
     {
         OnPropertyChanged(nameof(IsRunning));
-        StartCommand.NotifyCanExecuteChanged();
-        StopCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(IsManagedRunning));
+        OnPropertyChanged(nameof(ToggleText));
+        RefreshCommands();
     }
+
+    partial void OnServedContextChanged(int? value) => OnPropertyChanged(nameof(ConnectLine));
+    partial void OnLogFilterChanged(LogFilter value) => ApplyLogFilter(reset: true);
+    partial void OnHideStatusChecksChanged(bool value) => ApplyLogFilter(reset: true);
 
     private void LoadFromProfile()
     {
+        _loading = true;
         Model = Profile.Model;
+        SelectedContext = ContextChoices.FirstOrDefault(c => c.Tokens == Profile.Context) ?? CustomContext;
         ContextText = Profile.Context.ToString();
-        Sessions = Profile.Sessions;
-        Port = Profile.Port;
+        SessionsText = Profile.Sessions.ToString();
+        PortText = Profile.Port.ToString();
         Mtp = Profile.Mtp;
         ExtraArgs = Profile.ExtraArgs;
         StartAutomatically = Profile.StartAutomatically;
         RestartOnCrash = Profile.RestartOnCrash;
+        _loading = false;
     }
 
-    /// <summary>Copies the form into the profile and saves; false (with a message) if something is invalid.</summary>
-    private bool ApplyToProfile()
+    /// <summary>
+    /// Copies the form into the profile and saves it. Invalid values are explained under the
+    /// form and not saved; the server keeps its current settings until it restarts.
+    /// </summary>
+    private void Save()
     {
-        if (!int.TryParse(ContextText.Trim(), out var ctx) || ctx < 0)
-        { Shell.Info("Context must be a number of tokens, for example 131072 (or 0 for the model's own)."); return false; }
-        if (string.IsNullOrWhiteSpace(Model)) { Shell.Info("Choose a model first."); return false; }
-        if (Port is < 1024 or > 65535) { Shell.Info("Choose a port between 1024 and 65535."); return false; }
-        if (ExposesToNetwork(ExtraArgs) && !ExposesToNetwork(Profile.ExtraArgs) &&
-            !Shell.Confirm("These options make the server reachable from other devices on your network, not just this PC.\n\n" +
-                           "Anyone who can reach it can use your model. Windows Firewall will ask about gufo.exe: allow Private networks only, never Public.\n\n" +
-                           "Use these options?"))
-            return false;
+        if (_loading) return;
+        var problems = new List<string>();
+        if (!int.TryParse(ContextText.Trim(), out var ctx) || ctx < 0) problems.Add("Context must be a number of tokens, for example 131072.");
+        if (!int.TryParse(SessionsText.Trim(), out var sessions) || sessions is < 0 or > 64) problems.Add("Sessions must be a number from 0 to 64.");
+        if (!int.TryParse(PortText.Trim(), out var port) || port is < 1024 or > 65535) problems.Add("Port must be between 1024 and 65535.");
+        if (string.IsNullOrWhiteSpace(Model)) problems.Add("Choose a model.");
+        ValidationText = string.Join("  ", problems);
+        if (problems.Count > 0) return;
+
         Profile.Model = Model.Trim();
         Profile.Context = ctx;
-        Profile.Sessions = Sessions;
-        Profile.Port = Port;
+        Profile.Sessions = sessions;
+        Profile.Port = port;
         Profile.Mtp = Mtp;
         Profile.ExtraArgs = ExtraArgs.Trim();
         Profile.StartAutomatically = StartAutomatically;
+        Profile.RestartOnCrash = RestartOnCrash;
         _host.Save();
         OnPropertyChanged(nameof(BaseUrl));
-        return true;
+        OnPropertyChanged(nameof(ConnectLine));
+        OnPropertyChanged(nameof(ModelName));
+        UpdatePendingRestart();
+    }
+
+    /// <summary>Whether the running server was started with different settings from the saved ones.</summary>
+    private void UpdatePendingRestart()
+    {
+        if (!IsManagedRunning || _runningCommandLine is null) { PendingRestart = false; return; }
+        // Working out the MTP file needs the catalog; until it's read, don't guess.
+        if (_host.Servers.Catalog is null && Profile.Mtp && !ServerArgs.IsGgufPath(Profile.Model)) { PendingRestart = false; return; }
+        try { PendingRestart = !ServerArgs.SameArguments(_runningCommandLine, _host.Servers.ArgumentsFor(Profile)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { PendingRestart = false; }
+        RestartCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>A --host option that isn't this PC only (127.0.0.1 / localhost / ::1).</summary>
@@ -116,116 +218,156 @@ public sealed partial class ServerViewModel : ObservableObject
         return false;
     }
 
-    partial void OnStartAutomaticallyChanged(bool value)
-    {
-        if (Profile.StartAutomatically == value) return;
-        Profile.StartAutomatically = value;
-        _host.Save();
-    }
-
-    partial void OnRestartOnCrashChanged(bool value)
-    {
-        if (Profile.RestartOnCrash == value) return;
-        Profile.RestartOnCrash = value;
-        _host.Save();
-    }
-
     public void FillModelChoices()
     {
         var s = _host.Settings;
         var current = Model;
-        ModelChoices.Clear();
+        var catalog = _host.Servers.Catalog;
+        var choices = new List<ModelChoice>();
         var man = InstalledManifest.Load(s.ModelsDir);
-        if (man is not null) foreach (var m in man.ServableBy(Profile.Kind)) ModelChoices.Add(m.Id);
+        if (man is not null)
+            foreach (var m in man.ServableBy(Profile.Kind))
+            {
+                var desc = catalog?.Models.FirstOrDefault(c => c.Id == m.Id)?.Description;
+                var variant = Display.ModelVariant(desc);
+                choices.Add(new ModelChoice(m.Id, Display.ModelName(m.Id, desc), variant.Length > 0 ? $"{m.Id}  ·  {variant}" : m.Id));
+            }
         if (Profile.Kind == ServerKind.Llm && Directory.Exists(s.GgufDir))
         {
             try
             {
                 foreach (var f in Directory.EnumerateFiles(s.GgufDir, "*.gguf", SearchOption.AllDirectories)
                              .Where(f => !System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f), @"-0000[2-9]-of-|^mmproj|^mtp-", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
-                    ModelChoices.Add(f);
+                    choices.Add(GgufChoice(f));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
+        if (current.Length > 0 && choices.All(c => c.Value != current))
+            choices.Add(ServerArgs.IsGgufPath(current) ? GgufChoice(current) : new ModelChoice(current, current, "not installed"));
+
+        _loading = true;
+        ModelChoices.Clear();
+        foreach (var c in choices) ModelChoices.Add(c);
+        Model = "";          // re-select, so the ComboBox shows the refreshed item
         Model = current;
+        _loading = false;
+        OnPropertyChanged(nameof(ModelName));
     }
 
-    private bool CanStart() => !Busy && State == ServerState.Stopped;
-    private bool CanStop() => !Busy && State is ServerState.Starting or ServerState.Running;
+    private static ModelChoice GgufChoice(string path) =>
+        new(path, Path.GetFileNameWithoutExtension(path), "GGUF file  ·  " + Path.GetDirectoryName(path));
 
-    [RelayCommand(CanExecute = nameof(CanStart))]
+    private bool NotBusy() => !Busy;
+    private bool CanRestart() => !Busy && IsManagedRunning;
+
+    /// <summary>Start or Stop, depending on the state.</summary>
+    [RelayCommand(CanExecute = nameof(NotBusy))]
+    public async Task ToggleAsync()
+    {
+        if (State == ServerState.External) { Shell.Info(StatusDetail); return; }
+        if (State == ServerState.Stopped) await StartAsync();
+        else await StopAsync();
+    }
+
     private async Task StartAsync()
     {
-        if (!ApplyToProfile()) return;
+        Save();
+        if (ValidationText.Length > 0) { Shell.Info(ValidationText); return; }
         Busy = true;
         try
         {
             _stopRequested = false;
+            _crashed = false;
             _crashGuard.Reset();
             var err = await Task.Run(() => _host.Servers.Start(Profile));
             if (err is not null) Shell.Info(err);
-            else { State = ServerState.Starting; StatusText = "Starting: loading the model..."; }
+            else ShowStarting("Loading the model...");
         }
         finally { Busy = false; RefreshCommands(); }
     }
 
-    [RelayCommand(CanExecute = nameof(CanStop))]
     private async Task StopAsync()
     {
         Busy = true;
         try
         {
             _stopRequested = true;
-            StatusText = "Stopping...";
+            StateLabel = "Stopping"; StateTone = StatusTone.Busy;
             await _host.Servers.StopAsync(Profile);
             State = ServerState.Stopped;
+            ShowStopped();
         }
         finally { Busy = false; RefreshCommands(); }
     }
 
-    [RelayCommand]
-    private async Task ApplyAndRestartAsync()
+    /// <summary>Restarts with the saved settings (also the "Apply" button).</summary>
+    [RelayCommand(CanExecute = nameof(CanRestart))]
+    private async Task RestartAsync()
     {
-        if (!ApplyToProfile()) return;
+        Save();
+        if (ValidationText.Length > 0) { Shell.Info(ValidationText); return; }
         Busy = true;
         try
         {
             _stopRequested = true;
-            StatusText = "Restarting...";
+            StateLabel = "Restarting"; StateTone = StatusTone.Busy;
             var err = await _host.Servers.RestartAsync(Profile);
             _stopRequested = false;
+            _crashed = false;
             if (err is not null) Shell.Info(err);
-            else State = ServerState.Starting;
+            else ShowStarting("Loading the model...");
         }
         finally { Busy = false; RefreshCommands(); }
     }
 
-    /// <summary>Starts or stops, for the tray menu.</summary>
-    public async Task ToggleAsync()
+    private void ShowStarting(string detail)
     {
-        if (State == ServerState.External) Shell.Info(StatusDetail);
-        else if (State == ServerState.Stopped) await StartAsync();
-        else await StopAsync();
+        State = ServerState.Starting;
+        _runningCommandLine = null;
+        PendingRestart = false;
+        StateLabel = "Loading"; StateTone = StatusTone.Busy;
+        StatusDetail = detail + " This usually takes 10 to 20 seconds; the log shows progress.";
+    }
+
+    private void ShowStopped()
+    {
+        ServedModel = "";
+        ServedContext = null;
+        _runningCommandLine = null;
+        PendingRestart = false;
+        if (_crashed)
+        {
+            StateLabel = "Crashed"; StateTone = StatusTone.Bad;
+            StatusDetail = "It stopped by itself. The end of the log says why.";
+        }
+        else
+        {
+            StateLabel = "Stopped"; StateTone = StatusTone.Off;
+            StatusDetail = "Press Start to load the model.";
+        }
     }
 
     [RelayCommand]
     private void Browse()
     {
         var f = Shell.PickFile("Choose a GGUF (for split files, the one ending 00001-of-...)", "GGUF model (*.gguf)|*.gguf", _host.Settings.GgufDir);
-        if (f is not null) Model = f;
+        if (f is null) return;
+        if (ModelChoices.All(c => c.Value != f)) ModelChoices.Add(GgufChoice(f));
+        Model = f;
     }
 
     [RelayCommand] private void RefreshModels() => FillModelChoices();
     [RelayCommand] private void OpenLog() => Shell.OpenFile(LogFile);
     [RelayCommand] private void OpenLogFolder() => Shell.OpenFolder(Path.GetDirectoryName(LogFile)!);
     [RelayCommand] private void CopyBaseUrl() => Shell.Copy(BaseUrl);
-    [RelayCommand] private void CopyModelName() => Shell.Copy(ServedModel);
+    [RelayCommand] private void CopyModelName() { if (ServedModel.Length > 0) Shell.Copy(ServedModel); }
+    [RelayCommand] private void CopyApiKey() => Shell.Copy("none");
 
     private void RefreshCommands()
     {
-        StartCommand.NotifyCanExecuteChanged();
-        StopCommand.NotifyCanExecuteChanged();
+        ToggleCommand.NotifyCanExecuteChanged();
+        RestartCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Applies a status poll (UI thread). Notifies when the server comes up or stops by itself.</summary>
@@ -233,33 +375,35 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         var prev = _lastState;
         _lastState = st.State;
-        if (!Busy) State = st.State;
+        if (Busy) return;
+        State = st.State;
         switch (st.State)
         {
             case ServerState.Running:
                 ServedModel = st.ServedModels.FirstOrDefault() ?? "";
-                StatusText = IsText ? $"Running: {string.Join(", ", st.ServedModels)}" : $"Running on port {Profile.Port}";
-                StatusDetail = $"Apps connect to {BaseUrl}" + (st.ContextLength is { } c ? $"   ·   context {c:N0} tokens" : "");
+                ServedContext = st.ContextLength;
+                StateLabel = "Running"; StateTone = StatusTone.Good;
+                StatusDetail = IsText ? $"Serving {string.Join(", ", st.ServedModels)}. Apps connect to {BaseUrl}." : $"Apps connect to {BaseUrl}.";
+                if (st.CommandLine != _runningCommandLine) { _runningCommandLine = st.CommandLine; UpdatePendingRestart(); }
                 if (prev == ServerState.Starting) _host.RaiseNotify("Gufo server ready", $"{Name}: {ServedModel} is answering on port {Profile.Port}.");
                 break;
             case ServerState.Starting:
-                StatusText = "Starting: loading the model...";
-                StatusDetail = "This usually takes 10 to 20 seconds. The log below shows progress.";
+                StateLabel = "Loading"; StateTone = StatusTone.Busy;
+                StatusDetail = "Loading the model. This usually takes 10 to 20 seconds; the log shows progress.";
+                if (st.CommandLine != _runningCommandLine) { _runningCommandLine = st.CommandLine; UpdatePendingRestart(); }
                 break;
             case ServerState.External:
                 ServedModel = st.ServedModels.FirstOrDefault() ?? "";
-                StatusText = st.ServedModels.Count > 0
-                    ? $"Running outside Gufo Manager: {string.Join(", ", st.ServedModels)}"
-                    : $"Port {Profile.Port} is in use by something else";
+                ServedContext = st.ContextLength;
+                _runningCommandLine = null;
+                PendingRestart = false;
+                (StateLabel, StateTone) = st.ServedModels.Count > 0 ? ("Running elsewhere", StatusTone.Good) : ("Port in use", StatusTone.Bad);
                 StatusDetail = st.ExternalReason ?? "";
                 break;
             default:
-                if (Busy) break;
-                ServedModel = "";
-                StatusText = "Stopped";
-                StatusDetail = "Press Start. If it stops by itself, the reason is at the end of the log.";
                 if (prev is ServerState.Running or ServerState.Starting && !_stopRequested)
                     OnStoppedUnexpectedly();
+                if (State == ServerState.Stopped) ShowStopped();
                 break;
         }
         RefreshCommands();
@@ -268,10 +412,11 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>The server ended without Gufo Manager stopping it: restart it, within limits.</summary>
     private void OnStoppedUnexpectedly()
     {
-        if (!Profile.RestartOnCrash || _host.PauseAutoRestart)
+        if (_host.PauseAutoRestart) return;
+        _crashed = true;
+        if (!Profile.RestartOnCrash)
         {
-            if (!_host.PauseAutoRestart)
-                _host.RaiseNotify("Gufo server stopped", $"{Name} stopped by itself. The end of its log says why.");
+            _host.RaiseNotify("Gufo server stopped", $"{Name} stopped by itself. The end of its log says why.");
             return;
         }
         if (!_crashGuard.TryRestart(DateTime.UtcNow))
@@ -283,8 +428,8 @@ public sealed partial class ServerViewModel : ObservableObject
         var err = _host.Servers.Start(Profile);
         if (err is null)
         {
-            State = ServerState.Starting;
-            StatusText = "Restarting after an unexpected stop...";
+            _crashed = false;
+            ShowStarting("Restarting after an unexpected stop.");
             _host.RaiseNotify("Gufo server restarted",
                 $"{Name} stopped unexpectedly and was started again. If you stopped it on purpose, untick \"Restart it if it stops unexpectedly\" on the Server tab.");
         }
@@ -293,11 +438,29 @@ public sealed partial class ServerViewModel : ObservableObject
 
     public void RefreshLog()
     {
-        var t = FileTail.Read(LogFile, 96 * 1024);
+        var t = FileTail.Read(LogFile, 192 * 1024);
         if (t == _lastLog) return;
         _lastLog = t;
-        var b = new ConsoleBuffer(4000);
-        b.Append(t);
-        LogText = b.Text;
+        _allLines = t.Split('\n')
+            .Select(l => { l = l.TrimEnd('\r'); var i = l.LastIndexOf('\r'); return i >= 0 ? l[(i + 1)..] : l; })
+            .Where(l => l.Length > 0)
+            .Select(GufoLog.Parse)
+            .ToList();
+        ApplyLogFilter(reset: false);
+    }
+
+    /// <summary>Shows the lines the filter lets through; adds only the new ones when the log just grew.</summary>
+    private void ApplyLogFilter(bool reset)
+    {
+        var shown = _allLines.Where(l => GufoLog.Shows(l, LogFilter, HideStatusChecks)).TakeLast(MaxLogLines).ToList();
+        int n = LogLines.Count;
+        bool grew = !reset && n > 0 && shown.Count >= n && shown[0] == LogLines[0] && shown[n - 1] == LogLines[n - 1];
+        if (grew)
+        {
+            for (int i = n; i < shown.Count; i++) LogLines.Add(shown[i]);
+            return;
+        }
+        LogLines.Clear();
+        foreach (var l in shown) LogLines.Add(l);
     }
 }

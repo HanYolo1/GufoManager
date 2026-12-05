@@ -1,4 +1,4 @@
-using GufoManager.Core.Servers;
+﻿using GufoManager.Core.Servers;
 
 namespace GufoManager.Core.Settings;
 
@@ -23,6 +23,9 @@ public sealed class AppSettings
     public List<ServerProfile> Servers { get; set; } = new();
 
     public bool StartWithWindows { get; set; }
+    /// <summary>The main window's last position and size (null: centred, sized to the screen).</summary>
+    public GufoManager.Core.Util.WindowBounds? Window { get; set; }
+
     public bool CloseToTray { get; set; } = true;
     public bool StopServersOnExit { get; set; }
 

@@ -84,6 +84,19 @@ public static partial class ServerArgs
 
     public static string Join(IEnumerable<string> args) => string.Join(' ', args.Select(Quote));
 
+    /// <summary>
+    /// Whether a running gufo's command line ("gufo.exe" serve ...) carries exactly these
+    /// arguments. An unknown command line counts as the same, so no change is claimed.
+    /// </summary>
+    public static bool SameArguments(string? commandLine, IReadOnlyList<string> args)
+    {
+        var running = Split(commandLine);
+        if (running.Count == 0) return true;
+        running.RemoveAt(0);
+        return running.Count == args.Count
+               && running.Zip(args).All(p => string.Equals(p.First, p.Second, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>What a running gufo process's command line says about the server it is.</summary>
     public sealed record ServeInfo(int Port, ServerKind Kind, string? Model);
 

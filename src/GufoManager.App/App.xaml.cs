@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows;
 using GufoManager.App.Services;
 using GufoManager.App.ViewModels;
@@ -25,6 +25,11 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+#pragma warning disable WPF0001 // ThemeMode is marked experimental
+        // For checking the look: GUFOMANAGER_THEME=Light or Dark overrides following Windows.
+        if (Environment.GetEnvironmentVariable("GUFOMANAGER_THEME") is "Light" or "Dark")
+            ThemeMode = new ThemeMode(Environment.GetEnvironmentVariable("GUFOMANAGER_THEME")!);
+#pragma warning restore WPF0001
         bool background = e.Args.Contains(Autostart.BackgroundFlag, StringComparer.OrdinalIgnoreCase);
 
         // One Gufo Manager at a time: a second start just brings the first one's window up.
@@ -53,7 +58,7 @@ public partial class App : Application
         _tray.CheckUpdatesRequested += async () => { ShowWindow(); _vm.SelectedTab = 2; await _vm.Updates.CheckForUpdatesAsync(quiet: false); };
         _tray.QuitRequested += async () => await QuitAsync();
         _host.Notify += (title, text) => _tray.ShowNotification(title, text);
-        _vm.StatusUpdated += () => _tray.SetStatus($"Gufo Manager: {_vm.TextServer.StatusText}", _vm.TextServer.IsRunning);
+        _vm.StatusUpdated += () => _tray.SetStatus($"Gufo Manager: {_vm.TextServer.StateLabel}", _vm.TextServer.IsRunning);
 
         if (!background) ShowWindow();
         await _vm.StartAsync();

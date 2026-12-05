@@ -1,35 +1,208 @@
-﻿<Application x:Class="GufoManager.App.App"
+<Application x:Class="GufoManager.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:GufoManager.App.Services"
              ShutdownMode="OnExplicitShutdown"
              ThemeMode="System">
     <Application.Resources>
-        <SolidColorBrush x:Key="Cobalt" Color="#1240E0"/>
-        <SolidColorBrush x:Key="CobaltText" Color="#3D63E8"/>
-        <SolidColorBrush x:Key="InstalledText" Color="#1F9D57"/>
-        <SolidColorBrush x:Key="Muted" Color="#808080"/>
+        <!-- One soft accent for the whole app (buttons, ticks, progress), the same in light and dark. -->
+        <Color x:Key="AppAccent">#4A78D8</Color>
+        <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#4A78D8"/>
+        <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#5B87E0"/>
+        <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#3F68C0"/>
+        <SolidColorBrush x:Key="AccentButtonBackground" Color="#4A78D8"/>
+        <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#5B87E0"/>
+        <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#3F68C0"/>
+        <SolidColorBrush x:Key="AccentButtonForeground" Color="White"/>
+        <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White"/>
+        <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#E6ECFA"/>
+        <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="White"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#4A78D8"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#5B87E0"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#3F68C0"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#4A78D8"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#5B87E0"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#3F68C0"/>
+        <SolidColorBrush x:Key="CheckBoxCheckGlyphForeground" Color="White"/>
+        <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundPressed" Color="#E6ECFA"/>
+        <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#4A78D8"/>
+        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#5B87E0"/>
+        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#3F68C0"/>
+        <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="White"/>
+        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#E6ECFA"/>
+        <SolidColorBrush x:Key="ProgressBarForeground" Color="#4A78D8"/>
+        <!-- The header bar is dark in both themes. -->
+        <SolidColorBrush x:Key="HeaderBackground" Color="#14171C"/>
+        <SolidColorBrush x:Key="HeaderText" Color="#F2F4F7"/>
+        <SolidColorBrush x:Key="HeaderSubtext" Color="#AEB6C2"/>
+
         <FontFamily x:Key="Mono">Cascadia Mono, Consolas</FontFamily>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <ui:ToneToBrush x:Key="ToneToBrush"/>
+        <ui:EnumEquals x:Key="EnumEquals"/>
+        <ui:FalseToVisible x:Key="FalseToVisible"/>
+        <ui:TextToVisible x:Key="TextToVisible"/>
+
+        <!-- Spacing: 8 between controls, 16 inside cards, 24 between sections. -->
+        <Thickness x:Key="CardPadding">16,14,16,16</Thickness>
 
         <Style x:Key="Console" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="FontFamily" Value="{StaticResource Mono}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="IsReadOnly" Value="True"/>
-            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="AcceptsReturn" Value="True"/>
             <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
-            <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
             <Setter Property="VerticalContentAlignment" Value="Top"/>
         </Style>
-        <Style x:Key="Section" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="15"/>
+
+        <!-- A read-only value (URL, model name, path): selectable, no edit box look. -->
+        <Style x:Key="Value" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="FontFamily" Value="{StaticResource Mono}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Focusable" Value="True"/>
+            <Setter Property="IsTabStop" Value="False"/>
+        </Style>
+
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="{StaticResource CardPadding}"/>
+        </Style>
+
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="0,4,0,8"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12.5"/>
         </Style>
         <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="12.5"/>
         </Style>
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}"/>
+
+        <!-- A status pill: coloured dot and its label. -->
+        <Style x:Key="Dot" TargetType="Ellipse">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+        </Style>
+
+        <!-- Small icon glyphs (Segoe Fluent Icons, with MDL2 as the fallback). -->
+        <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+        <Style x:Key="Icon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Left navigation: icon and label, with an accent bar on the selected page. -->
+        <Style x:Key="NavItem" TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Bd" Margin="6,2" Padding="10,9" CornerRadius="6" Background="Transparent">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="Bar" Width="3" Height="16" CornerRadius="1.5" Margin="-10,0,7,0"
+                                        Background="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <TextBlock Text="{TemplateBinding Tag}" Style="{StaticResource Icon}" Margin="0,0,12,0" Width="16"/>
+                                    <ContentPresenter ContentSource="Header" VerticalAlignment="Center" TextElement.FontSize="13.5"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Nav" TargetType="TabControl">
+            <Setter Property="ItemContainerStyle" Value="{StaticResource NavItem}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="176"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10,0,0">
+                                <DockPanel>
+                                    <ContentPresenter DockPanel.Dock="Bottom" Content="{TemplateBinding Tag}" Margin="16,0,12,12"/>
+                                    <StackPanel IsItemsHost="True" KeyboardNavigation.TabNavigation="Once"/>
+                                </DockPanel>
+                            </Border>
+                            <ContentPresenter Grid.Column="1" ContentSource="SelectedContent" Margin="0"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Log lines: wrap, WARN in amber, ERROR in red. -->
+        <DataTemplate x:Key="LogLineTemplate">
+            <TextBlock x:Name="T" Text="{Binding Text}" TextWrapping="Wrap" FontFamily="{StaticResource Mono}" FontSize="12" Margin="0,1"/>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Level}" Value="Warn">
+                    <Setter TargetName="T" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="Error">
+                    <Setter TargetName="T" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsStartMarker}" Value="True">
+                    <Setter TargetName="T" Property="FontWeight" Value="SemiBold"/>
+                    <Setter TargetName="T" Property="Margin" Value="0,8,0,2"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsHealthCheck}" Value="True">
+                    <Setter TargetName="T" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- A segmented filter choice. -->
+        <Style x:Key="Segment" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+        </Style>
     </Application.Resources>
 </Application>

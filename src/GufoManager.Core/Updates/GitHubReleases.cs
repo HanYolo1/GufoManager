@@ -1,4 +1,4 @@
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using GufoManager.Core.Gufo;
@@ -128,6 +128,33 @@ public sealed partial class GitHubReleases
         return string.Join("\r\n", outp).Trim();
     }
 
+    /// <summary>
+    /// The release notes as display lines, marking headings and the lines of a BREAKING CHANGES
+    /// section (so they can be highlighted).
+    /// </summary>
+    public static List<NoteLine> NoteLines(string? notes)
+    {
+        var result = new List<NoteLine>();
+        bool inBreaking = false;
+        foreach (var raw in (notes ?? "").Split('\n').Select(l => l.TrimEnd('\r')))
+        {
+            var t = raw.TrimStart();
+            if (t.StartsWith('#'))
+            {
+                var h = CleanMarkdown(t.TrimStart('#').Trim());
+                inBreaking = h.Contains("BREAKING", StringComparison.OrdinalIgnoreCase);
+                if (result.Count > 0) result.Add(new NoteLine("", false, false));
+                result.Add(new NoteLine(h, true, inBreaking));
+                continue;
+            }
+            if (t.Length == 0) continue;   // spacing comes from the blank line before each heading
+            var text = t.StartsWith('*') || t.StartsWith('-') ? "\u2022 " + CleanMarkdown(t[1..].Trim()) : CleanMarkdown(raw);
+            result.Add(new NoteLine(text, false, inBreaking));
+        }
+        while (result.Count > 0 && result[^1].Text.Length == 0) result.RemoveAt(result.Count - 1);
+        return result;
+    }
+
     [GeneratedRegex(@"^gufo-v?\d[^/\\]*-windows-x86_64\.zip$", RegexOptions.IgnoreCase)]
     private static partial Regex WindowsZipRegex();
     [GeneratedRegex(@"\[([^\]]*)\]\([^)]*\)")]
@@ -135,3 +162,5 @@ public sealed partial class GitHubReleases
     [GeneratedRegex(@"\(\s*\)")]
     private static partial Regex EmptyParensRegex();
 }
+
+public sealed record NoteLine(string Text, bool IsHeading, bool IsBreaking);

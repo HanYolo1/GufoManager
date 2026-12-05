@@ -1,3 +1,4 @@
+using GufoManager.Core.Util;
 using GufoManager.Core.Gufo;
 using GufoManager.Core.Models;
 using GufoManager.Core.Servers;
@@ -358,4 +359,126 @@ public class ServeKindTests
     [InlineData("gufo.exe serve llm --model C:\\llm\\gguf\\tts\\model.gguf", ServerKind.Llm)]
     public void Reads_the_kind_after_serve(string commandLine, ServerKind expected) =>
         Assert.Equal(expected, ServerArgs.ParseServe(commandLine)!.Kind);
+}
+public class GufoLogTests
+{
+    [Fact]
+    public void Reads_levels_categories_and_health_checks()
+    {
+        var load = GufoLog.Parse("2026-12-05 03:15:36 [INFO] [loader] event=load_completed kind=text model=Qwen4-35B-A3B");
+        Assert.Equal((LogLevel.Info, "loader", false, false), (load.Level, load.Category, load.IsRequest, load.IsHealthCheck));
+
+        var check = GufoLog.Parse("2026-12-05 03:21:32 [INFO] [http] request=r169 event=received method=GET path=/v1/models body_bytes=0");
+        Assert.True(check.IsRequest); Assert.True(check.IsHealthCheck);
+
+        var chat = GufoLog.Parse("2026-12-05 03:22:00 [INFO] [http] request=r170 event=received method=POST path=/v1/chat/completions body_bytes=900");
+        Assert.True(chat.IsRequest); Assert.False(chat.IsHealthCheck);
+
+        // A check that timed out while the model loaded is still a status check.
+        Assert.True(GufoLog.Parse("2026-12-05 03:19:14 [WARN] [http] request=r102 event=completed method=GET path=/v1/models status=200 duration_ms=6491.6 outcome=disconnected").IsHealthCheck);
+        Assert.False(GufoLog.Parse("2026-12-05 03:19:14 [WARN] [http] request=r9 event=completed method=GET path=/v1/models status=503").IsHealthCheck);
+
+        Assert.Equal(LogLevel.Warn, GufoLog.Parse("2026-12-05 03:22:01 [WARN] [http] request=r171 event=client_closed").Level);
+        Assert.Equal(LogLevel.Error, GufoLog.Parse("thread 'main' panicked at src/x.rs:1:1").Level);
+        Assert.True(GufoLog.Parse("==== 2026-12-05 03:15:20  gufo serve --port 8080 llm").IsStartMarker);
+    }
+
+    [Fact]
+    public void Filters_hide_health_checks_but_keep_start_markers()
+    {
+        var lines = new[]
+        {
+            "==== 2026-12-05 03:15:20  gufo serve --port 8080 llm",
+            "2026-12-05 03:15:36 [INFO] [loader] event=load_completed",
+            "2026-12-05 03:21:32 [INFO] [http] request=r1 event=received method=GET path=/v1/models",
+            "2026-12-05 03:22:00 [INFO] [http] request=r2 event=received method=POST path=/v1/chat/completions",
+            "2026-12-05 03:22:01 [WARN] [http] request=r2 event=client_closed",
+        }.Select(GufoLog.Parse).ToList();
+        int Count(LogFilter f, bool hide) => lines.Count(l => GufoLog.Shows(l, f, hide));
+        Assert.Equal(4, Count(LogFilter.All, true));
+        Assert.Equal(5, Count(LogFilter.All, false));
+        Assert.Equal(3, Count(LogFilter.Requests, true));   // marker, POST, WARN
+        Assert.Equal(2, Count(LogFilter.Errors, true));     // marker, WARN
+    }
+}
+
+public class ReleaseNoteLinesTests
+{
+    [Fact]
+    public void Marks_the_breaking_changes_section()
+    {
+        var lines = GitHubReleases.NoteLines("## [0.40.0](https://x) (2026-12-04)\n\n### ⚠ BREAKING CHANGES\n\n* **cli:** parse with clap ([#1590](https://x))\n\n### Features\n\n* **loom:** run Loom");
+        Assert.Equal(new[] { "0.40.0 (2026-12-04)", "", "⚠ BREAKING CHANGES", "\u2022 cli: parse with clap (#1590)", "", "Features", "\u2022 loom: run Loom" },
+                     lines.Select(l => l.Text));
+        Assert.Equal(new[] { false, false, true, true, false, false, false }, lines.Select(l => l.IsBreaking));
+        Assert.Equal(new[] { true, false, true, false, false, true, false }, lines.Select(l => l.IsHeading));
+    }
+}
+public class WindowFitTests
+{
+    // The ROG Flow Z13 at 200%: 1280 x 800 DIPs, taskbar 48 high.
+    private static readonly WindowBounds Z13 = new(0, 0, 1280, 752);
+
+    [Fact]
+    public void First_start_fits_the_work_area_and_centres()
+    {
+        var b = WindowFit.Place(null, new[] { Z13 }, 1100, 820, 820, 600);
+        Assert.True(b.Top >= 0 && b.Bottom <= 752 && b.Left >= 0 && b.Right <= 1280);
+        Assert.Equal(728, b.Height);           // shrunk from 820 to fit with a margin
+        Assert.Equal((1280 - 1100) / 2.0, b.Left);
+    }
+
+    [Fact]
+    public void Saved_bounds_are_kept_on_screen()
+    {
+        var b = WindowFit.Place(new WindowBounds(900, -40, 1000, 900), new[] { Z13 }, 1100, 820, 820, 600);
+        Assert.Equal(new WindowBounds(280, 0, 1000, 752), b);   // pulled left and down, cut to the screen's height
+    }
+
+    [Fact]
+    public void Bounds_on_an_unplugged_screen_fall_back_to_the_primary()
+    {
+        var b = WindowFit.Place(new WindowBounds(3000, 100, 900, 700), new[] { Z13 }, 1100, 820, 820, 600);
+        Assert.True(b.Left >= 0 && b.Right <= 1280);
+    }
+
+    [Fact]
+    public void Keeps_a_window_on_a_second_screen()
+    {
+        var second = new WindowBounds(1280, 0, 1920, 1040);
+        var b = WindowFit.Place(new WindowBounds(1500, 100, 1000, 700, true), new[] { Z13, second }, 1100, 820, 820, 600);
+        Assert.Equal(new WindowBounds(1500, 100, 1000, 700, true), b);
+    }
+}
+public class DisplayTests
+{
+    [Theory]
+    [InlineData(131072, "128k")]
+    [InlineData(8192, "8k")]
+    [InlineData(0, "model's own")]
+    [InlineData(100000, "97.7k")]
+    public void Shortens_context(int tokens, string expected) => Assert.Equal(expected, Display.ContextShort(tokens));
+
+    [Fact]
+    public void Names_models_from_their_description()
+    {
+        Assert.Equal("Qwen4 35B-A3B", Display.ModelName("qwen4-35b-a3b-q4", "Qwen4 35B-A3B, UD-Q4_K_XL GGUF"));
+        Assert.Equal("UD-Q4_K_XL GGUF", Display.ModelVariant("Qwen4 35B-A3B, UD-Q4_K_XL GGUF"));
+        Assert.Equal("qwen-image-x", Display.ModelName("qwen-image-x", ""));
+        Assert.Equal("Plain", Display.ModelName("p", "Plain"));
+        Assert.Equal("", Display.ModelVariant("Plain"));
+    }
+}
+
+public class SameArgumentsTests
+{
+    [Fact]
+    public void Compares_a_running_command_line_with_new_arguments()
+    {
+        var args = new List<string> { "serve", "llm", "--model", @"C:\Models\a b.gguf", "--port", "8080" };
+        Assert.True(ServerArgs.SameArguments(@"""C:\Gufo\gufo.exe"" serve llm --model ""C:\Models\a b.gguf"" --port 8080", args));
+        Assert.False(ServerArgs.SameArguments(@"""C:\Gufo\gufo.exe"" serve llm --model ""C:\Models\a b.gguf"" --port 8081", args));
+        Assert.False(ServerArgs.SameArguments(@"C:\Gufo\gufo.exe serve llm --port 8080", args));
+        Assert.True(ServerArgs.SameArguments(null, args));
+    }
 }

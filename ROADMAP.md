@@ -50,7 +50,17 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   quarantine (file missing after download); folder-lock messages name likely causes.
 - Exposing a server with `--host` (not 127.0.0.1) asks first and says to allow Private
   networks only in the Windows Firewall prompt.
-
+- Design pass (5 Dec 2026): dark header with state, model and "URL · context" plus Copy;
+  left navigation with icons; one soft accent (#4A78D8); status colours only beside labels
+  (Running / Loading / Stopped / Crashed); Fluent light and dark themes (set
+  GUFOMANAGER_THEME=Light or Dark to check one); window opens fitted to the screen and
+  remembers its place. Server: Start/Stop toggle plus Restart, settings saved as you edit
+  with "Changes apply on restart" and Apply, friendly model names, context presets; the log
+  hides status checks, wraps, colours WARN/ERROR and filters All / Requests / Warnings and
+  errors. Models: installed tag, actions enabled only when something fitting is ticked,
+  output only once a task runs. Updates: one status card, release notes as the main area,
+  "What happened" only from an update until the next check. Connect apps: value rows with
+  Copy, an expander per app. Settings: labels above fields, a line under each folder.
 ## Releases
 
 Each release is one or more sessions; start one only when asked.
@@ -68,34 +78,6 @@ Each release is one or more sessions; start one only when asked.
   GitHub repo.
 
 Done when: each is visible in the app, with tests where there is logic.
-
-### Design pass (before Release 2)
-
-Keep Server tab changes compatible with the server list Release 2 brings.
-
-- Bugs first: open centred and sized to the work area, remember position and size
-  (clamped to a visible screen); the Server log hides the app's own health checks,
-  wraps lines, colours WARN/ERROR, filters All / Requests / Errors, and is smaller.
-- Style: dark header bar instead of saturated blue; one softer accent; green / amber /
-  red / grey only for status, as labelled states (Running, Loading, Stopped, Crashed);
-  monospace only for paths and logs; consistent spacing; brighter hint text; light and
-  dark themes following Windows.
-- Header: "http://127.0.0.1:8080/v1 · 131k context" with a Copy button; tabs with a clear
-  selected state and small icons.
-- Server: one Start/Stop toggle plus Restart; settings save as you edit with "Changes
-  apply on restart" and an Apply button enabled only when something changed; friendly
-  model names with the id in grey; context presets 8k / 32k / 64k / 128k / 256k / custom.
-- Models: table full height, output only while a task runs; installed rows in normal
-  text with a green "Installed" tag; "Download checked" disabled until something is
-  ticked; descriptions wrap or show in a tooltip.
-- Updates: one status card ("You're up to date: 0.40.0 · checked 03:33"), release notes as
-  the main area, "What happened" only during an update, BREAKING CHANGES in amber.
-- Connect apps: each value and its Copy button on one row (API key too), values styled
-  read-only; each app's instructions in an expandable section.
-- Settings: labels no longer overlap fields; no field focused on open; a one-line
-  explanation under each folder.
-
-Done when: screenshots of every tab at the Z13's resolution look right.
 
 ### Release 2: Several servers (needed by most of what follows)
 

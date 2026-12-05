@@ -1,4 +1,4 @@
-﻿using GufoManager.Core.Util;
+using GufoManager.Core.Util;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -32,6 +32,17 @@ public sealed partial class UpdatesViewModel : ObservableObject
     [ObservableProperty] private GufoRelease? _latest;
     [ObservableProperty] private bool _gufoMissing;
 
+    // ---- the status card and release notes
+    [ObservableProperty] private string _cardTitle = "Checking...";
+    [ObservableProperty] private string _cardDetail = "";
+    [ObservableProperty] private StatusTone _cardTone = StatusTone.Off;
+    [ObservableProperty] private string _notesTitle = "Release notes";
+    [ObservableProperty] private List<NoteLine> _notes = new();
+    /// <summary>"What happened" is shown from the start of an update or rollback until the next check.</summary>
+    [ObservableProperty] private bool _showLog;
+    private string? _installedVersion;
+    private DateTime? _checkedAt;
+
     /// <summary>Raised after Gufo changed (update or rollback), so other tabs refresh.</summary>
     public event Action? GufoChanged;
 
@@ -59,7 +70,9 @@ public sealed partial class UpdatesViewModel : ObservableObject
         InstalledText = v is null
             ? (_host.Cli.Exists ? $"gufo.exe at {_host.Settings.GufoExe} didn't report a version." : $"Not installed (no gufo.exe in {GufoDir}).")
             : $"Gufo {v.Version}" + (v.Commit is { Length: >= 7 } c ? $"  (build {c[..7]})" : "");
+        _installedVersion = v?.Version;
         LoadBackups();
+        UpdateCard();
         OnPropertyChanged(nameof(GufoDir));
     }
 
@@ -82,6 +95,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         try
         {
             StepText = "Checking GitHub for new Gufo releases...";
+            ShowLog = false;
             var check = await _host.Updates.CheckAsync();
             GufoMissing = check.Installed is null;
             Latest = check.Latest;
@@ -94,11 +108,14 @@ public sealed partial class UpdatesViewModel : ObservableObject
                 : $"You have the latest version ({r.VersionText}, released {date}).";
             UpdateButtonText = GufoMissing ? $"Install Gufo {r.VersionText}" : $"Update to {r.VersionText}";
             NotesText = GitHubReleases.NotesAsText(r.Notes);
+            Notes = GitHubReleases.NoteLines(r.Notes);
+            NotesTitle = $"What's new in {r.VersionText}" + (date.Length > 0 ? $"  ·  released {date}" : "");
             var breaking = r.BreakingChanges;
             // Only worth a warning when it is about a release you don't have yet.
             HasBreaking = check.UpdateAvailable && breaking.Count > 0;
             BreakingText = HasBreaking ? "This release has breaking changes:\n" + string.Join("\n", breaking.Select(b => "  • " + b)) : "";
-            StepText = $"Checked {DateTime.Now:HH:mm}.";
+            StepText = "";
+            _checkedAt = DateTime.Now;
             if (check.UpdateAvailable && quiet) _host.RaiseNotify("Gufo update available", $"Gufo {r.VersionText} is out. Open Gufo Manager > Updates to install it.");
         }
         catch (Exception e)
@@ -106,7 +123,38 @@ public sealed partial class UpdatesViewModel : ObservableObject
             StepText = "Couldn't check for updates: " + e.Message;
             if (!quiet) Shell.Error(StepText);
         }
-        finally { Busy = false; }
+        finally { Busy = false; UpdateCard(); }
+    }
+
+    /// <summary>One line on where things stand: "You're up to date" and when that was checked.</summary>
+    private void UpdateCard()
+    {
+        var installed = _installedVersion;
+        var checkedText = _checkedAt is { } at ? $"checked {at:HH:mm}" : "not checked yet";
+        if (installed is null)
+        {
+            CardTone = StatusTone.Bad;
+            CardTitle = "Gufo isn't installed";
+            CardDetail = Latest is { } l ? $"Gufo {l.VersionText} is ready to install  ·  {checkedText}" : $"Expected in {GufoDir}  ·  {checkedText}";
+        }
+        else if (UpdateAvailable && Latest is { } l)
+        {
+            CardTone = StatusTone.Busy;
+            CardTitle = $"Gufo {l.VersionText} is available";
+            CardDetail = $"You have {installed}  ·  {checkedText}";
+        }
+        else if (_checkedAt is null)
+        {
+            CardTone = StatusTone.Off;
+            CardTitle = $"Gufo {installed}";
+            CardDetail = Busy ? "Checking for updates..." : "Not checked for updates yet";
+        }
+        else
+        {
+            CardTone = StatusTone.Good;
+            CardTitle = "You're up to date";
+            CardDetail = $"Gufo {installed}  ·  {checkedText}";
+        }
     }
 
     private bool CanUpdate() => !Busy && UpdateAvailable && Latest is not null;
@@ -170,6 +218,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         try
         {
             ClearLog("> gufo extension update");
+            ShowLog = true;
             StepText = "Updating extensions installed from the registry...";
             ProgressIndeterminate = true;
             var r = await Task.Run(() => _host.Cli.RunAsync(new[] { "extension", "update" }, AppendLog));
@@ -202,6 +251,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         _cts = new CancellationTokenSource();
         CancelCommand.NotifyCanExecuteChanged();
         ClearLog($"{DateTime.Now:HH:mm:ss}  Installing {what}");
+        ShowLog = true;
         var progress = new Progress<UpdateProgress>(p =>
         {
             StepText = p.Step;
@@ -240,6 +290,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
                 UpdateAvailable = Latest.Version is { } lv && (v?.Parsed is not { } iv || lv > iv);
                 if (!UpdateAvailable) HasBreaking = false;
             }
+            UpdateCard();
             GufoChanged?.Invoke();
         }
     }

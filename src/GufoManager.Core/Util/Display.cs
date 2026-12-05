@@ -1,0 +1,41 @@
+namespace GufoManager.Core.Util;
+
+/// <summary>A context size choice: a label and its token count (0 = the model's own).</summary>
+public sealed record ContextPreset(string Label, int Tokens);
+
+/// <summary>Short, friendly text for model names and context sizes.</summary>
+public static class Display
+{
+    public static readonly IReadOnlyList<ContextPreset> ContextPresets = new[]
+    {
+        new ContextPreset("8k", 8192),
+        new ContextPreset("32k", 32768),
+        new ContextPreset("64k", 65536),
+        new ContextPreset("128k", 131072),
+        new ContextPreset("256k", 262144),
+        new ContextPreset("Model's own", 0),
+    };
+
+    /// <summary>"128k" for 131072 (k = 1024, as the presets count), "model's own" for 0.</summary>
+    public static string ContextShort(int tokens) =>
+        tokens <= 0 ? "model's own" : tokens % 1024 == 0 ? $"{tokens / 1024}k" : $"{tokens / 1024.0:0.#}k";
+
+    /// <summary>
+    /// A model's name from its catalog description, which reads "Qwen4 35B-A3B, UD-Q4_K_XL GGUF":
+    /// the part before the first comma. Falls back to the id.
+    /// </summary>
+    public static string ModelName(string id, string? description)
+    {
+        if (string.IsNullOrWhiteSpace(description)) return id;
+        var comma = description.IndexOf(", ", StringComparison.Ordinal);
+        return (comma > 0 ? description[..comma] : description).Trim();
+    }
+
+    /// <summary>The rest of the description ("UD-Q4_K_XL GGUF"), or "".</summary>
+    public static string ModelVariant(string? description)
+    {
+        if (string.IsNullOrWhiteSpace(description)) return "";
+        var comma = description.IndexOf(", ", StringComparison.Ordinal);
+        return comma > 0 ? description[(comma + 2)..].Trim() : "";
+    }
+}
