@@ -55,6 +55,17 @@ dotnet test tests\GufoManager.Tests
 dotnet publish src\GufoManager.App -c Release -o "$env:LOCALAPPDATA\Programs\GufoManager"
 ```
 
+To update an installed copy after pulling changes, run from your own terminal (not from an app
+that redirects AppData, such as a Claude session):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\reinstall.ps1
+```
+
+It builds first (a failed build changes nothing), closes Gufo Manager (`GufoManager.exe --quit`;
+Gufo servers keep running), copies the new build into `%LOCALAPPDATA%\Programs\GufoManager` and
+starts it again.
+
 The published app is self-contained (one `GufoManager.exe`, no .NET install needed to run it).
 Start it as a normal user, not "Run as administrator".
 

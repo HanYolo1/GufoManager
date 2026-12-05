@@ -28,6 +28,18 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
      already exited stay "started outside Gufo Manager". Each server, the text server too, shows
      the programs connected to its port now, or the last ones seen; Stop and Restart ask first
      when something is connected. No process-creation auditing (needs admin).
+- **Next, in this order (approved by the user 5 Dec 2026; push after each step):**
+  7. [x] `reinstall.ps1`: build into a temp folder, quit Gufo Manager cleanly (`--quit`, servers keep
+     running), copy into `%LOCALAPPDATA%\Programs\GufoManager`, start it again. README mentions it.
+     Real self-update stays in Release 4.
+  8. [ ] Catch fast starters: WMI `__InstanceCreationEvent WITHIN 1` for gufo.exe (no admin; not
+     Win32_ProcessStartTrace), read the parent chain in the handler; the 2 s poll stays as a
+     fallback. Test with a starter that exits within milliseconds.
+  9. [ ] One place to run servers: extra (managed) servers get crash restart and "Start
+     automatically" like the text server; README / Connect apps explain pointing Hermes at Gufo
+     Manager's ports instead of letting it start its own. Ask before taking over anything running.
+  10. [ ] Stop idle extra servers: per server, off by default, "Stop after N minutes unused" from
+     the used-by data; never the text server unless turned on; row says "stopped after 30 min idle".
 - **After that:** a few days of real use, the "Before sharing" list below, then Releases 2-5,
   each only when the user asks.
 - **The user's standing choices:**
@@ -41,8 +53,7 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   instead of the real AppData folders. The user's real settings were copied out of there on
   5 Dec 2026; don't start the installed Gufo Manager from a Claude session (it would use the old
   copy). Try changes with GUFOMANAGER_TEST_ROOT; the user reinstalls from their own terminal:
-  `dotnet publish src\GufoManager.App -c Release -o "$env:LOCALAPPDATA\Programs\GufoManager"`
-  (quit Gufo Manager first).
+  `powershell -ExecutionPolicy Bypass -File .\reinstall.ps1` (it closes and restarts Gufo Manager).
 - **Testing note:** a test copy whose Gufo folder is a fake still shows the real 8080 server as
   the text server, with a working Stop button: never press it there.
 - **The user's own job:** run "Check all installed models" at a quiet time.

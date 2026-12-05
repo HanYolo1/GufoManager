@@ -13,9 +13,12 @@ public partial class App : Application
 {
     private const string MutexName = @"Local\GufoManager.SingleInstance";
     private const string ShowEventName = @"Local\GufoManager.Show";
+    private const string QuitEventName = @"Local\GufoManager.Quit";
+    public const string QuitFlag = "--quit";
 
     private Mutex? _mutex;
     private EventWaitHandle? _showEvent;
+    private EventWaitHandle? _quitEvent;
     private AppHost? _host;
     private MainViewModel? _vm;
     private MainWindow? _window;
@@ -53,15 +56,20 @@ public partial class App : Application
         bool background = e.Args.Contains(Autostart.BackgroundFlag, StringComparer.OrdinalIgnoreCase);
 
         // One Gufo Manager at a time: a second start just brings the first one's window up.
+        // "GufoManager.exe --quit" (used by reinstall.ps1) closes the running one; servers keep running.
+        bool quit = e.Args.Contains(QuitFlag, StringComparer.OrdinalIgnoreCase);
         _mutex = new Mutex(true, MutexName, out bool first);
-        if (!first)
+        if (!first || quit)
         {
-            try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch (WaitHandleCannotBeOpenedException) { }
+            var name = quit ? QuitEventName : ShowEventName;
+            if (!first) try { EventWaitHandle.OpenExisting(name).Set(); } catch (WaitHandleCannotBeOpenedException) { }
             Shutdown();
             return;
         }
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
         ThreadPool.RegisterWaitForSingleObject(_showEvent, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, -1, false);
+        _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
+        ThreadPool.RegisterWaitForSingleObject(_quitEvent, (_, _) => Dispatcher.BeginInvoke(async () => await QuitAsync(stopServers: false)), null, -1, true);
 
         // A note in errors.log when the app closes unexpectedly: a crash now, or a previous run
         // that never got to close normally (ended from Task Manager, power loss).
@@ -216,12 +224,12 @@ public partial class App : Application
         await QuitAsync();
     }
 
-    private async Task QuitAsync()
+    private async Task QuitAsync(bool stopServers = true)
     {
         if (_quitting) return;
         _quitting = true;
         _vm?.StopPolling();
-        if (_host?.Settings.StopServersOnExit == true)
+        if (stopServers && _host?.Settings.StopServersOnExit == true)
             foreach (var p in _host.Settings.Servers) await _host.Servers.StopAsync(p);
         _tray?.Dispose();
         _window?.Close();
@@ -232,6 +240,7 @@ public partial class App : Application
     {
         _tray?.Dispose();
         _showEvent?.Dispose();
+        _quitEvent?.Dispose();
         _marker?.End();
         if (_mutex is not null) { try { _mutex.ReleaseMutex(); } catch (ApplicationException) { } _mutex.Dispose(); }
         base.OnExit(e);
