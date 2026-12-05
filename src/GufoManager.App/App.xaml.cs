@@ -241,6 +241,7 @@ public partial class App : Application
         _tray?.Dispose();
         _showEvent?.Dispose();
         _quitEvent?.Dispose();
+        _host?.StartWatcher.Dispose();
         _marker?.End();
         if (_mutex is not null) { try { _mutex.ReleaseMutex(); } catch (ApplicationException) { } _mutex.Dispose(); }
         base.OnExit(e);

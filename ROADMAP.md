@@ -32,9 +32,11 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   7. [x] `reinstall.ps1`: build into a temp folder, quit Gufo Manager cleanly (`--quit`, servers keep
      running), copy into `%LOCALAPPDATA%\Programs\GufoManager`, start it again. README mentions it.
      Real self-update stays in Release 4.
-  8. [ ] Catch fast starters: WMI `__InstanceCreationEvent WITHIN 1` for gufo.exe (no admin; not
+  8. [x] Catch fast starters: WMI `__InstanceCreationEvent WITHIN 1` for gufo.exe (no admin; not
      Win32_ProcessStartTrace), read the parent chain in the handler; the 2 s poll stays as a
-     fallback. Test with a starter that exits within milliseconds.
+     fallback. Test with a starter that exits within milliseconds. Result: events arrive about
+     0.7 s after the start, so a starter that lives about a second or more is named; one that
+     exits within milliseconds (`cmd /c start`) still can't be, by any method without admin.
   9. [ ] One place to run servers: extra (managed) servers get crash restart and "Start
      automatically" like the text server; README / Connect apps explain pointing Hermes at Gufo
      Manager's ports instead of letting it start its own. Ask before taking over anything running.

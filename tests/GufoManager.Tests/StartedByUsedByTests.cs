@@ -76,6 +76,29 @@ public class StartedByTests : IDisposable
     }
 
     [Fact]
+    public void A_starter_read_at_start_time_is_used_after_it_exits()
+    {
+        // The start watcher read the parent chain right away; by the next poll the starter is gone.
+        var o = new ServerOrigins(FilePath);
+        var server = Server(300, 200, T0);
+        o.Seen(server, new ProcessInfo(200, 100, "cmd.exe", null, T0.AddMilliseconds(-50)),
+               new ProcessInfo(100, 4, "python.exe", null, T0.AddMinutes(-10)), T0.AddSeconds(1));
+        o.Update(new[] { server }, _ => null, T0.AddSeconds(2), _ => true);
+        Assert.Equal("started by python.exe via cmd.exe (seen at 16:40)", ServerOrigins.Label(o.For(300, T0)));
+    }
+
+    [Fact]
+    public void Early_sightings_of_servers_never_listed_are_dropped()
+    {
+        var o = new ServerOrigins(FilePath);
+        o.Seen(Server(301, 200, T0), new ProcessInfo(200, 1, "GufoManager.exe", null, T0.AddMinutes(-1)), null, T0);
+        o.Update(Array.Empty<GufoProcess>(), _ => null, T0.AddMinutes(3), _ => true);
+        // Had it been kept, a later listing would use it; it was dropped, so the lookup (gone) decides.
+        o.Update(new[] { Server(301, 200, T0) }, _ => null, T0.AddMinutes(4), _ => true);
+        Assert.Equal("started outside Gufo Manager", ServerOrigins.Label(o.For(301, T0)));
+    }
+
+    [Fact]
     public void Gufo_Managers_own_restart_is_labelled_as_such()
     {
         var s = new SeenServer(1, T0, "cmd.exe", "GufoManager.exe", T0);

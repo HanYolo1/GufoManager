@@ -19,6 +19,8 @@ public sealed class AppHost
     public ServerOrigins Origins { get; }
     /// <summary>"Used by": programs connected to each server's port, and who used it last.</summary>
     public ServerUsers Users { get; } = new();
+    /// <summary>Hears about each new gufo.exe within a second, so its starter is read before it exits.</summary>
+    public GufoStartWatcher StartWatcher { get; } = new();
 
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>
     public event Action<string, string>? Notify;
@@ -31,6 +33,8 @@ public sealed class AppHost
         Servers = new ServerManager(() => Settings, Cli);
         Updates = new UpdateService(() => Settings, Cli, Servers);
         Origins = new ServerOrigins(Path.Combine(Store.Machine.AppData, "servers-seen.json"));
+        StartWatcher.Started += (p, parent, grand) => Origins.Seen(p, parent, grand, DateTime.Now);
+        StartWatcher.Start();
     }
 
     private readonly Dictionary<int, string> _names = new();
