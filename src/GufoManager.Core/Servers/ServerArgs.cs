@@ -95,9 +95,7 @@ public static partial class ServerArgs
         int port = 8080;
         var pm = PortRegex().Match(commandLine);
         if (pm.Success) port = int.Parse(pm.Groups[1].Value);
-        var kind = ServerKind.Llm;
-        var km = KindRegex().Match(commandLine);
-        if (km.Success && ServerKinds.Parse(km.Groups[1].Value) is { } k) kind = k;
+        var kind = KindAfterServe(Split(commandLine)) ?? ServerKind.Llm;
         string? model = null;
         var mm = ModelRegex().Match(commandLine);
         if (mm.Success) model = mm.Groups[1].Success ? mm.Groups[1].Value : mm.Groups[2].Value;
@@ -108,8 +106,29 @@ public static partial class ServerArgs
     private static partial Regex ServeRegex();
     [GeneratedRegex(@"(?:--port|-p)[\s=]+(\d+)")]
     private static partial Regex PortRegex();
-    [GeneratedRegex(@"\s(llm|asr|tts|embedding|rerank|image|video|decision)(\s|$)")]
-    private static partial Regex KindRegex();
+    // `gufo serve` options that come before the kind and take a value.
+    private static readonly HashSet<string> ServeValueOptions = new(StringComparer.Ordinal) { "--port", "-p", "--host" };
+
+    /// <summary>
+    /// The server kind: the first word after `serve` that isn't an option (or an option's value),
+    /// so a model path or option value that happens to contain "image" isn't mistaken for it.
+    /// </summary>
+    public static ServerKind? KindAfterServe(IReadOnlyList<string> args)
+    {
+        int i = 0;
+        while (i < args.Count && args[i] != "serve") i++;
+        for (i++; i < args.Count; i++)
+        {
+            var a = args[i];
+            if (a.StartsWith('-'))
+            {
+                if (ServeValueOptions.Contains(a)) i++;   // skip its value; "--port=8080" needs no skip
+                continue;
+            }
+            return ServerKinds.Parse(a);   // the first plain word is the kind (null if it's none we know)
+        }
+        return null;
+    }
     [GeneratedRegex(@"(?:--model|-m)[\s=]+(?:""([^""]+)""|(\S+))")]
     private static partial Regex ModelRegex();
 }

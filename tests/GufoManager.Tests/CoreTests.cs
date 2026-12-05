@@ -346,3 +346,16 @@ public class ServerProfileDefaultsTests
     [Fact]
     public void Crash_restart_is_off_unless_chosen() => Assert.False(new ServerProfile().RestartOnCrash);
 }
+
+public class ServeKindTests
+{
+    [Theory]
+    [InlineData("\"C:\\Gufo\\gufo.exe\"  serve --port 8080 llm --model qwen4-35b-a3b-q4", ServerKind.Llm)]
+    [InlineData("gufo.exe serve --port 8082 tts --model qwen3-tts", ServerKind.Tts)]
+    [InlineData("gufo.exe serve --host 127.0.0.1 --port=8090 image --model qwen-image-2.1-turbo", ServerKind.Image)]
+    // The kind is the word after serve, not any matching word: these are text servers.
+    [InlineData("gufo.exe serve --port 8080 llm --model \"C:\\my models\\ image \\x.gguf\"", ServerKind.Llm)]
+    [InlineData("gufo.exe serve llm --model C:\\llm\\gguf\\tts\\model.gguf", ServerKind.Llm)]
+    public void Reads_the_kind_after_serve(string commandLine, ServerKind expected) =>
+        Assert.Equal(expected, ServerArgs.ParseServe(commandLine)!.Kind);
+}

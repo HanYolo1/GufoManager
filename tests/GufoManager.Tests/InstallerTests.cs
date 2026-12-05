@@ -134,10 +134,21 @@ public class InstallerTests : IDisposable
             var prev = File.ReadAllText(Path.Combine(_s.GufoDir, "version.txt"));
             await _inst.StageAsync(MakeZip(v), null, default);
             await _inst.ApplyStagedAsync(prev, v, null, default);
-            await Task.Delay(1100); // backup names carry the time to the second
+            // No pause between updates: order comes from the backup names, not folder times,
+            // which NTFS tunneling makes unreliable when folders are renamed in quick succession.
         }
         var kept = _inst.ListBackups().Select(b => b.Version).ToList();
         Assert.Equal(new[] { "0.40.0", "0.39.0" }, kept);
+    }
+
+    [Fact]
+    public void Reads_backup_names_old_and_new()
+    {
+        var t = new DateTime(2026, 12, 5, 3, 19, 35, 123);
+        Assert.Equal("0.40.0_20261205-031935-123", GufoInstaller.BackupName("0.40.0", t));
+        Assert.Equal(("0.40.0", (DateTime?)t), GufoInstaller.ParseBackupName("0.40.0_20261205-031935-123"));
+        Assert.Equal(("0.39.0", (DateTime?)new DateTime(2026, 12, 5, 3, 19, 36)), GufoInstaller.ParseBackupName("0.39.0_20261205-031936"));
+        Assert.Equal(("something-else", (DateTime?)null), GufoInstaller.ParseBackupName("something-else"));
     }
 
     [Fact]

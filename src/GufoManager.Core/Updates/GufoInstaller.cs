@@ -105,11 +105,11 @@ public sealed partial class GufoInstaller
         if (Directory.Exists(GufoDir))
         {
             Directory.CreateDirectory(BackupRoot);
-            var name = $"{SafeName(oldVersion ?? "unknown")}_{DateTime.Now:yyyyMMdd-HHmmss}";
-            var path = Path.Combine(BackupRoot, name);
+            var now = DateTime.Now;
+            var path = Path.Combine(BackupRoot, BackupName(oldVersion, now));
             log?.Report($"Moving the current version to {path}");
             await MoveAsync(GufoDir, path).ConfigureAwait(false);
-            backup = new BackupInfo(path, oldVersion ?? "unknown", DateTime.Now);
+            backup = new BackupInfo(path, oldVersion ?? "unknown", now);
         }
         try
         {
@@ -143,7 +143,7 @@ public sealed partial class GufoInstaller
         string? parked = null;
         if (Directory.Exists(GufoDir))
         {
-            parked = Path.Combine(BackupRoot, $"{SafeName(currentVersion ?? "unknown")}_{DateTime.Now:yyyyMMdd-HHmmss}");
+            parked = Path.Combine(BackupRoot, BackupName(currentVersion, DateTime.Now));
             log?.Report($"Moving the current version to {parked}");
             await MoveAsync(GufoDir, parked).ConfigureAwait(false);
         }
@@ -167,11 +167,31 @@ public sealed partial class GufoInstaller
         foreach (var d in new DirectoryInfo(BackupRoot).EnumerateDirectories())
         {
             if (!File.Exists(Path.Combine(d.FullName, "gufo.exe"))) continue;
-            var m = BackupNameRegex().Match(d.Name);
-            var version = m.Success ? m.Groups[1].Value : d.Name;
-            list.Add(new BackupInfo(d.FullName, version, d.CreationTime));
+            var (version, made) = ParseBackupName(d.Name);
+            list.Add(new BackupInfo(d.FullName, version, made ?? d.CreationTime));
         }
-        return list.OrderByDescending(b => b.Created).ToList();
+        return list.OrderByDescending(b => b.Created).ThenByDescending(b => b.Path, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// A backup folder's name: version and the time it was made. The time comes from the name,
+    /// not the folder: a backup is a renamed Gufo folder, so its creation time is the old
+    /// folder's, and NTFS file-system tunneling can give a folder renamed into a just-vacated
+    /// name (Gufo, Gufo.staging) the creation time of the one that was there before.
+    /// </summary>
+    public static string BackupName(string? version, DateTime made) =>
+        $"{SafeName(version ?? "unknown")}_{made:yyyyMMdd-HHmmss-fff}";
+
+    /// <summary>Reads a backup folder name (with or without milliseconds); time is null if it has none.</summary>
+    public static (string Version, DateTime? Made) ParseBackupName(string name)
+    {
+        var m = BackupNameRegex().Match(name);
+        if (!m.Success) return (name, null);
+        var stamp = m.Groups[2].Value;
+        var fmt = stamp.Length > 15 ? "yyyyMMdd-HHmmss-fff" : "yyyyMMdd-HHmmss";
+        return DateTime.TryParseExact(stamp, fmt, System.Globalization.CultureInfo.InvariantCulture,
+                   System.Globalization.DateTimeStyles.AssumeLocal, out var t)
+            ? (m.Groups[1].Value, t) : (m.Groups[1].Value, null);
     }
 
     public void PruneBackups(int keep, IProgress<string>? log = null)
@@ -250,7 +270,7 @@ public sealed partial class GufoInstaller
 
     private static string SafeName(string s) => string.Concat(s.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == '_' ? '-' : c));
 
-    [GeneratedRegex(@"^(.+?)_\d{8}-\d{6}$")]
+    [GeneratedRegex(@"^(.+?)_(\d{8}-\d{6}(?:-\d{3})?)$")]
     private static partial Regex BackupNameRegex();
 }
 
