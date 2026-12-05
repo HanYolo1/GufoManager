@@ -106,7 +106,7 @@ public class ExistingSettingsTests
             Directory.CreateDirectory(dir);
             var file = Path.Combine(dir, "settings.json");
             File.WriteAllText(file, ThisPcSettings);
-            var store = new SettingsStore(file) { Machine = FakePc.Make(), PathVariable = "" };
+            var store = new SettingsStore(file) { Machine = FakePc.Make(), PathVariable = "", LegacyLauncherConfig = null };
             var s = store.Load();
 
             Assert.Equal(@"C:\Gufo", s.GufoDir);
@@ -126,6 +126,43 @@ public class ExistingSettingsTests
     }
 
     [Fact]
+    public void A_broken_settings_file_is_kept_before_defaults_are_used()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gm-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, "settings.json");
+            File.WriteAllText(file, "{ \"GufoDir\": \"C:\\\\Gufo\", oops");
+            var store = new SettingsStore(file) { Machine = FakePc.Make(), PathVariable = "", LegacyLauncherConfig = null };
+            var s = store.Load();
+            Assert.Equal(@"D:\Users\pat\AppData\Local\gufo\models", s.ModelsDir); // defaults
+            Assert.NotNull(store.CorruptCopy);
+            Assert.StartsWith("settings.corrupt-", Path.GetFileName(store.CorruptCopy));
+            Assert.Equal("{ \"GufoDir\": \"C:\\\\Gufo\", oops", File.ReadAllText(store.CorruptCopy!));
+            store.Save(s);                                         // the next save keeps the copy
+            Assert.True(File.Exists(store.CorruptCopy));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void A_readable_settings_file_makes_no_copy()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gm-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, "settings.json");
+            File.WriteAllText(file, "{ \"GufoDir\": \"C:\\\\Gufo\" }");
+            var store = new SettingsStore(file) { Machine = FakePc.Make(), PathVariable = "", LegacyLauncherConfig = null };
+            store.Load();
+            Assert.Null(store.CorruptCopy);
+            Assert.Single(Directory.GetFiles(dir));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+    [Fact]
     public void Blank_folders_in_a_settings_file_are_filled_in()
     {
         var dir = Path.Combine(Path.GetTempPath(), "gm-test-" + Guid.NewGuid().ToString("N"));
@@ -134,7 +171,7 @@ public class ExistingSettingsTests
             Directory.CreateDirectory(dir);
             var file = Path.Combine(dir, "settings.json");
             File.WriteAllText(file, """{ "GufoDir": "E:\\Gufo", "LogDir": "" }""");
-            var s = new SettingsStore(file) { Machine = FakePc.Make(), PathVariable = "" }.Load();
+            var s = new SettingsStore(file) { Machine = FakePc.Make(), PathVariable = "", LegacyLauncherConfig = null }.Load();
             Assert.Equal(@"E:\Gufo", s.GufoDir);
             Assert.Equal(@"D:\Users\pat\AppData\Local\GufoManager\logs", s.LogDir);
             Assert.Equal(@"D:\Users\pat\AppData\Local\gufo\models", s.ModelsDir);

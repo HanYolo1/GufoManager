@@ -49,6 +49,15 @@ public sealed class SettingsStore
         PathVariable = Machine.CurrentPath();
     }
 
+    /// <summary>
+    /// Set by <see cref="Load"/> when settings.json couldn't be read: where the unreadable file was
+    /// kept, so the app can tell the user (the next save would otherwise replace it without a trace).
+    /// </summary>
+    public string? CorruptCopy { get; private set; }
+
+    /// <summary>settings.json couldn't be read and no copy could be made of it.</summary>
+    public bool CorruptCopyFailed { get; private set; }
+
     public AppSettings Load()
     {
         AppSettings? s = null;
@@ -56,6 +65,7 @@ public sealed class SettingsStore
         {
             try { s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json); }
             catch (JsonException) { s = null; }
+            if (s is null) { CorruptCopy = KeepCorrupt(DateTime.Now); CorruptCopyFailed = CorruptCopy is null; }
         }
         if (s is null)
         {
@@ -65,6 +75,19 @@ public sealed class SettingsStore
         else FillBlankFolders(s, Machine, PathVariable);
         if (s.Servers.Count == 0) s.Servers.Add(DefaultTextServer());
         return s;
+    }
+
+    /// <summary>Copies the unreadable settings.json to settings.corrupt-yyyyMMdd-HHmmss.json beside it.</summary>
+    private string? KeepCorrupt(DateTime now)
+    {
+        try
+        {
+            var path = Path.Combine(Path.GetDirectoryName(FilePath)!, $"settings.corrupt-{now:yyyyMMdd-HHmmss}.json");
+            File.Copy(FilePath, path, overwrite: true);
+            return path;
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
     }
 
     public void Save(AppSettings s)
@@ -142,7 +165,11 @@ public sealed class SettingsStore
         // Context, sessions and the speed-up are left to Gufo (its recommended setup).
     };
 
-    /// <summary>Copies the server settings of the PowerShell launcher (%APPDATA%\GufoLauncher\config.json).</summary>
+    /// <summary>
+    /// Copies the server settings of the PowerShell launcher (%APPDATA%\GufoLauncher\config.json) that
+    /// Gufo Manager replaced on the PC it was first written on. On other PCs the file doesn't exist and
+    /// this does nothing.
+    /// </summary>
     public static void ImportLegacyLauncher(AppSettings s, string path)
     {
         if (!File.Exists(path)) return;

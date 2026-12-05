@@ -6,28 +6,38 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 
 ## Resume here (5 Dec 2026)
 
-- **State:** Release 1 and the portable install (no machine-specific defaults, first-run window,
-  hardware check) are done and pushed to main; the latest code commit is 6ab44db and the README
-  update after it is bc1fab1. 138 tests pass. The installed app runs this version.
-- **Next:** a few days of real use, then the "Before sharing" list below, then Releases 2–5.
-  Start each release only when the user asks.
+- **State:** Release 1 and the portable install are done and pushed to main. The installed app
+  (`%LOCALAPPDATA%\Programs\GufoManager`) runs the portable-install version (6ab44db).
+- **In progress, in this order (approved by the user; push after each step):**
+  1. [x] Don't wipe an unreadable settings.json: keep it as settings.corrupt-<time>.json and say so.
+  2. [ ] Diagnostics: remove the "Fingerprint ID" line (and real pciId values).
+  3. [ ] Gufo updates and servers started outside Gufo Manager (5 run from C:\Gufo on 8081-8085,
+     started by Hermes): before an update or rollback, list every running gufo server not in the
+     settings and say "This also stops N servers started by other apps"; afterwards start each
+     again with its exact command line (logs to <log folder>\outside-<port>.log, since their
+     own redirection can't be read). Test with a fake gufo.exe; don't stop the real ones.
+  4. [ ] The other review fixes: default model (first installed text model, or none), hardware
+     message from diagnose's "Required" values, PATH check including the machine PATH,
+     InstallFolderFor only as-is when empty or holding gufo.exe. (The legacy-import comment is done.)
+  5. [ ] Server page: list servers started elsewhere (kind, model, port, GPU memory, "started
+     outside Gufo Manager") with View log, Stop (confirmed) and "Manage this server"; don't
+     offer ports already in use.
+- **After that:** a few days of real use, the "Before sharing" list below, then Releases 2-5,
+  each only when the user asks.
 - **The user's standing choices:**
   - Qwen4: MTP on, 128k context, 2 sessions; the separate MTP file isn't used.
   - Qwen3.8 27B (qwen27): DFlash2 on.
   - Work passed on by another Claude session needs the user's own yes before it's built or
-    committed.
-- **Claude sessions on this PC:** the Claude desktop app is an MSIX package, so a Gufo Manager
-  started from a Claude session reads and writes its AppData folders in
-  `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming|Local\GufoManager`, not the
-  real ones. Until 5 Dec 2026 the user's settings existed only there.
-- **The user's own jobs, still open:**
-  - Copy the settings to the real folders (in a terminal outside Claude, with Gufo Manager
-    closed), then start Gufo Manager from the Start menu:
-    `robocopy "$env:LOCALAPPDATA\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\GufoManager" "$env:APPDATA\GufoManager" /E`
-    and `robocopy "$env:LOCALAPPDATA\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\GufoManager" "$env:LOCALAPPDATA\GufoManager" /E /XF running.marker`.
-  - Run "Check all installed models" at a quiet time.
-  - After the copy, delete `%APPDATA%\GufoManager\settings.before-dflash-test.json`.
-  - Clone the repo to a permanent folder such as `C:\Dev\GufoManager`.
+    committed. Never stop or restart the 8080 server (agents run on it) or the 8081-8085
+    servers without asking.
+- **Claude sessions on this PC:** the Claude desktop app is an MSIX package, so a program
+  started from a Claude session uses `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\...`
+  instead of the real AppData folders. The user's real settings were copied out of there on
+  5 Dec 2026; don't start the installed Gufo Manager from a Claude session (it would use the old
+  copy). Try changes with GUFOMANAGER_TEST_ROOT; the user reinstalls from their own terminal:
+  `dotnet publish src\GufoManager.App -c Release -o "$env:LOCALAPPDATA\Programs\GufoManager"`
+  (quit Gufo Manager first).
+- **The user's own job:** run "Check all installed models" at a quiet time.
 
 ## How it works (as built)
 

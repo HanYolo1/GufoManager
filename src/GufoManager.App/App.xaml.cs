@@ -99,6 +99,13 @@ public partial class App : Application
         if (!background) ShowWindow();
         if (notWritable is not null)
             Shell.Error("Gufo Manager can't save to these folders, so settings or logs may be lost:\n\n" + notWritable);
+        if (_host.Store.CorruptCopy is { } corrupt)
+            Shell.Error($"Gufo Manager couldn't read its settings file, so it started with default settings.\n\n" +
+                        $"The unreadable file was kept as {corrupt}. Your folders and server settings are in it; " +
+                        "fix it in a text editor and copy it back over settings.json (with Gufo Manager closed), or set things up again.");
+        else if (_host.Store.CorruptCopy is null && _host.Store.CorruptCopyFailed)
+            Shell.Error("Gufo Manager couldn't read its settings file and couldn't keep a copy of it either. It started with default settings; " +
+                        $"the old file at {_host.Store.FilePath} is replaced the next time settings are saved.");
         await _vm.StartAsync();
         if (!background && !File.Exists(_host.Settings.GufoExe)) await SetUpGufoAsync();
         await CheckHardwareAsync();
