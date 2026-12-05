@@ -4,6 +4,31 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 [Gufo](https://github.com/gufo-org/gufo). Installed at
 `%LOCALAPPDATA%\Programs\GufoManager\GufoManager.exe` (Start menu: Gufo Manager).
 
+## Resume here (5 Dec 2026)
+
+- **State:** Release 1 and the portable install (no machine-specific defaults, first-run window,
+  hardware check) are done and pushed to main; the latest code commit is 6ab44db and the README
+  update after it is bc1fab1. 138 tests pass. The installed app runs this version.
+- **Next:** a few days of real use, then the "Before sharing" list below, then Releases 2–5.
+  Start each release only when the user asks.
+- **The user's standing choices:**
+  - Qwen4: MTP on, 128k context, 2 sessions; the separate MTP file isn't used.
+  - Qwen3.8 27B (qwen27): DFlash2 on.
+  - Work passed on by another Claude session needs the user's own yes before it's built or
+    committed.
+- **Claude sessions on this PC:** the Claude desktop app is an MSIX package, so a Gufo Manager
+  started from a Claude session reads and writes its AppData folders in
+  `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming|Local\GufoManager`, not the
+  real ones. Until 5 Dec 2026 the user's settings existed only there.
+- **The user's own jobs, still open:**
+  - Copy the settings to the real folders (in a terminal outside Claude, with Gufo Manager
+    closed), then start Gufo Manager from the Start menu:
+    `robocopy "$env:LOCALAPPDATA\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\GufoManager" "$env:APPDATA\GufoManager" /E`
+    and `robocopy "$env:LOCALAPPDATA\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\GufoManager" "$env:LOCALAPPDATA\GufoManager" /E /XF running.marker`.
+  - Run "Check all installed models" at a quiet time.
+  - After the copy, delete `%APPDATA%\GufoManager\settings.before-dflash-test.json`.
+  - Clone the repo to a permanent folder such as `C:\Dev\GufoManager`.
+
 ## How it works (as built)
 
 - **Servers** start as `cmd.exe /c "gufo.exe serve ... < nul >> <log> 2>&1"`, so they
