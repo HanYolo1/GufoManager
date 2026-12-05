@@ -340,3 +340,9 @@ public class LogRotationTests
         finally { Directory.Delete(dir, true); }
     }
 }
+
+public class ServerProfileDefaultsTests
+{
+    [Fact]
+    public void Crash_restart_is_off_unless_chosen() => Assert.False(new ServerProfile().RestartOnCrash);
+}

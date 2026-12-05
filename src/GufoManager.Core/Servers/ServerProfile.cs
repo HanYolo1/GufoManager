@@ -57,8 +57,10 @@ public sealed class ServerProfile
     /// <summary>
     /// Start it again if it stops without Gufo Manager stopping it (a crash, or a stop from
     /// outside), up to <see cref="CrashGuard.MaxRestarts"/> times in <see cref="CrashGuard.Window"/>.
+    /// Off by default: a stop from outside Gufo Manager looks the same as a crash, and a
+    /// deliberate stop shouldn't be undone.
     /// </summary>
-    public bool RestartOnCrash { get; set; } = true;
+    public bool RestartOnCrash { get; set; }
 
     public ServerProfile Clone() => (ServerProfile)MemberwiseClone();
 }

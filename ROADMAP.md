@@ -1,4 +1,4 @@
-# Gufo Manager roadmap
+﻿# Gufo Manager roadmap
 
 A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 [Gufo](https://github.com/gufo-org/gufo). Installed at
@@ -44,7 +44,7 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   there", its port treated as busy, and updates refuse to start while it runs.
 - Warning banner when Gufo Manager itself runs as administrator.
 - Restart a server that stops unexpectedly, at most 3 times in 5 minutes, then notify.
-  Per server ("Restart it if it stops unexpectedly"); paused during updates.
+  Per server ("Restart it if it stops unexpectedly", off by default); paused during updates.
 - Server logs roll over at the next start once over 50 MB (3 old logs kept).
 - Error messages mention Defender Controlled folder access (access denied) and antivirus
   quarantine (file missing after download); folder-lock messages name likely causes.
