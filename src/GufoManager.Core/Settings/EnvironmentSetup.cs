@@ -5,20 +5,30 @@ namespace GufoManager.Core.Settings;
 
 public sealed record EnvChange(string Name, string? Current, string Wanted, string Description);
 
-/// <summary>The user environment variables Gufo needs, so gufo also works from a terminal.</summary>
+/// <summary>
+/// The user environment variables that make gufo in a terminal (and other apps) see the same folders
+/// as Gufo Manager. Models and the Hugging Face cache are only offered when the folders in Settings
+/// differ from the ones Gufo already uses (its variables, else its defaults), so a new install never
+/// moves Gufo away from models it already has.
+/// </summary>
 public static class EnvironmentSetup
 {
     public static List<EnvChange> Plan(AppSettings s)
     {
-        var list = new List<EnvChange>();
-        var models = Get("GUFO_MODELS_DIR");
-        if (!SamePath(models, s.ModelsDir))
-            list.Add(new EnvChange("GUFO_MODELS_DIR", models, s.ModelsDir, "where gufo keeps its models"));
-        var hf = Get("HF_HOME");
-        if (!SamePath(hf, s.HfHome))
-            list.Add(new EnvChange("HF_HOME", hf, s.HfHome, "the shared Hugging Face cache"));
         var (path, _) = ReadRawUserPath();
-        var parts = (path ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries);
+        return Plan(s, Machine.Current(), path);
+    }
+
+    public static List<EnvChange> Plan(AppSettings s, Machine m, string? userPath)
+    {
+        var list = new List<EnvChange>();
+        if (!SamePath(m.GufoModelsDir, s.ModelsDir))
+            list.Add(new EnvChange("GUFO_MODELS_DIR", m.Env("GUFO_MODELS_DIR"), s.ModelsDir,
+                $"gufo in a terminal and other apps then use this models folder; it uses {m.GufoModelsDir} now, and models there aren't listed unless you move them"));
+        if (!SamePath(m.HfHome, s.HfHome))
+            list.Add(new EnvChange("HF_HOME", m.Env("HF_HOME"), s.HfHome,
+                $"every app that uses Hugging Face then caches downloads here instead of {m.HfHome}"));
+        var parts = (userPath ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries);
         if (!parts.Any(p => SamePath(Environment.ExpandEnvironmentVariables(p), s.GufoDir)))
             list.Add(new EnvChange("PATH", null, s.GufoDir, $"adds {s.GufoDir} so `gufo` works in any terminal"));
         return list;
@@ -66,7 +76,6 @@ public static class EnvironmentSetup
             if (!string.IsNullOrWhiteSpace(d)) Directory.CreateDirectory(d);
     }
 
-    private static string? Get(string name) => Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.User);
 
     public static bool SamePath(string? a, string? b)
     {

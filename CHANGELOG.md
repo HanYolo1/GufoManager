@@ -4,6 +4,18 @@
 
 First version, used day to day on one PC.
 
+### Any Windows PC with Gufo (5 Dec 2026)
+
+- New installs no longer assume this PC's folders: gufo.exe is looked for on PATH,
+  in `%LOCALAPPDATA%\Programs\Gufo` and in `C:\Gufo`; models and the Hugging Face cache follow
+  Gufo (`GUFO_MODELS_DIR` / `HF_HOME`, else Gufo's own defaults); logs, your GGUF files and the
+  prompt cache go under `%LOCALAPPDATA%\GufoManager`. Existing settings keep their folders.
+- First-run window when Gufo isn't found: install it into a folder you pick, or find gufo.exe.
+- Settings: a prompt cache folder; "Check this PC" (`gufo diagnose`, also run once per Gufo
+  version). On a PC Gufo doesn't support, servers don't start and a banner says why.
+- The terminal-environment offer only appears when a folder in Settings differs from the one
+  Gufo uses, and says what changing it affects.
+
 ### Release 1 (5 Dec 2026)
 
 - Tray icon shows the text server's state with a coloured dot.

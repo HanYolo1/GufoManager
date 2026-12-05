@@ -77,7 +77,7 @@ public sealed class ServerProfile
     /// restarts and updates. Off by default; it uses disk space up to <see cref="DiskCacheGb"/>.
     /// </summary>
     public bool DiskCache { get; set; }
-    /// <summary>The cache folder; empty uses "cache" beside the models folder.</summary>
+    /// <summary>The cache folder; empty uses the prompt cache folder from Settings.</summary>
     public string DiskCacheDir { get; set; } = "";
     /// <summary>Most disk space the cache may use, in GB (Gufo's default is 8 GiB).</summary>
     public int DiskCacheGb { get; set; } = 8;

@@ -19,12 +19,34 @@ public sealed class SettingsStore
     /// <summary>The PowerShell launcher's settings, imported on first run.</summary>
     public string? LegacyLauncherConfig { get; init; }
 
+    /// <summary>The PC the defaults are worked out for.</summary>
+    public Machine Machine { get; init; }
+
+    /// <summary>The PATH searched for gufo.exe.</summary>
+    public string? PathVariable { get; init; }
+
+    /// <summary>
+    /// For trying a fresh install without touching the real settings: GUFOMANAGER_TEST_ROOT=folder puts
+    /// settings.json in that folder, uses folder\Local as %LOCALAPPDATA% for the defaults, searches only
+    /// this process's PATH for gufo.exe, and skips the PowerShell launcher import.
+    /// </summary>
+    public static string? TestRoot =>
+        Environment.GetEnvironmentVariable("GUFOMANAGER_TEST_ROOT") is { Length: > 0 } r && Path.IsPathFullyQualified(r) ? r : null;
+
     public SettingsStore(string? filePath = null)
     {
-        FilePath = filePath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GufoManager", "settings.json");
-        LegacyLauncherConfig = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GufoLauncher", "config.json");
+        var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        if (filePath is null && TestRoot is { } root)
+        {
+            FilePath = Path.Combine(root, "settings.json");
+            Machine = Machine.Current() with { LocalAppData = Path.Combine(root, "Local") };
+            PathVariable = Environment.GetEnvironmentVariable("PATH");
+            return;
+        }
+        FilePath = filePath ?? Path.Combine(roaming, "GufoManager", "settings.json");
+        LegacyLauncherConfig = Path.Combine(roaming, "GufoLauncher", "config.json");
+        Machine = Machine.Current();
+        PathVariable = Machine.CurrentPath();
     }
 
     public AppSettings Load()
@@ -37,9 +59,10 @@ public sealed class SettingsStore
         }
         if (s is null)
         {
-            s = CreateDefaults();
+            s = CreateDefaults(Machine, PathVariable);
             if (LegacyLauncherConfig is not null) ImportLegacyLauncher(s, LegacyLauncherConfig);
         }
+        else FillBlankFolders(s, Machine, PathVariable);
         if (s.Servers.Count == 0) s.Servers.Add(DefaultTextServer());
         return s;
     }
@@ -70,25 +93,43 @@ public sealed class SettingsStore
     /// Each server's Gufo options go back to Gufo's defaults; which model and port it serves,
     /// and the window's place, are kept.
     /// </summary>
-    public static void ResetAppOptions(AppSettings s)
+    public static void ResetAppOptions(AppSettings s, Machine? machine = null, string? pathVariable = null)
     {
-        var d = CreateDefaults();
+        var m = machine ?? Machine.Current();
+        var d = CreateDefaults(m, pathVariable ?? (machine is null ? Machine.CurrentPath() : null));
+        // A Gufo that isn't found in the usual places stays where it is (a reset shouldn't lose it).
+        if (!m.FileExists(d.GufoExe) && m.FileExists(s.GufoExe)) d.GufoDir = s.GufoDir;
         s.GufoDir = d.GufoDir; s.ModelsDir = d.ModelsDir; s.GgufDir = d.GgufDir; s.HfHome = d.HfHome; s.LogDir = d.LogDir;
+        s.CacheDir = d.CacheDir;
         s.StartWithWindows = d.StartWithWindows; s.CloseToTray = d.CloseToTray; s.StopServersOnExit = d.StopServersOnExit;
         s.CheckForUpdatesOnStart = d.CheckForUpdatesOnStart; s.IncludePrereleases = d.IncludePrereleases;
         s.KeepBackups = d.KeepBackups; s.ReleaseRepo = d.ReleaseRepo;
         foreach (var p in s.Servers) p.ResetGufoOptions();
     }
 
-    /// <summary>Defaults, preferring the user's environment variables where set.</summary>
-    public static AppSettings CreateDefaults()
+    /// <summary>
+    /// Defaults for this PC: gufo.exe where it's found (else the folder Gufo Manager would install it to),
+    /// models and the Hugging Face cache where Gufo itself keeps them (GUFO_MODELS_DIR / HF_HOME, else
+    /// Gufo's defaults), and Gufo Manager's own folders under %LOCALAPPDATA%\GufoManager.
+    /// </summary>
+    public static AppSettings CreateDefaults(Machine? machine = null, string? pathVariable = null)
     {
         var s = new AppSettings();
-        var models = UserEnv("GUFO_MODELS_DIR");
-        if (!string.IsNullOrWhiteSpace(models)) s.ModelsDir = models;
-        var hf = UserEnv("HF_HOME");
-        if (!string.IsNullOrWhiteSpace(hf)) s.HfHome = hf;
+        FillBlankFolders(s, machine, pathVariable);
+        s.CacheDir = Path.Combine((machine ?? Machine.Current()).AppData, "cache");
         return s;
+    }
+
+    /// <summary>Fills in any folder setting that's empty (a new install, or a hand-edited settings.json).</summary>
+    public static void FillBlankFolders(AppSettings s, Machine? machine = null, string? pathVariable = null)
+    {
+        var m = machine ?? Machine.Current();
+        if (string.IsNullOrWhiteSpace(s.GufoDir))
+            s.GufoDir = GufoLocator.Find(m, pathVariable ?? (machine is null ? Machine.CurrentPath() : null)) ?? m.DefaultGufoInstallDir;
+        if (string.IsNullOrWhiteSpace(s.ModelsDir)) s.ModelsDir = m.GufoModelsDir;
+        if (string.IsNullOrWhiteSpace(s.HfHome)) s.HfHome = m.HfHome;
+        if (string.IsNullOrWhiteSpace(s.GgufDir)) s.GgufDir = Path.Combine(m.AppData, "gguf");
+        if (string.IsNullOrWhiteSpace(s.LogDir)) s.LogDir = Path.Combine(m.AppData, "logs");
     }
 
     public static ServerProfile DefaultTextServer() => new()
@@ -130,7 +171,4 @@ public sealed class SettingsStore
         catch (JsonException) { }
     }
 
-    private static string? UserEnv(string name) =>
-        Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.User)
-        ?? Environment.GetEnvironmentVariable(name);
 }

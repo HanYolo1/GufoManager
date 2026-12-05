@@ -177,11 +177,17 @@ public sealed class ServerManager
         return null;
     }
 
-    /// <summary>The prompt-cache folder: the profile's own, or "cache" beside the models folder.</summary>
-    public string DiskCacheDirFor(ServerProfile p)
+    /// <summary>
+    /// The prompt-cache folder: the profile's own, else the app's (Settings), else "cache" beside the
+    /// models folder (settings from before there was an app-wide one).
+    /// </summary>
+    public string DiskCacheDirFor(ServerProfile p) => DiskCacheDirFor(p, _settings());
+
+    public static string DiskCacheDirFor(ServerProfile p, AppSettings s)
     {
         if (!string.IsNullOrWhiteSpace(p.DiskCacheDir)) return p.DiskCacheDir.Trim();
-        var models = _settings().ModelsDir.TrimEnd('\\', '/');
+        if (!string.IsNullOrWhiteSpace(s.CacheDir)) return s.CacheDir.Trim();
+        var models = s.ModelsDir.TrimEnd('\\', '/');
         return Path.Combine(Path.GetDirectoryName(models) ?? models, "cache");
     }
 
@@ -226,7 +232,8 @@ public sealed class ServerManager
     public string? Start(ServerProfile p)
     {
         var s = _settings();
-        if (!File.Exists(s.GufoExe)) return $"gufo.exe not found at {s.GufoExe}";
+        if (!File.Exists(s.GufoExe)) return $"gufo.exe isn't at {s.GufoExe}. Install Gufo on the Updates page, or pick its folder in Settings.";
+        if (s.HardwareProblem is { } hw) return hw;
         if (string.IsNullOrWhiteSpace(p.Model)) return "Choose a model first.";
         var running = FindProcess(p, GufoProcesses.List());
         if (running is not null) return $"Something is already serving on port {p.Port}.";

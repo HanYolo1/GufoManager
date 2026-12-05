@@ -25,8 +25,9 @@ Unofficial and community-made; not part of Gufo.
 ## Requirements
 
 - Windows 11 (x64).
-- Gufo for Windows, installed in a folder of its own (default `C:\Gufo`); Gufo Manager can also
-  install it from the Updates page.
+- Gufo for Windows. Gufo Manager finds it on PATH, in `%LOCALAPPDATA%\Programs\Gufo` or in
+  `C:\Gufo`; if it isn't there, the first-run window installs it into a folder you pick or lets
+  you find gufo.exe. Models stay where Gufo keeps them (`GUFO_MODELS_DIR`, else Gufo's default).
 - Gufo's own hardware requirements. Gufo Manager is developed and tested on an AMD Strix Halo
   (Radeon 8060S, gfx1151) with Gufo 0.39–0.40.
 
@@ -46,7 +47,10 @@ Start it as a normal user, not "Run as administrator".
 
 - Settings: `%APPDATA%\GufoManager\settings.json` (Settings → Export settings makes a copy).
 - Gufo Manager's own error log, speed history and model checks: `%LOCALAPPDATA%\GufoManager`.
-- Server logs: the log folder on the Settings page (default `C:\llm\logs`).
+- Server logs, your GGUF files and the prompt cache: the folders on the Settings page (on a new
+  install, under `%LOCALAPPDATA%\GufoManager`).
+- To try a fresh install without touching your settings, start it with
+  `GUFOMANAGER_TEST_ROOT` set to an empty folder: settings and the app's own folders go there.
 
 ## Project
 

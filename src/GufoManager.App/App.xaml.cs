@@ -4,6 +4,7 @@ using GufoManager.App.Services;
 using GufoManager.App.ViewModels;
 using GufoManager.Core.Gufo;
 using GufoManager.Core.Servers;
+using GufoManager.Core.Settings;
 using GufoManager.Core.Util;
 
 namespace GufoManager.App;
@@ -99,8 +100,53 @@ public partial class App : Application
         if (notWritable is not null)
             Shell.Error("Gufo Manager can't save to these folders, so settings or logs may be lost:\n\n" + notWritable);
         await _vm.StartAsync();
+        if (!background && !File.Exists(_host.Settings.GufoExe)) await SetUpGufoAsync();
+        await CheckHardwareAsync();
         await StartAutomaticServersAsync();
         if (_host.Settings.CheckForUpdatesOnStart) await _vm.Updates.CheckForUpdatesAsync(quiet: true);
+    }
+
+    /// <summary>No gufo.exe where Settings says: offer to install Gufo or to find an existing gufo.exe.</summary>
+    private async Task SetUpGufoAsync()
+    {
+        var store = _host!.Store;
+        string? chosen = null;
+        bool install = false;
+        // Gufo moved (or Settings point at an old folder) but there's one in the usual places: offer that one.
+        if (GufoLocator.Find(store.Machine, store.PathVariable) is { } found &&
+            Shell.Confirm($"There's no gufo.exe in {_host.Settings.GufoDir} any more, but there is one in {found}.\n\nUse the Gufo in {found}?", "Gufo Manager"))
+            chosen = found;
+        else
+        {
+            var dlg = new FirstRunWindow(store.Machine, _host.Settings.GufoDir, store.PathVariable) { Owner = _window };
+            if (dlg.ShowDialog() != true || dlg.GufoDir is null) return;
+            chosen = dlg.GufoDir;
+            install = dlg.Result == FirstRunWindow.Choice.Install;
+        }
+
+        _host.Settings.GufoDir = chosen;
+        _host.Save();
+        _vm!.Settings.Load();
+        await _vm.Updates.LoadInstalledAsync();
+        if (install)
+        {
+            _vm.SelectedTab = 2;
+            await _vm.Updates.CheckForUpdatesAsync(quiet: false);
+            if (_vm.Updates.UpdateCommand.CanExecute(null)) await _vm.Updates.UpdateCommand.ExecuteAsync(null);
+        }
+        _vm.TextServer.FillModelChoices();
+        await _vm.Models.RefreshAsync();
+    }
+
+    /// <summary>
+    /// `gufo diagnose` once per Gufo version: on a PC Gufo doesn't support, say so once and keep
+    /// servers from starting (the banner and Start say why) instead of letting them fail.
+    /// </summary>
+    private async Task CheckHardwareAsync()
+    {
+        var before = _host!.Settings.HardwareCheckedFor;
+        var problem = await _vm!.CheckHardwareAsync(force: false);
+        if (problem is not null && _host.Settings.HardwareCheckedFor != before) Shell.Error(problem);
     }
 
     public static string ErrorLogPath => Path.Combine(

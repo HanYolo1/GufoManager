@@ -298,7 +298,7 @@ public sealed partial class ServerViewModel : ObservableObject
         if (DiskCache && (!int.TryParse(DiskCacheGbText.Trim(), out cacheGb) || cacheGb is < 1 or > 1024))
             problems.Add("The prompt cache size must be 1 to 1024 GB.");
         if (DiskCache && DiskCacheDir.Trim().Length > 0 && !Path.IsPathFullyQualified(DiskCacheDir.Trim()))
-            problems.Add("The prompt cache folder must be a full path, for example C:\\llm\\cache.");
+            problems.Add("The prompt cache folder must be a full path, for example D:\\gufo-cache.");
         ValidationText = string.Join("  ", problems);
         if (problems.Count > 0) return;
 

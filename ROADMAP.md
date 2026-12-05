@@ -166,9 +166,21 @@ Before sharing
     the maintainers whether the name "Gufo Manager" is OK; rename if they prefer.
   - Make the repo public, or a fresh public copy if the history should stay private.
 - Should:
-  - Remove machine-specific defaults (C:\Gufo, C:\llm\...): default to Gufo's own defaults, or
-    ask on first run (pairs with the Release 5 first-run screen). Context and sessions already
-    follow Gufo's defaults (since 5 Dec 2026); 128k / 2 sessions are this machine's own changes.
+  - ~~Remove machine-specific defaults (C:\Gufo, C:\llm\...)~~ Done 5 Dec 2026. A new install
+    (no settings.json) finds gufo.exe on PATH, in %LOCALAPPDATA%\Programs\Gufo or C:\Gufo; puts
+    models and the Hugging Face cache where Gufo itself keeps them (GUFO_MODELS_DIR / HF_HOME,
+    else %LOCALAPPDATA%\gufo\models, checked with Gufo 0.40, and %USERPROFILE%\.cache\huggingface);
+    and puts logs, hand-downloaded GGUFs and the prompt cache under %LOCALAPPDATA%\GufoManager.
+    An existing settings.json keeps its folders (a missing prompt cache folder still means "cache"
+    beside the models folder). The app only offers to set GUFO_MODELS_DIR / HF_HOME when the
+    folder in Settings differs from the one Gufo uses, and says what that changes. Without
+    gufo.exe a first-run window offers to install Gufo into a folder the user picks or to find
+    gufo.exe (or, if Gufo was moved to a usual place, to use that one). `gufo diagnose` runs once
+    per Gufo version; on a PC it calls unsupported, servers don't start and a banner says why
+    (only a clear "unsupported" verdict counts). GUFOMANAGER_TEST_ROOT=folder runs the app with
+    settings and %LOCALAPPDATA% defaults in that folder, for trying a fresh install. Context and
+    sessions follow Gufo's defaults (since 5 Dec 2026); 128k / 2 sessions are this machine's own
+    changes.
   - Publish a build as a GitHub Release; note the SmartScreen "unknown publisher" warning (no
     code signing).
   - CI: a GitHub Action that builds and runs the tests on every push.

@@ -857,7 +857,7 @@
                                     <Button DockPanel.Dock="Right" Content="Browse..." Command="{Binding BrowseModelsCommand}" Margin="8,0,0,0"/>
                                     <TextBox Text="{Binding ModelsDir}" Style="{StaticResource FolderBox}"/>
                                 </DockPanel>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,14" Text="Models Gufo downloads (GUFO_MODELS_DIR). Each one takes several to tens of GB."/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,14" Text="Where Gufo keeps the models it downloads: its GUFO_MODELS_DIR variable, or Gufo's own folder when that isn't set. Each model takes several to tens of GB."/>
 
                                 <TextBlock Text="Your GGUF files" Style="{StaticResource Label}"/>
                                 <DockPanel>
@@ -871,14 +871,21 @@
                                     <Button DockPanel.Dock="Right" Content="Browse..." Command="{Binding BrowseHfCommand}" Margin="8,0,0,0"/>
                                     <TextBox Text="{Binding HfHome}" Style="{StaticResource FolderBox}"/>
                                 </DockPanel>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,14" Text="Where Hugging Face downloads are cached (HF_HOME)."/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,14" Text="Where Hugging Face downloads are cached: the HF_HOME variable, or the usual .cache\huggingface in your user folder."/>
 
                                 <TextBlock Text="Server logs" Style="{StaticResource Label}"/>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="Browse..." Command="{Binding BrowseLogsCommand}" Margin="8,0,0,0"/>
                                     <TextBox Text="{Binding LogDir}" Style="{StaticResource FolderBox}"/>
                                 </DockPanel>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="One log per server. A log over 50 MB starts afresh at the next start; 3 old ones are kept."/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,14" Text="One log per server. A log over 50 MB starts afresh at the next start; 3 old ones are kept."/>
+
+                                <TextBlock Text="Prompt cache" Style="{StaticResource Label}"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Browse..." Command="{Binding BrowseCacheCommand}" Margin="8,0,0,0"/>
+                                    <TextBox Text="{Binding CacheDir}" Style="{StaticResource FolderBox}"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Used by servers with the prompt cache on disk turned on, unless the server names its own folder."/>
                             </StackPanel>
                         </Border>
 
@@ -944,7 +951,11 @@
                                             ToolTip="Versions, the server's state, disk space, settings, gufo diagnose and the ends of the logs, for a bug report">
                                         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy diagnostics"/></StackPanel>
                                     </Button>
+                                    <Button Content="Check this PC" Command="{Binding DataContext.CheckHardwareCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"
+                                            ToolTip="Runs gufo diagnose and checks that Gufo supports this PC's GPU (done by itself once per Gufo version)"/>
                                 </WrapPanel>
+                                <TextBlock Style="{StaticResource Hint}" Text="{Binding DataContext.HardwareText, RelativeSource={RelativeSource AncestorType=Window}}"
+                                           Visibility="{Binding DataContext.HardwareText, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource TextToVisible}}"/>
                                 <TextBlock Style="{StaticResource Hint}" Text="{Binding DataContext.DiagnosticsText, RelativeSource={RelativeSource AncestorType=Window}}"
                                            Visibility="{Binding DataContext.DiagnosticsText, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource TextToVisible}}"/>
                             </StackPanel>

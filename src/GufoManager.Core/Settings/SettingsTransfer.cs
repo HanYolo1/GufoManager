@@ -12,6 +12,7 @@ public static class SettingsTransfer
     {
         var copy = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(s, SettingsStore.Json), SettingsStore.Json)!;
         copy.Window = null;
+        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; // about this PC, not settings
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
 
@@ -41,7 +42,8 @@ public static class SettingsTransfer
     /// </summary>
     public static void ApplyInto(AppSettings target, AppSettings imported)
     {
-        CopyProperties(imported, target, nameof(AppSettings.Servers), nameof(AppSettings.Window));
+        CopyProperties(imported, target, nameof(AppSettings.Servers), nameof(AppSettings.Window),
+            nameof(AppSettings.HardwareProblem), nameof(AppSettings.HardwareCheckedFor));
         foreach (var p in imported.Servers)
         {
             if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);
@@ -68,6 +70,7 @@ public static class SettingsTransfer
         Cmp("GGUF folder", current.GgufDir, imported.GgufDir);
         Cmp("Hugging Face cache", current.HfHome, imported.HfHome);
         Cmp("Log folder", current.LogDir, imported.LogDir);
+        Cmp("Prompt cache folder", current.CacheDir ?? "(beside the models folder)", imported.CacheDir ?? "(beside the models folder)");
         Cmp("Start with Windows", current.StartWithWindows, imported.StartWithWindows);
         Cmp("Close to the notification area", current.CloseToTray, imported.CloseToTray);
         Cmp("Stop servers on quit", current.StopServersOnExit, imported.StopServersOnExit);

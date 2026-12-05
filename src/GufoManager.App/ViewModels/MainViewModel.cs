@@ -33,11 +33,66 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    public string AppWarning { get; } = RunningElevated
+    private static readonly string ElevatedWarning = RunningElevated
         ? "Gufo Manager is running as administrator. Close it and start it normally (not \"Run as administrator\"): " +
           "servers it starts now run as administrator, and a normal Gufo Manager or terminal can't see or stop them. Nothing it does needs admin rights."
         : "";
+
+    /// <summary>The banner under the header: running as administrator, or a PC Gufo doesn't support.</summary>
+    public string AppWarning => string.Join("\n\n", new[] { ElevatedWarning, _host.Settings.HardwareProblem ?? "" }.Where(w => w.Length > 0));
     public bool HasAppWarning => AppWarning.Length > 0;
+
+    /// <summary>The result of the last hardware check, for the Settings page.</summary>
+    [ObservableProperty] private string _hardwareText = "";
+
+    /// <summary>Which gufo.exe a hardware check is for: its path and file time (a new Gufo checks again).</summary>
+    public static string? HardwareKey(string exe) =>
+        File.Exists(exe) ? $"{exe}|{File.GetLastWriteTimeUtc(exe):O}" : null;
+
+    /// <summary>
+    /// Runs `gufo diagnose` once per Gufo version (or now, with force) and remembers whether Gufo
+    /// supports this PC; servers don't start on one it doesn't. Returns the problem, or null.
+    /// </summary>
+    public async Task<string?> CheckHardwareAsync(bool force)
+    {
+        var s = _host.Settings;
+        var key = HardwareKey(s.GufoExe);
+        if (key is null) { HardwareText = "Install Gufo first: the check uses gufo diagnose."; return null; }
+        if (!force && s.HardwareCheckedFor == key) { ShowHardwareResult(); return s.HardwareProblem; }
+        HardwareText = "Checking this PC with gufo diagnose...";
+        string output;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+            output = (await _host.Cli.RunAsync(new[] { "diagnose" }, null, cts.Token)).Output;
+        }
+        catch (Exception e)
+        {
+            HardwareText = "Couldn't run gufo diagnose: " + Core.Util.ErrorHints.Explain(e);
+            return null; // not remembered: tried again next start
+        }
+        s.HardwareProblem = HardwareCheck.ProblemFrom(output);
+        s.HardwareCheckedFor = key;
+        _host.Save();
+        ShowHardwareResult();
+        return s.HardwareProblem;
+    }
+
+    private void ShowHardwareResult()
+    {
+        HardwareText = _host.Settings.HardwareProblem is null
+            ? "gufo diagnose says Gufo supports this PC."
+            : "gufo diagnose says Gufo doesn't support this PC, so servers won't start. The details are at the top of the window.";
+        OnPropertyChanged(nameof(AppWarning));
+        OnPropertyChanged(nameof(HasAppWarning));
+    }
+
+    [RelayCommand]
+    private async Task CheckHardware()
+    {
+        var problem = await CheckHardwareAsync(force: true);
+        if (problem is not null) Shell.Error(problem);
+    }
 
     /// <summary>The main window's last position and size (saved with the settings).</summary>
     public GufoManager.Core.Util.WindowBounds? SavedWindow

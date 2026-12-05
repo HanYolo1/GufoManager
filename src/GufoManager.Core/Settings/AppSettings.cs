@@ -1,24 +1,40 @@
-﻿using GufoManager.Core.Servers;
+using GufoManager.Core.Servers;
 
 namespace GufoManager.Core.Settings;
 
 /// <summary>Everything Gufo Manager remembers between runs.</summary>
 public sealed class AppSettings
 {
+    // The folders are filled in by SettingsStore.CreateDefaults from what's on this PC (where gufo.exe is,
+    // GUFO_MODELS_DIR / HF_HOME or Gufo's own defaults, %LOCALAPPDATA%\GufoManager). A settings.json
+    // that already has them keeps them.
+
     /// <summary>Where gufo.exe and its libraries live; updates replace this folder.</summary>
-    public string GufoDir { get; set; } = @"C:\Gufo";
+    public string GufoDir { get; set; } = "";
 
     /// <summary>GUFO_MODELS_DIR: models Gufo downloads and manages.</summary>
-    public string ModelsDir { get; set; } = @"C:\llm\gufo";
+    public string ModelsDir { get; set; } = "";
 
     /// <summary>Hand-downloaded GGUF files offered in the model picker.</summary>
-    public string GgufDir { get; set; } = @"C:\llm\gguf";
+    public string GgufDir { get; set; } = "";
 
     /// <summary>HF_HOME: the shared Hugging Face cache.</summary>
-    public string HfHome { get; set; } = @"C:\llm\hf-cache";
+    public string HfHome { get; set; } = "";
 
     /// <summary>One log file per server profile.</summary>
-    public string LogDir { get; set; } = @"C:\llm\logs";
+    public string LogDir { get; set; } = "";
+
+    /// <summary>
+    /// Prompt cache on disk, for servers that don't set their own folder. Null (settings from before
+    /// this option): "cache" beside the models folder, as before.
+    /// </summary>
+    public string? CacheDir { get; set; }
+
+    /// <summary>What `gufo diagnose` said this PC lacks (null: supported, or not checked yet).</summary>
+    public string? HardwareProblem { get; set; }
+
+    /// <summary>Which gufo.exe the hardware check ran with (path and file time), so a new Gufo checks again.</summary>
+    public string? HardwareCheckedFor { get; set; }
 
     public List<ServerProfile> Servers { get; set; } = new();
 

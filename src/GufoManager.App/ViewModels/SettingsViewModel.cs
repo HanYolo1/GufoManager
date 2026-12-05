@@ -16,6 +16,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _ggufDir = "";
     [ObservableProperty] private string _hfHome = "";
     [ObservableProperty] private string _logDir = "";
+    [ObservableProperty] private string _cacheDir = "";
     [ObservableProperty] private bool _startWithWindows;
     [ObservableProperty] private bool _closeToTray;
     [ObservableProperty] private bool _stopServersOnExit;
@@ -42,6 +43,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         var s = _host.Settings;
         GufoDir = s.GufoDir; ModelsDir = s.ModelsDir; GgufDir = s.GgufDir; HfHome = s.HfHome; LogDir = s.LogDir;
+        CacheDir = GufoManager.Core.Servers.ServerManager.DiskCacheDirFor(new GufoManager.Core.Servers.ServerProfile(), s);
         StartWithWindows = Autostart.IsEnabled();
         CloseToTray = s.CloseToTray; StopServersOnExit = s.StopServersOnExit;
         CheckForUpdatesOnStart = s.CheckForUpdatesOnStart; IncludePrereleases = s.IncludePrereleases;
@@ -54,8 +56,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         var plan = EnvironmentSetup.Plan(_host.Settings);
         EnvironmentNeedsFix = plan.Count > 0;
         EnvironmentText = plan.Count == 0
-            ? "Your user environment matches these settings, so gufo works the same from any terminal."
-            : "So gufo works the same from a terminal, these user environment variables should change:\n" +
+            ? "gufo in a terminal uses the same folders as Gufo Manager."
+            : "Gufo Manager uses these folders, but gufo in a terminal doesn't yet. To match, these user environment variables would change:\n" +
               string.Join("\n", plan.Select(c => c.Name == "PATH"
                   ? $"   PATH: add {c.Wanted} ({c.Description.Replace($"adds {c.Wanted} ", "")})"
                   : $"   {c.Name} = {c.Wanted}   (now {(string.IsNullOrEmpty(c.Current) ? "not set" : c.Current)}; {c.Description})"));
@@ -64,10 +66,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void Save()
     {
-        if (string.IsNullOrWhiteSpace(GufoDir) || string.IsNullOrWhiteSpace(ModelsDir)) { Shell.Info("The Gufo and models folders can't be empty."); return; }
+        if (new[] { GufoDir, ModelsDir, GgufDir, HfHome, LogDir, CacheDir }.Any(string.IsNullOrWhiteSpace)) { Shell.Info("The folders can't be empty."); return; }
+        if (!Path.IsPathFullyQualified(CacheDir.Trim())) { Shell.Info("The prompt cache folder must be a full path, for example D:\\gufo-cache."); return; }
         if (!System.Text.RegularExpressions.Regex.IsMatch(ReleaseRepo.Trim(), @"^[\w.-]+/[\w.-]+$")) { Shell.Info("The release repository must look like owner/name, for example gufo-org/gufo."); return; }
         var s = _host.Settings;
         s.GufoDir = GufoDir.Trim().TrimEnd('\\'); s.ModelsDir = ModelsDir.Trim(); s.GgufDir = GgufDir.Trim(); s.HfHome = HfHome.Trim(); s.LogDir = LogDir.Trim();
+        // Settings from before the prompt cache option keep "cache beside the models folder" until it's changed here.
+        var cache = CacheDir.Trim();
+        if (s.CacheDir is not null || !EnvironmentSetup.SamePath(cache, GufoManager.Core.Servers.ServerManager.DiskCacheDirFor(new GufoManager.Core.Servers.ServerProfile(), s)))
+            s.CacheDir = cache;
         s.CloseToTray = CloseToTray; s.StopServersOnExit = StopServersOnExit;
         s.CheckForUpdatesOnStart = CheckForUpdatesOnStart; s.IncludePrereleases = IncludePrereleases;
         s.KeepBackups = Math.Clamp(KeepBackups, 0, 10); s.ReleaseRepo = ReleaseRepo.Trim();
@@ -110,7 +117,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         try { backup = _host.Store.Backup(_host.Settings, DateTime.Now); }
         catch (Exception e) { Shell.Error("Couldn't save a copy of the current settings, so nothing was reset: " + ErrorHints.Explain(e)); return; }
 
-        SettingsStore.ResetAppOptions(_host.Settings);
+        SettingsStore.ResetAppOptions(_host.Settings, _host.Store.Machine, _host.Store.PathVariable);
         try { Autostart.Set(_host.Settings.StartWithWindows, AppHost.ExePath); }
         catch (Exception e) { Shell.Error("Couldn't change starting with Windows: " + ErrorHints.Explain(e)); }
         _host.Save();
@@ -123,6 +130,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand] private void BrowseModels() { if (Shell.PickFolder("Models folder (GUFO_MODELS_DIR)", ModelsDir) is { } d) ModelsDir = d; }
     [RelayCommand] private void BrowseGguf() { if (Shell.PickFolder("Folder of your own GGUF files", GgufDir) is { } d) GgufDir = d; }
     [RelayCommand] private void BrowseHf() { if (Shell.PickFolder("Hugging Face cache (HF_HOME)", HfHome) is { } d) HfHome = d; }
+    [RelayCommand] private void BrowseCache() { if (Shell.PickFolder("Folder for the prompt cache", CacheDir) is { } d) CacheDir = d; }
     [RelayCommand] private void BrowseLogs() { if (Shell.PickFolder("Folder for server logs", LogDir) is { } d) LogDir = d; }
     [RelayCommand] private void OpenSettingsFile() => Shell.OpenFolder(Path.GetDirectoryName(SettingsFile)!);
 

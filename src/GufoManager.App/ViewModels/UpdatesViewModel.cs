@@ -163,10 +163,13 @@ public sealed partial class UpdatesViewModel : ObservableObject
     private async Task UpdateAsync()
     {
         var r = Latest!;
-        var msg = $"{(GufoMissing ? "Install" : "Update to")} Gufo {r.VersionText}?\n\n" +
-                  "Gufo Manager downloads it, checks its SHA-256, and tests it in a staging folder first. " +
-                  "Only then are running servers and downloads stopped, the folders swapped, and the servers started again. " +
-                  $"The current version is kept in {BackupRoot} so you can roll back.";
+        var msg = GufoMissing
+            ? $"Install Gufo {r.VersionText} into {GufoDir}?\n\n" +
+              "Gufo Manager downloads it from GitHub, checks its SHA-256, and tests it in a staging folder before putting it in place."
+            : $"Update to Gufo {r.VersionText}?\n\n" +
+              "Gufo Manager downloads it, checks its SHA-256, and tests it in a staging folder first. " +
+              "Only then are running servers and downloads stopped, the folders swapped, and the servers started again. " +
+              $"The current version is kept in {BackupRoot} so you can roll back.";
         if (HasBreaking) msg += "\n\n" + BreakingText;
         if (await NotEnoughSpaceAsync(r.Zip?.Size ?? 0, GufoManager.Core.Updates.ReleaseDownloader.DefaultCacheDir)) return;
         if (!Shell.Confirm(msg, "Update Gufo")) return;

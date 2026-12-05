@@ -715,9 +715,10 @@ public class AppHealthTests : IDisposable
         s.Servers.Add(new ServerProfile { Id = "text", Model = "custom-model", Port = 9000, Context = 131072, Sessions = 2, Mtp = true });
 
         var backup = store.Backup(s, new DateTime(2026, 12, 5, 10, 11, 12));
-        SettingsStore.ResetAppOptions(s);
+        SettingsStore.ResetAppOptions(s, FakePc.Make(null, @"C:\Gufo\gufo.exe"), "");
 
-        Assert.Equal(@"C:\Gufo", s.GufoDir);
+        Assert.Equal(@"C:\Gufo", s.GufoDir); // found there
+        Assert.Equal(@"D:\Users\pat\AppData\Local\gufo\models", s.ModelsDir);
         Assert.True(s.CloseToTray);
         Assert.Equal(2, s.KeepBackups);
         Assert.Equal("gufo-org/gufo", s.ReleaseRepo);
