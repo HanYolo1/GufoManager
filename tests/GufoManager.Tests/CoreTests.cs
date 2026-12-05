@@ -13,10 +13,33 @@ public class ServerArgsTests
     public void Builds_text_server_with_mtp_like_the_working_command()
     {
         var p = SettingsStore.DefaultTextServer();
+        p.Context = 131072; p.Sessions = 2; p.Mtp = true;   // the user's own changes are passed
         var args = ServerArgs.Build(p, @"C:\llm\gufo\qwen4\UD\shard-00001-of-00002.gguf");
         Assert.Equal(
             @"serve --port 8080 llm --model qwen4-35b-a3b-q4 --speculative mtp --mtp-model C:\llm\gufo\qwen4\UD\shard-00001-of-00002.gguf --sessions 2 --context 131072",
             ServerArgs.Join(args));
+    }
+
+    [Fact]
+    public void Default_profile_passes_only_what_Gufo_needs()
+    {
+        // Gufo's recommended setup: no context, sessions or speed-up options, so Gufo's own defaults apply.
+        var p = SettingsStore.DefaultTextServer();
+        Assert.Equal("serve --port 8080 llm --model qwen4-35b-a3b-q4", ServerArgs.Join(ServerArgs.Build(p, null)));
+        Assert.Empty(p.ChangesFromGufoDefaults());
+    }
+
+    [Fact]
+    public void Changes_are_listed_and_reset_clears_them()
+    {
+        var p = new ServerProfile { Model = "m", Port = 9000, Context = 131072, Sessions = 2, Mtp = true, UseSeparateMtpFile = true,
+                                    StallTimeout = true, DiskCache = true, ExtraArgs = "--think off", StartAutomatically = true };
+        Assert.Equal(new[] { "128k context", "2 sessions", "speed-up on", "separate MTP file", "stop if it hangs 120 s", "prompt cache on disk", "extra options" },
+            p.ChangesFromGufoDefaults());
+        p.ResetGufoOptions();
+        Assert.Empty(p.ChangesFromGufoDefaults());
+        Assert.Equal(("m", 9000, true), (p.Model, p.Port, p.StartAutomatically));   // what it serves, and app behaviour, stay
+        Assert.Equal("serve --port 9000 llm --model m", ServerArgs.Join(ServerArgs.Build(p, null, @"C:\c")));
     }
 
     [Fact]
@@ -167,6 +190,50 @@ public class DraftChoiceTests : IDisposable
 
         p.Mtp = false;
         Assert.Null(m.DraftFor(p));
+    }
+
+    [Fact]
+    public void Gufo_default_turns_on_a_default_draft_part_but_not_an_optional_one()
+    {
+        var models = Path.Combine(_dir, "gufo");
+        Directory.CreateDirectory(Path.Combine(models, "qwen27-q8"));
+        Directory.CreateDirectory(Path.Combine(models, "qwen4", "UD"));
+        Directory.CreateDirectory(Path.Combine(models, "qwen4", "MTP"));
+        foreach (var f in new[] { @"qwen27-q8\w.gguf", @"qwen27-q8\d.gguf", @"qwen4\UD\w-00001-of-00002.gguf", @"qwen4\MTP\mtp.gguf" })
+            File.WriteAllText(Path.Combine(models, f), "x");
+        File.WriteAllText(Path.Combine(models, "installed.json"), """
+            {"schema":1,"models":[
+              {"id":"qwen27-q8","extension":"x","components":[{"role":"weights","option":"--model","entry":"w.gguf"},{"role":"dflash","option":"--dflash-model","entry":"d.gguf"}]},
+              {"id":"qwen4","extension":"y","components":[{"role":"weights","option":"--model","entry":"UD/w-00001-of-00002.gguf"},{"role":"mtp","option":"--mtp-model","entry":"MTP/mtp.gguf"}]}]}
+            """);
+        var m = Manager("""
+            {"models":[
+              {"id":"qwen27-q8","components":[{"role":"weights","install":"required"},{"role":"dflash","option":"--dflash-model","install":"default"}]},
+              {"id":"qwen4","components":[{"role":"weights","install":"required"},{"role":"mtp","option":"--mtp-model","install":"optional"}]}]}
+            """);
+
+        // Qwen3.8 27B: DFlash2 is a default download, so Gufo's recommended setup uses it.
+        var q27 = new ServerProfile { Model = "qwen27-q8" };
+        Assert.True(m.RecommendsDraft("qwen27-q8"));
+        Assert.Equal("dflash2", m.DraftFor(q27)?.Mode);
+
+        // Qwen4: MTP is only an optional download, so the default is no speed-up (as Gufo does with no option).
+        var q4 = new ServerProfile { Model = "qwen4" };
+        Assert.False(m.RecommendsDraft("qwen4"));
+        Assert.Null(m.DraftFor(q4));
+        Assert.DoesNotContain("--speculative", m.ArgumentsFor(q4));
+
+        // Turned on by the user: the main weights' MTP part, unless the separate file is chosen.
+        q4.Mtp = true;
+        Assert.EndsWith("w-00001-of-00002.gguf", m.DraftFor(q4)!.File);
+        Assert.Equal(MtpSourceKind.MainWeights, m.DescribeMtp(q4).Kind);
+        q4.UseSeparateMtpFile = true;
+        Assert.EndsWith("mtp.gguf", m.DraftFor(q4)!.File);
+        Assert.Equal(MtpSourceKind.SeparateFile, m.DescribeMtp(q4).Kind);
+
+        // Turned off by the user even where Gufo would use it.
+        q27.Mtp = false;
+        Assert.Null(m.DraftFor(q27));
     }
 
     [Fact]
@@ -367,7 +434,7 @@ public class SettingsStoreTests : IDisposable
         Assert.Equal(@"D:\Gufo", s.GufoDir);
         Assert.Equal(@"D:\m", s.ModelsDir);
         var p = Assert.Single(s.Servers);
-        Assert.Equal(("qwen27-q8", 8090, 65536, 1, false, "--think off"), (p.Model, p.Port, p.Context, p.Sessions, p.Mtp, p.ExtraArgs));
+        Assert.Equal(("qwen27-q8", 8090, 65536, 1, false, "--think off"), (p.Model, p.Port, p.Context, p.Sessions, p.Mtp == true, p.ExtraArgs));
     }
 
     [Fact]
@@ -466,6 +533,23 @@ public class ServeKindTests
 public class GufoLogTests
 {
     [Fact]
+    public void Reads_what_the_current_run_loaded_with()
+    {
+        // As Gufo 0.40.0 logged it with no options: its own defaults for Qwen4 35B-A3B.
+        var lines = new[]
+        {
+            "==== 2026-12-05 12:30:00  gufo serve --port 8080 llm --model qwen27-q8",
+            "2026-12-05 12:30:10 [INFO] [loader] event=load_completed kind=text model=Qwen3.8-27B sessions=2 context_tokens=131072 speculative=dflash2 gpu_device_used_mib=63109",
+            "==== 2026-12-05 12:46:35  gufo serve --port 8080 llm --model qwen4-35b-a3b-q4",
+            "2026-12-05 12:46:50 [INFO] [loader] event=load_completed kind=text elapsed_ms=15150 model=Qwen4-35B-A3B sessions=1 context_tokens=1048576 speculative=off draft_limit=7 disk_cache=off gpu_device_used_mib=54163 gpu_device_total_mib=118513",
+            "2026-12-05 12:46:51 [INFO] [server] event=listening address=http://127.0.0.1:8080",
+        }.Select(GufoLog.Parse).ToList();
+        Assert.Equal(new LoadSummary(1048576, 1, "off", 54163), GufoLog.LastLoad(lines));
+        // A run that's still loading has no summary yet (the earlier run's doesn't count).
+        Assert.Null(GufoLog.LastLoad(lines.Take(3).ToList()));
+    }
+
+    [Fact]
     public void Reads_levels_categories_and_health_checks()
     {
         var load = GufoLog.Parse("2026-12-05 03:15:36 [INFO] [loader] event=load_completed kind=text model=Qwen4-35B-A3B");
@@ -559,6 +643,7 @@ public class DisplayTests
     [InlineData(131072, "128k")]
     [InlineData(8192, "8k")]
     [InlineData(0, "model's own")]
+    [InlineData(1048576, "1M")]
     [InlineData(100000, "97.7k")]
     public void Shortens_context(int tokens, string expected) => Assert.Equal(expected, Display.ContextShort(tokens));
 
@@ -627,7 +712,7 @@ public class AppHealthTests : IDisposable
         var store = new SettingsStore(Path.Combine(_dir, "settings.json"));
         var s = new AppSettings { GufoDir = @"D:\Elsewhere", CloseToTray = false, KeepBackups = 7, ReleaseRepo = "me/fork",
             Window = new WindowBounds(1, 2, 300, 400) };
-        s.Servers.Add(new ServerProfile { Id = "text", Model = "custom-model", Port = 9000 });
+        s.Servers.Add(new ServerProfile { Id = "text", Model = "custom-model", Port = 9000, Context = 131072, Sessions = 2, Mtp = true });
 
         var backup = store.Backup(s, new DateTime(2026, 12, 5, 10, 11, 12));
         SettingsStore.ResetAppOptions(s);
@@ -637,6 +722,7 @@ public class AppHealthTests : IDisposable
         Assert.Equal(2, s.KeepBackups);
         Assert.Equal("gufo-org/gufo", s.ReleaseRepo);
         Assert.Equal("custom-model", Assert.Single(s.Servers).Model);
+        Assert.Empty(s.Servers[0].ChangesFromGufoDefaults());
         Assert.Equal(300, s.Window!.Width);
 
         Assert.EndsWith("settings.backup-20261205-101112.json", backup);

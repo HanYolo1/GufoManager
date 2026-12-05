@@ -67,7 +67,8 @@ public sealed class SettingsStore
 
     /// <summary>
     /// Puts the Settings page's options (folders, startup, updates) back to their defaults.
-    /// Server settings and the window's place are kept.
+    /// Each server's Gufo options go back to Gufo's defaults; which model and port it serves,
+    /// and the window's place, are kept.
     /// </summary>
     public static void ResetAppOptions(AppSettings s)
     {
@@ -76,6 +77,7 @@ public sealed class SettingsStore
         s.StartWithWindows = d.StartWithWindows; s.CloseToTray = d.CloseToTray; s.StopServersOnExit = d.StopServersOnExit;
         s.CheckForUpdatesOnStart = d.CheckForUpdatesOnStart; s.IncludePrereleases = d.IncludePrereleases;
         s.KeepBackups = d.KeepBackups; s.ReleaseRepo = d.ReleaseRepo;
+        foreach (var p in s.Servers) p.ResetGufoOptions();
     }
 
     /// <summary>Defaults, preferring the user's environment variables where set.</summary>
@@ -96,9 +98,7 @@ public sealed class SettingsStore
         Kind = ServerKind.Llm,
         Model = "qwen4-35b-a3b-q4",
         Port = 8080,
-        Context = 131072,
-        Sessions = 2,
-        Mtp = true,
+        // Context, sessions and the speed-up are left to Gufo (its recommended setup).
     };
 
     /// <summary>Copies the server settings of the PowerShell launcher (%APPDATA%\GufoLauncher\config.json).</summary>

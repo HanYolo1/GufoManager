@@ -8,17 +8,19 @@ public static class Display
 {
     public static readonly IReadOnlyList<ContextPreset> ContextPresets = new[]
     {
+        new ContextPreset("Gufo default", 0),
         new ContextPreset("8k", 8192),
         new ContextPreset("32k", 32768),
         new ContextPreset("64k", 65536),
         new ContextPreset("128k", 131072),
         new ContextPreset("256k", 262144),
-        new ContextPreset("Model's own", 0),
     };
 
-    /// <summary>"128k" for 131072 (k = 1024, as the presets count), "model's own" for 0.</summary>
+    /// <summary>"128k" for 131072 (k = 1024, as the presets count), "1M" for 1048576, "model's own" for 0.</summary>
     public static string ContextShort(int tokens) =>
-        tokens <= 0 ? "model's own" : tokens % 1024 == 0 ? $"{tokens / 1024}k" : $"{tokens / 1024.0:0.#}k";
+        tokens <= 0 ? "model's own"
+        : tokens >= 1 << 20 && tokens % (1 << 20) == 0 ? $"{tokens >> 20}M"
+        : tokens % 1024 == 0 ? $"{tokens / 1024}k" : $"{tokens / 1024.0:0.#}k";
 
     /// <summary>
     /// A model's name from its catalog description, which reads "Qwen4 35B-A3B, UD-Q4_K_XL GGUF":

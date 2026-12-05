@@ -15,8 +15,33 @@ public sealed record GufoLogLine(string Text, LogLevel Level, string? Category, 
 }
 
 /// <summary>Reads Gufo's key=value log lines so the log view can colour and filter them.</summary>
+/// <summary>What a text server settled on when it loaded (Gufo's load_completed line).</summary>
+public sealed record LoadSummary(int? Context, int? Sessions, string? Speculative, int? GpuUsedMiB);
+
 public static partial class GufoLog
 {
+    /// <summary>
+    /// The last load_completed line since the last start marker, as Gufo reports it:
+    /// context_tokens, sessions, speculative and gpu_device_used_mib. Null if the current run hasn't loaded.
+    /// </summary>
+    public static LoadSummary? LastLoad(IReadOnlyList<GufoLogLine> lines)
+    {
+        for (int i = lines.Count - 1; i >= 0; i--)
+        {
+            var t = lines[i].Text;
+            if (lines[i].IsStartMarker) return null;
+            if (!t.Contains("event=load_completed", StringComparison.Ordinal)) continue;
+            string? Value(string key)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(t, @"(?:^|\s)" + key + @"=(\S+)");
+                return m.Success ? m.Groups[1].Value : null;
+            }
+            int? Int(string key) => int.TryParse(Value(key), out var v) ? v : null;
+            return new LoadSummary(Int("context_tokens"), Int("sessions"), Value("speculative"), Int("gpu_device_used_mib"));
+        }
+        return null;
+    }
+
     public static GufoLogLine Parse(string text)
     {
         var m = LineRegex().Match(text);

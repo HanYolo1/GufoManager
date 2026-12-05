@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GufoManager.App.Services;
 using GufoManager.Core.Settings;
@@ -104,7 +104,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (!Shell.Confirm(
             "Put the options on this page back to their defaults?\n\n" +
             "The folders, starting with Windows, closing to the tray, stopping servers on quit and the update options are reset. " +
-            "Server settings (model, context, port and so on) and running servers aren't touched.\n\n" +
+            "Each server's Gufo options (context, sessions, speed-up, extra options and so on) go back to Gufo's defaults; which model and port it serves stay. Running servers keep their settings until they restart.\n\n" +
             "A copy of your current settings is saved first, next to settings.json.", "Reset to defaults")) return;
         string backup;
         try { backup = _host.Store.Backup(_host.Settings, DateTime.Now); }

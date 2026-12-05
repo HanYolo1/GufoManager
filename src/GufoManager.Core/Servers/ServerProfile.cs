@@ -39,23 +39,28 @@ public sealed class ServerProfile
     public string Host { get; set; } = "";
     public int Port { get; set; } = 8080;
 
-    /// <summary>Text servers: context tokens per session; 0 uses the model's native context.</summary>
-    public int Context { get; set; } = 131072;
+    // Every Gufo option below defaults to "not passed", so Gufo's own default (or the model's
+    // preset) applies; a value set here is the user's change from Gufo's default.
 
-    /// <summary>Preallocated GPU request sessions; 0 uses Gufo's default.</summary>
-    public int Sessions { get; set; } = 2;
+    /// <summary>Text servers: context tokens per session; 0 = Gufo default (the model's native context).</summary>
+    public int Context { get; set; }
 
-    /// <summary>
-    /// Text servers: speculative decoding with the model's draft part, as Gufo's catalog lists it:
-    /// MTP (Qwen4), DFlash2 (Qwen3.8 27B) or DSpark. The name is kept for saved settings.
-    /// </summary>
-    public bool Mtp { get; set; } = true;
+    /// <summary>Preallocated GPU request sessions; 0 = Gufo default.</summary>
+    public int Sessions { get; set; }
 
     /// <summary>
-    /// Use the MTP part of the main weights even when the separate MTP file is installed
-    /// (measured the same speed on Qwen4 35B-A3B, with about 300 MB less GPU memory).
+    /// Text servers: speculative decoding with the model's draft part (MTP, DFlash2, DSpark).
+    /// null = Gufo's recommended setup: on when the catalog downloads the draft part by default
+    /// (Qwen3.8 27B's DFlash2), off when it's only optional (Qwen4's MTP), as Gufo does with no
+    /// option. true / false = the user's choice. The name is kept for saved settings.
     /// </summary>
-    public bool MtpFromWeights { get; set; }
+    public bool? Mtp { get; set; }
+
+    /// <summary>
+    /// MTP from the separate MTP file (an optional download) instead of the MTP part of the main
+    /// weights. Off by default: measured the same speed on Qwen4 35B-A3B, with about 300 MB more GPU memory.
+    /// </summary>
+    public bool UseSeparateMtpFile { get; set; }
 
     /// <summary>
     /// Text servers: pass --stall-timeout-ms, so a server whose generation stops making progress
@@ -90,4 +95,31 @@ public sealed class ServerProfile
     public bool RestartOnCrash { get; set; }
 
     public ServerProfile Clone() => (ServerProfile)MemberwiseClone();
+
+    /// <summary>
+    /// Puts the Gufo options back to Gufo's defaults. What the server is (model, port, host, name)
+    /// and Gufo Manager's own behaviour (start automatically, restart on crash) stay.
+    /// </summary>
+    public void ResetGufoOptions()
+    {
+        var d = new ServerProfile();
+        Context = d.Context; Sessions = d.Sessions; Mtp = d.Mtp; UseSeparateMtpFile = d.UseSeparateMtpFile;
+        StallTimeout = d.StallTimeout; StallTimeoutSeconds = d.StallTimeoutSeconds;
+        DiskCache = d.DiskCache; DiskCacheDir = d.DiskCacheDir; DiskCacheGb = d.DiskCacheGb;
+        ExtraArgs = d.ExtraArgs;
+    }
+
+    /// <summary>The Gufo options changed from Gufo's defaults, in words ("128k context", "2 sessions").</summary>
+    public List<string> ChangesFromGufoDefaults()
+    {
+        var c = new List<string>();
+        if (Kind == ServerKind.Llm && Context > 0) c.Add($"{Util.Display.ContextShort(Context)} context");
+        if (Sessions > 0) c.Add(Sessions == 1 ? "1 session" : $"{Sessions} sessions");
+        if (Kind == ServerKind.Llm && Mtp is { } m) c.Add(m ? "speed-up on" : "speed-up off");
+        if (Kind == ServerKind.Llm && UseSeparateMtpFile) c.Add("separate MTP file");
+        if (Kind == ServerKind.Llm && StallTimeout) c.Add($"stop if it hangs {StallTimeoutSeconds} s");
+        if (Kind == ServerKind.Llm && DiskCache) c.Add("prompt cache on disk");
+        if (!string.IsNullOrWhiteSpace(ExtraArgs)) c.Add("extra options");
+        return c;
+    }
 }

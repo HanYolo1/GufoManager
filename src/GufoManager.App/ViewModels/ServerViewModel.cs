@@ -48,9 +48,10 @@ public sealed partial class ServerViewModel : ObservableObject
     [ObservableProperty] private string _contextText = "";
     [ObservableProperty] private string _sessionsText = "";
     [ObservableProperty] private string _portText = "";
-    [ObservableProperty] private bool _mtp;
-    /// <summary>Use the main weights' MTP part even when the separate MTP file is installed.</summary>
-    [ObservableProperty] private bool _mtpFromWeights;
+    /// <summary>Speed-up choice: 0 = Gufo default, 1 = on, 2 = off.</summary>
+    [ObservableProperty] private int _speedUpIndex;
+    /// <summary>Use the separate MTP file (an optional download) instead of the main weights' MTP part.</summary>
+    [ObservableProperty] private bool _useSeparateMtpFile;
     /// <summary>The separate MTP file is installed, so the source can be chosen.</summary>
     [ObservableProperty] private bool _mtpChoiceVisible;
     [ObservableProperty] private string _extraArgs = "";
@@ -105,10 +106,57 @@ public sealed partial class ServerViewModel : ObservableObject
         ? $"{BaseUrl}  ·  {Display.ContextShort(ServedContext ?? Profile.Context)} context"
         : BaseUrl;
 
+    // ---- Gufo's defaults and the user's changes from them
+    /// <summary>What the running server settled on, read from Gufo's load_completed log line.</summary>
+    [ObservableProperty] private string _runningWithText = "";
+    [ObservableProperty] private string _changedText = "";
+    [ObservableProperty] private bool _hasChanges;
+    [ObservableProperty] private bool _contextChanged;
+    [ObservableProperty] private bool _sessionsChanged;
+    [ObservableProperty] private bool _speedUpChanged;
+    [ObservableProperty] private string _speedUpDefaultText = "";
+
+    /// <summary>The speed-up choices, in <see cref="SpeedUpIndex"/> order.</summary>
+    public IReadOnlyList<string> SpeedUpChoices { get; } = new[] { "Gufo default", "On", "Off" };
+
+    private void RefreshChanges()
+    {
+        var c = Profile.ChangesFromGufoDefaults();
+        HasChanges = c.Count > 0;
+        ChangedText = HasChanges ? "Changed from Gufo's defaults: " + string.Join(", ", c) + "." : "Every option is at Gufo's default.";
+        ContextChanged = Profile.Context > 0;
+        SessionsChanged = Profile.Sessions > 0;
+        SpeedUpChanged = Profile.Mtp is not null;
+        bool rec;
+        try { rec = _host.Servers.RecommendsDraft(Profile.Model); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { rec = false; }
+        SpeedUpDefaultText = MtpAvailable
+            ? $"Gufo default for this model: {(rec ? "on" : "off")}"
+            : "This model has no draft model";
+    }
+
+    [RelayCommand] private void ResetContext() => SelectedContext = ContextChoices.First(c => c.Tokens == 0);
+    [RelayCommand] private void ResetSessions() => SessionsText = "";
+    [RelayCommand] private void ResetSpeedUp() => SpeedUpIndex = 0;
+
+    [RelayCommand]
+    private void ResetToGufoDefaults()
+    {
+        if (!Shell.Confirm("Put this server's options back to Gufo's defaults?\n\n" +
+                           "Changed now: " + string.Join(", ", Profile.ChangesFromGufoDefaults()) + ".\n\n" +
+                           "The model, port and the start and restart options stay. A running server keeps its settings until it restarts.",
+                           "Reset to Gufo defaults")) return;
+        Profile.ResetGufoOptions();
+        _host.Save();
+        LoadFromProfile();
+        UpdatePendingRestart();
+    }
+
     /// <summary>Call when the catalog has been (re)read, so MTP and model names follow it.</summary>
     public void CatalogChanged()
     {
         OnPropertyChanged(nameof(MtpAvailable));
+        RefreshChanges();
         FillModelChoices();
         UpdatePendingRestart();
     }
@@ -129,8 +177,8 @@ public sealed partial class ServerViewModel : ObservableObject
     partial void OnContextTextChanged(string value) => Save();
     partial void OnSessionsTextChanged(string value) => Save();
     partial void OnPortTextChanged(string value) => Save();
-    partial void OnMtpChanged(bool value) => Save();
-    partial void OnMtpFromWeightsChanged(bool value) => Save();
+    partial void OnSpeedUpIndexChanged(int value) => Save();
+    partial void OnUseSeparateMtpFileChanged(bool value) => Save();
     partial void OnServedModelChanged(string value) { ShowLastSpeed(); MeasureSpeedCommand.NotifyCanExecuteChanged(); }
     partial void OnStartAutomaticallyChanged(bool value) => Save();
     partial void OnRestartOnCrashChanged(bool value) => Save();
@@ -167,16 +215,19 @@ public sealed partial class ServerViewModel : ObservableObject
     partial void OnLogFilterChanged(LogFilter value) => ApplyLogFilter(reset: true);
     partial void OnHideStatusChecksChanged(bool value) => ApplyLogFilter(reset: true);
 
+    /// <summary>Shows the profile again after it was changed elsewhere (Settings → Reset to defaults).</summary>
+    public void ReloadFromProfile() { LoadFromProfile(); UpdatePendingRestart(); }
+
     private void LoadFromProfile()
     {
         _loading = true;
         Model = Profile.Model;
         SelectedContext = ContextChoices.FirstOrDefault(c => c.Tokens == Profile.Context) ?? CustomContext;
         ContextText = Profile.Context.ToString();
-        SessionsText = Profile.Sessions.ToString();
+        SessionsText = Profile.Sessions > 0 ? Profile.Sessions.ToString() : "";
         PortText = Profile.Port.ToString();
-        Mtp = Profile.Mtp;
-        MtpFromWeights = Profile.MtpFromWeights;
+        SpeedUpIndex = Profile.Mtp switch { null => 0, true => 1, false => 2 };
+        UseSeparateMtpFile = Profile.UseSeparateMtpFile;
         ExtraArgs = Profile.ExtraArgs;
         StartAutomatically = Profile.StartAutomatically;
         RestartOnCrash = Profile.RestartOnCrash;
@@ -186,6 +237,7 @@ public sealed partial class ServerViewModel : ObservableObject
         DiskCacheDir = Profile.DiskCacheDir;
         DiskCacheGbText = Profile.DiskCacheGb.ToString();
         _loading = false;
+        RefreshChanges();
     }
 
     /// <summary>
@@ -197,7 +249,8 @@ public sealed partial class ServerViewModel : ObservableObject
         if (_loading) return;
         var problems = new List<string>();
         if (!int.TryParse(ContextText.Trim(), out var ctx) || ctx < 0) problems.Add("Context must be a number of tokens, for example 131072.");
-        if (!int.TryParse(SessionsText.Trim(), out var sessions) || sessions is < 0 or > 64) problems.Add("Sessions must be a number from 0 to 64.");
+        int sessions = 0;
+        if (SessionsText.Trim().Length > 0 && (!int.TryParse(SessionsText.Trim(), out sessions) || sessions is < 0 or > 64)) problems.Add("Sessions must be a number from 1 to 64, or empty for Gufo's default.");
         if (!int.TryParse(PortText.Trim(), out var port) || port is < 1024 or > 65535) problems.Add("Port must be between 1024 and 65535.");
         if (string.IsNullOrWhiteSpace(Model)) problems.Add("Choose a model.");
         int stall = Profile.StallTimeoutSeconds;
@@ -215,8 +268,8 @@ public sealed partial class ServerViewModel : ObservableObject
         Profile.Context = ctx;
         Profile.Sessions = sessions;
         Profile.Port = port;
-        Profile.Mtp = Mtp;
-        Profile.MtpFromWeights = MtpFromWeights;
+        Profile.Mtp = SpeedUpIndex switch { 1 => true, 2 => false, _ => null };
+        Profile.UseSeparateMtpFile = UseSeparateMtpFile;
         Profile.ExtraArgs = ExtraArgs.Trim();
         Profile.StartAutomatically = StartAutomatically;
         Profile.RestartOnCrash = RestartOnCrash;
@@ -226,6 +279,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Profile.DiskCacheDir = DiskCacheDir.Trim();
         if (DiskCache) Profile.DiskCacheGb = cacheGb;
         _host.Save();
+        RefreshChanges();
         OnPropertyChanged(nameof(BaseUrl));
         OnPropertyChanged(nameof(ConnectLine));
         OnPropertyChanged(nameof(ModelName));
@@ -295,7 +349,7 @@ public sealed partial class ServerViewModel : ObservableObject
         UpdateMtpSource();
         if (!IsManagedRunning || _runningCommandLine is null) { PendingRestart = false; return; }
         // Working out the MTP file needs the catalog; until it's read, don't guess.
-        if (_host.Servers.Catalog is null && Profile.Mtp && !ServerArgs.IsGgufPath(Profile.Model)) { PendingRestart = false; return; }
+        if (_host.Servers.Catalog is null && Profile.Mtp != false && !ServerArgs.IsGgufPath(Profile.Model)) { PendingRestart = false; return; }
         try { PendingRestart = !ServerArgs.SameArguments(_runningCommandLine, _host.Servers.ArgumentsFor(Profile)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { PendingRestart = false; }
         RestartCommand.NotifyCanExecuteChanged();
@@ -381,7 +435,7 @@ public sealed partial class ServerViewModel : ObservableObject
         var a = ServerArgs.Split(_runningCommandLine);
         var i = a.FindIndex(x => x.Equals("--speculative", StringComparison.OrdinalIgnoreCase));
         var mode = i >= 0 && i + 1 < a.Count ? a[i + 1].ToLowerInvariant() : null;
-        if (_runningCommandLine is null || mode == "mtp") return Profile.Mtp ? MtpSourceName() : "speed-up off";
+        if (_runningCommandLine is null || mode == "mtp") return mode == "mtp" ? MtpSourceName() : "speed-up off";
         return mode switch
         {
             "dflash2" => "DFlash2 draft model",
@@ -645,6 +699,22 @@ public sealed partial class ServerViewModel : ObservableObject
             .Where(l => l.Length > 0)
             .Select(GufoLog.Parse)
             .ToList();
+        var load = GufoLog.LastLoad(_allLines);
+        RunningWithText = load is null ? "" :
+            "Running with: " + string.Join(", ", new[]
+            {
+                load.Context is { } c ? $"{Display.ContextShort(c)} context" : null,
+                load.Sessions is { } n ? (n == 1 ? "1 session" : $"{n} sessions") : null,
+                load.Speculative is { } sp ? sp switch
+                {
+                    "off" => "speed-up off",
+                    "mtp" => "speed-up MTP",
+                    "dflash2" => "speed-up DFlash2",
+                    "dspark" => "speed-up DSpark",
+                    _ => $"speed-up {sp}",
+                } : null,
+                load.GpuUsedMiB is { } g ? $"{g / 1024.0:0.0} GB GPU memory in use" : null,
+            }.Where(x => x is not null)) + " (from Gufo's log).";
         ApplyLogFilter(reset: false);
     }
 

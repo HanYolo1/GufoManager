@@ -32,6 +32,23 @@ public static partial class ServerArgs
             || installed?.Find(id)?.Components.Any(c => SpeculativeMode(c.Role) is not null) == true;
     }
 
+    /// <summary>
+    /// Gufo's recommended setup for the speed-up: on when the catalog downloads one of the model's
+    /// draft parts by default (install "required" or "default", e.g. Qwen3.8 27B's DFlash2), off
+    /// when draft parts are only optional (Qwen4's MTP file) or unknown, which is what Gufo does
+    /// with no --speculative option (checked 5 Dec 2026, Gufo 0.40.0: speculative=off for both).
+    /// </summary>
+    public static bool RecommendsDraft(string model, ModelCatalog? catalog)
+    {
+        if (IsGgufPath(model)) return false;
+        return catalog?.Find(model.Trim())?.Components.Any(c => SpeculativeMode(c.Role) is not null
+            && (c.Install.Equals("required", StringComparison.OrdinalIgnoreCase) || c.Install.Equals("default", StringComparison.OrdinalIgnoreCase))) == true;
+    }
+
+    /// <summary>Whether a profile runs with a draft model: the user's choice, else Gufo's recommended setup.</summary>
+    public static bool WantsDraft(ServerProfile p, ModelCatalog? catalog) =>
+        p.Kind == ServerKind.Llm && (p.Mtp ?? RecommendsDraft(p.Model, catalog));
+
     public static bool IsGgufPath(string model) => model.Trim().EndsWith(".gguf", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -83,7 +100,8 @@ public static partial class ServerArgs
         a.Add(p.Model.Trim());
         if (p.Kind == ServerKind.Llm)
         {
-            if (p.Mtp && draft is not null && !Typed("--speculative")) { a.AddRange(new[] { "--speculative", draft.Mode, draft.Option, draft.File }); }
+            // The caller passes a draft only when one is wanted (the user's choice, or Gufo's recommended setup).
+            if (p.Mtp != false && draft is not null && !Typed("--speculative")) { a.AddRange(new[] { "--speculative", draft.Mode, draft.Option, draft.File }); }
             if (p.Sessions > 0) { a.Add("--sessions"); a.Add(p.Sessions.ToString()); }
             if (p.Context > 0) { a.Add("--context"); a.Add(p.Context.ToString()); }
             if (p.StallTimeout && !Typed("--stall-timeout-ms"))

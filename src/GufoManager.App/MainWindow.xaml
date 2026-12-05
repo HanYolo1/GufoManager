@@ -146,17 +146,28 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,16,0">
-                                <TextBlock Text="Context" Style="{StaticResource Label}"/>
                                 <StackPanel Orientation="Horizontal">
-                                    <ComboBox Width="130" ItemsSource="{Binding ContextChoices}" DisplayMemberPath="Label" SelectedItem="{Binding SelectedContext}"
-                                              ToolTip="Tokens per session. Agent apps send long prompts: keep 128k."/>
+                                    <TextBlock Text="Context" Style="{StaticResource Label}"/>
+                                    <Button Content="changed · reset" Style="{StaticResource ChangedMark}" Command="{Binding ResetContextCommand}"
+                                            Visibility="{Binding ContextChanged, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="Changed from Gufo's default (the model's own context). Click to go back to it."/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <ComboBox Width="150" ItemsSource="{Binding ContextChoices}" DisplayMemberPath="Label" SelectedItem="{Binding SelectedContext}"
+                                              ToolTip="Tokens per session (--context). Gufo default: the model's own context (1M for Qwen4 35B-A3B, 256k for Qwen3.8 27B), which uses more GPU memory."/>
                                     <TextBox Width="96" Margin="6,0,0,0" Text="{Binding ContextText, UpdateSourceTrigger=PropertyChanged, Delay=600}"
                                              Visibility="{Binding IsCustomContext, Converter={StaticResource BoolToVis}}" ToolTip="Tokens, for example 100000"/>
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                                <TextBlock Text="Sessions" Style="{StaticResource Label}"/>
-                                <TextBox Width="70" Text="{Binding SessionsText, UpdateSourceTrigger=PropertyChanged, Delay=600}" ToolTip="Requests the server can hold at once"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Sessions" Style="{StaticResource Label}"/>
+                                    <Button Content="changed · reset" Style="{StaticResource ChangedMark}" Command="{Binding ResetSessionsCommand}"
+                                            Visibility="{Binding SessionsChanged, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="Changed from Gufo's default. Click to go back to it."/>
+                                </StackPanel>
+                                <TextBox Width="70" Text="{Binding SessionsText, UpdateSourceTrigger=PropertyChanged, Delay=600}"
+                                         ToolTip="Requests the server can hold at once (--sessions). Leave empty for Gufo's default (1 session on Gufo 0.40.0)."/>
                             </StackPanel>
                             <StackPanel Grid.Column="2" Margin="0,0,16,0">
                                 <TextBlock Text="Port" Style="{StaticResource Label}"/>
@@ -170,8 +181,15 @@
                         </Grid>
 
                         <WrapPanel Grid.Row="3" Margin="0,12,0,0">
-                            <CheckBox Content="Speed-up (draft model)" IsChecked="{Binding Mtp}" IsEnabled="{Binding MtpAvailable}" Margin="0,0,24,0"
-                                      ToolTip="Speculative decoding with the model's draft part from Gufo's catalog: MTP (Qwen4), DFlash2 (Qwen3.8 27B) or DSpark. Drafts tokens ahead; about 45% faster with MTP here."/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,24,0" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Speed-up (draft model)" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox Width="140" ItemsSource="{Binding SpeedUpChoices}" SelectedIndex="{Binding SpeedUpIndex}" IsEnabled="{Binding MtpAvailable}" VerticalAlignment="Center"
+                                          ToolTip="Faster replies, same output, a little more GPU memory. Gufo default: on when Gufo downloads the model's draft part by default (DFlash2 for Qwen3.8 27B), off when it's only an option (MTP for Qwen4). Passes --speculative."/>
+                                <TextBlock Text="{Binding SpeedUpDefaultText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                <Button Content="changed · reset" Style="{StaticResource ChangedMark}" Command="{Binding ResetSpeedUpCommand}" VerticalAlignment="Center"
+                                        Visibility="{Binding SpeedUpChanged, Converter={StaticResource BoolToVis}}"
+                                        ToolTip="Changed from Gufo's default. Click to go back to it."/>
+                            </StackPanel>
                             <CheckBox Content="Start when Gufo Manager starts" IsChecked="{Binding StartAutomatically}" Margin="0,0,24,0"/>
                             <CheckBox Content="Restart it if it stops unexpectedly" IsChecked="{Binding RestartOnCrash}"
                                       ToolTip="Up to 3 times in 5 minutes. A stop from outside Gufo Manager (a terminal, Task Manager) counts too: untick this if you stop it that way."/>
@@ -179,16 +197,17 @@
 
                         <StackPanel Grid.Row="4">
                             <!-- Which MTP file is used, and the separate MTP file Gufo offers if it isn't installed -->
-                            <WrapPanel Margin="0,8,0,0" Visibility="{Binding MtpText, Converter={StaticResource TextToVisible}}">
-                                <TextBlock Text="{Binding MtpText}" Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,6,0"/>
+                            <WrapPanel Margin="0,8,0,0">
+                                <TextBlock Text="{Binding MtpText}" Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,6,0"
+                                           Visibility="{Binding MtpText, Converter={StaticResource TextToVisible}}"/>
                                 <TextBlock Text="{Binding MtpOfferText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,10,0"
                                            Visibility="{Binding MtpOfferVisible, Converter={StaticResource BoolToVis}}"/>
                                 <Button Content="Download it" Command="{Binding DownloadMtpFileCommand}" Padding="10,2" FontSize="12.5" MinHeight="0"
                                         Visibility="{Binding MtpOfferVisible, Converter={StaticResource BoolToVis}}"
                                         ToolTip="Downloads just this file; the server keeps running and can switch to it at a restart"/>
-                                <CheckBox Content="Use the main weights' MTP part instead" IsChecked="{Binding MtpFromWeights}" FontSize="12.5" MinWidth="0"
+                                <CheckBox Content="Use the separate MTP file" IsChecked="{Binding UseSeparateMtpFile}" FontSize="12.5" MinWidth="0"
                                           Visibility="{Binding MtpChoiceVisible, Converter={StaticResource BoolToVis}}"
-                                          ToolTip="Measured on Qwen4 35B-A3B (5 Dec 2026): the same speed either way; the separate file uses about 300 MB more GPU memory. Applies at the next restart."/>
+                                          ToolTip="An optional download. Measured on Qwen4 35B-A3B (5 Dec 2026): the same speed as the main weights' MTP part, with about 300 MB more GPU memory. Applies at the next restart."/>
                             </WrapPanel>
                             <!-- Text servers: stop a hung server, and keep the prompt cache on disk -->
                             <WrapPanel Margin="0,10,0,0" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
@@ -207,6 +226,17 @@
                                 <TextBlock Text="GB" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="6,0,0,0"/>
                                 <TextBlock Text="{Binding DefaultDiskCacheDir, StringFormat='(an empty folder box uses {0})'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0"/>
                             </WrapPanel>
+                            <!-- What differs from Gufo's defaults, and what the running server settled on -->
+                            <DockPanel Margin="0,12,0,0">
+                                <Button DockPanel.Dock="Right" Content="Reset to Gufo defaults" Command="{Binding ResetToGufoDefaultsCommand}" Padding="10,2" FontSize="12.5" MinHeight="0"
+                                        Visibility="{Binding HasChanges, Converter={StaticResource BoolToVis}}"
+                                        ToolTip="Leave every Gufo option to Gufo (its recommended setup). The model and port stay."/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding ChangedText}" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding RunningWithText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Visibility="{Binding RunningWithText, Converter={StaticResource TextToVisible}}"/>
+                                </StackPanel>
+                            </DockPanel>
                             <TextBlock Text="{Binding ValidationText}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
                                        Visibility="{Binding ValidationText, Converter={StaticResource TextToVisible}}"/>
                         </StackPanel>

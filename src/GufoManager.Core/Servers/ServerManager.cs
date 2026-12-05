@@ -127,23 +127,30 @@ public sealed class ServerManager
     /// </summary>
     public string? MtpFileFor(ServerProfile p)
     {
-        if (p.Kind != ServerKind.Llm || !p.Mtp) return null;
+        if (p.Kind != ServerKind.Llm || p.Mtp == false) return null;
         var s = _settings();
-        if (ServerArgs.IsGgufPath(p.Model)) return File.Exists(p.Model) ? p.Model : null;
-        if (Catalog is null)
-        {
-            try { Catalog = _cli.GetCatalogAsync(registry: false).GetAwaiter().GetResult(); }
-            catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception) { }
-        }
+        if (ServerArgs.IsGgufPath(p.Model)) return p.Mtp == true && File.Exists(p.Model) ? p.Model : null;
+        EnsureCatalog();
+        if (!ServerArgs.WantsDraft(p, Catalog)) return null;
         var man = InstalledManifest.Load(s.ModelsDir);
         if (!ServerArgs.SupportsMtp(p.Model, Catalog, man)) return null;
-        var separate = p.MtpFromWeights ? null : man?.ComponentPath(s.ModelsDir, p.Model, "mtp");
+        var separate = p.UseSeparateMtpFile ? man?.ComponentPath(s.ModelsDir, p.Model, "mtp") : null;
         var fromManifest = separate ?? man?.WeightsPath(s.ModelsDir, p.Model);
         if (fromManifest is not null) return fromManifest;
         var dir = Path.Combine(s.ModelsDir, p.Model);
         if (!Directory.Exists(dir)) return null;
         return Directory.EnumerateFiles(dir, "*00001-of-*.gguf", SearchOption.AllDirectories).FirstOrDefault();
     }
+
+    private void EnsureCatalog()
+    {
+        if (Catalog is not null) return;
+        try { Catalog = _cli.GetCatalogAsync(registry: false).GetAwaiter().GetResult(); }
+        catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception) { }
+    }
+
+    /// <summary>Gufo's recommended setup for a model's speed-up (see <see cref="ServerArgs.RecommendsDraft"/>).</summary>
+    public bool RecommendsDraft(string model) => ServerArgs.RecommendsDraft(model, Catalog);
 
     public bool SupportsDraft(string model) =>
         ServerArgs.SupportsDraft(model, Catalog, InstalledManifest.Load(_settings().ModelsDir));
@@ -157,7 +164,7 @@ public sealed class ServerManager
     {
         var mtp = MtpFileFor(p);
         if (mtp is not null) return ServerArgs.Draft.Mtp(mtp);
-        if (p.Kind != ServerKind.Llm || !p.Mtp || ServerArgs.IsGgufPath(p.Model)) return null;
+        if (p.Kind != ServerKind.Llm || ServerArgs.IsGgufPath(p.Model) || !ServerArgs.WantsDraft(p, Catalog)) return null;
         var s = _settings();
         var man = InstalledManifest.Load(s.ModelsDir);
         foreach (var c in man?.Find(p.Model.Trim())?.Components ?? Enumerable.Empty<InstalledComponent>())
@@ -193,7 +200,7 @@ public sealed class ServerManager
             var draft = DraftFor(p);
             if (draft is not null)
                 return new MtpSource(draft.Mode == "dspark" ? MtpSourceKind.DSpark : MtpSourceKind.DFlash2, draft.File, null);
-            if (p.Kind != ServerKind.Llm || !p.Mtp || ServerArgs.IsGgufPath(p.Model)) return new MtpSource(MtpSourceKind.None, null, null);
+            if (p.Kind != ServerKind.Llm || ServerArgs.IsGgufPath(p.Model) || !ServerArgs.WantsDraft(p, Catalog)) return new MtpSource(MtpSourceKind.None, null, null);
             // A draft part the catalog lists for this model but that isn't on disk: offer it.
             var s0 = _settings();
             var man0 = InstalledManifest.Load(s0.ModelsDir);
@@ -205,7 +212,7 @@ public sealed class ServerManager
         var s = _settings();
         var man = InstalledManifest.Load(s.ModelsDir);
         bool hasSeparate = ModelParts.IsInstalled(man, s.ModelsDir, p.Model, "mtp");
-        if (hasSeparate && !p.MtpFromWeights) return new MtpSource(MtpSourceKind.SeparateFile, file, null, true);
+        if (hasSeparate && p.UseSeparateMtpFile) return new MtpSource(MtpSourceKind.SeparateFile, file, null, true);
         if (hasSeparate) return new MtpSource(MtpSourceKind.MainWeights, file, null, true);
         var offer = Catalog?.Find(p.Model)?.OptionalComponents.FirstOrDefault(c => c.Role.Equals("mtp", StringComparison.OrdinalIgnoreCase));
         return new MtpSource(MtpSourceKind.MainWeights, file, offer);

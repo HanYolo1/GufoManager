@@ -100,6 +100,15 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   60 s; moved up from Release 2) and "Keep the prompt cache on disk" (`--cache-disk`, default
   folder "cache" beside the models folder, `--cache-disk-bytes`, 8 GB). The same option typed
   under Extra options wins.
+- Gufo's recommended setup by default: a new server passes only port, kind and model, so Gufo's
+  own defaults apply (context = the model's own, sessions, sampling, queue, cache). The speed-up
+  defaults to on only when the catalog downloads the draft part by default (DFlash2 for Qwen3.8
+  27B); with no option Gufo itself runs with speculative=off. The separate MTP file is opt-in.
+  Settings changed from Gufo's defaults show "changed · reset", the page lists them with
+  "Reset to Gufo defaults" and shows what the running server loaded with (from load_completed),
+  and Settings → Reset to defaults resets the servers' Gufo options too. Gufo 0.40.0 with no
+  options (5 Dec 2026): Qwen4 35B-A3B 1M context, 1 session, 54.2 GB GPU; Qwen3.8 27B 256k
+  context, 1 session, 55.8 GB GPU. The user's 128k context, 2 sessions and MTP on are kept as changes.
 ## Releases
 
 Each release is one or more sessions; start one only when asked.

@@ -98,6 +98,30 @@
             <Setter Property="FontSize" Value="12.5"/>
         </Style>
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}"/>
+        <!-- A small "changed · reset" mark beside a setting changed from Gufo's default -->
+        <Style x:Key="ChangedMark" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="8,0,0,4"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" Padding="2,0">
+                            <TextBlock x:Name="T" Text="{TemplateBinding Content}" VerticalAlignment="Bottom"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="T" Property="TextDecorations" Value="Underline"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="T" Property="TextDecorations" Value="Underline"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <!-- A status pill: coloured dot and its label. -->
         <Style x:Key="Dot" TargetType="Ellipse">
