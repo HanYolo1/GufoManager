@@ -57,7 +57,7 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
       (Done: app.manifest PerMonitorV2; icons-only navigation below 960 layout units; header rows wrap;
       after placing, and on display changes, the window is fitted to its screen's work area in physical pixels.)
   13. [x] Models page: status icons per row with details on hover; toolbar keeps main actions.
-  14. [ ] Settings page: Folders, Startup and closing, Updates, Diagnostics and data; less-used collapsed.
+  14. [x] Settings page: Folders, Startup and closing, Updates, Diagnostics and data; less-used collapsed.
   15. [ ] Consistency: one button hierarchy, same confirmation wording, empty states.
   16. [ ] Before/after screenshots: Z13 (1280x800), 1366x768, 1920x1080 at 125%/150%, 4K, 125% text;
       then ask the user to undock for a real check.

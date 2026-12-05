@@ -18,6 +18,9 @@ First version, used day to day on one PC.
   The toolbar keeps Update all, Check all and refresh; Open models folder and Diagnose moved to "...".
 - With no models installed, the Models page says so instead of "Installed models use  on C:".
 - The file-check history (checks.json) lives in the app's data folder, so a test copy keeps its own.
+- Settings page in four sections: Startup and closing first; Folders and Updates folded (the Gufo folder
+  shows in the Folders header); then Save; then Diagnostics and data (export and import, Copy diagnostics,
+  Check this PC, the terminal environment, and where settings and the app live).
 
 ### Review fixes (5 Dec 2026)
 

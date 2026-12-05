@@ -1061,10 +1061,25 @@
                             </Style>
                         </StackPanel.Resources>
 
+                        <!-- Sections: the everyday ones open, the set-once ones folded. -->
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="Folders" Style="{StaticResource Section}"/>
+                                <TextBlock Text="Startup and closing" Style="{StaticResource Section}"/>
+                                <CheckBox Content="Start Gufo Manager when I sign in to Windows (in the notification area)" IsChecked="{Binding StartWithWindows}" Margin="0,2"/>
+                                <CheckBox Content="Closing the window keeps Gufo Manager running in the notification area" IsChecked="{Binding CloseToTray}" Margin="0,2"/>
+                                <CheckBox Content="Stop the servers when I quit Gufo Manager" IsChecked="{Binding StopServersOnExit}" Margin="0,2"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="28,0,0,0" Text="Off: servers keep running for your apps after Gufo Manager quits."/>
+                            </StackPanel>
+                        </Border>
 
+                            <Expander IsExpanded="False" Margin="0,12,0,0" HorizontalContentAlignment="Stretch">
+                                <Expander.Header>
+                                    <WrapPanel>
+                                        <TextBlock Text="Folders" Style="{StaticResource Section}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                        <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run Text="Gufo in "/><Run Text="{Binding GufoDir, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="12"/><Run Text=", models, GGUF files, caches and logs"/></TextBlock>
+                                    </WrapPanel>
+                                </Expander.Header>
+                                <StackPanel Margin="0,8,0,0">
                                 <TextBlock Text="Gufo" Style="{StaticResource Label}"/>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="Browse..." Command="{Binding BrowseGufoCommand}" Margin="8,0,0,0"/>
@@ -1106,22 +1121,17 @@
                                     <TextBox Text="{Binding CacheDir}" Style="{StaticResource FolderBox}"/>
                                 </DockPanel>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Used by servers with the prompt cache on disk turned on, unless the server names its own folder."/>
-                            </StackPanel>
-                        </Border>
+                                </StackPanel>
+                            </Expander>
 
-                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                            <StackPanel>
-                                <TextBlock Text="Starting and closing" Style="{StaticResource Section}"/>
-                                <CheckBox Content="Start Gufo Manager when I sign in to Windows (in the notification area)" IsChecked="{Binding StartWithWindows}" Margin="0,2"/>
-                                <CheckBox Content="Closing the window keeps Gufo Manager running in the notification area" IsChecked="{Binding CloseToTray}" Margin="0,2"/>
-                                <CheckBox Content="Stop the servers when I quit Gufo Manager" IsChecked="{Binding StopServersOnExit}" Margin="0,2"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="28,0,0,0" Text="Off: servers keep running for your apps after Gufo Manager quits."/>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                            <StackPanel>
-                                <TextBlock Text="Gufo updates" Style="{StaticResource Section}"/>
+                            <Expander IsExpanded="False" Margin="0,12,0,0" HorizontalContentAlignment="Stretch">
+                                <Expander.Header>
+                                    <WrapPanel>
+                                        <TextBlock Text="Updates" Style="{StaticResource Section}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                        <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="checking for Gufo releases, versions kept"/>
+                                    </WrapPanel>
+                                </Expander.Header>
+                                <StackPanel Margin="0,8,0,0">
                                 <CheckBox Content="Check for new Gufo releases when Gufo Manager starts" IsChecked="{Binding CheckForUpdatesOnStart}" Margin="0,2"/>
                                 <CheckBox Content="Include pre-releases" IsChecked="{Binding IncludePrereleases}" Margin="0,2"/>
                                 <WrapPanel Margin="0,12,0,0">
@@ -1140,8 +1150,8 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </WrapPanel>
-                            </StackPanel>
-                        </Border>
+                                </StackPanel>
+                            </Expander>
 
                         <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                             <Button Content="Save settings" Style="{StaticResource Primary}" Command="{Binding SaveCommand}" MinWidth="130"/>
@@ -1152,16 +1162,7 @@
 
                         <Border Style="{StaticResource Card}" Margin="0,20,0,0">
                             <StackPanel>
-                                <TextBlock Text="Terminal environment" Style="{StaticResource Section}"/>
-                                <TextBlock Text="{Binding EnvironmentText}" TextWrapping="Wrap" FontSize="12.5"/>
-                                <Button Content="Fix environment variables..." Command="{Binding FixEnvironmentCommand}" HorizontalAlignment="Left" Margin="0,10,0,0"
-                                        Visibility="{Binding EnvironmentNeedsFix, Converter={StaticResource BoolToVis}}"/>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                            <StackPanel>
-                                <TextBlock Text="Move settings and ask for help" Style="{StaticResource Section}"/>
+                                <TextBlock Text="Diagnostics and data" Style="{StaticResource Section}"/>
                                 <WrapPanel>
                                     <Button Content="Export settings..." Command="{Binding ExportCommand}" Margin="0,0,8,8"
                                             ToolTip="Save the folders, options and servers to a file (to keep, or to set up another PC)"/>
@@ -1178,8 +1179,14 @@
                                            Visibility="{Binding DataContext.HardwareText, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource TextToVisible}}"/>
                                 <TextBlock Style="{StaticResource Hint}" Text="{Binding DataContext.DiagnosticsText, RelativeSource={RelativeSource AncestorType=Window}}"
                                            Visibility="{Binding DataContext.DiagnosticsText, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource TextToVisible}}"/>
-                            </StackPanel>
-                        </Border>
+                                <!-- The terminal environment, when a folder here differs from what new terminals get -->
+                                <StackPanel Margin="0,12,0,0">
+                                    <TextBlock Text="Terminal environment" Style="{StaticResource Label}"/>
+                                <TextBlock Text="{Binding EnvironmentText}" TextWrapping="Wrap" FontSize="12.5"/>
+                                <Button Content="Fix environment variables..." Command="{Binding FixEnvironmentCommand}" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                        Visibility="{Binding EnvironmentNeedsFix, Converter={StaticResource BoolToVis}}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,14,0,0">
                         <DockPanel Margin="0,16,0,0">
                             <Button DockPanel.Dock="Right" Content="Open settings folder" Command="{Binding OpenSettingsFileCommand}"/>
                             <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center">
@@ -1189,6 +1196,9 @@
                         <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap">
                             <Run Text="{Binding AppVersion, Mode=OneTime}" FontWeight="SemiBold"/><Run Text=", running from "/><Run Text="{Binding AppPath, Mode=OneTime}" FontFamily="{StaticResource Mono}" FontSize="12"/>
                         </TextBlock>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
