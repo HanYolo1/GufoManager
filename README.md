@@ -1,5 +1,7 @@
 # Gufo Manager
 
+[![CI](https://github.com/HanYolo1/GufoManager/actions/workflows/ci.yml/badge.svg)](https://github.com/HanYolo1/GufoManager/actions/workflows/ci.yml)
+
 A Windows app for running [Gufo](https://github.com/gufo-org/gufo) on your own PC: start and stop
 its servers, download and check models, install Gufo updates safely, and connect your apps to it.
 Unofficial and community-made; not part of Gufo.
@@ -95,3 +97,7 @@ their row frees their GPU memory when nothing has used them for a while.
 - `src/GufoManager.App`: the WPF app (Fluent theme, follows Windows' light or dark mode).
 - [ROADMAP.md](ROADMAP.md): how it works, what's done and what's planned.
 - [CHANGELOG.md](CHANGELOG.md): changes by version.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
