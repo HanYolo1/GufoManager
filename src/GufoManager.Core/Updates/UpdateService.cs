@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using GufoManager.Core.Gufo;
 using GufoManager.Core.Servers;
 using GufoManager.Core.Settings;
@@ -73,8 +73,9 @@ public sealed partial class UpdateService
         var s = _settings();
         var processes = GufoProcesses.InFolder(GufoProcesses.List(), s.GufoDir);
         var wasRunning = s.Servers.Where(p => ServerManager.FindProcess(p, processes) is not null).ToList();
+        var outside = OutsideServers.Find(processes, s.Servers);
 
-        progress.Report(new UpdateProgress("Stopping Gufo", null, wasRunning.Count > 0 ? $"Servers to restart afterwards: {string.Join(", ", wasRunning.Select(p => p.Name))}" : null));
+        progress.Report(new UpdateProgress("Stopping Gufo", null, wasRunning.Count + outside.Count > 0 ? $"Servers to restart afterwards: {string.Join(", ", wasRunning.Select(p => p.Name).Concat(outside.Select(o => o.Describe())))}" : null));
         await ServerManager.StopAllGufoAsync(s.GufoDir).ConfigureAwait(false);
 
         BackupInfo? backup;
@@ -91,6 +92,11 @@ public sealed partial class UpdateService
                 var err = _servers.Start(p);
                 progress.Report(new UpdateProgress("Restarting servers", null, err is null ? $"Started {p.Name}" : $"{p.Name}: {err}"));
             }
+            foreach (var o in outside)
+            {
+                var err = OutsideServers.Restart(s, o);
+                progress.Report(new UpdateProgress("Restarting servers", null, err is null ? $"Started the {o.Describe()} again (log: {OutsideServers.LogFileFor(s, o)})" : $"The {o.Describe()}: {err}"));
+            }
         }
         progress.Report(new UpdateProgress($"Gufo {report.Version ?? expectedVersion} is installed", 1));
         return backup;
@@ -103,6 +109,7 @@ public sealed partial class UpdateService
         var s = _settings();
         var processes = GufoProcesses.InFolder(GufoProcesses.List(), s.GufoDir);
         var wasRunning = s.Servers.Where(p => ServerManager.FindProcess(p, processes) is not null).ToList();
+        var outside = OutsideServers.Find(processes, s.Servers);
         progress.Report(new UpdateProgress("Stopping Gufo"));
         await ServerManager.StopAllGufoAsync(s.GufoDir).ConfigureAwait(false);
         try
@@ -116,6 +123,11 @@ public sealed partial class UpdateService
             {
                 var err = _servers.Start(p);
                 progress.Report(new UpdateProgress("Restarting servers", null, err is null ? $"Started {p.Name}" : $"{p.Name}: {err}"));
+            }
+            foreach (var o in outside)
+            {
+                var err = OutsideServers.Restart(s, o);
+                progress.Report(new UpdateProgress("Restarting servers", null, err is null ? $"Started the {o.Describe()} again (log: {OutsideServers.LogFileFor(s, o)})" : $"The {o.Describe()}: {err}"));
             }
         }
         progress.Report(new UpdateProgress($"Gufo {target.Version} is the current version again", 1));

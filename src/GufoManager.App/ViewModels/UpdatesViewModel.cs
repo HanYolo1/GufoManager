@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GufoManager.App.Services;
 using GufoManager.Core.Gufo;
+using GufoManager.Core.Servers;
 using GufoManager.Core.Updates;
 
 namespace GufoManager.App.ViewModels;
@@ -172,6 +173,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
               $"The current version is kept in {BackupRoot} so you can roll back.";
         if (HasBreaking) msg += "\n\n" + BreakingText;
         if (await NotEnoughSpaceAsync(r.Zip?.Size ?? 0, GufoManager.Core.Updates.ReleaseDownloader.DefaultCacheDir)) return;
+        msg += await OutsideWarningAsync();
         if (!Shell.Confirm(msg, "Update Gufo")) return;
         await RunAsync($"Gufo {r.VersionText}", (p, ct) => _host.Updates.InstallReleaseAsync(r, p, ct));
     }
@@ -204,7 +206,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             : "No published checksum was found for it (no .sha256 file beside it, and no GitHub release with this file name), so it can't be verified. Only continue if you trust where it came from.";
         if (await NotEnoughSpaceAsync(new FileInfo(zip).Length, null)) return;
         if (!Shell.Confirm($"Install {Path.GetFileName(zip)}{(check.Version is null ? "" : $" (Gufo {check.Version})")}?\n\n{verified}\n\n" +
-                           "It's tested in a staging folder first; the current version is kept for rollback.", "Install from ZIP")) return;
+                           "It's tested in a staging folder first; the current version is kept for rollback." + await OutsideWarningAsync(), "Install from ZIP")) return;
         await RunAsync(Path.GetFileName(zip), (p, ct) => _host.Updates.InstallZipAsync(zip, check.Version, p, ct));
     }
 
@@ -212,7 +214,8 @@ public sealed partial class UpdatesViewModel : ObservableObject
     private async Task RollbackAsync(BackupInfo? b)
     {
         if (b is null) return;
-        if (!Shell.Confirm($"Go back to Gufo {b.Version} (saved {b.Created:d MMM HH:mm})?\n\nRunning servers are stopped and started again. The current version is kept as a backup.", "Roll back Gufo")) return;
+        if (!Shell.Confirm($"Go back to Gufo {b.Version} (saved {b.Created:d MMM HH:mm})?\n\nRunning servers are stopped and started again. The current version is kept as a backup." +
+                           await OutsideWarningAsync(), "Roll back Gufo")) return;
         await RunAsync($"rollback to {b.Version}", async (p, ct) => { await _host.Updates.RollbackAsync(b, p, ct); return null; });
     }
 
@@ -258,6 +261,14 @@ public sealed partial class UpdatesViewModel : ObservableObject
     {
         var url = Latest?.HtmlUrl;
         Shell.OpenUrl(string.IsNullOrEmpty(url) ? $"https://github.com/{_host.Settings.ReleaseRepo}/releases" : url);
+    }
+
+    /// <summary>"This also stops N servers started by other apps..." for a confirmation, or "".</summary>
+    private async Task<string> OutsideWarningAsync()
+    {
+        var s = _host.Settings;
+        var outside = await Task.Run(() => OutsideServers.Find(GufoProcesses.InFolder(GufoProcesses.List(), s.GufoDir), s.Servers));
+        return OutsideServers.Warning(outside, s) is { } w ? "\n\n" + w : "";
     }
 
     private async Task RunAsync(string what, Func<IProgress<UpdateProgress>, CancellationToken, Task<BackupInfo?>> work)

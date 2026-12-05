@@ -11,7 +11,7 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **In progress, in this order (approved by the user; push after each step):**
   1. [x] Don't wipe an unreadable settings.json: keep it as settings.corrupt-<time>.json and say so.
   2. [x] Diagnostics: remove the "Fingerprint ID" line (and real pciId values).
-  3. [ ] Gufo updates and servers started outside Gufo Manager (5 run from C:\Gufo on 8081-8085,
+  3. [x] Gufo updates and servers started outside Gufo Manager (5 run from C:\Gufo on 8081-8085,
      started by Hermes): before an update or rollback, list every running gufo server not in the
      settings and say "This also stops N servers started by other apps"; afterwards start each
      again with its exact command line (logs to <log folder>\outside-<port>.log, since their
