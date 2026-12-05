@@ -144,6 +144,35 @@ Each release is one or more sessions; start one only when asked.
 
 Done when: each is visible in the app, with tests where there is logic.
 
+### Sharing with the Gufo maintainers (after Release 1 and a few days of use)
+
+Gufo is MIT-licensed. Gufo Manager stays a separate community tool, not part of Gufo's code.
+
+Before sharing
+- Must:
+  - LICENSE (MIT, to match Gufo); there is none yet.
+  - README with what it does, screenshots, install steps and requirements (Windows, Gufo
+    installed, Strix Halo / gfx1151).
+  - Say "unofficial, community-made" at the top of the README and in the About line, and ask
+    the maintainers whether the name "Gufo Manager" is OK; rename if they prefer.
+  - Make the repo public, or a fresh public copy if the history should stay private.
+- Should:
+  - Remove machine-specific defaults (C:\Gufo, C:\llm\...): default to Gufo's own defaults, or
+    ask on first run (pairs with the Release 5 first-run screen). Context and sessions already
+    follow Gufo's defaults (since 5 Dec 2026); 128k / 2 sessions are this machine's own changes.
+  - Publish a build as a GitHub Release; note the SmartScreen "unknown publisher" warning (no
+    code signing).
+  - CI: a GitHub Action that builds and runs the tests on every push.
+- Nice to have:
+  - The Gufo versions it was tested with (0.39–0.40).
+  - A bug-report issue template asking for the "Copy diagnostics" output.
+
+How to offer it
+1. A Discussion or issue on gufo-org/gufo ("Show and tell: a Windows manager app for Gufo")
+   with screenshots and a link. The user posts it themselves.
+2. Ask to be listed under community tools in their README or docs.
+3. Moving it into their organisation, or making it official, only if the maintainers ask.
+
 ### Release 2: Several servers (needed by most of what follows)
 
 - Server tab becomes a server list (text, ASR, TTS, embeddings, rerank, image), each
