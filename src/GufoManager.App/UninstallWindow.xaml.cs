@@ -12,7 +12,7 @@ public partial class UninstallWindow : Window
     public UninstallWindow(IReadOnlyList<OwnFolder> folders, long bytes)
     {
         InitializeComponent();
-        RemoveText.Text = $"Also remove Gufo Manager's settings, logs, usage counts and prompt cache ({(bytes > 0 ? Format.Size(bytes) : "under 1 MB")})";
+        RemoveText.Text = $"Also remove Gufo Manager's settings, logs, usage counts and prompt cache ({(bytes >= 1024 * 1024 ? Format.Size(bytes) : "under 1 MB")})";
         FolderList.Text = string.Join("\n", folders.Select(f => $"{f.What}: {f.Path}"));
     }
 

@@ -83,7 +83,6 @@ jobs:
           Start-Sleep 10
           Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
           if (-not $app.HasExited) { throw "the running app wasn't closed for the upgrade" }
-          Set-Content "$env:APPDATA\GufoManager\marker.txt" 'keep me' -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force "$env:APPDATA\GufoManager" | Out-Null
           Set-Content "$env:APPDATA\GufoManager\marker.txt" 'keep me'
           Start-Process "$dir\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait

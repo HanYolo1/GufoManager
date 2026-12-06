@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.0: installer and notifications
+
+- A setup program (`GufoManager-v0.9.0-setup.exe`) beside the ZIP: installs for your user only (no admin
+  prompt) into `%LOCALAPPDATA%\Programs\GufoManager`, with a Start menu entry, an optional desktop shortcut and
+  an entry in Installed apps. Running a newer setup upgrades in place: it closes Gufo Manager first (Gufo servers
+  keep running) and keeps your settings.
+- Uninstalling stops Gufo Manager starting with Windows and asks whether to also remove its settings, logs,
+  usage counts and prompt cache, with their size and folders. The box is unticked: they're kept unless you tick
+  it. Gufo, its models, your own GGUF files and the Hugging Face cache are never removed.
+- Settings, "Show notifications": off hides notices such as a server being ready or an update being found.
+  Problems (a server stopping by itself, keeps stopping or can't start, damaged model files, an update that
+  failed) still show unless you also untick "Including problems".
+- `GufoManager.exe --quit` now waits until the running copy has closed.
+
 ## 0.8.0: measuring
 
 - Speed history as a chart on the Server page ("Speed and chat"): each measurement of a model as a bar, labelled
