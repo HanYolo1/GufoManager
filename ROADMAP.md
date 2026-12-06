@@ -4,10 +4,16 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 [Gufo](https://github.com/gufo-org/gufo). Installed at
 `%LOCALAPPDATA%\Programs\GufoManager\GufoManager.exe` (Start menu: Gufo Manager).
 
-## Resume here (5 Dec 2026)
+## Resume here (6 Dec 2026)
 
-- **State:** Release 1, the portable install and the five review steps below are done and pushed to main. The installed app
-  (`%LOCALAPPDATA%\Programs\GufoManager`) runs the portable-install version (6ab44db) until the user reinstalls.
+- **State:** Release 1, the portable install, the review steps and the GUI cleanup (steps 1-16 below) are done and
+  on main. Also merged: PR #1 (CI on every push and PR, MIT license) and PR #2 (bug report template, release
+  workflow, README download note). The installed app (`%LOCALAPPDATA%\Programs\GufoManager`) was reinstalled
+  from 8a2e972 on 5 Dec, and Qwen4 on 8080 kept serving throughout.
+- **Released:** v0.2.0 (tag on ca9a747), published on GitHub with `GufoManager-v0.2.0-win-x64.zip` and its
+  `.sha256`. Release flow: push a `v*` tag; the Release workflow tests, publishes and makes a draft; publish the draft by hand.
+- **Next:** the user checks the new GUI on the undocked Z13. Only after that: the "later GUI ideas" below.
+  Release 2+ only when the user asks.
 - **Done, in this order (approved by the user; pushed after each step):**
   1. [x] Don't wipe an unreadable settings.json: keep it as settings.corrupt-<time>.json and say so.
   2. [x] Diagnostics: remove the "Fingerprint ID" line (and real pciId values).
