@@ -43,6 +43,29 @@ public static class Shell
             ? MessageBox.Show(w, text, title, buttons, image)
             : MessageBox.Show(text, title, buttons, image);
 
+    /// <summary>Asks for one line of text (a name); null when cancelled or left empty.</summary>
+    public static string? AskText(string title, string prompt, string initial = "")
+    {
+        var box = new System.Windows.Controls.TextBox { Text = initial, MinWidth = 320, Margin = new Thickness(0, 8, 0, 16) };
+        var ok = new System.Windows.Controls.Button { Content = "OK", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new System.Windows.Controls.Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
+        var buttons = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(ok); buttons.Children.Add(cancel);
+        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new System.Windows.Controls.TextBlock { Text = prompt, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 });
+        panel.Children.Add(box); panel.Children.Add(buttons);
+        var win = new Window
+        {
+            Title = title, Content = panel, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = Application.Current?.MainWindow is { IsVisible: true } ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
+            ShowInTaskbar = false,
+        };
+        if (Application.Current?.MainWindow is { IsVisible: true } owner && owner != win) win.Owner = owner;
+        ok.Click += (_, _) => win.DialogResult = true;
+        win.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
+        return win.ShowDialog() == true && box.Text.Trim() is { Length: > 0 } t ? t : null;
+    }
+
     public static string? PickFolder(string title, string? start)
     {
         var dlg = new Microsoft.Win32.OpenFolderDialog { Title = title };

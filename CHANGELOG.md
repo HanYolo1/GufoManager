@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0: task profiles
+
+- Profiles on the Server page (and a Profiles submenu in the tray menu): a profile is a named set of the servers
+  Gufo Manager runs, such as Coding (the text server) or Voice (speech to text and text to speech). "Save as a
+  profile..." remembers what runs now; right-click a profile to update it to what runs now, rename or delete it.
+  The profile that matches what runs now has a tick.
+- Switching shows first what it stops (and what that cuts off: requests in progress, connected apps), what it
+  starts (with its expected GPU memory) and the GPU memory afterwards, with a warning sign when it cuts something
+  off or passes your memory warning. Stops go first, then starts.
+- Profiles don't change a server's settings: for a different text model per task, add a second text server.
+  Servers started elsewhere are left alone. Profiles travel with exported settings.
+
 ## 0.5.0: memory planner
 
 - GPU memory bar on the Server page: each Gufo server's share, other programs and what's free, with a line at your

@@ -406,6 +406,48 @@
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
                                       Visibility="{Binding ServerPage, Converter={StaticResource EnumToVisible}, ConverterParameter=Overview}">
                             <StackPanel Margin="24,0,24,20">
+                                <!-- Task profiles: one click switches which servers run -->
+                                <WrapPanel Margin="0,0,0,10">
+                                    <TextBlock Text="Profiles" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,12,4"
+                                               Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}"/>
+                                    <ItemsControl ItemsSource="{Binding ProfileChips}" Focusable="False" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Margin="0,0,8,4" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Name, StringFormat='Profile {0}'}"
+                                                        Command="{Binding DataContext.SwitchProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                                   Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}"/>
+                                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsActive}" Value="True"><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                    <Button.ContextMenu>
+                                                        <ContextMenu>
+                                                            <MenuItem Header="Update to what runs now" Command="{Binding PlacementTarget.Tag.UpdateProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                            <MenuItem Header="Rename..." Command="{Binding PlacementTarget.Tag.RenameProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                            <MenuItem Header="Delete" Command="{Binding PlacementTarget.Tag.DeleteProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                        </ContextMenu>
+                                                    </Button.ContextMenu>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="Save as a profile..." Command="{Binding SaveProfileCommand}" Margin="0,0,8,4" VerticalAlignment="Center"
+                                            ToolTip="Remember which servers run now as a profile (Coding, Voice...), to switch back in one click. Right-click a profile to update, rename or delete it."/>
+                                    <TextBlock Text="{Binding SwitchText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="4,0,0,4"
+                                               Visibility="{Binding SwitchText, Converter={StaticResource TextToVisible}}"/>
+                                </WrapPanel>
                                 <!-- The text server: a wide card -->
                                 <Border Padding="16,10" DataContext="{Binding TextServer}" Cursor="Hand"
                                         ToolTip="Click to pick it for Settings and Log">

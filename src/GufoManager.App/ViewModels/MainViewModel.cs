@@ -18,6 +18,9 @@ public sealed record AddServerChoice(ServerKind Kind, string Label, bool Enabled
 /// <summary>A coloured part of the GPU memory bar: who uses it, and its share of the total.</summary>
 public sealed record MemorySegment(string Label, double Fraction, System.Windows.Media.Brush Fill);
 
+/// <summary>A task profile button on the Server page; IsActive when what runs now is that profile.</summary>
+public sealed record ProfileChip(TaskProfile Profile, string Name, bool IsActive, string Tip);
+
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly AppHost _host;
@@ -315,6 +318,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void ApplyMemory(long? used, Dictionary<int, long> byPid)
     {
+        _lastGpu = byPid;
         _memoryAt = DateTime.Now;
         var s = _host.Settings;
         var servers = new List<(MemoryUse Use, ServerProfile? Profile, bool Running)>();
@@ -376,6 +380,151 @@ public sealed partial class MainViewModel : ObservableObject
         var what = p == TextServer.Profile ? $"the text server ({TextServer.ModelName})" : $"the {p.Kind.DisplayName()} server ({p.Model})";
         var question = plan.StartWarning(what, estimate);
         return question is null || Shell.ConfirmRisky(question, "Start server: GPU memory");
+    }
+
+    // ---- Task profiles: named sets of servers, switched in one go (Server page and tray menu)
+    public System.Collections.ObjectModel.ObservableCollection<ProfileChip> ProfileChips { get; } = new();
+    public bool HasProfiles => ProfileChips.Count > 0;
+    /// <summary>"Switching to Coding: stopping the text server..." while a switch runs.</summary>
+    [ObservableProperty] private string _switchText = "";
+    private bool _switching;
+    private string _chipsKey = "";
+    private DateTime _chipsAt;
+    private Dictionary<int, long> _lastGpu = new();
+
+    /// <summary>Every managed server as it is now, for planning a switch and saving a profile.</summary>
+    private List<ServerNow> ServersNow(bool details = true)
+    {
+        var s = _host.Settings;
+        var now = DateTime.Now;
+        string? Busy(string log, int port)
+        {
+            if (!details) return null;
+            var parts = new List<string>();
+            if (GufoLog.OpenRequestsIn(log) is { Count: > 0 } open) parts.Add(GufoLog.Describe(open));
+            if (_host.Users.Current(port) is not null) parts.Add(_host.Users.Text(port, now));
+            return parts.Count == 0 ? null : string.Join("; ", parts);
+        }
+        MemoryEstimate? Estimate(ServerProfile p) => !details ? null : MemoryPlan.Estimate(p.Model, s.MeasuredGpuBytes, Models.FileBytes(p.Model));
+        var list = new List<ServerNow>();
+        var t = TextServer;
+        bool textRunning = t.IsManagedRunning;
+        list.Add(new ServerNow(t.Profile.Id, $"Text server ({t.ModelName})", textRunning,
+            textRunning ? Busy(t.LogFile, t.Profile.Port) : null,
+            t.Pid is { } tp ? _lastGpu.GetValueOrDefault(tp) : 0, Estimate(t.Profile)));
+        foreach (var r in OtherServers.Rows.Where(r => r.Profile is not null).ToList())
+            list.Add(new ServerNow(r.Profile!.Id, $"{r.KindTitle} ({r.Model}, port {r.Port})", r.IsRunning,
+                r.IsRunning ? Busy(s.LogFileFor(r.Profile), r.Port) : null,
+                r.Pid is { } pid ? _lastGpu.GetValueOrDefault(pid) : 0, Estimate(r.Profile)));
+        return list;
+    }
+
+    /// <summary>The profile buttons, rebuilt when a profile or what runs changes (the one that matches is marked).</summary>
+    private void RefreshProfileChips()
+    {
+        var profiles = _host.Settings.Profiles;
+        var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
+        var chips = profiles.Select(p => new ProfileChip(p, p.Name, ProfileSwitch.Matches(p, now),
+            p.Servers.Count == 0 ? "Runs no Gufo Manager servers" : "Runs: " + string.Join(", ",
+                p.Servers.Select(id => now.FirstOrDefault(x => x.Id == id)?.Name).OfType<string>().DefaultIfEmpty("(its servers were removed)")))).ToList();
+        var key = string.Join("|", chips.Select(c => $"{c.Profile.Id}:{c.Name}:{c.IsActive}:{c.Tip}"));
+        if (key == _chipsKey) return;
+        _chipsKey = key;
+        ProfileChips.Clear();
+        foreach (var c in chips) ProfileChips.Add(c);
+        OnPropertyChanged(nameof(HasProfiles));
+    }
+
+    [RelayCommand]
+    private async Task SwitchProfile(object? arg)
+    {
+        var profile = arg switch { ProfileChip c => c.Profile, TaskProfile p => p, _ => null };
+        if (profile is null || _switching) return;
+        if (_memory is null || DateTime.Now - _memoryAt > TimeSpan.FromSeconds(15))
+            ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
+        var plan = ProfileSwitch.Plan(profile, ServersNow());
+        if (plan.NothingToDo) { Shell.Info($"What runs now is already \"{profile.Name}\"."); return; }
+        var question = ProfileSwitch.Preview(profile.Name, plan, _memory);
+        bool risky = plan.CutsSomethingOff || (_memory is { Total: > 0 } m && ProfileSwitch.UsedAfter(plan, Math.Max(m.Used, m.ServersBytes)) * 100.0 / m.Total >= m.WarnPercent);
+        if (!(risky ? Shell.ConfirmRisky(question, "Switch profile") : Shell.Confirm(question, "Switch profile"))) return;
+
+        _switching = true;
+        var errors = new List<string>();
+        try
+        {
+            foreach (var s in plan.Stop)
+            {
+                SwitchText = $"Switching to {profile.Name}: stopping {s.Name}...";
+                if (s.Id == TextServer.Profile.Id) await TextServer.StopForSwitchAsync();
+                else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row) await OtherServers.StopForSwitchAsync(row);
+            }
+            foreach (var s in plan.Start)
+            {
+                SwitchText = $"Switching to {profile.Name}: starting {s.Name}...";
+                if (s.Id == TextServer.Profile.Id) await TextServer.StartForSwitchAsync();
+                else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row &&
+                         await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err)
+                    errors.Add($"{s.Name}: {err}");
+            }
+        }
+        finally { _switching = false; SwitchText = ""; _chipsKey = ""; }
+        if (errors.Count > 0) Shell.Error($"Switched to \"{profile.Name}\", but some servers didn't start:\n\n{string.Join("\n", errors)}");
+        await PollAsync();
+    }
+
+    [RelayCommand]
+    private void SaveProfile()
+    {
+        var now = ServersNow();
+        var running = now.Where(x => x.Running).ToList();
+        var what = running.Count == 0 ? "no servers (switching to it stops them all)" : string.Join(", ", running.Select(x => x.Name));
+        var name = Shell.AskText("Save as a profile", $"A name for a profile that runs what runs now: {what}.\n\nFor example Coding, Writing, Voice or Art.");
+        if (name is null) return;
+        var profiles = _host.Settings.Profiles;
+        if (profiles.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } same)
+        {
+            if (!Shell.Confirm($"There's already a profile called \"{same.Name}\". Change it to run what runs now ({what})?", "Save profile")) return;
+            same.Servers = running.Select(x => x.Id).ToList();
+        }
+        else profiles.Add(ProfileSwitch.FromRunning(name, now, profiles));
+        _host.Save();
+        _chipsKey = "";
+        RefreshProfileChips();
+    }
+
+    [RelayCommand]
+    private void UpdateProfile(ProfileChip? chip)
+    {
+        if (chip is null) return;
+        var running = ServersNow().Where(x => x.Running).ToList();
+        if (!Shell.Confirm($"Change \"{chip.Name}\" to run what runs now: {(running.Count == 0 ? "no servers" : string.Join(", ", running.Select(x => x.Name)))}?", "Update profile")) return;
+        chip.Profile.Servers = running.Select(x => x.Id).ToList();
+        _host.Save(); _chipsKey = ""; RefreshProfileChips();
+    }
+
+    [RelayCommand]
+    private void RenameProfile(ProfileChip? chip)
+    {
+        if (chip is null || Shell.AskText("Rename profile", "New name:", chip.Name) is not { } name) return;
+        if (_host.Settings.Profiles.Any(p => p != chip.Profile && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        { Shell.Info($"There's already a profile called \"{name}\"."); return; }
+        chip.Profile.Name = name;
+        _host.Save(); _chipsKey = ""; RefreshProfileChips();
+    }
+
+    [RelayCommand]
+    private void DeleteProfile(ProfileChip? chip)
+    {
+        if (chip is null || !Shell.Confirm($"Delete the profile \"{chip.Name}\"? Its servers and their settings stay as they are.", "Delete profile")) return;
+        _host.Settings.Profiles.Remove(chip.Profile);
+        _host.Save(); _chipsKey = ""; RefreshProfileChips();
+    }
+
+    /// <summary>The tray menu's Profiles submenu.</summary>
+    public IReadOnlyList<TrayProfile> TrayProfiles()
+    {
+        RefreshProfileChips();
+        return ProfileChips.Select(c => new TrayProfile(c.Name, c.IsActive, () => _ = SwitchProfile(c))).ToList();
     }
 
     // ---- Keeping the PC awake
@@ -502,6 +651,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
             TextServer.ExpireUndo(now);
             UpdateKeepAwake(now);
+            if (SelectedTab == 0 || _host.Settings.Profiles.Count > 0 && now - _chipsAt > TimeSpan.FromSeconds(10)) { _chipsAt = now; RefreshProfileChips(); }
             MarkSelection();
             TextServer.UsedByText = _host.Users.Text(TextServer.Profile.Port, now);
             UpdateStatusLine();

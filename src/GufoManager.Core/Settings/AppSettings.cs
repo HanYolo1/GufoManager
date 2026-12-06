@@ -41,6 +41,9 @@ public sealed class AppSettings
 
     public List<ServerProfile> Servers { get; set; } = new();
 
+    /// <summary>Task profiles: named sets of servers to run (Server page, tray menu).</summary>
+    public List<TaskProfile> Profiles { get; set; } = new();
+
     public bool StartWithWindows { get; set; }
     /// <summary>The main window's last position and size (null: centred, sized to the screen).</summary>
     public GufoManager.Core.Util.WindowBounds? Window { get; set; }
