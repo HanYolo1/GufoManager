@@ -7,7 +7,7 @@ namespace GufoManager.Core.Servers;
 /// <summary>One saved speed measurement.</summary>
 public sealed record SpeedResult(
     DateTime Time, string Model, string MtpSource, string? GufoVersion, int Context, int Sessions,
-    double TokensPerSecond, int Tokens, int? DraftTokens, int? DraftAccepted)
+    double TokensPerSecond, int Tokens, int? DraftTokens, int? DraftAccepted, string? Power = null)
 {
     [JsonIgnore] public double? AcceptedShare => DraftTokens is > 0 && DraftAccepted is { } a ? (double)a / DraftTokens.Value : null;
 
@@ -84,7 +84,7 @@ public sealed class SpeedTest
             speeds.Add(n.Tokens / Math.Max(0.001, sw.Elapsed.TotalSeconds));
         }
         var result = new SpeedResult(DateTime.Now, model, mtpSource, gufoVersion, context, sessions,
-            Math.Round(Median(speeds), 1), last.Tokens, last.DraftTokens, last.DraftAccepted);
+            Math.Round(Median(speeds), 1), last.Tokens, last.DraftTokens, last.DraftAccepted, Util.PowerState.Current());
         Save(result);
         return result;
     }

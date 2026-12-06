@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:GufoManager.App.ViewModels"
         xmlns:ui="clr-namespace:GufoManager.App.Services"
+        xmlns:core="clr-namespace:GufoManager.Core.Servers;assembly=GufoManager.Core"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance vm:MainViewModel}"
         Title="Gufo Manager" Icon="Assets/gufo.ico"
@@ -304,25 +305,108 @@
         </DataTemplate>
 
         <DataTemplate x:Key="ServerSpeedTemplate" DataType="{x:Type vm:ServerViewModel}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="24,4,24,20">
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="Speed" Style="{StaticResource Section}"/>
-                        <TextBlock Text="Speed is measured for text servers. Pick the text server on the Overview." Style="{StaticResource Hint}"
-                                   Visibility="{Binding IsExtra, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock Text="Speed is measured, and the test chat works, for text servers. Pick a text server on the Overview." Style="{StaticResource Hint}"
+                                   Visibility="{Binding IsText, Converter={StaticResource FalseToVisible}}"/>
                                         <StackPanel Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
                                             <TextBlock Text="{Binding SpeedText}" Style="{StaticResource Hint}" Margin="0,0,0,6"
                                                        Visibility="{Binding SpeedText, Converter={StaticResource TextToVisible}}"/>
                                             <WrapPanel>
                                                 <Button Content="Measure speed" Command="{Binding MeasureSpeedCommand}" Margin="0,0,8,0"
                                                         ToolTip="Sends the same short coding prompt 4 times (about a minute) and saves tokens per second and draft acceptance"/>
-                                                <Button Content="History" Command="{Binding OpenSpeedHistoryCommand}"
+                                                <Button Content="Open the history file" Command="{Binding OpenSpeedHistoryCommand}"
                                                         ToolTip="Open the saved measurements (one per line)"/>
                                             </WrapPanel>
+
+                                            <!-- The saved measurements of one model, oldest at the top -->
+                                            <DockPanel Margin="0,16,0,6" Visibility="{Binding HasSpeedBars, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="History for" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <ComboBox ItemsSource="{Binding SpeedModels}" SelectedItem="{Binding SpeedModel}" MinWidth="220" HorizontalAlignment="Left"/>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                    <Rectangle Width="10" Height="10" Fill="{Binding Source={x:Static core:SpeedUpKind.Mtp}, Converter={StaticResource SpeedKindBrush}}" Margin="12,0,4,0"/>
+                                                    <TextBlock Text="MTP" Style="{StaticResource Hint}"/>
+                                                    <Rectangle Width="10" Height="10" Fill="{Binding Source={x:Static core:SpeedUpKind.Draft}, Converter={StaticResource SpeedKindBrush}}" Margin="12,0,4,0"/>
+                                                    <TextBlock Text="draft model" Style="{StaticResource Hint}"/>
+                                                    <Rectangle Width="10" Height="10" Fill="{Binding Source={x:Static core:SpeedUpKind.Off}, Converter={StaticResource SpeedKindBrush}}" Margin="12,0,4,0"/>
+                                                    <TextBlock Text="speed-up off" Style="{StaticResource Hint}"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <ItemsControl ItemsSource="{Binding SpeedBars}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,6,0,0">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="110"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding When}" VerticalAlignment="Center"/>
+                                                                <Border x:Name="Track" Grid.Column="1" Height="16" VerticalAlignment="Center">
+                                                                    <Border HorizontalAlignment="Left" CornerRadius="2"
+                                                                            Background="{Binding Kind, Converter={StaticResource SpeedKindBrush}}">
+                                                                        <Border.Width>
+                                                                            <MultiBinding Converter="{StaticResource FractionWidth}">
+                                                                                <Binding Path="Fraction"/>
+                                                                                <Binding Path="ActualWidth" ElementName="Track"/>
+                                                                            </MultiBinding>
+                                                                        </Border.Width>
+                                                                    </Border>
+                                                                </Border>
+                                                                <TextBlock Grid.Column="2" Text="{Binding Value}" FontWeight="SemiBold" Margin="10,0,0,0" MinWidth="110" VerticalAlignment="Center"/>
+                                                            </Grid>
+                                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" Margin="110,2,0,0" TextWrapping="Wrap"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
                                         </StackPanel>
                     </StackPanel>
                 </Border>
+
+                <!-- A quick chat to check the server answers -->
+                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="New chat" Command="{Binding NewChatCommand}"/>
+                            <TextBlock Text="Test chat" Style="{StaticResource Section}"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="Ask the running server something to check it answers. Apps using it meanwhile get slower answers; these requests count as Gufo Manager's under Connect apps."/>
+                        <ItemsControl ItemsSource="{Binding ChatLines}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,10">
+                                        <TextBlock Text="{Binding Who}" FontWeight="SemiBold"/>
+                                        <Expander Header="Thinking" Margin="0,2,0,0" Visibility="{Binding HasReasoning, Converter={StaticResource BoolToVis}}">
+                                            <TextBox Text="{Binding Reasoning, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Opacity="0.75"/>
+                                        </Expander>
+                                        <TextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Padding="0" MinHeight="0"/>
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" Visibility="{Binding HasDetail, Converter={StaticResource BoolToVis}}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding ChatStatus}" Style="{StaticResource Hint}" Margin="0,0,0,6" TextWrapping="Wrap"
+                                   Visibility="{Binding ChatStatus, Converter={StaticResource TextToVisible}}"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopChatCommand}" Margin="8,0,0,0"
+                                    Visibility="{Binding ChatBusy, Converter={StaticResource BoolToVis}}"/>
+                            <Button DockPanel.Dock="Right" Content="Send" Style="{StaticResource Primary}" Command="{Binding SendChatCommand}" Margin="8,0,0,0" IsDefault="False"/>
+                            <TextBox Text="{Binding ChatInput, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="False" ToolTip="Enter sends">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Return" Command="{Binding SendChatCommand}"/>
+                                </TextBox.InputBindings>
+                            </TextBox>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
             </StackPanel>
+            </ScrollViewer>
         </DataTemplate>
     </Window.Resources>
 
@@ -392,7 +476,7 @@
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Settings}"/>
                             <RadioButton Content="Log" Style="{StaticResource Segment}" GroupName="ServerPage"
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Log}"/>
-                            <RadioButton Content="Speed" Style="{StaticResource Segment}" GroupName="ServerPage"
+                            <RadioButton Content="Speed and chat" Style="{StaticResource Segment}" GroupName="ServerPage"
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Speed}"/>
                         </StackPanel>
                         <TextBlock Text="{Binding SelectedTitle, StringFormat='for {0}'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0"
@@ -1172,6 +1256,68 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Requests and tokens per program, counted from the logs of the servers Gufo Manager runs -->
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0"
+                                DataContext="{Binding DataContext.Usage, RelativeSource={RelativeSource AncestorType=Window}}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <ComboBox ItemsSource="{Binding Periods}" SelectedIndex="{Binding PeriodIndex}" MinWidth="150" Margin="0,0,8,0"/>
+                                        <Button Content="Clear..." Command="{Binding ClearCommand}" IsEnabled="{Binding HasLines}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Use by app" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,10"
+                                           Text="Requests and tokens for the servers Gufo Manager runs, counted from Gufo's log while Gufo Manager runs. Gufo doesn't log who sent a request, so each one goes to the program connected to that server while it ran: &quot;Shared&quot; when two or more were, &quot;Not seen&quot; when it came and went between two checks."/>
+                                <TextBlock Text="Nothing counted yet. Requests show here once an app uses a server." Style="{StaticResource Hint}"
+                                           Visibility="{Binding HasLines, Converter={StaticResource FalseToVisible}}"/>
+                                <Grid Visibility="{Binding HasLines, Converter={StaticResource BoolToVis}}" Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*"/>
+                                        <ColumnDefinition Width="2*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Program" Style="{StaticResource Hint}"/>
+                                    <TextBlock Grid.Column="1" Text="Server" Style="{StaticResource Hint}"/>
+                                    <TextBlock Grid.Column="2" Text="Requests" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Column="3" Text="Prompt tokens" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Column="4" Text="Generated" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Lines}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,4" Background="Transparent">
+                                                <Grid.Style>
+                                                    <Style TargetType="Grid">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Tip}" Value=""><Setter Property="ToolTip" Value="{x:Null}"/></DataTrigger>
+                                                        </Style.Triggers>
+                                                        <Setter Property="ToolTip" Value="{Binding Tip}"/>
+                                                    </Style>
+                                                </Grid.Style>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="2*"/>
+                                                    <ColumnDefinition Width="2*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Client}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Server}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Requests}" HorizontalAlignment="Right"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding PromptTokens}" HorizontalAlignment="Right"/>
+                                                <TextBlock Grid.Column="4" Text="{Binding GeneratedTokens}" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding TotalText}" Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                           Visibility="{Binding TotalText, Converter={StaticResource TextToVisible}}"/>
+                            </StackPanel>
+                        </Border>
+
                         <TextBlock Text="Set up an app" Style="{StaticResource Section}" Margin="0,24,0,4"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="Each app's Copy button puts its settings on the clipboard, with the model the server is running now."/>
                         <Border Style="{StaticResource Card}" Padding="12,6">
@@ -1378,6 +1524,8 @@
                                     </Button>
                                     <Button Content="Check this PC" Command="{Binding DataContext.CheckHardwareCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"
                                             ToolTip="Runs gufo diagnose and checks that Gufo supports this PC's GPU (done by itself once per Gufo version)"/>
+                                    <Button Content="Setup summary..." Command="{Binding DataContext.ShowSummaryCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"
+                                            ToolTip="What Gufo Manager found: Gufo, GPU memory, models, servers running and where things are (also shown after the first start)"/>
                                 </WrapPanel>
                                 <TextBlock Style="{StaticResource Hint}" Text="{Binding DataContext.HardwareText, RelativeSource={RelativeSource AncestorType=Window}}"
                                            Visibility="{Binding DataContext.HardwareText, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource TextToVisible}}"/>

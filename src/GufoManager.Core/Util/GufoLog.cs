@@ -18,7 +18,8 @@ public sealed record GufoLogLine(string Text, LogLevel Level, string? Category, 
 public sealed record OpenRequest(string Id, string Path, string? Time);
 
 /// <summary>A request the server finished: when ("16:49:06"), its path, and what Gufo logged about it.</summary>
-public sealed record FinishedRequest(string? Time, string Path, int? GeneratedTokens, double? DecodeTps, double? DurationMs);
+public sealed record FinishedRequest(string? Time, string Path, int? GeneratedTokens, double? DecodeTps, double? DurationMs,
+    string Id = "", int? PromptTokens = null);
 
 /// <summary>What a text server settled on when it loaded (Gufo's load_completed line).</summary>
 public sealed record LoadSummary(int? Context, int? Sessions, string? Speculative, int? GpuUsedMiB, int? GpuTotalMiB = null);
@@ -100,21 +101,43 @@ public static partial class GufoLog
     {
         for (int i = lines.Count - 1; i >= 0; i--)
         {
-            var l = lines[i];
-            if (l.IsStartMarker) return null;
-            if (!l.IsRequest || l.IsHealthCheck) continue;
-            var m = RequestRegex().Match(l.Text);
-            if (!m.Success || m.Groups[2].Value != "completed") continue;
-            if (l.Text.Contains("path=/v1/models", StringComparison.Ordinal)) continue;
-            if (Value(l.Text, "status") is not { } st || !st.StartsWith('2')) continue;
-            var time = TimeRegex().Match(l.Text);
-            return new FinishedRequest(time.Success ? time.Groups[1].Value : null, Value(l.Text, "path") ?? "",
-                int.TryParse(Value(l.Text, "generated_tokens"), out var g) ? g : null,
-                double.TryParse(Value(l.Text, "decode_tps"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var tps) ? tps : null,
-                double.TryParse(Value(l.Text, "duration_ms"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ms) ? ms : null);
+            if (lines[i].IsStartMarker) return null;
+            if (AsFinished(lines[i]) is { } f) return f;
         }
         return null;
     }
+
+    /// <summary>
+    /// Every request the lines show finished well (status 2xx, not a status check), oldest first, with its id and
+    /// tokens. Request ids start again at r1 after each start, so (time, id) tells two apart.
+    /// </summary>
+    public static IReadOnlyList<FinishedRequest> Finished(IReadOnlyList<GufoLogLine> lines) =>
+        lines.Select(AsFinished).OfType<FinishedRequest>().ToList();
+
+    private static FinishedRequest? AsFinished(GufoLogLine l)
+    {
+        if (!l.IsRequest || l.IsHealthCheck) return null;
+        var m = RequestRegex().Match(l.Text);
+        if (!m.Success || m.Groups[2].Value != "completed") return null;
+        if (l.Text.Contains("path=/v1/models", StringComparison.Ordinal)) return null;
+        if (Value(l.Text, "status") is not { } st || !st.StartsWith('2')) return null;
+        var time = TimeRegex().Match(l.Text);
+        var num = System.Globalization.NumberStyles.Float;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        return new FinishedRequest(time.Success ? time.Groups[1].Value : null, Value(l.Text, "path") ?? "",
+            int.TryParse(Value(l.Text, "generated_tokens"), out var g) ? g : null,
+            double.TryParse(Value(l.Text, "decode_tps"), num, inv, out var tps) ? tps : null,
+            double.TryParse(Value(l.Text, "duration_ms"), num, inv, out var ms) ? ms : null,
+            m.Groups[1].Value,
+            int.TryParse(Value(l.Text, "prompt_tokens"), out var pt) ? pt : null);
+    }
+
+    /// <summary>The lines at the end of a log file (empty if there's none), parsed.</summary>
+    public static IReadOnlyList<GufoLogLine> Tail(string logFile, int bytes = 192 * 1024) =>
+        File.Exists(logFile)
+            ? FileTail.Read(logFile, bytes).Split('\n')
+                .Select(l => { l = l.TrimEnd('\r'); var i = l.LastIndexOf('\r'); return Parse(i >= 0 ? l[(i + 1)..] : l); }).ToList()
+            : Array.Empty<GufoLogLine>();
 
     private static string? Value(string text, string key)
     {

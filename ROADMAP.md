@@ -21,7 +21,11 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-- **v0.7 (branch release-0.7, PR #7):** safer updates: pin the installed Gufo ("Stay on this version"),
+- **v0.8 (branch release-0.8, PR #8):** measuring: speed chart per model on the Server page's "Speed and chat"
+  (labelled by version, speed-up, context and sessions, power), a test chat for managed text servers, requests
+  and tokens per program on Connect apps (matched to the connections open while each request ran; the user
+  chose this over a proxy on 6 Dec), and a setup summary after the first start (and from Settings).
+- **v0.7 (merged, PR #7; released as v0.7.0):** safer updates: pin the installed Gufo ("Stay on this version"),
   "Install tonight" (3:00, then the first moment no request runs and no app is connected), breaking changes that
   mention the servers' options listed apart (one-word options only count with their dashes), and the servers'
   options checked against `gufo serve <kind> --help` at start-up, after updates and on demand. Not done: the
@@ -38,7 +42,7 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   clashes name the program holding the port.
   Plan after it, one release at a time, each on its own branch and PR. The user said (6 Dec) to keep merging and
   releasing without stopping unless there's a design question: v0.6 task profiles, v0.7 safer updates,
-  v0.8 measuring (+ requests and tokens per client; dropping the proxy needs the user's answer). Release 1b
+  v0.8 measuring (+ requests and tokens per client, by matching connections: no proxy). Release 1b
   (installer, notification setting, uninstall clean-up) is due before sharing; the user picks its slot.
 - **Checked by the user on the undocked Z13 (6 Dec):** finger scrolling works. The rest of the new GUI there: not
   reported yet.
@@ -410,14 +414,17 @@ matches Gufo's figures.
 
 ### Release 5: Measuring and trying
 
-- Benchmark history: chart the saved speed measurements by version, profile and power mode
-  (measuring and saving is done; `gufo bench` could be added as a second source).
-- Quick test chat for any running server.
-- Requests and tokens per client (added 6 Dec, item 7; with v0.8): count them per program (Hermes,
-  VS Code...), building on "Used by" / "Started by". Gufo's completed lines have the tokens, but they
-  name no client, so a request has to be matched to the connection that was open at the time.
-- Optional single-port proxy routing by model name.
-- First-run summary screen.
+- [x] Benchmark history: a chart of the saved speed measurements per model, labelled by Gufo version,
+  speed-up, context and sessions, and power (plugged in or on battery, Windows' power mode; saved from v0.8 on).
+  (v0.8; `gufo bench` could be added as a second source.)
+- [x] Quick test chat for a running text server (v0.8, on the Server page's "Speed and chat").
+  Servers started elsewhere: not yet.
+- [x] Requests and tokens per client (added 6 Dec, item 7; v0.8): counted per program from the logs of the
+  servers Gufo Manager runs; each finished request goes to the program connected while it ran ("Shared" when
+  two or more were, "Not seen" when it came and went between two checks). Shown on Connect apps.
+- Dropped (the user's choice, 6 Dec): the single-port proxy. Per-client counts match connections instead, so
+  apps keep their own URLs and nothing breaks when Gufo Manager isn't running.
+- [x] First-run summary screen (v0.8): after the first start here, and from Settings, "Setup summary...".
 
 ### Not planned now
 
