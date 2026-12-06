@@ -81,6 +81,8 @@ public static class SettingsTransfer
         Cmp("Release repository", current.ReleaseRepo, imported.ReleaseRepo);
         Cmp("GPU memory warning (%)", current.GpuWarnPercent, imported.GpuWarnPercent);
         Cmp("Keep the PC awake", current.KeepAwake, imported.KeepAwake);
+        static string Names(AppSettings s) => s.Profiles.Count == 0 ? "(none)" : string.Join(", ", s.Profiles.Select(p => $"{p.Name} [{string.Join(" ", p.Servers)}]"));
+        Cmp("Task profiles", Names(current), Names(imported));
         foreach (var p in imported.Servers)
         {
             var c = current.FindServer(p.Id);

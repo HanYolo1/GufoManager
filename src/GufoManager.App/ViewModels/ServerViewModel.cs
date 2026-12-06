@@ -650,12 +650,18 @@ public sealed partial class ServerViewModel : ObservableObject
             "\n\nIt may not load, or may give wrong answers. Use Download again on the Models page to repair it.\n\nStart it anyway?", "Damaged model files");
     }
 
-    private async Task StartAsync()
+    /// <summary>For a profile switch (the preview already asked): stop, with no question.</summary>
+    public Task StopForSwitchAsync() => IsManagedRunning && !Busy ? StopAsync() : Task.CompletedTask;
+
+    /// <summary>For a profile switch: start without the memory question (the damaged-files one still asks).</summary>
+    public Task StartForSwitchAsync() => State == ServerState.Stopped && !Busy ? StartAsync(askMemory: false) : Task.CompletedTask;
+
+    private async Task StartAsync(bool askMemory = true)
     {
         Save();
         if (ValidationText.Length > 0) { Shell.Info(ValidationText); return; }
         if (!OkToRunModel()) return;
-        if (!_host.OkToStart(Profile)) return;
+        if (askMemory && !_host.OkToStart(Profile)) return;
         CanUndo = false;
         Busy = true;
         try

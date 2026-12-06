@@ -244,6 +244,26 @@ public sealed partial class OtherServersViewModel : ObservableObject
         if (r?.LogPath is { } path) Shell.OpenFile(path);
     }
 
+    /// <summary>For a profile switch (the preview already asked): stops a managed server, with no question.</summary>
+    public async Task StopForSwitchAsync(OtherServerRow r)
+    {
+        if (r.Profile is not { } p || !r.IsRunning) return;
+        r.StopRequested = true;
+        r.CanUndo = false;
+        await _host.Servers.StopAsync(p);
+    }
+
+    /// <summary>For a profile switch: starts a managed server without the memory question; returns an error or null.</summary>
+    public string? StartForSwitch(OtherServerRow r)
+    {
+        if (r.Profile is not { } p || r.IsRunning) return null;
+        r.StopRequested = false;
+        r.CanUndo = false;
+        r.Guard.Reset();
+        r.IdleNote = null;
+        return _host.Servers.Start(p);
+    }
+
     [RelayCommand]
     private async Task Stop(OtherServerRow? r)
     {
@@ -332,6 +352,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         if (!Shell.Confirm($"Stop managing the {r.Kind.DisplayName()} server on port {r.Port}? It keeps running if it is; " +
                            "Gufo Manager no longer starts or stops it here; it then shows as started elsewhere.", "Stop managing")) return;
         _host.Settings.Servers.Remove(p);
+        ProfileSwitch.Forget(_host.Settings.Profiles, p.Id);
         _host.Save();
         _key = "";
     }

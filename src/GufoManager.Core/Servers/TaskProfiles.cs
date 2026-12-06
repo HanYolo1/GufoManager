@@ -1,0 +1,98 @@
+using GufoManager.Core.Util;
+
+namespace GufoManager.Core.Servers;
+
+/// <summary>
+/// A task profile ("Coding", "Voice"): which of Gufo Manager's servers run. Switching to it stops the managed
+/// servers that aren't in it and starts the ones that are. A profile never changes a server's own settings (a
+/// different text model for a task is a second text server); servers started elsewhere are left alone.
+/// </summary>
+public sealed class TaskProfile
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>Ids of the managed servers (<see cref="ServerProfile.Id"/>) that run in this profile.</summary>
+    public List<string> Servers { get; set; } = new();
+}
+
+/// <summary>A managed server as it is now, for planning a switch.</summary>
+/// <param name="Busy">What a stop would cut off ("1 request in progress", "used by Hermes"), or null.</param>
+/// <param name="GpuBytes">GPU memory it uses now (0 when stopped or unknown).</param>
+/// <param name="Estimate">What it's expected to take when started (null: unknown).</param>
+public sealed record ServerNow(string Id, string Name, bool Running, string? Busy = null, long GpuBytes = 0, MemoryEstimate? Estimate = null);
+
+/// <summary>What a switch does: servers to stop, to start, and ones that keep running.</summary>
+public sealed record SwitchPlan(IReadOnlyList<ServerNow> Stop, IReadOnlyList<ServerNow> Start, IReadOnlyList<ServerNow> Keep)
+{
+    public bool NothingToDo => Stop.Count == 0 && Start.Count == 0;
+    public bool CutsSomethingOff => Stop.Any(s => s.Busy is not null);
+}
+
+public static class ProfileSwitch
+{
+    public static SwitchPlan Plan(TaskProfile profile, IEnumerable<ServerNow> servers)
+    {
+        var wanted = profile.Servers.ToHashSet(StringComparer.Ordinal);
+        var list = servers.ToList();
+        return new SwitchPlan(
+            list.Where(s => s.Running && !wanted.Contains(s.Id)).ToList(),
+            list.Where(s => !s.Running && wanted.Contains(s.Id)).ToList(),
+            list.Where(s => s.Running && wanted.Contains(s.Id)).ToList());
+    }
+
+    /// <summary>Whether what runs now is exactly this profile (servers it names that no longer exist don't count).</summary>
+    public static bool Matches(TaskProfile profile, IEnumerable<ServerNow> servers) => Plan(profile, servers).NothingToDo;
+
+    /// <summary>GPU memory in use after the switch: now, less what stops, plus what starts (estimates; unknown counts 0).</summary>
+    public static long UsedAfter(SwitchPlan plan, long usedNow) =>
+        Math.Max(0, usedNow - plan.Stop.Sum(s => s.GpuBytes) + plan.Start.Sum(s => s.Estimate?.Bytes ?? 0));
+
+    /// <summary>The question before a switch: what stops (and what that cuts off), what starts, and GPU memory afterwards.</summary>
+    public static string Preview(string name, SwitchPlan plan, MemoryPlan? memory)
+    {
+        var lines = new List<string>();
+        if (plan.Stop.Count > 0)
+            lines.Add("Stops:\n" + string.Join("\n", plan.Stop.Select(s => "   " + s.Name + (s.Busy is null ? "" : $" ({s.Busy})"))));
+        if (plan.Start.Count > 0)
+            lines.Add("Starts:\n" + string.Join("\n", plan.Start.Select(s => "   " + s.Name +
+                (s.Estimate is { } e ? $" (about {MemoryPlan.Gb(e.Bytes)})" : ""))));
+        if (plan.Keep.Count > 0)
+            lines.Add("Keeps running: " + string.Join(", ", plan.Keep.Select(s => s.Name)));
+        if (memory is { Total: > 0 } m)
+        {
+            var after = UsedAfter(plan, Math.Max(m.Used, m.ServersBytes));
+            var pct = after * 100.0 / m.Total;
+            var line = $"GPU memory afterwards: about {MemoryPlan.Gb(after)} of {MemoryPlan.Gb(m.Total)} ({pct:0}%)";
+            if (pct >= m.WarnPercent) line += $", past your {m.WarnPercent}% warning: a server may fail to load";
+            if (plan.Start.Any(s => s.Estimate is null)) line += " (not counting servers whose size isn't known)";
+            lines.Add(line + ".");
+        }
+        if (plan.CutsSomethingOff) lines.Add("Stopping now cuts off what's marked above.");
+        return $"Switch to \"{name}\"?\n\n" + string.Join("\n\n", lines) +
+               "\n\nServers started elsewhere are left alone. Stops go first, so their memory is free before the starts.";
+    }
+
+    /// <summary>A new profile from what runs now.</summary>
+    public static TaskProfile FromRunning(string name, IEnumerable<ServerNow> servers, IEnumerable<TaskProfile> existing) => new()
+    {
+        Id = NewId(name, existing),
+        Name = name.Trim(),
+        Servers = servers.Where(s => s.Running).Select(s => s.Id).ToList(),
+    };
+
+    /// <summary>"coding", "coding-2"...: lower-case letters and digits from the name.</summary>
+    public static string NewId(string name, IEnumerable<TaskProfile> existing)
+    {
+        var slug = new string(name.Trim().ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
+        if (slug.Length == 0) slug = "profile";
+        var taken = existing.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        if (!taken.Contains(slug)) return slug;
+        for (int i = 2; ; i++) if (!taken.Contains($"{slug}-{i}")) return $"{slug}-{i}";
+    }
+
+    /// <summary>Profiles lose a server that's removed; empty names are refused by the caller.</summary>
+    public static void Forget(IEnumerable<TaskProfile> profiles, string serverId)
+    {
+        foreach (var p in profiles) p.Servers.RemoveAll(id => id == serverId);
+    }
+}

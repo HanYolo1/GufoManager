@@ -21,7 +21,11 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-- **v0.5 (branch release-0.5, PR #5):** GPU memory bar on the Server page (Windows' adapter and per-process
+- **v0.6 (branch release-0.6, PR #6):** task profiles: named sets of managed servers, switched from the Server
+  page or the tray after a preview (stops, starts, what's cut off, GPU memory afterwards). Design chosen without
+  the user (they were away): a profile only says which servers run, never changes their settings; a different
+  text model per task is a second text server. Ask the user whether that's right.
+- **v0.5 (merged, PR #5; released as v0.5.0, which also covers 0.3 and 0.4):** GPU memory bar on the Server page (Windows' adapter and per-process
   counters; the total from Gufo's load line, remembered), a question before a start by hand that would pass the
   warning (user-set, default 90%; estimate: measured here last time, else the model's file size), a fit line in the
   download question, keep the PC awake (off by default; while a request runs, or while a server runs), and port
@@ -373,7 +377,7 @@ Done when: the installed voice, search and image servers run beside Qwen4 with c
 
 ### Release 3: Task profiles and memory planner
 
-- Task profiles (Coding, Writing, Voice, Art): one click stops and starts servers, with a
+- [x] (v0.6) Task profiles (Coding, Writing, Voice, Art): one click stops and starts servers, with a
   preview ("will stop: text server, 1 request in progress").
 - [x] (v0.5: bar, warning before a start, remembered measurements; host RAM not yet) GPU memory planner: used / about to be used / free bar from `state_capacity` and
   `gpu_device_used_mib`; warn before overcommitting and suggest what to stop. Include host RAM:

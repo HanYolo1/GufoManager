@@ -37,6 +37,8 @@ Unofficial and community-made; not part of Gufo.
 - A GPU memory bar on the Server page (each server, other programs, free) and a question before a start
   that would take memory past your warning (90% unless you change it). Optionally keeps the PC awake while
   serving. When a port is taken, it names the program holding it.
+- Task profiles (Coding, Voice...): named sets of servers, switched in one click from the Server page or
+  the tray menu, after a preview of what stops, what starts and the GPU memory afterwards.
 
 ## Requirements
 
