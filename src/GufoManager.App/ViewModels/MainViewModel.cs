@@ -10,6 +10,9 @@ namespace GufoManager.App.ViewModels;
 /// <summary>The Server page's sub-pages.</summary>
 public enum ServerPage { Overview, Settings, Log, Speed }
 
+/// <summary>An entry of the "Add a server" menu.</summary>
+public sealed record AddServerChoice(ServerKind Kind, string Label, bool Enabled);
+
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly AppHost _host;
@@ -96,6 +99,45 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var r in OtherServers.Rows)
             r.IsSelected = SelectedOutside is { } so ? r.Outside is not null && r.Outside.Pid == so.Outside?.Pid
                                                      : r.Profile is not null && r.Profile == SelectedServer.Profile;
+    }
+
+    /// <summary>The "Add a server" menu: one entry per kind, usable when a model of that kind is installed.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<AddServerChoice> AddChoices { get; } = new();
+
+    public void RefreshAddChoices()
+    {
+        var man = InstalledManifest.Load(_host.Settings.ModelsDir);
+        AddChoices.Clear();
+        foreach (var kind in Enum.GetValues<ServerKind>())
+        {
+            int n = man?.ServableBy(kind).Count() ?? 0;
+            AddChoices.Add(new AddServerChoice(kind, n == 0
+                ? $"{kind.DisplayName()}  (no model installed)"
+                : $"{kind.DisplayName()}  ({n} model{(n == 1 ? "" : "s")} installed)", n > 0));
+        }
+    }
+
+    /// <summary>
+    /// A new managed server of this kind: the first installed model it can serve, its kind's default port
+    /// (or a free one from 8090), stopped. Its Settings page opens so the model and port can be changed before Start.
+    /// </summary>
+    [RelayCommand]
+    private void AddServer(ServerKind kind)
+    {
+        var s = _host.Settings;
+        var taken = s.Servers.Select(p => p.Port).Concat(OtherServers.Ports);
+        var p = new ServerProfile
+        {
+            Id = ServerProfile.NewId(kind, s.Servers),
+            Name = kind.DisplayName(),
+            Kind = kind,
+            Port = ServerPorts.Suggest(kind, taken, ServerManager.PortInUse),
+        };
+        s.Servers.Add(p);
+        _host.Save();
+        SelectedOutside = null;
+        SelectedServer = ExtraServer(p);   // picks the first installed model and saves it
+        ServerPage = ServerPage.Settings;
     }
 
     [RelayCommand] private void CopyUrl(object? card)
@@ -207,7 +249,7 @@ public sealed partial class MainViewModel : ObservableObject
         Updates = new UpdatesViewModel(host);
         Settings = new SettingsViewModel(host);
 
-        Models.ModelsChanged += () => TextServer.FillModelChoices();
+        Models.ModelsChanged += () => { TextServer.FillModelChoices(); RefreshAddChoices(); };
         TextServer.AddPartRequested += (id, role) => Models.AddPartById(id, role);
         TextServer.CheckModelRequested += id => Models.CheckModel(id);
         Models.CatalogChanged += () => TextServer.CatalogChanged();
@@ -221,6 +263,7 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task StartAsync()
     {
         TextServer.FillModelChoices();
+        RefreshAddChoices();
         await PollAsync();
         _timer.Start();
         await Updates.LoadInstalledAsync();
@@ -277,6 +320,7 @@ public sealed partial class MainViewModel : ObservableObject
             await TrackStartersAndUsersAsync(procs);
             OtherServers.Update(procs, gpu);
             OtherServers.StopIdle(procs, DateTime.Now);
+            if (SelectedTab == 0) await OtherServers.CheckHealthAsync(DateTime.Now);
             MarkSelection();
             TextServer.UsedByText = _host.Users.Text(TextServer.Profile.Port, DateTime.Now);
             await Models.PollDownloadsAsync(procs);

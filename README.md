@@ -6,14 +6,22 @@ A Windows app for running [Gufo](https://github.com/gufo-org/gufo) on your own P
 its servers, download and check models, install Gufo updates safely, and connect your apps to it.
 Unofficial and community-made; not part of Gufo.
 
+![The Server page: the text server waits for a request to finish before restarting; a newly added embeddings server and a running speech server](docs/screenshots/overview.png)
+
 ## What it does
 
 - **Server**: start, stop and restart Gufo's text (LLM) server; choose the model, port, context,
   sessions and speed-up (MTP, DFlash2). New servers use Gufo's own recommended setup; anything you
-  change is marked "changed · reset". Shows what the running server loaded with and how much GPU
+  change is marked "changed Â· reset". Shows what the running server loaded with and how much GPU
   memory it uses (from Gufo's log), and measures generation speed.
+- **Other servers**: "Add a server..." adds a speech, voice, embeddings, reranker or image server
+  with an installed model and a free port. Each card shows whether the server is answering.
+  Stopping a server says when a request is in progress; restarting the text server can wait for
+  it to finish (up to 2 minutes).
 - **Models**: Gufo's catalog with download, remove, update and file checks (`gufo model verify`,
   also monthly), optional parts such as a separate MTP file, and disk use per model.
+
+  ![The Models page](docs/screenshots/models.png)
 - **Updates**: checks Gufo's GitHub releases, verifies the download's SHA-256, tests the new version
   in a staging folder, then swaps it in and restarts the servers. Previous versions are kept for
   rollback. Checks free disk space first.
@@ -34,7 +42,7 @@ Unofficial and community-made; not part of Gufo.
   otherwise Gufo's defaults (`%LOCALAPPDATA%\gufo\models` and the usual
   `%USERPROFILE%\.cache\huggingface`).
 - Gufo's own hardware requirements: an AMD Strix Halo GPU (gfx1151). Gufo Manager checks this
-  on first run. It is developed and tested on a Radeon 8060S with Gufo 0.39–0.40.
+  on first run. It is developed and tested on a Radeon 8060S with Gufo 0.39â€“0.40.
 
 ## First run
 
@@ -43,7 +51,7 @@ Unofficial and community-made; not part of Gufo.
   existing gufo.exe, or to decide later (the Updates page can install it any time).
 - **Hardware check:** it runs `gufo diagnose` once, and again after each Gufo update. If Gufo
   says the PC isn't supported, servers don't start, and a banner at the top of the window says
-  what's missing. Settings → "Check this PC" runs the check again, for example after a driver
+  what's missing. Settings â†’ "Check this PC" runs the check again, for example after a driver
   update.
 - **Upgrading:** an existing `settings.json` keeps its folders and server settings. Only a new
   install gets the defaults above.
@@ -75,7 +83,7 @@ Start it as a normal user, not "Run as administrator".
 
 Once releases exist, download the zip from the Releases page, unzip it and run `GufoManager.exe`.
 Windows SmartScreen may warn about an "unknown publisher" because the exe isn't code-signed: click
-More info → Run anyway.
+More info â†’ Run anyway.
 
 ## Agents and other servers
 
@@ -89,7 +97,7 @@ their row frees their GPU memory when nothing has used them for a while.
 
 ## Where things are
 
-- Settings: `%APPDATA%\GufoManager\settings.json` (Settings → Export settings makes a copy).
+- Settings: `%APPDATA%\GufoManager\settings.json` (Settings â†’ Export settings makes a copy).
 - Gufo Manager's own error log, speed history and model checks: `%LOCALAPPDATA%\GufoManager`.
 - Server logs, your GGUF files and the prompt cache: the folders on the Settings page (on a new
   install, under `%LOCALAPPDATA%\GufoManager`).

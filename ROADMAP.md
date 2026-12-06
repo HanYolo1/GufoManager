@@ -15,7 +15,11 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   Explorer, so it isn't under Claude's AppData redirect); Qwen4 on 8080 kept serving throughout.
 - **Released:** v0.2.0 (tag on ca9a747), published on GitHub with `GufoManager-v0.2.0-win-x64.zip` and its
   `.sha256`. Release flow: push a `v*` tag; the Release workflow tests, publishes and makes a draft; publish the draft by hand.
-  The touch fixes aren't in a release yet (next would be v0.2.1).
+  v0.2.1 (6 Dec) adds the touch fixes.
+- **v0.3 (branch release-0.3, PR open, waiting for the user to merge and test):** Add a server, health line on
+  cards, requests in progress in Stop/Restart (Restart waits up to 2 min), README screenshots, "unofficial" line.
+  Plan after it, one release at a time, each on its own branch and PR, stopping for the user in between:
+  v0.4 tray and status, v0.5 memory planner, v0.6 task profiles, v0.7 safer updates, v0.8 measuring.
 - **Checked by the user on the undocked Z13 (6 Dec):** finger scrolling works. The rest of the new GUI there: not
   reported yet.
 - **Next:** the user's verdict on the new GUI on the Z13. Only after that: the "later GUI ideas" below.
@@ -331,8 +335,9 @@ How to offer it
 - Server tab becomes a server list (text, ASR, TTS, embeddings, rerank, image), each
   with its own settings, log, Start/Stop and auto-start; default ports by kind, no clashes.
 - Log viewer that understands Gufo's `key=value` lines (errors / requests / loads).
-- Health probe (the `--stall-timeout-ms` option is done, see above).
-- "Stop when idle": wait for in-progress requests before a restart.
+- [x] Health probe (v0.3: "answering" on each running server's card; `--stall-timeout-ms` done earlier).
+- [x] Wait for in-progress requests before a restart (v0.3, text server; Stop says what it cuts off).
+- [x] Add a server from the app with a free port by kind (v0.3).
 
 Done when: the installed voice, search and image servers run beside Qwen4 with correct status.
 
