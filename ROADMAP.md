@@ -21,7 +21,8 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-- **v0.9.2 (branch release-0.9.2, PR #11):** GUI clean-up, step 2: Models in two views with buttons per model.
+- **v0.9.3 (branch release-0.9.3, PR #12):** GUI clean-up, step 3: Connect apps shows the apps connected now.
+- **v0.9.2 (merged, PR #11; released as v0.9.2):** GUI clean-up, step 2: Models in two views with buttons per model.
 - **v0.9.1 (merged, PR #10; released as v0.9.1):** GUI clean-up, step 1: Usage and Help pages.
 - **v0.9 (merged, PR #9; released as v0.9.0):** Release 1b: setup program, notification setting, uninstall clean-up.
 - **v0.8 (merged, PR #8; released as v0.8.0):** measuring: speed chart per model on the Server page's "Speed and chat"
@@ -342,8 +343,8 @@ One step per patch release (0.9.1, 0.9.2, ...), not one v0.10.
   (a dropdown would add a click).
 - [x] 0.9.2: Models in two views, "Installed" and "Get models", with buttons on each row instead of tick
   boxes and a bar of "... checked" buttons; output only while a task runs.
-- [ ] 0.9.3: Connect apps lists the apps connected now (server, since when, requests today) and the ones seen
-  recently; the setup guides say which apps are connected.
+- [x] 0.9.3: Connect apps lists the apps connected now (server, since when, requests today) and the ones seen
+  earlier today; the setup guides say which apps are connected.
 
 ### Sharing with the Gufo maintainers (after Release 1 and a few days of use)
 

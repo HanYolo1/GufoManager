@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.3: see which apps are connected
+
+- Connect apps has a "Connected now" card: each program with a connection open to one of your servers, which
+  server, how many connections, since when and how many requests it made today. Below it, "Seen earlier
+  today" lists the ones that have disconnected, with when they were last seen. Connections from other
+  computers show as one line per server.
+- The VS Code and Hermes setup guides say "connected now" in their heading while that app is connected.
+- Connections are checked every 2 seconds, so an app that connects and disconnects in between can be missed.
+
 ## 0.9.2: a clearer Models page
 
 - The Models page has two views. "Installed" lists your models with the servers that use them, whether
