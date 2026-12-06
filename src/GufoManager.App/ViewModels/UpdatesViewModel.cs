@@ -62,6 +62,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         RollbackCommand.NotifyCanExecuteChanged();
         UpdateExtensionsCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
+        CheckOptionsCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnUpdateAvailableChanged(bool value) => UpdateCommand.NotifyCanExecuteChanged();
@@ -116,10 +117,13 @@ public sealed partial class UpdatesViewModel : ObservableObject
             var breaking = r.BreakingChanges;
             // Only worth a warning when it is about a release you don't have yet.
             HasBreaking = check.UpdateAvailable && breaking.Count > 0;
-            BreakingText = HasBreaking ? "This release has breaking changes:\n" + string.Join("\n", breaking.Select(b => "  • " + b)) : "";
+            var hits = HasBreaking ? UpdatePolicy.BreakingHits(breaking, await Task.Run(UsedOptions)) : Array.Empty<string>();
+            BreakingText = !HasBreaking ? "" : "This release has breaking changes:\n" + string.Join("\n", breaking.Select(b => "  • " + b)) +
+                (hits.Count == 0 ? "" : "\n\nThese mention options your servers use, so check them before updating:\n" + string.Join("\n", hits.Select(b => "  • " + b)));
             StepText = "";
             _checkedAt = DateTime.Now;
-            if (check.UpdateAvailable && quiet) _host.RaiseNotify("Gufo update available", $"Gufo {r.VersionText} is out. Open Gufo Manager > Updates to install it.");
+            HeldBack = check.UpdateAvailable && UpdatePolicy.HeldBack(_host.Settings.PinnedGufoVersion, r);
+            if (check.UpdateAvailable && quiet && !HeldBack) _host.RaiseNotify("Gufo update available", $"Gufo {r.VersionText} is out. Open Gufo Manager > Updates to install it.");
         }
         catch (Exception e)
         {
@@ -140,6 +144,12 @@ public sealed partial class UpdatesViewModel : ObservableObject
             CardTitle = "Gufo isn't installed";
             CardDetail = Latest is { } l ? $"Gufo {l.VersionText} is ready to install  ·  {checkedText}" : $"Expected in {GufoDir}  ·  {checkedText}";
         }
+        else if (HeldBack && Latest is { } hl)
+        {
+            CardTone = StatusTone.Good;
+            CardTitle = $"Staying on Gufo {installed}";
+            CardDetail = $"Pinned  ·  {hl.VersionText} is available but not offered  ·  {checkedText}";
+        }
         else if (UpdateAvailable && Latest is { } l)
         {
             CardTone = StatusTone.Busy;
@@ -158,10 +168,141 @@ public sealed partial class UpdatesViewModel : ObservableObject
             CardTitle = "You're up to date";
             CardDetail = $"Gufo {installed}  ·  {checkedText}";
         }
+        PinButtonText = _host.Settings.PinnedGufoVersion is { Length: > 0 } pin ? $"Allow updates again (staying on {pin})" : "Stay on this version";
+        CanPin = installed is not null || _host.Settings.PinnedGufoVersion is not null;
+        ScheduleText = _host.Settings.ScheduledUpdate is { } sch
+            ? $"Gufo {sch.Tag.TrimStart('v', 'V')} installs {(sch.NotBefore.Date == DateTime.Today ? "today" : "tonight")} at {sch.NotBefore:HH:mm}, once no server is answering a request or has an app connected."
+            : "";
+        ShowUpdateButton = UpdateAvailable && !HeldBack;
+        CanScheduleTonight = UpdateAvailable && !HeldBack && !GufoMissing && _host.Settings.ScheduledUpdate is null;
         StatusShort = installed is null ? "Gufo not installed"
+            : HeldBack ? $"Gufo {installed} (pinned)"
             : UpdateAvailable && Latest is { } nl ? $"Gufo {nl.VersionText} available (you have {installed})"
             : _checkedAt is null ? $"Gufo {installed}"
             : $"Gufo {installed}, up to date";
+    }
+
+    // ---- v0.7: pinning, installing tonight, checking the servers' options
+    /// <summary>A newer release exists but the user pinned the installed version.</summary>
+    [ObservableProperty] private bool _heldBack;
+    [ObservableProperty] private string _pinButtonText = "Stay on this version";
+    [ObservableProperty] private bool _canPin;
+    [ObservableProperty] private string _scheduleText = "";
+    [ObservableProperty] private bool _canScheduleTonight;
+    [ObservableProperty] private bool _showUpdateButton;
+    /// <summary>The last option check: fine, or which options Gufo doesn't list.</summary>
+    [ObservableProperty] private string _optionsText = "";
+    [ObservableProperty] private bool _optionsProblem;
+    partial void OnHeldBackChanged(bool value) => UpdateCard();
+
+    [RelayCommand]
+    private void Pin()
+    {
+        var s = _host.Settings;
+        if (s.PinnedGufoVersion is { Length: > 0 })
+        {
+            s.PinnedGufoVersion = null;
+            HeldBack = false;
+        }
+        else
+        {
+            if (_installedVersion is null) return;
+            if (!Shell.Confirm($"Stay on Gufo {_installedVersion}?\n\nNewer releases are still listed here, but Gufo Manager won't offer or announce them " +
+                               "until you allow updates again. Rollback and Install from ZIP still work.", "Stay on this version")) return;
+            s.PinnedGufoVersion = _installedVersion;
+            if (s.ScheduledUpdate is not null) s.ScheduledUpdate = null;
+            HeldBack = UpdateAvailable && UpdatePolicy.HeldBack(s.PinnedGufoVersion, Latest);
+        }
+        _host.Save();
+        UpdateCard();
+    }
+
+    [RelayCommand]
+    private async Task ScheduleTonight()
+    {
+        if (Latest is not { } r || !UpdateAvailable) return;
+        var at = UpdatePolicy.NextNight(DateTime.Now);
+        var msg = $"Install Gufo {r.VersionText} at {at:HH:mm} {(at.Date == DateTime.Today ? "today" : "tonight")}?\n\n" +
+                  "Gufo Manager must be running then (it can be in the notification area). It waits until no server is answering a request " +
+                  "and no app is connected, then downloads and tests the new version, stops the servers, swaps the folders and starts them again. " +
+                  $"The current version is kept in {BackupRoot} for rollback; a notification says how it went.";
+        if (HasBreaking) msg += "\n\n" + BreakingText;
+        msg += await OutsideWarningAsync();
+        if (!Shell.Confirm(msg, "Install tonight")) return;
+        _host.Settings.ScheduledUpdate = new ScheduledUpdate(r.Tag, at);
+        _host.Save();
+        UpdateCard();
+    }
+
+    [RelayCommand]
+    private void CancelSchedule()
+    {
+        _host.Settings.ScheduledUpdate = null;
+        _host.Save();
+        UpdateCard();
+    }
+
+    /// <summary>Called about once a minute: installs a scheduled update once it's due and nothing is busy.</summary>
+    public async Task RunScheduledIfDueAsync(bool anyRequestOpen, bool anyAppConnected)
+    {
+        var s = _host.Settings;
+        if (Busy || !UpdatePolicy.Due(s.ScheduledUpdate, DateTime.Now, anyRequestOpen, anyAppConnected)) return;
+        var tag = s.ScheduledUpdate!.Tag;
+        // Cleared first: a failed install isn't retried every minute (the notification says what happened).
+        s.ScheduledUpdate = null;
+        _host.Save();
+        UpdateCard();
+        GufoRelease? release;
+        try { release = (await _host.Updates.CheckAsync()).Releases.FirstOrDefault(x => x.Tag == tag); }
+        catch (Exception e) { _host.RaiseNotify("Gufo update not installed", $"Couldn't reach GitHub for Gufo {tag}: {ErrorHints.Explain(e)}"); return; }
+        if (release is null) { _host.RaiseNotify("Gufo update not installed", $"Gufo {tag} is no longer on GitHub's release list."); return; }
+        var installed = (await _host.Cli.GetVersionAsync())?.Parsed;
+        if (installed is not null && release.Version is { } rv && rv <= installed) return;
+        if (UpdatePolicy.HeldBack(s.PinnedGufoVersion, release)) return;
+        await RunAsync($"Gufo {release.VersionText} (scheduled)", (p, ct) => _host.Updates.InstallReleaseAsync(release, p, ct), quiet: true);
+    }
+
+    /// <summary>The long options every server uses now (for breaking changes and the option check).</summary>
+    private List<string> UsedOptions() =>
+        _host.Settings.Servers.Where(p => !string.IsNullOrWhiteSpace(p.Model))
+            .SelectMany(p => UpdatePolicy.UsedOptions(_host.Servers.ArgumentsFor(p))).Distinct().ToList();
+
+    [RelayCommand(CanExecute = nameof(NotBusy))]
+    private Task CheckOptions() => CheckOptionsAsync(notify: false);
+
+    /// <summary>
+    /// Checks each server's options against `gufo serve &lt;kind&gt; --help` of the installed Gufo (run after every
+    /// update and rollback, and from the Updates page), so an option a new version dropped shows before a start fails.
+    /// </summary>
+    public async Task CheckOptionsAsync(bool notify)
+    {
+        if (!_host.Cli.Exists) { OptionsText = ""; return; }
+        var problems = new List<OptionProblem>();
+        var helps = new Dictionary<string, HashSet<string>>();
+        try
+        {
+            foreach (var p in _host.Settings.Servers.Where(p => !string.IsNullOrWhiteSpace(p.Model)).ToList())
+            {
+                var args = await Task.Run(() => _host.Servers.ArgumentsFor(p));
+                var cmd = UpdatePolicy.HelpCommandFor(args);
+                var key = string.Join(" ", cmd);
+                if (!helps.TryGetValue(key, out var listed))
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                    var r = await _host.Cli.RunAsync(cmd, null, cts.Token);
+                    helps[key] = listed = UpdatePolicy.HelpOptions(r.Output);
+                }
+                problems.AddRange(UpdatePolicy.Unknown(UpdatePolicy.UsedOptions(args), listed).Select(o => new OptionProblem(p.Name, o)));
+            }
+        }
+        catch (Exception e) { OptionsText = "Couldn't check the servers' options: " + ErrorHints.Explain(e); OptionsProblem = false; return; }
+        var version = _installedVersion is null ? "this Gufo" : $"Gufo {_installedVersion}";
+        OptionsProblem = problems.Count > 0;
+        OptionsText = problems.Count == 0
+            ? $"Server options checked against {version} ({DateTime.Now:HH:mm}): all listed in its --help."
+            : $"{version} doesn't list these options your servers use, so they may not start:\n{UpdatePolicy.Describe(problems)}\n" +
+              "Change them on each server's Settings page (Extra options), or roll back.";
+        if (notify && problems.Count > 0) _host.RaiseNotify("Check your server options", $"{version} doesn't list some options your servers use. See the Updates page.");
     }
 
     private bool CanUpdate() => !Busy && UpdateAvailable && Latest is not null;
@@ -277,7 +418,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         return OutsideServers.Warning(outside, s) is { } w ? "\n\n" + w : "";
     }
 
-    private async Task RunAsync(string what, Func<IProgress<UpdateProgress>, CancellationToken, Task<BackupInfo?>> work)
+    private async Task RunAsync(string what, Func<IProgress<UpdateProgress>, CancellationToken, Task<BackupInfo?>> work, bool quiet = false)
     {
         Busy = true;
         // The update stops and restarts servers itself; the crash restart must not race it.
@@ -309,7 +450,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         {
             StepText = "Not installed: " + ErrorHints.Explain(e);
             AppendLog("ERROR: " + e.Message + "\n");
-            Shell.Error(StepText);
+            if (quiet) _host.RaiseNotify("Gufo update not installed", StepText); else Shell.Error(StepText);
         }
         finally
         {
@@ -326,6 +467,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             }
             UpdateCard();
             GufoChanged?.Invoke();
+            await CheckOptionsAsync(notify: true);
         }
     }
 

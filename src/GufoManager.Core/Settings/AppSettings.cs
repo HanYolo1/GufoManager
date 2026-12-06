@@ -72,6 +72,12 @@ public sealed class AppSettings
     /// <summary>GitHub repository the Gufo releases come from (owner/name).</summary>
     public string ReleaseRepo { get; set; } = "gufo-org/gufo";
 
+    /// <summary>Stay on this Gufo version: newer releases are listed but not offered or announced (null: not pinned).</summary>
+    public string? PinnedGufoVersion { get; set; }
+
+    /// <summary>An update to install later ("tonight"), once its time has come and no server is busy.</summary>
+    public GufoManager.Core.Updates.ScheduledUpdate? ScheduledUpdate { get; set; }
+
     public string GufoExe => Path.Combine(GufoDir, "gufo.exe");
 
     /// <summary>Previous versions are kept next to the Gufo folder, e.g. C:\Gufo.backups.</summary>

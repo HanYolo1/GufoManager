@@ -12,7 +12,7 @@ public static class SettingsTransfer
     {
         var copy = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(s, SettingsStore.Json), SettingsStore.Json)!;
         copy.Window = null;
-        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); // about this PC, not settings
+        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.ScheduledUpdate = null; // about this PC, not settings
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
 
@@ -44,7 +44,7 @@ public static class SettingsTransfer
     {
         CopyProperties(imported, target, nameof(AppSettings.Servers), nameof(AppSettings.Window),
             nameof(AppSettings.HardwareProblem), nameof(AppSettings.HardwareCheckedFor),
-            nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes));
+            nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.ScheduledUpdate));
         foreach (var p in imported.Servers)
         {
             if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);
@@ -81,6 +81,7 @@ public static class SettingsTransfer
         Cmp("Release repository", current.ReleaseRepo, imported.ReleaseRepo);
         Cmp("GPU memory warning (%)", current.GpuWarnPercent, imported.GpuWarnPercent);
         Cmp("Keep the PC awake", current.KeepAwake, imported.KeepAwake);
+        Cmp("Stay on Gufo version", current.PinnedGufoVersion ?? "(not pinned)", imported.PinnedGufoVersion ?? "(not pinned)");
         static string Names(AppSettings s) => s.Profiles.Count == 0 ? "(none)" : string.Join(", ", s.Profiles.Select(p => $"{p.Name} [{string.Join(" ", p.Servers)}]"));
         Cmp("Task profiles", Names(current), Names(imported));
         foreach (var p in imported.Servers)
