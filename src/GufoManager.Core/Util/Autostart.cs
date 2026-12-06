@@ -15,6 +15,13 @@ public static class Autostart
         return k?.GetValue(ValueName) is string;
     }
 
+    /// <summary>Whether starting with Windows is on for this copy of Gufo Manager (not another one, such as a test copy).</summary>
+    public static bool PointsTo(string exePath)
+    {
+        using var k = Registry.CurrentUser.OpenSubKey(RunKey);
+        return k?.GetValue(ValueName) is string v && v.Contains(exePath, StringComparison.OrdinalIgnoreCase);
+    }
+
     public static void Set(bool enabled, string exePath)
     {
         using var k = Registry.CurrentUser.CreateSubKey(RunKey);

@@ -254,8 +254,8 @@ public sealed partial class UpdatesViewModel : ObservableObject
         UpdateCard();
         GufoRelease? release;
         try { release = (await _host.Updates.CheckAsync()).Releases.FirstOrDefault(x => x.Tag == tag); }
-        catch (Exception e) { _host.RaiseNotify("Gufo update not installed", $"Couldn't reach GitHub for Gufo {tag}: {ErrorHints.Explain(e)}"); return; }
-        if (release is null) { _host.RaiseNotify("Gufo update not installed", $"Gufo {tag} is no longer on GitHub's release list."); return; }
+        catch (Exception e) { _host.RaiseNotify("Gufo update not installed", $"Couldn't reach GitHub for Gufo {tag}: {ErrorHints.Explain(e)}", problem: true); return; }
+        if (release is null) { _host.RaiseNotify("Gufo update not installed", $"Gufo {tag} is no longer on GitHub's release list.", problem: true); return; }
         var installed = (await _host.Cli.GetVersionAsync())?.Parsed;
         if (installed is not null && release.Version is { } rv && rv <= installed) return;
         if (UpdatePolicy.HeldBack(s.PinnedGufoVersion, release)) return;
@@ -302,7 +302,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             ? $"Server options checked against {version} ({DateTime.Now:HH:mm}): all listed in its --help."
             : $"{version} doesn't list these options your servers use, so they may not start:\n{UpdatePolicy.Describe(problems)}\n" +
               "Change them on each server's Settings page (Extra options), or roll back.";
-        if (notify && problems.Count > 0) _host.RaiseNotify("Check your server options", $"{version} doesn't list some options your servers use. See the Updates page.");
+        if (notify && problems.Count > 0) _host.RaiseNotify("Check your server options", $"{version} doesn't list some options your servers use. See the Updates page.", problem: true);
     }
 
     private bool CanUpdate() => !Busy && UpdateAvailable && Latest is not null;
@@ -450,7 +450,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         {
             StepText = "Not installed: " + ErrorHints.Explain(e);
             AppendLog("ERROR: " + e.Message + "\n");
-            if (quiet) _host.RaiseNotify("Gufo update not installed", StepText); else Shell.Error(StepText);
+            if (quiet) _host.RaiseNotify("Gufo update not installed", StepText, problem: true); else Shell.Error(StepText);
         }
         finally
         {

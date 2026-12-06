@@ -132,6 +132,7 @@ public sealed class SettingsStore
         s.CheckForUpdatesOnStart = d.CheckForUpdatesOnStart; s.IncludePrereleases = d.IncludePrereleases;
         s.KeepBackups = d.KeepBackups; s.ReleaseRepo = d.ReleaseRepo;
         s.GpuWarnPercent = d.GpuWarnPercent; s.KeepAwake = d.KeepAwake;
+        s.ShowNotifications = d.ShowNotifications; s.HideProblemNotices = d.HideProblemNotices;
         foreach (var p in s.Servers) p.ResetGufoOptions();
     }
 

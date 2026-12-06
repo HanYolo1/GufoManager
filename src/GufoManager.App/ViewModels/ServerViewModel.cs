@@ -947,13 +947,13 @@ public sealed partial class ServerViewModel : ObservableObject
         _crashed = true;
         if (!Profile.RestartOnCrash)
         {
-            _host.RaiseNotify("Gufo server stopped", $"{Name} stopped by itself. The end of its log says why.");
+            _host.RaiseNotify("Gufo server stopped", $"{Name} stopped by itself. The end of its log says why.", problem: true);
             return;
         }
         if (!_crashGuard.TryRestart(DateTime.UtcNow))
         {
             _host.RaiseNotify("Gufo server keeps stopping",
-                $"{Name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. The end of its log says why.");
+                $"{Name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. The end of its log says why.", problem: true);
             return;
         }
         var err = _host.Servers.Start(Profile);
@@ -962,9 +962,9 @@ public sealed partial class ServerViewModel : ObservableObject
             _crashed = false; CrashCheckOffered = false;
             ShowStarting("Restarting after an unexpected stop.");
             _host.RaiseNotify("Gufo server restarted",
-                $"{Name} stopped unexpectedly and was started again. If you stopped it on purpose, untick \"Restart it if it stops unexpectedly\" on the Server tab.");
+                $"{Name} stopped unexpectedly and was started again. If you stopped it on purpose, untick \"Restart it if it stops unexpectedly\" on the Server tab.", problem: true);
         }
-        else _host.RaiseNotify("Gufo server stopped", $"{Name} stopped and couldn't be restarted: {err}");
+        else _host.RaiseNotify("Gufo server stopped", $"{Name} stopped and couldn't be restarted: {err}", problem: true);
     }
 
     public void RefreshLog()

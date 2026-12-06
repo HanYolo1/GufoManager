@@ -48,3 +48,47 @@ jobs:
         with:
           name: test-results
           path: TestResults/*.trx
+  installer:
+    # Builds the setup program and checks install, upgrade (with Gufo Manager running) and silent uninstall
+    # on the runner, a throwaway machine.
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the setup program
+        shell: pwsh
+        run: |
+          dotnet publish src/GufoManager.App -c Release -o publish
+          $path = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $path)) { choco install innosetup -y --no-progress }
+          & $path "/DAppVersion=0.0.1" "/DPublishDir=$PWD\publish" "/DOutputDir=$PWD" installer\GufoManager.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+      - name: Install, upgrade, uninstall
+        shell: pwsh
+        run: |
+          $setup = "$PWD\GufoManager-v0.0.1-setup.exe"
+          $dir = "$env:LOCALAPPDATA\Programs\GufoManager"
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F3C2B6E-4D1A-4E7B-9C55-2A7E1F0B9D41}_is1'
+          Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          if (-not (Test-Path "$dir\GufoManager.exe")) { throw "not installed" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Gufo Manager.lnk")) { throw "no Start menu entry" }
+          if (-not (Test-Path $key)) { throw "no Installed apps entry" }
+          # Upgrade while it runs: setup closes it with --quit first.
+          $app = Start-Process "$dir\GufoManager.exe" '--background' -PassThru
+          Start-Sleep 10
+          Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          if (-not $app.HasExited) { throw "the running app wasn't closed for the upgrade" }
+          Set-Content "$env:APPDATA\GufoManager\marker.txt" 'keep me' -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force "$env:APPDATA\GufoManager" | Out-Null
+          Set-Content "$env:APPDATA\GufoManager\marker.txt" 'keep me'
+          Start-Process "$dir\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          Start-Sleep 3
+          if (Test-Path "$dir\GufoManager.exe") { throw "not uninstalled" }
+          if (Test-Path $key) { throw "Installed apps entry left behind" }
+          if (-not (Test-Path "$env:APPDATA\GufoManager\marker.txt")) { throw "a silent uninstall removed the user's data" }
+          Write-Host "Install, upgrade and uninstall OK"
