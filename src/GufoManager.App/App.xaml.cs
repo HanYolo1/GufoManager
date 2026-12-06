@@ -11,9 +11,13 @@ namespace GufoManager.App;
 
 public partial class App : Application
 {
-    private const string MutexName = @"Local\GufoManager.SingleInstance";
-    private const string ShowEventName = @"Local\GufoManager.Show";
-    private const string QuitEventName = @"Local\GufoManager.Quit";
+    // A test copy (GUFOMANAGER_TEST_ROOT) is its own instance, so it runs next to the real Gufo Manager.
+    private static readonly string InstanceTag = SettingsStore.TestRoot is { } testRoot
+        ? ".Test" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(testRoot.ToUpperInvariant())))[..12]
+        : "";
+    private static readonly string MutexName = @"Local\GufoManager.SingleInstance" + InstanceTag;
+    private static readonly string ShowEventName = @"Local\GufoManager.Show" + InstanceTag;
+    private static readonly string QuitEventName = @"Local\GufoManager.Quit" + InstanceTag;
     public const string QuitFlag = "--quit";
 
     private Mutex? _mutex;
@@ -44,6 +48,39 @@ public partial class App : Application
         }
     }
 
+    /// <summary>
+    /// Scrolling with a finger: WPF scroll areas ignore touch drags unless PanningMode is set. Every scroll area gets it
+    /// (pages, lists, the Models table, multi-line output), except one-line text boxes: their own scroll area would
+    /// take a vertical drag that starts on them and not pass it to the page. The window doesn't bounce at the ends.
+    /// </summary>
+    private void AddTouchScrolling()
+    {
+        var type = typeof(System.Windows.Controls.ScrollViewer);
+        var style = new Style(type, TryFindResource(type) as Style);
+        style.Setters.Add(new Setter(System.Windows.Controls.ScrollViewer.PanningModeProperty, System.Windows.Controls.PanningMode.VerticalFirst));
+        var oneLineBox = new DataTrigger
+        {
+            Binding = new System.Windows.Data.Binding
+            {
+                RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent,
+                Converter = new OneLineTextBox(),
+            },
+            Value = true,
+        };
+        oneLineBox.Setters.Add(new Setter(System.Windows.Controls.ScrollViewer.PanningModeProperty, System.Windows.Controls.PanningMode.None));
+        style.Triggers.Add(oneLineBox);
+        Resources[type] = style;
+        EventManager.RegisterClassHandler(typeof(Window), UIElement.ManipulationBoundaryFeedbackEvent,
+            new EventHandler<System.Windows.Input.ManipulationBoundaryFeedbackEventArgs>((_, a) => a.Handled = true));
+    }
+
+    private sealed class OneLineTextBox : System.Windows.Data.IValueConverter
+    {
+        public object Convert(object? value, Type t, object? p, System.Globalization.CultureInfo c) =>
+            value is System.Windows.Controls.Primitives.TextBoxBase and not System.Windows.Controls.TextBox { AcceptsReturn: true };
+        public object ConvertBack(object? value, Type t, object? p, System.Globalization.CultureInfo c) => System.Windows.Data.Binding.DoNothing;
+    }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -53,6 +90,7 @@ public partial class App : Application
             ThemeMode = new ThemeMode(Environment.GetEnvironmentVariable("GUFOMANAGER_THEME")!);
 #pragma warning restore WPF0001
         AddTouchTargets();
+        AddTouchScrolling();
         bool background = e.Args.Contains(Autostart.BackgroundFlag, StringComparer.OrdinalIgnoreCase);
 
         // One Gufo Manager at a time: a second start just brings the first one's window up.

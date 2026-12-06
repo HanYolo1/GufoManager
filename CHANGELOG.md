@@ -26,6 +26,8 @@ First version, used day to day on one PC.
   table and an empty log say why they're empty.
 - Layout check: GUFOMANAGER_UI_SCALE also takes values below 1 (0.4 to 2), so a small screen can show the
   layout a larger one gets.
+- Touch: pages, lists and the Models table scroll with a finger (they ignored touch drags); a test copy
+  (GUFOMANAGER_TEST_ROOT) runs next to the installed Gufo Manager instead of just showing it.
 
 ### Review fixes (5 Dec 2026)
 
