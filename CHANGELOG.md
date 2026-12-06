@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.2: a clearer Models page
+
+- The Models page has two views. "Installed" lists your models with the servers that use them, whether
+  newer files are available or files are damaged, and buttons on each model: Update, Download again, Add
+  an optional part, and in its "..." menu Check its files, Open its folder and Remove.
+- "Get models" lists what you can download, with a search box (words from the name or description) and a
+  type filter, a warning when a model is bigger than the GPU's memory, and a Download button per model
+  (tick optional parts on the model first). It opens by itself when nothing is installed yet.
+- The tick boxes and the "Download checked", "Remove checked" and "Verify checked" buttons are gone.
+
 ## 0.9.1: tidier pages
 
 - Two new pages in the sidebar, so the others scroll less: Usage (the requests and tokens per program that

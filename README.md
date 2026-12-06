@@ -19,8 +19,11 @@ Unofficial and community-made; not part of Gufo.
   with an installed model and a free port. Each card shows whether the server is answering.
   Stopping a server says when a request is in progress; restarting the text server can wait for
   it to finish (up to 2 minutes).
-- **Models**: Gufo's catalog with download, remove, update and file checks (`gufo model verify`,
-  also monthly), optional parts such as a separate MTP file, and disk use per model.
+- **Models**: two views. Installed shows each model with the servers that use it, newer files or damaged
+  files, and its own buttons (Update, Download again, Add an optional part; Check files, Open folder and
+  Remove in its "..." menu). Get models searches Gufo's catalog by words and type, says when a model is
+  bigger than the GPU's memory, and downloads with one button per model. Files are checked
+  (`gufo model verify`) after downloads and monthly.
 
   ![The Models page](docs/screenshots/models.png)
 - **Updates**: checks Gufo's GitHub releases, verifies the download's SHA-256, tests the new version
