@@ -8,11 +8,17 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 
 - **State:** Release 1, the portable install, the review steps and the GUI cleanup (steps 1-16 below) are done and
   on main. Also merged: PR #1 (CI on every push and PR, MIT license) and PR #2 (bug report template, release
-  workflow, README download note). The installed app (`%LOCALAPPDATA%\Programs\GufoManager`) was reinstalled
-  from 8a2e972 on 5 Dec, and Qwen4 on 8080 kept serving throughout.
+  workflow, README download note). Since v0.2.0, on main: finger scrolling (an app-wide ScrollViewer
+  PanningMode style, and touch through WPF's pointer input, `EnablePointerSupport` in the csproj; the older WISP
+  path didn't deliver drags on the Z13), and test copies (GUFOMANAGER_TEST_ROOT) run next to the installed app.
+  The installed app (`%LOCALAPPDATA%\Programs\GufoManager`) runs d05430d (reinstalled 6 Dec and started through
+  Explorer, so it isn't under Claude's AppData redirect); Qwen4 on 8080 kept serving throughout.
 - **Released:** v0.2.0 (tag on ca9a747), published on GitHub with `GufoManager-v0.2.0-win-x64.zip` and its
   `.sha256`. Release flow: push a `v*` tag; the Release workflow tests, publishes and makes a draft; publish the draft by hand.
-- **Next:** the user checks the new GUI on the undocked Z13. Only after that: the "later GUI ideas" below.
+  The touch fixes aren't in a release yet (next would be v0.2.1).
+- **Checked by the user on the undocked Z13 (6 Dec):** finger scrolling works. The rest of the new GUI there: not
+  reported yet.
+- **Next:** the user's verdict on the new GUI on the Z13. Only after that: the "later GUI ideas" below.
   Release 2+ only when the user asks.
 - **Done, in this order (approved by the user; pushed after each step):**
   1. [x] Don't wipe an unreadable settings.json: keep it as settings.corrupt-<time>.json and say so.
