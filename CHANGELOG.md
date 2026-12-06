@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0 (unreleased): servers finished
+
+- "Add a server..." on the Server page: pick a kind (speech to text, text to speech, embeddings, reranker,
+  image, ...); kinds with no installed model are greyed out. The new server gets an installed model and a
+  free port (8080 + kind if free, else the first free one from 8090) and its Settings page opens. It isn't
+  started.
+- Other server cards show whether a running server answers ("answering (12:26)"), checked at most once a
+  minute while the Server page is open.
+- Stopping a server says when a request is in progress ("1 request in progress (since 12:26:58): stopping
+  now cuts it off."), read from Gufo's log.
+- Restarting the text server with a request in progress asks to wait for it: the card shows "Waiting" and
+  when it restarts at the latest; after 2 minutes it restarts anyway.
+- About (Settings page): says Gufo Manager is unofficial and community-made, and open source under MIT.
+- README: screenshots of the Server and Models pages.
+
 ## 0.1.0 (unreleased)
 
 First version, used day to day on one PC.

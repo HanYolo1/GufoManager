@@ -24,6 +24,26 @@ public static class ServerKinds
         Enum.TryParse<ServerKind>(subcommand, ignoreCase: true, out var k) ? k : null;
 }
 
+/// <summary>Ports for new servers: one default per kind, else the first free one from 8090.</summary>
+public static class ServerPorts
+{
+    /// <summary>8080 text, 8081 speech to text, 8082 text to speech, 8083 embeddings, 8084 reranker, 8085 image, 8086 video, 8087 decision.</summary>
+    public static int Default(ServerKind kind) => 8080 + (int)kind;
+
+    public const int FirstSpare = 8090;
+
+    /// <summary>The kind's default port if nothing has it, else the first free one from <see cref="FirstSpare"/>.</summary>
+    public static int Suggest(ServerKind kind, IEnumerable<int> taken, Func<int, bool>? inUse = null)
+    {
+        var t = taken.ToHashSet();
+        bool Free(int p) => !t.Contains(p) && inUse?.Invoke(p) != true;
+        if (Free(Default(kind))) return Default(kind);
+        for (int p = FirstSpare; p < FirstSpare + 200; p++)
+            if (Free(p)) return p;
+        return Default(kind);
+    }
+}
+
 /// <summary>One server Gufo Manager can start: what it runs and with which options.</summary>
 public sealed class ServerProfile
 {
@@ -103,6 +123,15 @@ public sealed class ServerProfile
     public int StopWhenIdleMinutes { get; set; }
 
     public ServerProfile Clone() => (ServerProfile)MemberwiseClone();
+
+    /// <summary>An id no existing server has: the kind ("asr"), then "asr-2", "asr-3"...</summary>
+    public static string NewId(ServerKind kind, IEnumerable<ServerProfile> existing)
+    {
+        var baseId = kind.Subcommand();
+        var id = baseId;
+        for (int n = 2; existing.Any(p => p.Id == id); n++) id = $"{baseId}-{n}";
+        return id;
+    }
 
     /// <summary>
     /// Puts the Gufo options back to Gufo's defaults. What the server is (model, port, host, name)

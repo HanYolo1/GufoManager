@@ -122,16 +122,39 @@ public sealed partial class ServerViewModel : ObservableObject
     public string ToggleText => IsManagedRunning ? "Stop" : "Start";
 
     /// <summary>"Used by Hermes (2)", "Last used by Hermes, 5 min ago", or "" (set by the poll).</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUsedBy))] private string _usedByText = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUsedBy), nameof(ShowStatusDetail))] private string _usedByText = "";
     public bool HasUsedBy => UsedByText.Length > 0;
+
+    /// <summary>True while a restart waits for requests in progress to finish.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowStatusDetail))] private bool _waitingForRequests;
+    /// <summary>The card shows the detail line instead of "used by", except while waiting to restart (then both).</summary>
+    public bool ShowStatusDetail => !HasUsedBy || WaitingForRequests;
     partial void OnUsedByTextChanged(string value)
     {
         if (value.Length > 0 && char.IsLower(value[0])) UsedByText = char.ToUpper(value[0]) + value[1..];
     }
 
     /// <summary>Asks first when programs are connected right now; true to go ahead.</summary>
-    private bool OkToCutOff(string action) =>
-        _host.Users.Warning(Profile.Port) is not { } w || Shell.Confirm($"{action} the {Name} server?\n\n{w}", $"{action} server");
+    private bool OkToCutOff(string action)
+    {
+        var open = OpenRequestsNow();
+        var lines = new[]
+        {
+            open.Count > 0 ? $"{GufoLog.Describe(open)}: {(action == "Stop" ? "stopping" : "restarting")} now cuts {(open.Count == 1 ? "it" : "them")} off." : "",
+            _host.Users.Warning(Profile.Port) ?? "",
+        }.Where(x => x.Length > 0).ToList();
+        return lines.Count == 0 || Shell.Confirm($"{action} the {Name} server?\n\n{string.Join("\n\n", lines)}", $"{action} server");
+    }
+
+    /// <summary>Requests the server is answering now, from the end of its log.</summary>
+    private IReadOnlyList<OpenRequest> OpenRequestsNow()
+    {
+        RefreshLog();
+        return GufoLog.OpenRequests(_allLines);
+    }
+
+    /// <summary>How long a restart waits for requests in progress before it goes ahead anyway.</summary>
+    public static readonly TimeSpan WaitForRequests = TimeSpan.FromMinutes(2);
 
     /// <summary>The model's friendly name, for the header.</summary>
     public string ModelName => ModelChoices.FirstOrDefault(c => c.Value == Profile.Model)?.Name
@@ -633,11 +656,28 @@ public sealed partial class ServerViewModel : ObservableObject
         Save();
         if (ValidationText.Length > 0) { Shell.Info(ValidationText); return; }
         if (!OkToRunModel()) return;
-        if (!OkToCutOff("Restart")) return;
+        var open = OpenRequestsNow();
+        if (open.Count > 0)
+        {
+            var users = _host.Users.Warning(Profile.Port) is { } u ? "\n\n" + u : "";
+            if (!Shell.Confirm($"{GufoLog.Describe(open)} on the {Name} server.\n\nRestart once {(open.Count == 1 ? "it finishes" : "they finish")}? " +
+                               $"Gufo Manager waits up to {WaitForRequests.TotalMinutes:0} minutes, then restarts anyway.{users}", "Restart server")) return;
+        }
+        else if (!OkToCutOff("Restart")) return;
 
         Busy = true;
         try
         {
+            // Let requests in progress finish (new ones may arrive meanwhile; the wait has a limit).
+            var until = DateTime.Now + WaitForRequests;
+            while (OpenRequestsNow() is { Count: > 0 } still && DateTime.Now < until)
+            {
+                WaitingForRequests = true;
+                StateLabel = "Waiting"; StateTone = StatusTone.Busy;
+                StatusDetail = $"{GufoLog.Describe(still)}. Restarting once {(still.Count == 1 ? "it finishes" : "they finish")}, at the latest at {until:HH:mm:ss}.";
+                await Task.Delay(1000);
+            }
+            WaitingForRequests = false;
             _stopRequested = true;
             StateLabel = "Restarting"; StateTone = StatusTone.Busy;
             var err = await _host.Servers.RestartAsync(Profile);
@@ -646,7 +686,7 @@ public sealed partial class ServerViewModel : ObservableObject
             if (err is not null) Shell.Info(err);
             else ShowStarting("Loading the model...");
         }
-        finally { Busy = false; RefreshCommands(); }
+        finally { WaitingForRequests = false; Busy = false; RefreshCommands(); }
     }
 
     private void ShowStarting(string detail)

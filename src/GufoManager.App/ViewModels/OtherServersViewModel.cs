@@ -55,11 +55,21 @@ public sealed partial class OtherServerRow : ObservableObject
     /// <summary>Card, first line: "qwen3-asr  ·  port 8081  ·  6.4 GB".</summary>
     public string CardLine1 => string.Join("  ·  ", new[] { Model, $"port {Port}", GpuText.Replace(" GPU memory", "") }.Where(x => x.Length > 0));
 
-    /// <summary>Card, second line: who uses it, else why it's stopped, else who started it.</summary>
-    public string CardLine2 => Sentence(
-        UsedBy.Length > 0 ? UsedBy
-        : IsManaged ? (IsRunning ? "running" : IdleNote ?? "stopped")
-        : StartedBy);
+    /// <summary>Card, second line: who uses it, else why it's stopped, else who started it; and whether it answers.</summary>
+    public string CardLine2
+    {
+        get
+        {
+            var state = UsedBy.Length > 0 ? UsedBy
+                : IsManaged ? (IsRunning ? "running" : IdleNote ?? "stopped")
+                : StartedBy;
+            return Sentence(IsRunning && Health.Length > 0 ? $"{state}  ·  {Health}" : state);
+        }
+    }
+
+    /// <summary>"answering (12:41)" or "not answering (12:41)": the last status check, once a minute while it runs.</summary>
+    [ObservableProperty] private string _health = "";
+    partial void OnHealthChanged(string value) => OnPropertyChanged(nameof(CardLine2));
 
     /// <summary>The card's tooltip: who started it and its command line.</summary>
     public string Tip => Outside is { } o
@@ -151,6 +161,24 @@ public sealed partial class OtherServersViewModel : ObservableObject
     }
     private string _key = "";
 
+    private readonly Dictionary<int, DateTime> _checkedAt = new();
+
+    /// <summary>
+    /// Asks each running server for its model list, at most once a minute (each check is a line in its log),
+    /// and shows on its card whether it answered.
+    /// </summary>
+    public async Task CheckHealthAsync(DateTime now)
+    {
+        foreach (var r in Rows.ToList())
+        {
+            if (!r.IsRunning) { r.Health = ""; _checkedAt.Remove(r.Port); continue; }
+            if (_checkedAt.TryGetValue(r.Port, out var at) && now - at < ServerManager.RecheckRunningAfter) continue;
+            _checkedAt[r.Port] = now;
+            var (models, _) = await ServerManager.QueryModelsAsync(r.Port, r.Kind);
+            r.Health = models is null ? $"not answering ({now:HH:mm})" : $"answering ({now:HH:mm})";
+        }
+    }
+
     /// <summary>Stops managed servers that have been unused for longer than their setting (checked on each update).</summary>
     public void StopIdle(IReadOnlyList<GufoProcess> procs, DateTime now)
     {
@@ -188,7 +216,9 @@ public sealed partial class OtherServersViewModel : ObservableObject
         if (r is null) return;
         if (r.Profile is { } p)
         {
+            var open = GufoLog.OpenRequestsIn(_host.Settings.LogFileFor(p));
             if (!Shell.Confirm($"Stop the {r.Kind.DisplayName()} server on port {r.Port}? Apps using it lose it until it's started again." +
+                           (open.Count > 0 ? $"\n\n{GufoLog.Describe(open)}: stopping now cuts {(open.Count == 1 ? "it" : "them")} off." : "") +
                            (_host.Users.Warning(r.Port) is { } u ? "\n\n" + u : ""), "Stop server")) return;
             r.StopRequested = true;
             await _host.Servers.StopAsync(p);

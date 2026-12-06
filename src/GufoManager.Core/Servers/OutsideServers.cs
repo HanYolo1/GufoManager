@@ -130,12 +130,9 @@ public static class OutsideServers
             if (a.StartsWith("--port=", StringComparison.OrdinalIgnoreCase) || a.StartsWith("--model=", StringComparison.OrdinalIgnoreCase)) continue;
             rest.Add(a);
         }
-        var kind = o.Kind.ToString().ToLowerInvariant();
-        var id = kind;
-        for (int n = 2; existing.Any(p => p.Id == id); n++) id = $"{kind}-{n}";
         return new ServerProfile
         {
-            Id = id,
+            Id = ServerProfile.NewId(o.Kind, existing),
             Name = o.Kind.DisplayName(),
             Kind = o.Kind,
             Port = o.Port,
