@@ -99,6 +99,10 @@ public sealed partial class ModelRowViewModel : ObservableObject
         ? string.Join(" · ", new[] { Kind, Size }.Concat(Parts.Where(p => p.Installed).Select(p => "+ " + p.Label)))
         : $"{Kind} · {Size}";
 
+    /// <summary>Gufo's quality report for the model, when Gufo publishes one (null otherwise).</summary>
+    public string? QualityUrl => QualityReports.Url(Model);
+    public bool HasQuality => QualityUrl is not null;
+
     /// <summary>For an installed model: a task in progress (adding a part), shown under the Installed tag.</summary>
     public string StatusNote => Installed && !Status.StartsWith("installed", StringComparison.OrdinalIgnoreCase) ? Status : "";
     partial void OnStatusChanged(string value) => OnPropertyChanged(nameof(StatusNote));
@@ -298,6 +302,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     }
 
     [RelayCommand] private void HideOutput() => OutputVisible = false;
+    [RelayCommand] private void OpenQualityReport(ModelRowViewModel? row) { if (row?.QualityUrl is { } u) Shell.OpenUrl(u); }
 
     /// <summary>
     /// Every finished download is checked against Gufo's pinned SHA-256 sums, and every
