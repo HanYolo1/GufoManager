@@ -22,7 +22,9 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
   Plan after it, one release at a time, each on its own branch and PR, stopping for the user in between:
-  v0.5 memory planner, v0.6 task profiles, v0.7 safer updates, v0.8 measuring.
+  v0.5 memory planner (+ model fit hints, port clashes), v0.6 task profiles, v0.7 safer updates,
+  v0.8 measuring (+ requests and tokens per client). Release 1b (installer, notification setting,
+  uninstall clean-up) is due before sharing; the user picks its slot. Nothing of these is built yet.
 - **Checked by the user on the undocked Z13 (6 Dec):** finger scrolling works. The rest of the new GUI there: not
   reported yet.
 - **Next:** the user's verdict on the new GUI on the Z13. Only after that: the "later GUI ideas" below.
@@ -292,6 +294,22 @@ The update space check needs the unpacked size beside the Gufo folder (the curre
 or three times the ZIP) plus 1 GB, and the download on the cache drive. The tray dot is drawn with
 WPF (System.Drawing can't read gufo.ico's PNG-compressed sizes).
 
+### Release 1b: Installing and notifications (before sharing; not started, ask the user first)
+
+Added 6 Dec 2026 at the user's request (items 1 and 2 of their list); checked against the code first.
+
+- A proper installer. Today a release is a ZIP, and `reinstall.ps1` copies the files into
+  `%LOCALAPPDATA%\Programs\GufoManager`. It makes no Start menu shortcut and no Installed apps entry.
+  Add a small setup program or a winget package with a Start menu entry, an Installed apps entry
+  (so it can be uninstalled), and clean upgrades (stop the running app, replace the files, keep
+  settings). Note the SmartScreen "unknown publisher" warning: the app isn't code-signed.
+- Windows notifications. Mostly there already: crashes ("stopped by itself"), a restart giving up
+  after its retries ("keeps stopping") and a Gufo update found by the background check show as tray
+  notifications (Windows shows them as toasts), also while the window is closed to the tray.
+  Missing: a setting to turn them off. Maybe also real toasts that stay in the Action Center.
+- Uninstall clean-up (item 4): uninstalling offers to remove Gufo Manager's own settings, logs and
+  prompt cache. Never the models, the Hugging Face cache or Gufo itself. Belongs with the installer.
+
 ### Sharing with the Gufo maintainers (after Release 1 and a few days of use)
 
 Gufo is MIT-licensed. Gufo Manager stays a separate community tool, not part of Gufo's code.
@@ -341,6 +359,10 @@ How to offer it
 - [x] Health probe (v0.3: "answering" on each running server's card; `--stall-timeout-ms` done earlier).
 - [x] Wait for in-progress requests before a restart (v0.3, text server; Stop says what it cuts off).
 - [x] Add a server from the app with a free port by kind (v0.3).
+- Port clashes with other apps (added 6 Dec, item 3; planned with v0.5): when a port is held by
+  something other than a Gufo server (LM Studio, Ollama...), name the process. Today Start only says
+  "Another program is already using port N", and Add a server skips busy ports without saying why.
+  Warn both when adding and when starting. The TCP table (`TcpTable`) already has the listener's pid.
 
 Done when: the installed voice, search and image servers run beside Qwen4 with correct status.
 
@@ -352,6 +374,8 @@ Done when: the installed voice, search and image servers run beside Qwen4 with c
   `gpu_device_used_mib`; warn before overcommitting and suggest what to stop. Include host RAM:
   `gufo diagnose` showed about 9 GB free with Qwen4 loaded, and Gufo's RAM cache takes half
   of free RAM by default (`--cache-ram-bytes`).
+- Model fit hints (added 6 Dec, item 6; with the planner in v0.5): before a download or a start,
+  say whether the model fits in GPU memory beside what's already running.
 - Battery awareness (lighter profile on battery); keep the PC awake while serving
   (`SetThreadExecutionState`); global hotkey.
 
@@ -374,6 +398,9 @@ matches Gufo's figures.
 - Benchmark history: chart the saved speed measurements by version, profile and power mode
   (measuring and saving is done; `gufo bench` could be added as a second source).
 - Quick test chat for any running server.
+- Requests and tokens per client (added 6 Dec, item 7; with v0.8): count them per program (Hermes,
+  VS Code...), building on "Used by" / "Started by". Gufo's completed lines have the tokens, but they
+  name no client, so a request has to be matched to the connection that was open at the time.
 - Optional single-port proxy routing by model name.
 - First-run summary screen.
 
