@@ -322,6 +322,7 @@ public partial class App : Application
         _vm?.StopPolling();
         if (stopServers && _host?.Settings.StopServersOnExit == true)
             foreach (var p in _host.Settings.Servers) await _host.Servers.StopAsync(p);
+        _vm?.WriteServerDirectory(managerRunning: false);
         _tray?.Dispose();
         _window?.Close();
         Shutdown();

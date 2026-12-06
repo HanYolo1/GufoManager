@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0: a server list for agent tools
+
+- Gufo Manager keeps servers.json beside its settings: every server it knows about with its kind, base URL,
+  model name, whether it is running and whether it was started elsewhere, plus the task profiles and which
+  one is active, and a format number. Agent tools (Hermes, VS Code tools, Continue) can read it to see
+  what is available and choose the model themselves; Gufo Manager never routes requests or picks a model.
+- It is updated as things change and on exit, and never holds tokens or keys.
+- Connect apps, "All your servers, for agent tools": copy the file's path or open it.
+
 ## 0.9.3: see which apps are connected
 
 - Connect apps has a "Connected now" card: each program with a connection open to one of your servers, which
