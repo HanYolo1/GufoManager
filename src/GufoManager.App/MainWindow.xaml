@@ -993,6 +993,49 @@
             <TabItem Header="Connect apps" Tag="&#xE71B;" DataContext="{Binding TextServer}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="24,20,24,24" MaxWidth="860" HorizontalAlignment="Left">
+                        <!-- The programs connected to the servers now, and the ones seen earlier today -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12"
+                                DataContext="{Binding DataContext.Apps, RelativeSource={RelativeSource AncestorType=Window}}">
+                            <StackPanel>
+                                <TextBlock Text="Connected now" Style="{StaticResource Section}"/>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Text="No app has a connection open to a Gufo server right now."
+                                           Visibility="{Binding HasNow, Converter={StaticResource FalseToVisible}}"/>
+                                <ItemsControl ItemsSource="{Binding Now}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Ellipse Width="9" Height="9" Fill="{DynamicResource SystemFillColorSuccessBrush}" VerticalAlignment="Top" Margin="2,6,10,0"/>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock TextWrapping="Wrap"><Run Text="{Binding Program, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  →  "/><Run Text="{Binding Server, Mode=OneWay}"/></TextBlock>
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" FontSize="12.5"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Visibility="{Binding HasRecent, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
+                                    <TextBlock Text="Seen earlier today" Style="{StaticResource Label}"/>
+                                    <ItemsControl ItemsSource="{Binding Recent}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="21,3,0,3">
+                                                    <TextBlock TextWrapping="Wrap"><Run Text="{Binding Program, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  →  "/><Run Text="{Binding Server, Mode=OneWay}"/></TextBlock>
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" FontSize="12.5"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="12"
+                                           Text="Checked every 2 seconds while Gufo Manager runs: an app that connects only for a moment may be missed. Requests are counted for the servers Gufo Manager runs (more on the Usage page)."/>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Connection details" Style="{StaticResource Section}"/>
@@ -1045,7 +1088,11 @@
                         <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="Each app's Copy button puts its settings on the clipboard, with the model the server is running now."/>
                         <Border Style="{StaticResource Card}" Padding="12,6">
                             <StackPanel>
-                                <Expander Header="VS Code (Copilot chat and agent mode)" IsExpanded="True" Margin="0,4">
+                                <Expander IsExpanded="True" Margin="0,4">
+                                    <Expander.Header>
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="VS Code (Copilot chat and agent mode)"/><TextBlock Text="  ·  connected now" Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                                            Visibility="{Binding DataContext.Apps.VsCodeConnected, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/></StackPanel>
+                                    </Expander.Header>
                                     <StackPanel>
                                         <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8">
                                             1. Command Palette &gt; "Chat: Manage Language Models" &gt; Custom Endpoint.<LineBreak/>
@@ -1065,7 +1112,11 @@
                                     </StackPanel>
                                 </Expander>
                                 <Separator Margin="0,2"/>
-                                <Expander Header="Hermes (Nous Research agent)" Margin="0,4">
+                                <Expander Margin="0,4">
+                                    <Expander.Header>
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="Hermes (Nous Research agent)"/><TextBlock Text="  ·  connected now" Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                                            Visibility="{Binding DataContext.Apps.HermesConnected, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/></StackPanel>
+                                    </Expander.Header>
                                     <StackPanel>
                                         <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8">
                                             Run "hermes model" (or the setup wizard), choose "Custom endpoint (enter URL manually)", enter the base URL,

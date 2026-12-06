@@ -40,6 +40,7 @@ public sealed partial class MainViewModel : ObservableObject
     public OtherServersViewModel OtherServers { get; }
     /// <summary>Requests and tokens per program (Connect apps page).</summary>
     public UsageViewModel Usage { get; }
+    public ConnectedAppsViewModel Apps { get; }
     private DateTime _lastGpuLook;
 
     [ObservableProperty] private int _selectedTab;
@@ -599,6 +600,7 @@ public sealed partial class MainViewModel : ObservableObject
         Models = new ModelsViewModel(host);
         Updates = new UpdatesViewModel(host);
         Usage = new UsageViewModel(host);
+        Apps = new ConnectedAppsViewModel(host);
         Settings = new SettingsViewModel(host);
 
         Models.ModelsChanged += () => { TextServer.FillModelChoices(); RefreshAddChoices(); };
@@ -629,6 +631,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedTabChanged(int value)
     {
         if (value == Pages.Models && !Models.Jobs.IsBusy) _ = Models.RefreshAsync();
+        if (value == Pages.Connect) Apps.Refresh();
         if (value == Pages.Usage) Usage.Refresh();
         if (value == Pages.Help) Settings.RefreshEnvironment();
     }
@@ -719,6 +722,8 @@ public sealed partial class MainViewModel : ObservableObject
         var uses = new Dictionary<int, ServerUse>();
         foreach (var port in ports)
             _host.Users.Record(port, uses[port] = ServerUsers.Find(tcp, port, Environment.ProcessId), _host.ProgramName, now);
+        _host.Apps.Record(uses, _host.ProgramName, now);
+        if (SelectedTab == Pages.Connect) Apps.Refresh();
         await CountUsageAsync(uses, now);
     }
 
