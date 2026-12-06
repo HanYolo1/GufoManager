@@ -16,10 +16,13 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **Released:** v0.2.0 (tag on ca9a747), published on GitHub with `GufoManager-v0.2.0-win-x64.zip` and its
   `.sha256`. Release flow: push a `v*` tag; the Release workflow tests, publishes and makes a draft; publish the draft by hand.
   v0.2.1 (6 Dec) adds the touch fixes.
-- **v0.3 (branch release-0.3, PR open, waiting for the user to merge and test):** Add a server, health line on
-  cards, requests in progress in Stop/Restart (Restart waits up to 2 min), README screenshots, "unofficial" line.
+- **v0.3 (merged, PR #3):** Add a server, health line on cards, requests in progress in Stop/Restart (Restart
+  waits up to 2 min), README screenshots, "unofficial" line.
+- **v0.4 (branch release-0.4, PR open, waiting for the user to merge and test):** per-server tray menu, status
+  line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
+  "Stopped · Undo" instead of a confirmation when nothing is cut off.
   Plan after it, one release at a time, each on its own branch and PR, stopping for the user in between:
-  v0.4 tray and status, v0.5 memory planner, v0.6 task profiles, v0.7 safer updates, v0.8 measuring.
+  v0.5 memory planner, v0.6 task profiles, v0.7 safer updates, v0.8 measuring.
 - **Checked by the user on the undocked Z13 (6 Dec):** finger scrolling works. The rest of the new GUI there: not
   reported yet.
 - **Next:** the user's verdict on the new GUI on the Z13. Only after that: the "later GUI ideas" below.
@@ -111,11 +114,11 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
       Z13 native (1280x800 effective), 1366x768 at 100%, 1920x1080 at 125% and 150%, 4K at
       150%/200%, and 125% text. Ask the user to undock for a real check on the Z13 panel.
 - **Later GUI ideas (to plan after the GUI cleanup; not before the user has seen it):**
-  - Top picks: a tray menu that does most of the work (each server's status with Start/Stop, Copy
-    base URL, Open Gufo Manager); live activity on server cards ("Generating... 42 tokens/s ·
-    VS Code", from Gufo's progress lines); one status line per page ("All servers running ·
-    55 / 116 GB GPU · Gufo 0.40.0 up to date"); Undo instead of "Are you sure?" where safe
-    ("Stopped · Undo" for about 10 seconds).
+  - [x] Top picks, done in v0.4: a tray menu that does most of the work (each server's status with
+    Start/Stop, Copy base URL, Show in Gufo Manager); activity on server cards (Gufo 0.40 logs no
+    progress mid-request, so it shows "Working on 1 request · 45 s" and the last answer's tokens and
+    tokens/s); a status line under every page ("2 of 3 servers running · GPU 38.8 / 115.7 GB · Gufo
+    0.40.0, up to date"); Undo instead of "Are you sure?" where safe ("Stopped · Undo" for 10 seconds).
   - Others: a compact always-on-top mini view (status dot, tokens/s, GPU memory); Windows toasts
     for non-urgent results, dialogs only for decisions; brand icons for connected apps in Used by
     and Connect apps; subtle state animations (a progress ring while loading) that respect

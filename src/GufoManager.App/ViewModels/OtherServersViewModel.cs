@@ -71,6 +71,17 @@ public sealed partial class OtherServerRow : ObservableObject
     [ObservableProperty] private string _health = "";
     partial void OnHealthChanged(string value) => OnPropertyChanged(nameof(CardLine2));
 
+    /// <summary>Card, third line: "Working on 1 request · 12 s" or "Last request at 16:49 took 0.4 s" (from its log).</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasActivity))] private string _activity = "";
+    public bool HasActivity => Activity.Length > 0;
+
+    /// <summary>"Stopped · Undo" for a few seconds after a Stop (managed servers).</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowUndo), nameof(ShowStart))] private bool _canUndo;
+    public DateTime UndoUntil { get; set; }
+    public bool ShowUndo => CanUndo && !IsRunning;
+    /// <summary>Start, except while Undo (which does the same) is offered.</summary>
+    public bool ShowStart => CanStart && !ShowUndo;
+
     /// <summary>The card's tooltip: who started it and its command line.</summary>
     public string Tip => Outside is { } o
         ? $"{Sentence(StartedBy)}.\ngufo {o.Arguments}"
@@ -82,7 +93,8 @@ public sealed partial class OtherServerRow : ObservableObject
     partial void OnPidChanged(int? value)
     {
         OnPropertyChanged(nameof(IsRunning)); OnPropertyChanged(nameof(CanStart)); OnPropertyChanged(nameof(Detail));
-        OnPropertyChanged(nameof(Tone)); OnPropertyChanged(nameof(CardLine2));
+        OnPropertyChanged(nameof(Tone)); OnPropertyChanged(nameof(CardLine2)); OnPropertyChanged(nameof(ShowUndo)); OnPropertyChanged(nameof(ShowStart));
+        if (value is null) Activity = "";
     }
     partial void OnGpuTextChanged(string value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(CardLine1)); }
     partial void OnLogPathChanged(string? value) => OnPropertyChanged(nameof(HasLog));
@@ -153,6 +165,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
                 r.StartedBy = ServerOrigins.Label(_host.Origins.For(r.Outside.Pid, procs.FirstOrDefault(p => p.Pid == r.Outside.Pid)?.StartedAt));
             r.UsedBy = r.IsRunning ? _host.Users.Text(r.Port, DateTime.Now) : "";
             if (r.IsRunning) r.IdleNote = null;
+            if (r.CanUndo && DateTime.Now > r.UndoUntil) r.CanUndo = false;
             if (gpu is not null) r.GpuText = w.Pid is { } pid && gpu.TryGetValue(pid, out var b) && b > 0 ? $"{Format.Size(b)} GPU memory" : "";
             r.LogPath = (r.Profile is { } prof && File.Exists(s.LogFileFor(prof)) && new FileInfo(s.LogFileFor(prof)).Length > 0)
                 ? s.LogFileFor(prof)
@@ -176,6 +189,27 @@ public sealed partial class OtherServersViewModel : ObservableObject
             _checkedAt[r.Port] = now;
             var (models, _) = await ServerManager.QueryModelsAsync(r.Port, r.Kind);
             r.Health = models is null ? $"not answering ({now:HH:mm})" : $"answering ({now:HH:mm})";
+        }
+    }
+
+    private readonly Dictionary<string, (long Length, DateTime Written, List<GufoLogLine> Lines)> _logs = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Each running server's activity line, from the end of its log (read again only when the log changed).</summary>
+    public void UpdateActivity(DateTime now)
+    {
+        foreach (var r in Rows.ToList())
+        {
+            if (!r.IsRunning || r.LogPath is not { } path || !File.Exists(path)) { r.Activity = ""; continue; }
+            var fi = new FileInfo(path);
+            if (!_logs.TryGetValue(path, out var c) || c.Length != fi.Length || c.Written != fi.LastWriteTimeUtc)
+            {
+                var lines = FileTail.Read(path, 192 * 1024).Split('\n')
+                    .Select(l => { l = l.TrimEnd('\r'); var i = l.LastIndexOf('\r'); return i >= 0 ? l[(i + 1)..] : l; })
+                    .Where(l => l.Length > 0).Select(GufoLog.Parse).ToList();
+                c = (fi.Length, fi.LastWriteTimeUtc, lines);
+                _logs[path] = c;
+            }
+            r.Activity = GufoLog.Activity(GufoLog.OpenRequests(c.Lines), GufoLog.LastFinished(c.Lines), now);
         }
     }
 
@@ -216,12 +250,18 @@ public sealed partial class OtherServersViewModel : ObservableObject
         if (r is null) return;
         if (r.Profile is { } p)
         {
+            // Asks only when stopping cuts something off; otherwise the card offers Undo instead.
             var open = GufoLog.OpenRequestsIn(_host.Settings.LogFileFor(p));
-            if (!Shell.Confirm($"Stop the {r.Kind.DisplayName()} server on port {r.Port}? Apps using it lose it until it's started again." +
+            var users = _host.Users.Warning(r.Port);
+            if ((open.Count > 0 || users is not null) &&
+                !Shell.Confirm($"Stop the {r.Kind.DisplayName()} server on port {r.Port}? Apps using it lose it until it's started again." +
                            (open.Count > 0 ? $"\n\n{GufoLog.Describe(open)}: stopping now cuts {(open.Count == 1 ? "it" : "them")} off." : "") +
-                           (_host.Users.Warning(r.Port) is { } u ? "\n\n" + u : ""), "Stop server")) return;
+                           (users is not null ? "\n\n" + users : ""), "Stop server")) return;
             r.StopRequested = true;
+            r.CanUndo = false;
             await _host.Servers.StopAsync(p);
+            r.UndoUntil = DateTime.Now + ServerViewModel.UndoFor;
+            r.CanUndo = true;
             return;
         }
         if (r.Outside is not { } o) return;
@@ -254,9 +294,18 @@ public sealed partial class OtherServersViewModel : ObservableObject
     {
         if (r?.Profile is not { } p) return;
         r.StopRequested = false;
+        r.CanUndo = false;
         r.Guard.Reset();
         r.IdleNote = null;
         if (_host.Servers.Start(p) is { } err) Shell.Error($"Couldn't start the {r.Kind.DisplayName()} server: {err}");
+    }
+
+    /// <summary>"Undo" after a Stop: starts it again with the same settings.</summary>
+    [RelayCommand]
+    private void Undo(OtherServerRow? r)
+    {
+        if (r is null || r.IsRunning) return;
+        Start(r);
     }
 
     /// <summary>Turns a server started elsewhere into one Gufo Manager manages; it keeps running.</summary>

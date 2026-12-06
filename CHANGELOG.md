@@ -1,6 +1,20 @@
 # Changelog
 
-## 0.3.0 (unreleased): servers finished
+## 0.4.0 (unreleased): tray and status
+
+- Tray menu: every server (the text server, managed ones and ones started elsewhere) with a coloured dot and
+  its state; each has Start or Stop (where Gufo Manager can), Copy base URL and Show in Gufo Manager. The
+  tooltip counts the servers ("2 of 3 servers running").
+- A status line under every page: how many servers run, the text server's GPU memory (as Gufo reported at
+  load) and whether Gufo is up to date.
+- Activity on server cards, from Gufo's log: "Working on 1 request · 45 s" while requests run, else "Last
+  answer at 16:49: 530 tokens, 68 tokens/s". Gufo logs a request when it arrives and when it ends, so there's
+  no live speed while it runs.
+- "Stopped · Undo": stopping a managed server that nothing is connected to and that has no request in progress
+  no longer asks "Are you sure?"; the card offers Undo for 10 seconds instead. It still asks when stopping
+  would cut something off, and always for servers started elsewhere (Gufo Manager can't start those again).
+
+## 0.3.0: servers finished
 
 - "Add a server..." on the Server page: pick a kind (speech to text, text to speech, embeddings, reranker,
   image, ...); kinds with no installed model are greyed out. The new server gets an installed model and a

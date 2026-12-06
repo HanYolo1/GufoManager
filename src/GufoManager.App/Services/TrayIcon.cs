@@ -7,19 +7,29 @@ using Application = System.Windows.Application;
 
 namespace GufoManager.App.Services;
 
-/// <summary>The notification-area icon: open the window, start/stop the text server, quit.</summary>
+/// <summary>
+/// One server in the tray menu: "Text · Qwen4 35B-A3B · Running" with Start or Stop (null when Gufo Manager
+/// can't, e.g. a server started elsewhere), Copy base URL, and Show in Gufo Manager.
+/// </summary>
+public sealed record TrayServer(string Title, string State, StatusTone Tone, string? ToggleText, Action Toggle, string BaseUrl, Action Show);
+
+/// <summary>The notification-area icon: open the window, each server with Start/Stop, check for updates, quit.</summary>
 public sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon;
-    private readonly ToolStripMenuItem _serverItem;
+    private readonly ContextMenuStrip _menu;
+    private readonly List<ToolStripItem> _serverItems = new();
     private readonly Icon _baseIcon;
     private readonly Dictionary<StatusTone, Icon> _icons = new();
+    private readonly Dictionary<StatusTone, Bitmap> _dots = new();
     private StatusTone? _shown;
 
     public event Action? OpenRequested;
-    public event Action? ToggleServerRequested;
     public event Action? CheckUpdatesRequested;
     public event Action? QuitRequested;
+
+    /// <summary>The servers to list, asked for each time the menu opens.</summary>
+    public Func<IReadOnlyList<TrayServer>>? Servers { get; set; }
 
     public TrayIcon()
     {
@@ -31,24 +41,66 @@ public sealed class TrayIcon : IDisposable
             Text = "Gufo Manager",
             Visible = true,
         };
-        var menu = new ContextMenuStrip();
-        var open = new ToolStripMenuItem("Open Gufo Manager", null, (_, _) => OpenRequested?.Invoke()) { Font = new System.Drawing.Font(menu.Font, System.Drawing.FontStyle.Bold) };
-        _serverItem = new ToolStripMenuItem("Start the text server", null, (_, _) => ToggleServerRequested?.Invoke());
-        menu.Items.Add(open);
-        menu.Items.Add(_serverItem);
-        menu.Items.Add(new ToolStripMenuItem("Check for Gufo updates", null, (_, _) => CheckUpdatesRequested?.Invoke()));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(new ToolStripMenuItem("Quit", null, (_, _) => QuitRequested?.Invoke()));
-        _icon.ContextMenuStrip = menu;
+        _menu = new ContextMenuStrip();
+        var open = new ToolStripMenuItem("Open Gufo Manager", null, (_, _) => OpenRequested?.Invoke()) { Font = new System.Drawing.Font(_menu.Font, System.Drawing.FontStyle.Bold) };
+        _menu.Items.Add(open);
+        _menu.Items.Add(new ToolStripSeparator());
+        _menu.Items.Add(new ToolStripMenuItem("Check for Gufo updates", null, (_, _) => CheckUpdatesRequested?.Invoke()));
+        _menu.Items.Add(new ToolStripMenuItem("Quit", null, (_, _) => QuitRequested?.Invoke()));
+        _menu.Opening += (_, _) => FillServers();
+        _icon.ContextMenuStrip = _menu;
         _icon.DoubleClick += (_, _) => OpenRequested?.Invoke();
         _icon.BalloonTipClicked += (_, _) => OpenRequested?.Invoke();
     }
 
-    /// <summary>Updates the tooltip, the server menu item and the dot on the owl (the header's colours).</summary>
-    public void SetStatus(string tooltip, bool serverRunning, StatusTone tone)
+    /// <summary>Puts the current servers between "Open Gufo Manager" and the separator above "Check for Gufo updates".</summary>
+    private void FillServers()
+    {
+        foreach (var i in _serverItems) { _menu.Items.Remove(i); i.Dispose(); }
+        _serverItems.Clear();
+        IReadOnlyList<TrayServer> servers;
+        try { servers = Servers?.Invoke() ?? Array.Empty<TrayServer>(); }
+        catch (Exception) { servers = Array.Empty<TrayServer>(); }
+        int at = 1;
+        foreach (var s in servers)
+        {
+            var item = new ToolStripMenuItem($"{s.Title}  ·  {s.State}") { Image = Dot(s.Tone) };
+            if (s.ToggleText is { } t) item.DropDownItems.Add(new ToolStripMenuItem(t, null, (_, _) => s.Toggle()));
+            item.DropDownItems.Add(new ToolStripMenuItem("Copy base URL", null, (_, _) => Shell.Copy(s.BaseUrl)));
+            item.DropDownItems.Add(new ToolStripMenuItem("Show in Gufo Manager", null, (_, _) => s.Show()));
+            _menu.Items.Insert(at++, item);
+            _serverItems.Add(item);
+        }
+        if (servers.Count > 0)
+        {
+            var sep = new ToolStripSeparator();
+            _menu.Items.Insert(1, sep);   // between "Open Gufo Manager" and the servers
+            _serverItems.Add(sep);
+        }
+    }
+
+    /// <summary>A small coloured dot for a server's menu item (grey when stopped).</summary>
+    private Bitmap Dot(StatusTone tone)
+    {
+        if (_dots.TryGetValue(tone, out var b)) return b;
+        var c = tone switch { StatusTone.Good => ToneToBrush.Good.Color, StatusTone.Busy => ToneToBrush.Busy.Color, StatusTone.Bad => ToneToBrush.Bad.Color, _ => System.Windows.Media.Color.FromRgb(140, 146, 156) };
+        int size = Math.Max(12, SystemInformation.SmallIconSize.Width);
+        b = new Bitmap(size, size);
+        using (var g = Graphics.FromImage(b))
+        using (var brush = new SolidBrush(System.Drawing.Color.FromArgb(c.R, c.G, c.B)))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float d = size * 0.5f;
+            g.FillEllipse(brush, (size - d) / 2, (size - d) / 2, d, d);
+        }
+        _dots[tone] = b;
+        return b;
+    }
+
+    /// <summary>Updates the tooltip and the dot on the owl (the header's colours).</summary>
+    public void SetStatus(string tooltip, StatusTone tone)
     {
         _icon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
-        _serverItem.Text = serverRunning ? "Stop the text server" : "Start the text server";
         if (_shown == tone) return;
         _shown = tone;
         _icon.Icon = IconFor(tone);
@@ -120,6 +172,7 @@ public sealed class TrayIcon : IDisposable
         _icon.Visible = false;
         _icon.Dispose();
         foreach (var i in _icons.Values.Distinct()) if (i != _baseIcon) i.Dispose();
+        foreach (var d in _dots.Values) d.Dispose();
         _baseIcon.Dispose();
     }
 }

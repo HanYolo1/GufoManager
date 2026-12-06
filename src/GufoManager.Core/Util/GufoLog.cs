@@ -17,6 +17,9 @@ public sealed record GufoLogLine(string Text, LogLevel Level, string? Category, 
 /// <summary>A request the server received and hasn't finished: its id, path and the time it arrived ("16:41:46").</summary>
 public sealed record OpenRequest(string Id, string Path, string? Time);
 
+/// <summary>A request the server finished: when ("16:49:06"), its path, and what Gufo logged about it.</summary>
+public sealed record FinishedRequest(string? Time, string Path, int? GeneratedTokens, double? DecodeTps, double? DurationMs);
+
 /// <summary>What a text server settled on when it loaded (Gufo's load_completed line).</summary>
 public sealed record LoadSummary(int? Context, int? Sessions, string? Speculative, int? GpuUsedMiB, int? GpuTotalMiB = null);
 
@@ -88,6 +91,72 @@ public static partial class GufoLog
             ? $"1 request in progress{(since is null ? "" : $" (since {since})")}"
             : $"{open.Count} requests in progress{(since is null ? "" : $" (the oldest since {since})")}";
     }
+
+    /// <summary>
+    /// The last request the server finished (status 2xx, not a status check) since the last start marker, with
+    /// what Gufo logged about it: generated_tokens, decode_tps and duration_ms. Null when there's none.
+    /// </summary>
+    public static FinishedRequest? LastFinished(IReadOnlyList<GufoLogLine> lines)
+    {
+        for (int i = lines.Count - 1; i >= 0; i--)
+        {
+            var l = lines[i];
+            if (l.IsStartMarker) return null;
+            if (!l.IsRequest || l.IsHealthCheck) continue;
+            var m = RequestRegex().Match(l.Text);
+            if (!m.Success || m.Groups[2].Value != "completed") continue;
+            if (l.Text.Contains("path=/v1/models", StringComparison.Ordinal)) continue;
+            if (Value(l.Text, "status") is not { } st || !st.StartsWith('2')) continue;
+            var time = TimeRegex().Match(l.Text);
+            return new FinishedRequest(time.Success ? time.Groups[1].Value : null, Value(l.Text, "path") ?? "",
+                int.TryParse(Value(l.Text, "generated_tokens"), out var g) ? g : null,
+                double.TryParse(Value(l.Text, "decode_tps"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var tps) ? tps : null,
+                double.TryParse(Value(l.Text, "duration_ms"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ms) ? ms : null);
+        }
+        return null;
+    }
+
+    private static string? Value(string text, string key)
+    {
+        var m = Regex.Match(text, @"(?:^|\s)" + key + @"=(\S+)");
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    /// <summary>
+    /// A card's activity line: "Working on 1 request · 45 s" while requests are open, else
+    /// "Last answer at 16:49: 530 tokens, 68 tokens/s" (or "Last request at 16:49 took 38 s"), else "".
+    /// Gufo logs a request when it arrives and when it ends, nothing in between, so there's no live speed.
+    /// (Who is connected shows on its own line of the card.)
+    /// </summary>
+    public static string Activity(IReadOnlyList<OpenRequest> open, FinishedRequest? last, DateTime now)
+    {
+        if (open.Count > 0)
+        {
+            var oldest = open.Select(o => Since(o.Time, now)).Where(t => t is not null).Select(t => t!.Value).DefaultIfEmpty(TimeSpan.Zero).Max();
+            return open.Count == 1 ? $"Working on 1 request  ·  {Elapsed(oldest)}" : $"Working on {open.Count} requests  ·  the oldest {Elapsed(oldest)}";
+        }
+        if (last is null) return "";
+        var at = last.Time is { Length: >= 5 } t ? t[..5] : null;
+        if (last.GeneratedTokens is { } n)
+            return $"Last answer{(at is null ? "" : $" at {at}")}: {n:N0} tokens" + (last.DecodeTps is { } tps ? $", {tps:0} tokens/s" : "");
+        return $"Last request{(at is null ? "" : $" at {at}")}" + (last.DurationMs is { } ms ? $" took {Elapsed(TimeSpan.FromMilliseconds(ms))}" : "");
+    }
+
+    /// <summary>How long ago a log time of day ("16:41:46") was; a time later than now is taken as yesterday's.</summary>
+    public static TimeSpan? Since(string? time, DateTime now)
+    {
+        if (!TimeSpan.TryParseExact(time, @"hh\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture, out var tod)) return null;
+        var at = now.Date + tod;
+        if (at > now + TimeSpan.FromMinutes(1)) at -= TimeSpan.FromDays(1);
+        return at > now ? TimeSpan.Zero : now - at;
+    }
+
+    /// <summary>"45 s", "3 min", "1 h 5 min"; under a second shows as "0.4 s".</summary>
+    public static string Elapsed(TimeSpan t) =>
+        t < TimeSpan.FromSeconds(1) ? $"{t.TotalSeconds:0.0} s" :
+        t < TimeSpan.FromMinutes(1) ? $"{(int)t.TotalSeconds} s" :
+        t < TimeSpan.FromHours(1) ? $"{(int)t.TotalMinutes} min" :
+        $"{(int)t.TotalHours} h {t.Minutes} min";
 
     [GeneratedRegex(@"(?:^|\s)request=(\S+)\s+event=(\S+)")]
     private static partial Regex RequestRegex();
