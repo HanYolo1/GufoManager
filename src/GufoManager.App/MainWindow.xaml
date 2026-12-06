@@ -1102,6 +1102,12 @@
 
                         <TextBlock Text="Set up an app" Style="{StaticResource Section}" Margin="0,24,0,4"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="Each app's Copy button puts its settings on the clipboard, with the model the server is running now."/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="&quot;All roles&quot; settings from" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox ItemsSource="{Binding DataContext.SetupSources, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding DataContext.SetupSource, RelativeSource={RelativeSource AncestorType=Window}}"
+                                      MinWidth="200" AutomationProperties.Name="All roles settings from"
+                                      ToolTip="Which servers the &quot;all roles&quot; buttons use: the ones running now, or the ones a task profile runs. Gufo Manager only lays them out; the app still chooses the model for each request."/>
+                        </StackPanel>
                         <Border Style="{StaticResource Card}" Padding="12,6">
                             <StackPanel>
                                 <Expander IsExpanded="True" Margin="0,4">
@@ -1125,6 +1131,7 @@
                                         <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8"
                                                    Text="Open Continue's config.yaml (the gear in Continue's panel, then the config file) and paste the entry under models: (if the file already has a models: line, paste only the lines from the dash on)."/>
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="continue" AutomationProperties.Name="Copy for Continue" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="A model entry for config.yaml: provider openai, apiBase, model, apiKey"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Continue"/></StackPanel></Button>
+                                        <Button Command="{Binding DataContext.CopyContinueRolesCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Copy Continue settings for all roles" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="A models: list with a model per role: chat, edit and apply on the text servers, embed on the embeddings server, rerank on the reranker (Cohere format, which Gufo answers). From the servers chosen under Set up an app."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Continue, all roles"/></StackPanel></Button>
                                     </StackPanel>
                                 </Expander>
                                 <Separator Margin="0,2"/>
@@ -1139,6 +1146,7 @@
                                             then pick the model from the list it fetches. If Hermes runs inside WSL, 127.0.0.1 may not reach Windows.
                                         </TextBlock>
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="hermes" AutomationProperties.Name="Copy for Hermes" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="Endpoint URL, model and API key"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Hermes"/></StackPanel></Button>
+                                        <Button Command="{Binding DataContext.CopyHermesRolesCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Copy Hermes settings for all roles" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="config.yaml lines: the main model, side tasks (compression, titles, search summaries) on a second text server if there is one, and speech to text. Subagents stay on the main model. Hermes has no setting for embeddings or a reranker."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Hermes, all roles"/></StackPanel></Button>
                                         <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,0,4,8">
                                             Speech, voice, embedding, rerank or image servers: rather than letting Hermes start its own gufo servers,
                                             let Gufo Manager run them (Server page, Other servers: "Manage this server", then "Start with Gufo Manager"

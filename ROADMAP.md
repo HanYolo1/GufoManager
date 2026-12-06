@@ -21,7 +21,8 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-- **v0.11.0 (branch release-0.11.0, PR #14):** quality wording: what Gufo's quality reports don't cover, and links to them.
+- **v0.12.0 (branch release-0.12.0, PR #15):** per-harness setup: "all roles" settings for Hermes and Continue.
+- **v0.11.0 (merged, PR #14; released as v0.11.0):** quality wording: what Gufo's quality reports don't cover, and links to them.
 - **v0.10.0 (merged, PR #13; released as v0.10.0):** servers.json, the read-only server list for agent harnesses.
 - **v0.9.3 (merged, PR #12; released as v0.9.3):** GUI clean-up, step 3: Connect apps shows the apps connected now.
 - **v0.9.2 (merged, PR #11; released as v0.9.2):** GUI clean-up, step 2: Models in two views with buttons per model.
@@ -490,10 +491,18 @@ The user's choice on 6 Dec 2026: this "middle path" instead of building their ow
   - The user's answers (6 Dec): both stdio and local HTTP; control tools: start or stop a server and
     switch profile; set-up both by a "Copy MCP settings for..." snippet and by Gufo Manager writing a
     harness's config (with the user's OK each time).
-- [ ] Per-harness setup: "Copy settings for..." can give a harness a role-to-model mapping instead of one
-  model (for Hermes, for example: a main or planner model, a fast tool-call model, embeddings and a
-  reranker), from the running servers or a task profile. Check what each harness's config format actually
-  supports before promising it.
+- [x] v0.12.0, per-harness setup: "Copy for Hermes, all roles" and "Copy for Continue, all roles" on Connect apps,
+  from the servers running now or a task profile. Checked against their docs on 6 Dec 2026:
+  - Hermes (~/.hermes/config.yaml): main model (model: provider custom, base_url, default); side tasks
+    (auxiliary.compression, title_generation, session_search) each take base_url, api_key and model; stt
+    with provider openai and STT_OPENAI_BASE_URL (Gufo's ASR answers /v1/audio/transcriptions). No
+    embeddings or reranker setting, so those are left out. The user's choice (6 Dec): side tasks on the
+    second text server, subagents (delegation) stay on the main model.
+  - Continue (config.yaml): models with roles; chat, edit, apply on the text servers; embed with provider
+    openai (apiBase + "embeddings"); rerank with provider cohere at http://127.0.0.1:PORT/v2/ (Continue posts
+    to apiBase + "rerank" and sorts by index; Gufo's reranker answers Cohere's /v2/rerank).
+  - VS Code's Custom Endpoint takes one model: no role mapping, so it keeps the single-model values.
+  - Not done: Hermes text to speech (not checked which voice names Gufo's TTS accepts), Continue autocomplete.
 
 ### Not planned now
 
