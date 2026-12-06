@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0: safer updates
+
+- "Stay on this version" on the Updates page pins the installed Gufo: newer releases are still listed but not
+  offered or announced until you allow updates again. Rollback and Install from ZIP still work. The status line
+  says "(pinned)".
+- "Install tonight...": the update installs at 3:00, once no server is answering a request and no app is
+  connected (if that isn't so at 3:00, it waits for the next quiet moment). Gufo Manager must be running then;
+  "Don't install" cancels it. A notification says how it went.
+- Breaking changes that mention an option your servers use (such as `--speculative`) are listed apart, so you
+  check them before updating.
+- Server options are checked against Gufo's own `--help` at start-up, after every update and with "Check server
+  options": options Gufo doesn't list are named per server, since that server may not start.
+
 ## 0.6.0: task profiles
 
 - Profiles on the Server page (and a Profiles submenu in the tray menu): a profile is a named set of the servers

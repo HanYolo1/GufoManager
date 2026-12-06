@@ -104,7 +104,7 @@
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
             <Setter Property="MinHeight" Value="40"/>
         </Style>
-        <!-- A small "changed Â· reset" mark beside a setting changed from Gufo's default.
+        <!-- A small "changed · reset" mark beside a setting changed from Gufo's default.
              Its touch area is 40 px tall; the negative margins keep the label row from growing. -->
         <Style x:Key="ChangedMark" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>

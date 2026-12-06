@@ -976,7 +976,10 @@
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button Content="{Binding UpdateButtonText}" Style="{StaticResource Primary}" Command="{Binding UpdateCommand}" Margin="0,0,8,0"
-                                            Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolToVis}}"/>
+                                            Visibility="{Binding ShowUpdateButton, Converter={StaticResource BoolToVis}}"/>
+                                    <Button Content="Install tonight..." Command="{Binding ScheduleTonightCommand}" Margin="0,0,8,0"
+                                            Visibility="{Binding CanScheduleTonight, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="Install it at 3:00, once no server is answering a request or has an app connected"/>
                                     <Button Content="Check now" Command="{Binding CheckCommand}"/>
                                 </StackPanel>
                                 <StackPanel VerticalAlignment="Center">
@@ -987,14 +990,41 @@
                                     <TextBlock Text="{Binding CardDetail}" Style="{StaticResource Hint}" Margin="18,4,0,0"/>
                                 </StackPanel>
                             </DockPanel>
+                            <!-- Below the buttons, full width: the line wraps instead of running under them. -->
+                            <Grid Margin="18,10,0,0" Visibility="{Binding ScheduleText, Converter={StaticResource TextToVisible}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding ScheduleText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Content="Don't install" Command="{Binding CancelScheduleCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                        ToolTip="Cancel tonight's install"/>
+                            </Grid>
                             <WrapPanel Margin="18,12,0,0">
                                 <Button Content="Install from ZIP file..." Command="{Binding InstallFromZipCommand}" Margin="0,0,6,0"
                                         ToolTip="Install a Gufo Windows release ZIP you downloaded yourself"/>
                                 <Button Content="Update extensions" Command="{Binding UpdateExtensionsCommand}" Margin="0,0,6,0"
                                         ToolTip="gufo extension update: rebuild extensions installed from the registry for this Gufo"/>
                                 <Button Content="Release page" Command="{Binding OpenReleasePageCommand}" Margin="0,0,6,0"/>
+                                <Button Content="{Binding PinButtonText}" Command="{Binding PinCommand}" Margin="0,0,6,0"
+                                        Visibility="{Binding CanPin, Converter={StaticResource BoolToVis}}"
+                                        ToolTip="Pinned: newer Gufo releases are listed but not offered or announced"/>
+                                <Button Content="Check server options" Command="{Binding CheckOptionsCommand}" Margin="0,0,6,0"
+                                        ToolTip="Checks each server's options against this Gufo's --help (also done after every update and rollback)"/>
                                 <Button Content="Gufo folder" Command="{Binding OpenGufoFolderCommand}" ToolTip="{Binding GufoDir}"/>
                             </WrapPanel>
+                            <TextBlock Text="{Binding OptionsText}" TextWrapping="Wrap" Margin="18,10,0,0"
+                                       Visibility="{Binding OptionsText, Converter={StaticResource TextToVisible}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding OptionsProblem}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </StackPanel>
                     </Border>
 

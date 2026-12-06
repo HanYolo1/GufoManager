@@ -527,6 +527,23 @@ public sealed partial class MainViewModel : ObservableObject
         return ProfileChips.Select(c => new TrayProfile(c.Name, c.IsActive, () => _ = SwitchProfile(c))).ToList();
     }
 
+    // ---- A Gufo update scheduled for tonight: tried about once a minute
+    private DateTime _scheduleLook;
+
+    private async Task MaybeRunScheduledUpdateAsync(DateTime now)
+    {
+        if (_host.Settings.ScheduledUpdate is null || now - _scheduleLook < TimeSpan.FromMinutes(1)) return;
+        _scheduleLook = now;
+        if (now < _host.Settings.ScheduledUpdate.NotBefore) return;
+        var running = OtherServers.Rows.Where(r => r.IsRunning).ToList();
+        var logs = running.Select(r => r.LogPath).OfType<string>().ToList();
+        if (TextServer.IsManagedRunning) logs.Add(TextServer.LogFile);
+        bool open = logs.Distinct(StringComparer.OrdinalIgnoreCase).Any(l => GufoLog.OpenRequestsIn(l).Count > 0);
+        var ports = running.Select(r => r.Port).Append(TextServer.Profile.Port);
+        bool connected = ports.Any(p => _host.Users.Current(p) is not null);
+        await Updates.RunScheduledIfDueAsync(open, connected);
+    }
+
     // ---- Keeping the PC awake
     [ObservableProperty] private bool _keepingAwake;
     private DateTime _awakeLook;
@@ -588,6 +605,7 @@ public sealed partial class MainViewModel : ObservableObject
         _timer.Start();
         await Updates.LoadInstalledAsync();
         await Models.RefreshAsync();
+        _ = Updates.CheckOptionsAsync(notify: false);
     }
 
     partial void OnSelectedTabChanged(int value)
@@ -657,6 +675,7 @@ public sealed partial class MainViewModel : ObservableObject
             UpdateStatusLine();
             await Models.PollDownloadsAsync(procs);
             MaybeRunMonthlyCheck(procs);
+            await MaybeRunScheduledUpdateAsync(DateTime.Now);
             StatusUpdated?.Invoke();
         }
         catch (Exception) { /* a failed poll is retried on the next tick */ }

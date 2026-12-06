@@ -21,7 +21,13 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-- **v0.6 (branch release-0.6, PR #6):** task profiles: named sets of managed servers, switched from the Server
+- **v0.7 (branch release-0.7, PR #7):** safer updates: pin the installed Gufo ("Stay on this version"),
+  "Install tonight" (3:00, then the first moment no request runs and no app is connected), breaking changes that
+  mention the servers' options listed apart (one-word options only count with their dashes), and the servers'
+  options checked against `gufo serve <kind> --help` at start-up, after updates and on demand. Not done: the
+  self-update check for Gufo Manager (its repo is private, so there's nothing public to check yet) and the
+  user's own end-to-end update test through the app (0.39.0 -> 0.40.0 -> rollback, in a scratch folder).
+- **v0.6 (merged, PR #6; released as v0.6.0):** task profiles: named sets of managed servers, switched from the Server
   page or the tray after a preview (stops, starts, what's cut off, GPU memory afterwards). Design chosen without
   the user (they were away): a profile only says which servers run, never changes their settings; a different
   text model per task is a second text server. Ask the user whether that's right.
@@ -393,10 +399,10 @@ matches Gufo's figures.
 
 ### Release 4: Safer updates (independent of 2 and 3; any time after 1)
 
-- Release notes checked against the profiles' options (flag BREAKING items).
-- After an update, validate each profile's options against the new `--help`.
-- Version pinning, scheduled updates ("tonight", "when idle"), a self-update check for
-  Gufo Manager.
+- [x] Release notes checked against the servers' options (flag BREAKING items). (v0.7)
+- [x] After an update, validate each server's options against the new `--help`. (v0.7)
+- [x] Version pinning, scheduled updates ("tonight", "when idle"). (v0.7) A self-update check for
+  Gufo Manager: once its releases are public.
 - End-to-end updater test in the app: install 0.39.0 in a scratch folder, update to
   0.40.0, roll back. (The Core update code already passed this in a scratch copy on
   5 Dec 2026, 0.40.0 -> 0.39.0 -> rollback; the user's own test through the app is deferred
