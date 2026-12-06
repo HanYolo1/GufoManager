@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1: tidier pages
+
+- Two new pages in the sidebar, so the others scroll less: Usage (the requests and tokens per program that
+  were on Connect apps) and Help (Check this PC, Copy diagnostics, the setup summary, export and import of
+  settings, the terminal environment and About, which were at the bottom of Settings).
+- New page order: Server, Models, Connect apps, Usage, Updates, Settings, Help.
+
 ## 0.9.0: installer and notifications
 
 - A setup program (`GufoManager-v0.9.0-setup.exe`) beside the ZIP: installs for your user only (no admin

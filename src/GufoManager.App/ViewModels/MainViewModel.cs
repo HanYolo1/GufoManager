@@ -12,6 +12,12 @@ namespace GufoManager.App.ViewModels;
 /// <summary>The Server page's sub-pages.</summary>
 public enum ServerPage { Overview, Settings, Log, Speed }
 
+/// <summary>The sidebar pages, in their order in MainWindow.xaml.</summary>
+public static class Pages
+{
+    public const int Server = 0, Models = 1, Connect = 2, Usage = 3, Updates = 4, Settings = 5, Help = 6;
+}
+
 /// <summary>An entry of the "Add a server" menu.</summary>
 public sealed record AddServerChoice(ServerKind Kind, string Label, bool Enabled);
 
@@ -191,7 +197,7 @@ public sealed partial class MainViewModel : ObservableObject
     public string AppWarning => string.Join("\n\n", new[] { ElevatedWarning, _host.Settings.HardwareProblem ?? "" }.Where(w => w.Length > 0));
     public bool HasAppWarning => AppWarning.Length > 0;
 
-    /// <summary>The result of the last hardware check, for the Settings page.</summary>
+    /// <summary>The result of the last hardware check, for the Help page.</summary>
     [ObservableProperty] private string _hardwareText = "";
 
     /// <summary>Which gufo.exe a hardware check is for: its path and file time (a new Gufo checks again).</summary>
@@ -290,7 +296,7 @@ public sealed partial class MainViewModel : ObservableObject
         var t = TextServer;
         list.Add(new TrayServer($"Text  ·  {t.ModelName}", t.StateLabel, t.StateTone,
             t.Busy || t.State == ServerState.External ? null : t.ToggleText,
-            () => _ = t.ToggleAsync(), t.BaseUrl, () => { showWindow(); SelectedTab = 0; ServerPage = ServerPage.Overview; SelectServer(t); }));
+            () => _ = t.ToggleAsync(), t.BaseUrl, () => { showWindow(); SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; SelectServer(t); }));
         foreach (var r in OtherServers.Rows.ToList())
         {
             var state = r.IsManaged ? (r.IsRunning ? "Running" : "Stopped") : "Started elsewhere";
@@ -298,7 +304,7 @@ public sealed partial class MainViewModel : ObservableObject
             var row = r;
             list.Add(new TrayServer($"{r.KindTitle}  ·  port {r.Port}", state, r.Tone, toggle,
                 () => { if (row.IsRunning) OtherServers.StopCommand.Execute(row); else OtherServers.StartCommand.Execute(row); },
-                r.BaseUrl, () => { showWindow(); SelectedTab = 0; ServerPage = ServerPage.Overview; SelectServer(row); }));
+                r.BaseUrl, () => { showWindow(); SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; SelectServer(row); }));
         }
         return list;
     }
@@ -622,9 +628,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedTabChanged(int value)
     {
-        // Tabs: 0 Server, 1 Models, 2 Updates, 3 Connect apps, 4 Settings.
-        if (value == 1 && !Models.Jobs.IsBusy) _ = Models.RefreshAsync();
-        if (value == 4) Settings.RefreshEnvironment();
+        if (value == Pages.Models && !Models.Jobs.IsBusy) _ = Models.RefreshAsync();
+        if (value == Pages.Usage) Usage.Refresh();
+        if (value == Pages.Help) Settings.RefreshEnvironment();
     }
 
     private readonly DateTime _startedAt = DateTime.Now;
@@ -658,12 +664,12 @@ public sealed partial class MainViewModel : ObservableObject
             var procs = await Task.Run(GufoProcesses.List);
             var st = await _host.Servers.GetStatusAsync(TextServer.Profile, procs);
             TextServer.ApplyStatus(st);
-            if (SelectedTab == 0) TextServer.RefreshLog();
-            if (SelectedTab == 0 && SelectedServer != TextServer) SelectedServer.RefreshLog();
+            if (SelectedTab == Pages.Server) TextServer.RefreshLog();
+            if (SelectedTab == Pages.Server && SelectedServer != TextServer) SelectedServer.RefreshLog();
             // GPU memory per process is a slower query: every 10 seconds, and only while the Server page shows.
             Dictionary<int, long>? gpu = null;
             long? adapterUsed = null;
-            if (SelectedTab == 0 && DateTime.Now - _lastGpuLook > TimeSpan.FromSeconds(10))
+            if (SelectedTab == Pages.Server && DateTime.Now - _lastGpuLook > TimeSpan.FromSeconds(10))
             {
                 _lastGpuLook = DateTime.Now;
                 (adapterUsed, gpu) = await Task.Run(() => (GpuMemory.AdapterUsed(), GpuMemory.ByProcess()));
@@ -673,7 +679,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (gpu is not null) ApplyMemory(adapterUsed, gpu);
             OtherServers.StopIdle(procs, DateTime.Now);
             var now = DateTime.Now;
-            if (SelectedTab == 0)
+            if (SelectedTab == Pages.Server)
             {
                 await OtherServers.CheckHealthAsync(now);
                 OtherServers.UpdateActivity(now);
@@ -681,7 +687,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
             TextServer.ExpireUndo(now);
             UpdateKeepAwake(now);
-            if (SelectedTab == 0 || _host.Settings.Profiles.Count > 0 && now - _chipsAt > TimeSpan.FromSeconds(10)) { _chipsAt = now; RefreshProfileChips(); }
+            if (SelectedTab == Pages.Server || _host.Settings.Profiles.Count > 0 && now - _chipsAt > TimeSpan.FromSeconds(10)) { _chipsAt = now; RefreshProfileChips(); }
             MarkSelection();
             TextServer.UsedByText = _host.Users.Text(TextServer.Profile.Port, now);
             UpdateStatusLine();

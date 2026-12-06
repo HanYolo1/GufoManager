@@ -181,7 +181,7 @@ public partial class App : Application
         _tray.IconFailed += e => WriteErrorLog("Couldn't draw the tray icon's status dot (showing the plain owl):\r\n" + e);
         _tray.Servers = () => _vm.TrayServers(ShowWindow);
         _tray.Profiles = () => _vm.TrayProfiles();
-        _tray.CheckUpdatesRequested += async () => { ShowWindow(); _vm.SelectedTab = 2; await _vm.Updates.CheckForUpdatesAsync(quiet: false); };
+        _tray.CheckUpdatesRequested += async () => { ShowWindow(); _vm.SelectedTab = Pages.Updates; await _vm.Updates.CheckForUpdatesAsync(quiet: false); };
         _tray.QuitRequested += async () => await QuitAsync();
         _host.Notify += (title, text) => _tray.ShowNotification(title, text);
         // The owl's dot follows the text server (as the header does); the tooltip counts all servers.
@@ -202,7 +202,7 @@ public partial class App : Application
         if (!background && !File.Exists(_host.Settings.GufoExe)) await SetUpGufoAsync();
         await CheckHardwareAsync();
         await StartAutomaticServersAsync();
-        // The first start here: say what was found (Settings, "Setup summary...", shows it again). Saving the
+        // The first start here: say what was found (Help, "Setup summary...", shows it again). Saving the
         // settings now means it's shown once.
         if (_host.Store.IsNew && !background)
         {
@@ -236,7 +236,7 @@ public partial class App : Application
         await _vm.Updates.LoadInstalledAsync();
         if (install)
         {
-            _vm.SelectedTab = 2;
+            _vm.SelectedTab = Pages.Updates;
             await _vm.Updates.CheckForUpdatesAsync(quiet: false);
             if (_vm.Updates.UpdateCommand.CanExecute(null)) await _vm.Updates.UpdateCommand.ExecuteAsync(null);
         }
