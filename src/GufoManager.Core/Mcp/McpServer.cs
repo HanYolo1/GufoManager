@@ -1,0 +1,186 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace GufoManager.Core.Mcp;
+
+/// <summary>A tool an agent can call. <paramref name="Control"/> tools change what runs and are off until turned on in Settings.</summary>
+public sealed record McpTool(string Name, string Title, string Description, JsonObject InputSchema, bool Control);
+
+/// <summary>A tool's answer: text for the agent (JSON or a sentence), and whether it's a refusal or failure.</summary>
+public sealed record McpToolResult(string Text, bool IsError = false)
+{
+    public static McpToolResult Error(string text) => new(text, true);
+}
+
+/// <summary>What the MCP server can do: the live app, or the read-only fallback from servers.json.</summary>
+public interface IMcpTools
+{
+    Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct);
+}
+
+/// <summary>
+/// Gufo Manager's MCP server: tools only, answers in plain JSON (no event streams), no sessions. It speaks the
+/// initialize-based protocol (2024-11-05 to 2025-11-25) and answers requests from newer, stateless clients
+/// (2026-07-28: no initialize, the version in each request's _meta) too, so either kind of client works. Nothing
+/// here depends on earlier requests, which is what lets the stdio bridge send one request to the app and the next
+/// to its fallback.
+/// </summary>
+public sealed class McpServer
+{
+    public const string Name = "gufo-manager";
+    public const string LatestLegacyVersion = "2025-11-25";
+    public static readonly string[] LegacyVersions = { "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05" };
+
+    private readonly IMcpTools _tools;
+    private readonly string _version;
+    private readonly string? _instructions;
+
+    public McpServer(IMcpTools tools, string version, string? instructions = null)
+    {
+        _tools = tools;
+        _version = version;
+        _instructions = instructions;
+    }
+
+    // ---- The tools (the same list from the app and from the fallback, so a client's cached list stays right)
+    private static JsonObject NoArgs() => new() { ["type"] = "object", ["properties"] = new JsonObject(), ["additionalProperties"] = false };
+    private static JsonObject OneArg(string name, string description) => new()
+    {
+        ["type"] = "object",
+        ["properties"] = new JsonObject { [name] = new JsonObject { ["type"] = "string", ["description"] = description } },
+        ["required"] = new JsonArray(name),
+        ["additionalProperties"] = false,
+    };
+
+    public const string ControlOff = "Turned off: start, stop and profile switching through MCP are off until the user turns them on in Gufo Manager's Settings.";
+
+    public static readonly IReadOnlyList<McpTool> Tools = new[]
+    {
+        new McpTool("list_servers", "List Gufo servers",
+            "Every Gufo server Gufo Manager knows about: id, name, kind (llm, embedding, rerank, asr, tts, image), port, " +
+            "OpenAI-style base URL, model, whether it runs, and whether it was started outside Gufo Manager. Also the task " +
+            "profiles and which one matches what runs now. Use a running server's baseUrl and model to send it requests.",
+            NoArgs(), false),
+        new McpTool("memory_use", "GPU memory use",
+            "GPU memory now: total, used, free, what each Gufo server uses, and the user's warning level (Gufo Manager " +
+            "won't start a server through MCP if that would go past it).",
+            NoArgs(), false),
+        new McpTool("list_profiles", "List task profiles",
+            "The user's task profiles (named sets of servers, such as Coding or Voice), the servers in each, and which one " +
+            "matches what runs now.",
+            NoArgs(), false),
+        new McpTool("start_server", "Start a Gufo server",
+            "Starts one of Gufo Manager's servers by its id (from list_servers). Refuses servers started outside Gufo Manager " +
+            "and starts that would take GPU memory past the user's warning. Returns once it is starting; it is ready when " +
+            "list_servers shows it running. " + ControlOff,
+            OneArg("id", "The server's id, from list_servers."), true),
+        new McpTool("stop_server", "Stop a Gufo server",
+            "Stops one of Gufo Manager's servers by its id. Refuses servers started outside Gufo Manager and servers that are " +
+            "busy (a request in progress, or a program connected). " + ControlOff,
+            OneArg("id", "The server's id, from list_servers."), true),
+        new McpTool("switch_profile", "Switch task profile",
+            "Switches to a task profile (by name or id, from list_profiles): stops the servers not in it and starts the ones " +
+            "that are. Refuses when a server it would stop is busy, or when the switch would take GPU memory past the user's " +
+            "warning. " + ControlOff,
+            OneArg("profile", "The profile's name or id, from list_profiles."), true),
+    };
+
+    /// <summary>Handles one JSON-RPC message (or a batch); null when there's nothing to send back (a notification or a response).</summary>
+    public async Task<JsonNode?> HandleAsync(JsonNode? message, CancellationToken ct = default)
+    {
+        if (message is JsonArray batch)
+        {
+            if (batch.Count == 0) return Error(null, -32600, "Empty batch");
+            var answers = new JsonArray();
+            foreach (var m in batch.ToList())
+                if (await HandleOneAsync(m?.DeepClone(), ct) is { } a) answers.Add(a);
+            return answers.Count == 0 ? null : answers;
+        }
+        return await HandleOneAsync(message, ct);
+    }
+
+    /// <summary>Handles one message as text (a stdio line or an HTTP body); null when there's nothing to send back.</summary>
+    public async Task<string?> HandleTextAsync(string text, CancellationToken ct = default)
+    {
+        JsonNode? node;
+        try { node = JsonNode.Parse(text); }
+        catch (JsonException) { return Error(null, -32700, "Parse error").ToJsonString(McpJson.Compact); }
+        return (await HandleAsync(node, ct))?.ToJsonString(McpJson.Compact);
+    }
+
+    private async Task<JsonNode?> HandleOneAsync(JsonNode? message, CancellationToken ct)
+    {
+        if (message is not JsonObject msg || msg["jsonrpc"]?.GetValueKind() != JsonValueKind.String || (string?)msg["jsonrpc"] != "2.0")
+            return Error(null, -32600, "Invalid Request");
+        var id = msg["id"]?.DeepClone();
+        if (msg["method"] is not JsonValue mv || mv.GetValueKind() != JsonValueKind.String)
+            return null;   // a response to something we never send, or not a request at all
+        var method = (string)mv!;
+        bool notification = !msg.ContainsKey("id");
+        var p = msg["params"] as JsonObject ?? new JsonObject();
+        if (notification) return null;   // notifications/initialized, notifications/cancelled...
+
+        switch (method)
+        {
+            case "initialize":
+                var asked = p["protocolVersion"]?.GetValueKind() == JsonValueKind.String ? (string?)p["protocolVersion"] : null;
+                var version = asked is not null && LegacyVersions.Contains(asked) ? asked : LatestLegacyVersion;
+                var init = new JsonObject
+                {
+                    ["protocolVersion"] = version,
+                    ["capabilities"] = new JsonObject { ["tools"] = new JsonObject { ["listChanged"] = false } },
+                    ["serverInfo"] = ServerInfo(),
+                };
+                if (_instructions is not null) init["instructions"] = _instructions;
+                return Result(id, init);
+            case "ping":
+                return Result(id, new JsonObject());
+            case "tools/list":
+                var list = new JsonArray();
+                foreach (var t in Tools)
+                    list.Add(new JsonObject
+                    {
+                        ["name"] = t.Name,
+                        ["title"] = t.Title,
+                        ["description"] = t.Description,
+                        ["inputSchema"] = t.InputSchema.DeepClone(),
+                        ["annotations"] = new JsonObject
+                        {
+                            ["readOnlyHint"] = !t.Control,
+                            ["destructiveHint"] = t.Control && t.Name != "start_server",
+                            ["idempotentHint"] = true,
+                            ["openWorldHint"] = false,
+                        },
+                    });
+                // resultType, ttlMs and cacheScope are what 2026-07-28 clients expect; older clients ignore them.
+                return Result(id, new JsonObject { ["tools"] = list, ["resultType"] = "complete", ["ttlMs"] = 300000, ["cacheScope"] = "private" });
+            case "tools/call":
+                var name = p["name"]?.GetValueKind() == JsonValueKind.String ? (string?)p["name"] : null;
+                if (name is null || Tools.All(t => t.Name != name)) return Error(id, -32602, $"Unknown tool: {name}");
+                var args = p["arguments"] as JsonObject ?? new JsonObject();
+                McpToolResult r;
+                try { r = await _tools.CallAsync(name, (JsonObject)args.DeepClone(), ct); }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception e) { r = McpToolResult.Error($"Gufo Manager couldn't do that: {e.Message}"); }
+                return Result(id, new JsonObject
+                {
+                    ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = r.Text }),
+                    ["isError"] = r.IsError,
+                    ["resultType"] = "complete",
+                });
+            default:
+                return Error(id, -32601, $"Method not found: {method}");
+        }
+    }
+
+    private JsonObject ServerInfo() => new() { ["name"] = Name, ["title"] = "Gufo Manager", ["version"] = _version };
+
+    private static JsonObject Result(JsonNode? id, JsonObject result) => new() { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = result };
+
+    public static JsonObject Error(JsonNode? id, int code, string message) =>
+        new() { ["jsonrpc"] = "2.0", ["id"] = id, ["error"] = new JsonObject { ["code"] = code, ["message"] = message } };
+
+    /// <summary>A string argument, trimmed; null when missing or empty.</summary>
+    public static string? Arg(JsonObject args, string name) =>
+        args[name] is JsonValue v && v.GetValueKind() == JsonValueKind.String && ((string?)v)?.Trim() is { Length: > 0 } s ? s : null;
+}

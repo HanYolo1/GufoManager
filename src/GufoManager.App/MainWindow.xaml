@@ -1171,6 +1171,33 @@
                                     </StackPanel>
                                 </Expander>
                                 <Separator Margin="0,2"/>
+                                <Expander Header="Gufo Manager for agents (MCP)" Margin="0,4">
+                                    <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,4"
+                                                   Text="Agent tools that support MCP can ask Gufo Manager which servers run (base URL and model), how much GPU memory is in use, and which task profiles you have. If you turn it on in Settings, they can also start and stop servers and switch profiles, but never a server started elsewhere, one that's busy, or a start past your GPU memory warning. Gufo Manager never picks a model or routes requests."/>
+                                        <TextBlock Style="{StaticResource Hint}" Margin="4,0,4,8" Text="{Binding McpStatus}"/>
+                                        <WrapPanel Margin="4,0,0,8">
+                                            <TextBlock Text="Connect by" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="McpTransport" Content="Local address (HTTP)" IsChecked="{Binding McpUseHttp}"
+                                                         ToolTip="The tool talks to the running Gufo Manager at its local address. Needs Gufo Manager running, with the MCP endpoint on (Settings)."/>
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="McpTransport" Content="Start Gufo Manager as a program" IsChecked="{Binding McpUseStdio}"
+                                                         ToolTip="The tool starts GufoManager.exe --mcp itself. It passes requests to the running Gufo Manager, or reads the last saved server list when Gufo Manager isn't running."/>
+                                        </WrapPanel>
+                                        <WrapPanel Margin="4,0,0,4">
+                                            <Button Command="{Binding CopyMcpClaudeCodeCommand}" Margin="0,0,8,8" AutomationProperties.Name="Copy MCP settings for Claude Code" ToolTip="A claude mcp add command to run in a terminal (user scope)."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Claude Code"/></StackPanel></Button>
+                                            <Button Command="{Binding CopyMcpVsCodeCommand}" Margin="0,0,8,8" AutomationProperties.Name="Copy MCP settings for VS Code" ToolTip="An mcpServers entry for VS Code with Copilot (~/.copilot/mcp-config.json, or .mcp.json in a workspace)."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for VS Code"/></StackPanel></Button>
+                                            <Button Command="{Binding CopyMcpHermesCommand}" Margin="0,0,8,8" AutomationProperties.Name="Copy MCP settings for Hermes" ToolTip="An mcp_servers entry for ~/.hermes/config.yaml."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Hermes"/></StackPanel></Button>
+                                            <Button Command="{Binding CopyMcpContinueCommand}" Margin="0,0,8,8" AutomationProperties.Name="Copy MCP settings for Continue" ToolTip="A file for .continue/mcpServers in a workspace, or its entry for config.yaml."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Continue"/></StackPanel></Button>
+                                        </WrapPanel>
+                                        <WrapPanel Margin="4,0,0,4">
+                                            <Button Command="{Binding WriteMcpVsCodeCommand}" Content="Add to VS Code..." Margin="0,0,8,8" AutomationProperties.Name="Add the MCP server to VS Code's settings"
+                                                    ToolTip="Adds Gufo Manager to ~/.copilot/mcp-config.json after asking. Other servers are kept, and a copy of the file is saved first."/>
+                                            <Button Command="{Binding WriteMcpHermesCommand}" Content="Add to Hermes..." Margin="0,0,8,8" AutomationProperties.Name="Add the MCP server to Hermes's settings"
+                                                    ToolTip="Adds an mcp_servers section to ~/.hermes/config.yaml after asking, if it has none yet. A copy of the file is saved first."/>
+                                        </WrapPanel>
+                                        <TextBlock Style="{StaticResource Hint}" Margin="4,0,4,8" Text="Tools: list_servers, memory_use, list_profiles; and start_server, stop_server, switch_profile when turned on in Settings."/>
+                                    </StackPanel>
+                                </Expander>
                                 <Expander Header="All your servers, for agent tools (servers.json)" Margin="0,4">
                                     <StackPanel>
                                         <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8"
@@ -1464,6 +1491,25 @@
                                     </StackPanel>
                                 </WrapPanel>
                                 <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="Starting a server by hand asks first when it would take GPU memory past the warning, using what that model used here last time, or else the size of its files. Keeping awake stops Windows from sleeping (the screen can still turn off) while Gufo Manager is running."/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Agent tools (MCP)" Style="{StaticResource Section}"/>
+                                <CheckBox Content="Answer agent tools at a local address (this PC only)" IsChecked="{Binding McpEnabled}" Margin="0,2"/>
+                                <StackPanel Orientation="Horizontal" Margin="28,4,0,4">
+                                    <TextBlock Text="Port" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBox Width="80" Text="{Binding McpPort, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="MCP port" IsEnabled="{Binding McpEnabled}"/>
+                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" Text="default 41180"/>
+                                </StackPanel>
+                                <CheckBox Content="Let agent tools start and stop servers and switch task profiles" IsChecked="{Binding McpControl}" Margin="0,8,0,2"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="28,0,0,0" TextWrapping="Wrap"
+                                           Text="Off by default. When on, Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would pass your GPU memory warning."/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                           Text="{Binding DataContext.McpStatus, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Text="Set up a tool on the Connect apps page. Without the local address, tools that start Gufo Manager as a program still read the saved server list."/>
                             </StackPanel>
                         </Border>
 

@@ -36,9 +36,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _environmentText = "";
     [ObservableProperty] private bool _environmentNeedsFix;
     [ObservableProperty] private string _savedText = "";
+    /// <summary>0.13.0: the MCP endpoint for agent tools, its port, and whether agents may start, stop and switch.</summary>
+    [ObservableProperty] private bool _mcpEnabled = true;
+    [ObservableProperty] private int _mcpPort = GufoManager.Core.Mcp.McpSettings.DefaultPort;
+    [ObservableProperty] private bool _mcpControl;
 
     /// <summary>Raised after settings were saved.</summary>
     public event Action? Saved;
+
+    /// <summary>Raised after a save that changed the MCP settings (the endpoint restarts).</summary>
+    public event Action? McpChanged;
 
     public string SettingsFile => _host.Store.FilePath;
 
@@ -59,6 +66,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         KeepBackups = s.KeepBackups; ReleaseRepo = s.ReleaseRepo;
         GpuWarnPercent = s.GpuWarnPercent; KeepAwakeIndex = (int)s.KeepAwake;
         ShowNotifications = s.ShowNotifications; NotifyProblems = !s.HideProblemNotices;
+        McpEnabled = s.McpEnabled; McpPort = s.McpPort; McpControl = s.McpControl;
         RefreshEnvironment();
     }
 
@@ -80,6 +88,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (new[] { GufoDir, ModelsDir, GgufDir, HfHome, LogDir, CacheDir }.Any(string.IsNullOrWhiteSpace)) { Shell.Info("The folders can't be empty."); return; }
         if (!Path.IsPathFullyQualified(CacheDir.Trim())) { Shell.Info("The prompt cache folder must be a full path, for example D:\\gufo-cache."); return; }
         if (!System.Text.RegularExpressions.Regex.IsMatch(ReleaseRepo.Trim(), @"^[\w.-]+/[\w.-]+$")) { Shell.Info("The release repository must look like owner/name, for example gufo-org/gufo."); return; }
+        if (!GufoManager.Core.Mcp.McpSettings.ValidPort(McpPort)) { Shell.Info("The MCP port must be between 1024 and 65535."); return; }
+        if (McpControl && !_host.Settings.McpControl &&
+            !Shell.ConfirmRisky("Let agent tools connected through MCP start and stop Gufo servers and switch task profiles?\n\n" +
+                "Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would take GPU memory past your warning. " +
+                "Each time an agent does one of these, a notification says so (when notifications are on).", "Agent control")) McpControl = false;
         var s = _host.Settings;
         s.GufoDir = GufoDir.Trim().TrimEnd('\\'); s.ModelsDir = ModelsDir.Trim(); s.GgufDir = GgufDir.Trim(); s.HfHome = HfHome.Trim(); s.LogDir = LogDir.Trim();
         // Settings from before the prompt cache option keep "cache beside the models folder" until it's changed here.
@@ -92,6 +105,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.GpuWarnPercent = GpuWarnPercent = MemoryPlan.ClampWarn(GpuWarnPercent);
         s.KeepAwake = Enum.IsDefined((KeepAwakeMode)KeepAwakeIndex) ? (KeepAwakeMode)KeepAwakeIndex : KeepAwakeMode.Off;
         s.ShowNotifications = ShowNotifications; s.HideProblemNotices = !NotifyProblems;
+        bool mcpChanged = s.McpEnabled != McpEnabled || s.McpPort != McpPort || s.McpControl != McpControl;
+        s.McpEnabled = McpEnabled; s.McpPort = McpPort; s.McpControl = McpControl;
         s.StartWithWindows = StartWithWindows;
         try { Autostart.Set(StartWithWindows, AppHost.ExePath); }
         catch (Exception e) { Shell.Error("Couldn't change starting with Windows: " + ErrorHints.Explain(e)); }
@@ -99,6 +114,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         RefreshEnvironment();
         SavedText = $"Saved at {DateTime.Now:HH:mm:ss}.";
         Saved?.Invoke();
+        if (mcpChanged) McpChanged?.Invoke();
     }
 
     [RelayCommand]

@@ -466,6 +466,14 @@ public sealed partial class MainViewModel : ObservableObject
         bool risky = plan.CutsSomethingOff || (_memory is { Total: > 0 } m && ProfileSwitch.UsedAfter(plan, Math.Max(m.Used, m.ServersBytes)) * 100.0 / m.Total >= m.WarnPercent);
         if (!(risky ? Shell.ConfirmRisky(question, "Switch profile") : Shell.Confirm(question, "Switch profile"))) return;
 
+        var errors = await RunSwitchAsync(profile, plan);
+        if (errors.Count > 0) Shell.Error($"Switched to \"{profile.Name}\", but some servers didn't start:\n\n{string.Join("\n", errors)}");
+        await PollAsync();
+    }
+
+    /// <summary>Stops and starts what a switch plan says (already agreed to); returns the servers that didn't start.</summary>
+    private async Task<List<string>> RunSwitchAsync(TaskProfile profile, SwitchPlan plan)
+    {
         _switching = true;
         var errors = new List<string>();
         try
@@ -486,8 +494,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
         }
         finally { _switching = false; SwitchText = ""; _chipsKey = ""; }
-        if (errors.Count > 0) Shell.Error($"Switched to \"{profile.Name}\", but some servers didn't start:\n\n{string.Join("\n", errors)}");
-        await PollAsync();
+        return errors;
     }
 
     [RelayCommand]
@@ -610,6 +617,7 @@ public sealed partial class MainViewModel : ObservableObject
         Updates.GufoChanged += async () => { await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
         Settings.Saved += async () => { await Updates.LoadInstalledAsync(); await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
 
+        Settings.McpChanged += StartMcp;
         host.ConfirmStart = ConfirmStart;
         Models.GpuRoom = () => _memory is { } m ? (m.Total, m.Free) : _host.Settings.GpuTotalBytes > 0 ? (_host.Settings.GpuTotalBytes, Math.Max(0, _host.Settings.GpuTotalBytes - (GpuMemory.AdapterUsed() ?? 0))) : null;
 
@@ -623,6 +631,7 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshAddChoices();
         await PollAsync();
         _timer.Start();
+        StartMcp();
         await Updates.LoadInstalledAsync();
         await Models.RefreshAsync();
         _ = Updates.CheckOptionsAsync(notify: false);
@@ -853,17 +862,23 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand] private void CopyHermesRoles() => CopySetup("Hermes", HarnessSetup.Hermes, r => r.Main is not null || r.Asr is not null, "text or speech to text");
     [RelayCommand] private void CopyContinueRoles() => CopySetup("Continue", HarnessSetup.Continue, r => r.Main is not null || r.Embed is not null || r.Rerank is not null, "text, embeddings or reranker");
 
+    /// <summary>servers.json's contents as of now (also MCP's list_servers).</summary>
+    private string BuildServerDirectory(bool managerRunning)
+    {
+        var servers = DirectoryServers();
+        var profiles = _host.Settings.Profiles;
+        var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
+        var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now));
+        return ServerDirectory.Build(servers, profiles.Select(p => new DirectoryProfile(p.Id, p.Name, p.Servers.ToList())),
+            active?.Id, managerRunning, AppVersion, DateTimeOffset.Now);
+    }
+
     /// <summary>Writes servers.json when something in it changed (every 2 s while running, and once on exit with managerRunning false).</summary>
     public void WriteServerDirectory(bool managerRunning = true)
     {
         try
         {
-            var servers = DirectoryServers();
-            var profiles = _host.Settings.Profiles;
-            var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
-            var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now));
-            var json = ServerDirectory.Build(servers, profiles.Select(p => new DirectoryProfile(p.Id, p.Name, p.Servers.ToList())),
-                active?.Id, managerRunning, AppVersion, DateTimeOffset.Now);
+            var json = BuildServerDirectory(managerRunning);
             if (ServerDirectory.SameExceptTime(json, _directoryJson)) return;
             ServerDirectory.Write(ServerDirectoryPath, json);
             _directoryJson = json;

@@ -21,7 +21,8 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-- **v0.12.0 (branch release-0.12.0, PR #15):** per-harness setup: "all roles" settings for Hermes and Continue.
+- **v0.13.0 (branch release-0.13.0):** MCP server for agent tools: local HTTP and stdio, read tools on by default, control tools off until turned on.
+- **v0.12.0 (merged, PR #15; tagged v0.12.0):** per-harness setup: "all roles" settings for Hermes and Continue.
 - **v0.11.0 (merged, PR #14; released as v0.11.0):** quality wording: what Gufo's quality reports don't cover, and links to them.
 - **v0.10.0 (merged, PR #13; released as v0.10.0):** servers.json, the read-only server list for agent harnesses.
 - **v0.9.3 (merged, PR #12; released as v0.9.3):** GUI clean-up, step 3: Connect apps shows the apps connected now.
@@ -481,7 +482,7 @@ reach, and keeps its own measurements apart from Gufo's recommendations.
 
 The user's choice on 6 Dec 2026: this "middle path" instead of building their own agent harness.
 
-- [ ] An MCP server for Gufo Manager, so harnesses that support MCP (Hermes, Claude Code and others) know
+- [x] v0.13.0: an MCP server for Gufo Manager, so harnesses that support MCP (Hermes, Claude Code and others) know
   about Gufo without a custom harness.
   - Tools: list servers (the same data as the discovery list), show memory use, list task profiles; then
     start or stop a server and switch profile.
@@ -491,6 +492,12 @@ The user's choice on 6 Dec 2026: this "middle path" instead of building their ow
   - The user's answers (6 Dec): both stdio and local HTTP; control tools: start or stop a server and
     switch profile; set-up both by a "Copy MCP settings for..." snippet and by Gufo Manager writing a
     harness's config (with the user's OK each time).
+  - Built in v0.13.0: streamable HTTP (plain JSON answers, no sessions) on 127.0.0.1:41180/mcp with Host and
+    Origin checks, on by default (the user's choice); "GufoManager.exe --mcp" for stdio, falling back to
+    servers.json when the app isn't running; snippets for Claude Code, VS Code (Copilot
+    ~/.copilot/mcp-config.json), Hermes (mcp_servers) and Continue (.continue/mcpServers); writing only
+    for VS Code (JSON merge) and Hermes (only when it has no mcp_servers yet), each after asking and with a
+    backup. Continue's global folder isn't documented, so it gets a snippet only.
 - [x] v0.12.0, per-harness setup: "Copy for Hermes, all roles" and "Copy for Continue, all roles" on Connect apps,
   from the servers running now or a task profile. Checked against their docs on 6 Dec 2026:
   - Hermes (~/.hermes/config.yaml): main model (model: provider custom, base_url, default); side tasks
