@@ -443,6 +443,20 @@ matches Gufo's figures.
   apps keep their own URLs and nothing breaks when Gufo Manager isn't running.
 - [x] First-run summary screen (v0.8): after the first start here, and from Settings, "Setup summary...".
 
+### Server discovery list, read-only (plan after v0.9.0; ask the user before building)
+
+Asked for by the user on 6 Dec 2026, for agent work. Agent harnesses (Hermes, VS Code tools, Continue) see
+what's available and choose the model themselves: Gufo Manager never routes requests or picks a model for
+them. That stays the harness's job, in line with Gufo's principles (one best model per use case, quality
+before speed, small footprint). Replaces the dropped single-port proxy idea.
+
+- [ ] A list, as a JSON file in Gufo Manager's data folder or a small local read-only endpoint (127.0.0.1
+  only), with: each server Gufo Manager knows about; its kind (text, speech, embeddings...); its base URL
+  and model name; whether it's running; which servers are outside ones; the active task profile.
+- Never include tokens or keys in it.
+- To decide when planning, and ask the user about: a file, an endpoint or both; its schema; how harnesses
+  get told about it (for example through the existing "Copy settings for..." buttons).
+
 ### Not planned now
 
 - Home automation (MQTT, `/status`).
