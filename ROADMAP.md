@@ -21,7 +21,8 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-- **v0.8 (branch release-0.8, PR #8):** measuring: speed chart per model on the Server page's "Speed and chat"
+- **v0.9 (branch release-0.9, PR #9):** Release 1b: setup program, notification setting, uninstall clean-up.
+- **v0.8 (merged, PR #8; released as v0.8.0):** measuring: speed chart per model on the Server page's "Speed and chat"
   (labelled by version, speed-up, context and sessions, power), a test chat for managed text servers, requests
   and tokens per program on Connect apps (matched to the connections open while each request ran; the user
   chose this over a proxy on 6 Dec), and a setup summary after the first start (and from Settings).
@@ -313,21 +314,20 @@ The update space check needs the unpacked size beside the Gufo folder (the curre
 or three times the ZIP) plus 1 GB, and the download on the cache drive. The tray dot is drawn with
 WPF (System.Drawing can't read gufo.ico's PNG-compressed sizes).
 
-### Release 1b: Installing and notifications (before sharing; not started, ask the user first)
+### Release 1b: Installing and notifications (v0.9)
 
-Added 6 Dec 2026 at the user's request (items 1 and 2 of their list); checked against the code first.
+Added 6 Dec 2026 at the user's request (items 1 and 2 of their list). Design chosen by the user on 6 Dec.
 
-- A proper installer. Today a release is a ZIP, and `reinstall.ps1` copies the files into
-  `%LOCALAPPDATA%\Programs\GufoManager`. It makes no Start menu shortcut and no Installed apps entry.
-  Add a small setup program or a winget package with a Start menu entry, an Installed apps entry
-  (so it can be uninstalled), and clean upgrades (stop the running app, replace the files, keep
-  settings). Note the SmartScreen "unknown publisher" warning: the app isn't code-signed.
-- Windows notifications. Mostly there already: crashes ("stopped by itself"), a restart giving up
-  after its retries ("keeps stopping") and a Gufo update found by the background check show as tray
-  notifications (Windows shows them as toasts), also while the window is closed to the tray.
-  Missing: a setting to turn them off. Maybe also real toasts that stay in the Action Center.
-- Uninstall clean-up (item 4): uninstalling offers to remove Gufo Manager's own settings, logs and
-  prompt cache. Never the models, the Hugging Face cache or Gufo itself. Belongs with the installer.
+- [x] A setup program: an Inno Setup wizard (`installer/GufoManager.iss`, built by the Release workflow),
+  per user, no admin prompt, into `%LOCALAPPDATA%\Programs\GufoManager` (where reinstall.ps1 and the ZIP
+  put it, so those copies upgrade in place). Start menu entry, optional desktop shortcut, Installed apps
+  entry. Upgrades close the app with `--quit` (which waits until it's closed); settings are kept. CI
+  installs, upgrades and uninstalls it on the runner. Still not code-signed (SmartScreen warns).
+  Not done: winget (needs a public repo).
+- [x] A notification setting: one switch; with it off, problems still show unless "Including problems"
+  is unticked too.
+- [x] Uninstall clean-up (item 4): asks, unticked by default, whether to remove Gufo Manager's own data;
+  never the models, GGUF files, the Hugging Face cache, Gufo or its backups. A silent uninstall keeps it.
 
 ### Sharing with the Gufo maintainers (after Release 1 and a few days of use)
 

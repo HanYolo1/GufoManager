@@ -53,7 +53,7 @@ Unofficial and community-made; not part of Gufo.
   otherwise Gufo's defaults (`%LOCALAPPDATA%\gufo\models` and the usual
   `%USERPROFILE%\.cache\huggingface`).
 - Gufo's own hardware requirements: an AMD Strix Halo GPU (gfx1151). Gufo Manager checks this
-  on first run. It is developed and tested on a Radeon 8060S with Gufo 0.39â€“0.40.
+  on first run. It is developed and tested on a Radeon 8060S with Gufo 0.39–0.40.
 
 ## First run
 
@@ -62,7 +62,7 @@ Unofficial and community-made; not part of Gufo.
   existing gufo.exe, or to decide later (the Updates page can install it any time).
 - **Hardware check:** it runs `gufo diagnose` once, and again after each Gufo update. If Gufo
   says the PC isn't supported, servers don't start, and a banner at the top of the window says
-  what's missing. Settings â†’ "Check this PC" runs the check again, for example after a driver
+  what's missing. Settings → "Check this PC" runs the check again, for example after a driver
   update.
 - **Upgrading:** an existing `settings.json` keeps its folders and server settings. Only a new
   install gets the defaults above.
@@ -92,9 +92,16 @@ Start it as a normal user, not "Run as administrator".
 
 ### Download
 
-Once releases exist, download the zip from the Releases page, unzip it and run `GufoManager.exe`.
-Windows SmartScreen may warn about an "unknown publisher" because the exe isn't code-signed: click
-More info â†’ Run anyway.
+From the Releases page, download `GufoManager-vX-setup.exe` and run it. It installs for your user
+only (no admin prompt) into `%LOCALAPPDATA%\Programs\GufoManager`, adds a Start menu entry and an
+entry in Installed apps, and upgrades an existing copy in place (it closes Gufo Manager first; Gufo
+servers keep running; settings are kept). Uninstalling from Installed apps asks whether to also
+remove Gufo Manager's settings, logs, usage counts and prompt cache (kept unless you tick the box);
+Gufo, its models and the Hugging Face cache are never removed.
+
+The ZIP is still there for a portable copy: unzip it and run `GufoManager.exe`.
+Windows SmartScreen may warn about an "unknown publisher" because neither is code-signed: click
+More info → Run anyway.
 
 ## Agents and other servers
 
@@ -108,7 +115,7 @@ their row frees their GPU memory when nothing has used them for a while.
 
 ## Where things are
 
-- Settings: `%APPDATA%\GufoManager\settings.json` (Settings â†’ Export settings makes a copy).
+- Settings: `%APPDATA%\GufoManager\settings.json` (Settings → Export settings makes a copy).
 - Gufo Manager's own error log, speed history and model checks: `%LOCALAPPDATA%\GufoManager`.
 - Server logs, your GGUF files and the prompt cache: the folders on the Settings page (on a new
   install, under `%LOCALAPPDATA%\GufoManager`).

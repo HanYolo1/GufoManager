@@ -63,6 +63,12 @@ public sealed class AppSettings
     /// <summary>Keep the PC from sleeping: never (default), while a request runs, or while a server runs.</summary>
     public KeepAwakeMode KeepAwake { get; set; } = KeepAwakeMode.Off;
 
+    /// <summary>Show Windows notifications (a server ready, an update found...). Off still shows problems unless <see cref="HideProblemNotices"/>.</summary>
+    public bool ShowNotifications { get; set; } = true;
+
+    /// <summary>With notifications off: also hide problems (a server stopping by itself, keeps stopping, couldn't start).</summary>
+    public bool HideProblemNotices { get; set; }
+
     /// <summary>The GPU's memory in bytes, as Gufo last reported it at load (0: not seen yet).</summary>
     public long GpuTotalBytes { get; set; }
 

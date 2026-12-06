@@ -29,6 +29,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>0 never, 1 while a request runs, 2 while a server runs (KeepAwakeMode).</summary>
     [ObservableProperty] private int _keepAwakeIndex;
     public IReadOnlyList<string> KeepAwakeChoices { get; } = Enum.GetValues<KeepAwakeMode>().Select(KeepAwakePolicy.Describe).ToList();
+    /// <summary>Windows notifications; off still shows problems while <see cref="NotifyProblems"/> is ticked.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ProblemsChoiceEnabled))] private bool _showNotifications = true;
+    [ObservableProperty] private bool _notifyProblems = true;
+    public bool ProblemsChoiceEnabled => !ShowNotifications;
     [ObservableProperty] private string _environmentText = "";
     [ObservableProperty] private bool _environmentNeedsFix;
     [ObservableProperty] private string _savedText = "";
@@ -54,6 +58,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         CheckForUpdatesOnStart = s.CheckForUpdatesOnStart; IncludePrereleases = s.IncludePrereleases;
         KeepBackups = s.KeepBackups; ReleaseRepo = s.ReleaseRepo;
         GpuWarnPercent = s.GpuWarnPercent; KeepAwakeIndex = (int)s.KeepAwake;
+        ShowNotifications = s.ShowNotifications; NotifyProblems = !s.HideProblemNotices;
         RefreshEnvironment();
     }
 
@@ -86,6 +91,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.KeepBackups = Math.Clamp(KeepBackups, 0, 10); s.ReleaseRepo = ReleaseRepo.Trim();
         s.GpuWarnPercent = GpuWarnPercent = MemoryPlan.ClampWarn(GpuWarnPercent);
         s.KeepAwake = Enum.IsDefined((KeepAwakeMode)KeepAwakeIndex) ? (KeepAwakeMode)KeepAwakeIndex : KeepAwakeMode.Off;
+        s.ShowNotifications = ShowNotifications; s.HideProblemNotices = !NotifyProblems;
         s.StartWithWindows = StartWithWindows;
         try { Autostart.Set(StartWithWindows, AppHost.ExePath); }
         catch (Exception e) { Shell.Error("Couldn't change starting with Windows: " + ErrorHints.Explain(e)); }

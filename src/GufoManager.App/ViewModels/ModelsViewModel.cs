@@ -247,7 +247,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                 }
                 var bad = results.Where(r => !r.Value.Ok).Select(r => r.Key).ToList();
                 if (bad.Count > 0)
-                    _host.RaiseNotify("A model's files are damaged", $"{string.Join(", ", bad)}: see the Models page to download again.");
+                    _host.RaiseNotify("A model's files are damaged", $"{string.Join(", ", bad)}: see the Models page to download again.", problem: true);
                 break;
         }
     }

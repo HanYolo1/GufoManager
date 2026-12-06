@@ -82,7 +82,11 @@ public sealed class AppHost
 
     public void Save() => Store.Save(Settings);
 
-    public void RaiseNotify(string title, string text) => Notify?.Invoke(title, text);
+    /// <summary>A notification, if Settings allow it; <paramref name="problem"/> ones (a server stopping by itself...) show unless those are turned off too.</summary>
+    public void RaiseNotify(string title, string text, bool problem = false)
+    {
+        if (NotifyPolicy.Shows(Settings, problem)) Notify?.Invoke(title, text);
+    }
 
     public static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "GufoManager.exe");
 }

@@ -1399,6 +1399,11 @@
                                 <CheckBox Content="Closing the window keeps Gufo Manager running in the notification area" IsChecked="{Binding CloseToTray}" Margin="0,2"/>
                                 <CheckBox Content="Stop the servers when I quit Gufo Manager" IsChecked="{Binding StopServersOnExit}" Margin="0,2"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="28,0,0,0" Text="Off: servers keep running for your apps after Gufo Manager quits."/>
+                                <CheckBox Content="Show notifications (a server ready, an update found, a download finished...)" IsChecked="{Binding ShowNotifications}" Margin="0,10,0,2"/>
+                                <CheckBox Content="Including problems: a server that stops by itself, keeps stopping or can't start" IsChecked="{Binding NotifyProblems}" Margin="28,2,0,2"
+                                          IsEnabled="{Binding ProblemsChoiceEnabled}"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="56,0,0,0" Text="With notifications off, problems are still shown unless you untick this."
+                                           Visibility="{Binding ShowNotifications, Converter={StaticResource FalseToVisible}}"/>
                             </StackPanel>
                         </Border>
 

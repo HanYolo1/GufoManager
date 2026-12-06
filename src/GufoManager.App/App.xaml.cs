@@ -19,6 +19,34 @@ public partial class App : Application
     private static readonly string ShowEventName = @"Local\GufoManager.Show" + InstanceTag;
     private static readonly string QuitEventName = @"Local\GufoManager.Quit" + InstanceTag;
     public const string QuitFlag = "--quit";
+    public const string UninstallFlag = "--uninstall";
+    /// <summary>With --uninstall: don't ask (a silent uninstall), keep the data.</summary>
+    public const string KeepDataFlag = "--keep-data";
+
+    /// <summary>
+    /// Run by the uninstaller before it removes the program files: stops starting with Windows (if it points at this
+    /// copy), then asks whether to remove Gufo Manager's own data; the answer defaults to keeping it.
+    /// </summary>
+    private static void Uninstall(bool keepData)
+    {
+        try
+        {
+            if (Autostart.PointsTo(AppHost.ExePath)) Autostart.Set(false, AppHost.ExePath);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException) { }
+        if (keepData) return;
+        var store = new SettingsStore();
+        var settings = store.Load();
+        var folders = OwnData.Folders(store, settings);
+        var keep = OwnData.Protected(settings);
+        var (files, bytes) = OwnData.Measure(folders, keep);
+        if (files == 0) return;
+        var dlg = new UninstallWindow(folders, bytes);
+        if (dlg.ShowDialog() != true || !dlg.RemoveData) return;
+        var failed = OwnData.Remove(folders, keep);
+        if (failed.Count > 0)
+            Shell.Info("Some of Gufo Manager's files couldn't be removed (they may be in use):\n\n" + string.Join("\n", failed.Take(10)));
+    }
 
     private Mutex? _mutex;
     private EventWaitHandle? _showEvent;
@@ -93,14 +121,29 @@ public partial class App : Application
         AddTouchScrolling();
         bool background = e.Args.Contains(Autostart.BackgroundFlag, StringComparer.OrdinalIgnoreCase);
 
+        // The uninstaller runs "GufoManager.exe --uninstall" (after --quit): ask whether to remove Gufo Manager's own data.
+        if (e.Args.Contains(UninstallFlag, StringComparer.OrdinalIgnoreCase))
+        {
+            Uninstall(keepData: e.Args.Contains(KeepDataFlag, StringComparer.OrdinalIgnoreCase));
+            Shutdown();
+            return;
+        }
+
         // One Gufo Manager at a time: a second start just brings the first one's window up.
-        // "GufoManager.exe --quit" (used by reinstall.ps1) closes the running one; servers keep running.
+        // "GufoManager.exe --quit" (used by the installer and reinstall.ps1) closes the running one and waits until
+        // it has closed (up to 20 s), so its files can be replaced; servers keep running.
         bool quit = e.Args.Contains(QuitFlag, StringComparer.OrdinalIgnoreCase);
         _mutex = new Mutex(true, MutexName, out bool first);
         if (!first || quit)
         {
             var name = quit ? QuitEventName : ShowEventName;
-            if (!first) try { EventWaitHandle.OpenExisting(name).Set(); } catch (WaitHandleCannotBeOpenedException) { }
+            if (!first)
+            {
+                try { EventWaitHandle.OpenExisting(name).Set(); } catch (WaitHandleCannotBeOpenedException) { }
+                if (quit)
+                    try { if (_mutex.WaitOne(TimeSpan.FromSeconds(20))) _mutex.ReleaseMutex(); }
+                    catch (AbandonedMutexException) { _mutex.ReleaseMutex(); }
+            }
             Shutdown();
             return;
         }
@@ -236,7 +279,7 @@ public partial class App : Application
         {
             if (ServerManager.FindProcess(p, procs) is not null) continue;
             var err = await Task.Run(() => _host.Servers.Start(p));
-            if (err is not null) _host.RaiseNotify("Couldn't start a Gufo server", $"{p.Name}: {err}");
+            if (err is not null) _host.RaiseNotify("Couldn't start a Gufo server", $"{p.Name}: {err}", problem: true);
         }
     }
 
@@ -264,7 +307,7 @@ public partial class App : Application
             if (!_toldAboutTray)
             {
                 _toldAboutTray = true;
-                _tray!.ShowNotification("Gufo Manager is still running", "It's in the notification area. Servers keep running; right-click the owl to quit.");
+                if (NotifyPolicy.Shows(_host!.Settings, problem: false)) _tray!.ShowNotification("Gufo Manager is still running", "It's in the notification area. Servers keep running; right-click the owl to quit.");
             }
             return;
         }

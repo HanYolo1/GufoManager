@@ -297,16 +297,16 @@ public sealed partial class OtherServersViewModel : ObservableObject
     {
         if (_host.PauseAutoRestart || r.Profile is not { } p) return;
         var name = $"{r.Kind.DisplayName()} server (port {r.Port})";
-        if (!p.RestartOnCrash) { _host.RaiseNotify("Gufo server stopped", $"The {name} stopped by itself. The end of its log says why."); return; }
+        if (!p.RestartOnCrash) { _host.RaiseNotify("Gufo server stopped", $"The {name} stopped by itself. The end of its log says why.", problem: true); return; }
         if (!r.Guard.TryRestart(DateTime.UtcNow))
         {
             _host.RaiseNotify("Gufo server keeps stopping",
-                $"The {name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. The end of its log says why.");
+                $"The {name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. The end of its log says why.", problem: true);
             return;
         }
         var err = _host.Servers.Start(p);
         _host.RaiseNotify(err is null ? "Gufo server restarted" : "Gufo server stopped",
-            err is null ? $"The {name} stopped unexpectedly and was started again." : $"The {name} stopped and couldn't be restarted: {err}");
+            err is null ? $"The {name} stopped unexpectedly and was started again." : $"The {name} stopped and couldn't be restarted: {err}", problem: true);
     }
 
     [RelayCommand]
