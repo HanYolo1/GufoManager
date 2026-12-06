@@ -457,6 +457,24 @@ before speed, small footprint). Replaces the dropped single-port proxy idea.
 - To decide when planning, and ask the user about: a file, an endpoint or both; its schema; how harnesses
   get told about it (for example through the existing "Copy settings for..." buttons).
 
+### MCP server and per-harness setup (plan after the discovery list; ask the user before building)
+
+The user's choice on 6 Dec 2026: this "middle path" instead of building their own agent harness.
+
+- [ ] An MCP server for Gufo Manager, so harnesses that support MCP (Hermes, Claude Code and others) know
+  about Gufo without a custom harness.
+  - Tools: list servers (the same data as the discovery list), show memory use, list task profiles; then
+    start or stop a server and switch profile.
+  - Read-only by default. The control tools only when the user turns them on in Settings, and they always
+    respect the rules for outside servers and requests in progress.
+  - Local only, never tokens or keys. Built after the discovery list, sharing its data.
+  - To ask the user when planning: stdio or local HTTP; which control tools; how a harness is set up to
+    use it.
+- [ ] Per-harness setup: "Copy settings for..." can give a harness a role-to-model mapping instead of one
+  model (for Hermes, for example: a main or planner model, a fast tool-call model, embeddings and a
+  reranker), from the running servers or a task profile. Check what each harness's config format actually
+  supports before promising it.
+
 ### Not planned now
 
 - Home automation (MQTT, `/status`).
