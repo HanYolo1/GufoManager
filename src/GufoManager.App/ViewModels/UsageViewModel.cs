@@ -9,7 +9,7 @@ namespace GufoManager.App.ViewModels;
 /// <summary>One row of the usage table, formatted.</summary>
 public sealed record UsageLine(string Client, string Server, string Requests, string PromptTokens, string GeneratedTokens, string Tip);
 
-/// <summary>"Use by app" on the Connect apps page: requests and tokens per program over a period.</summary>
+/// <summary>The Usage page: requests and tokens per program over a period.</summary>
 public sealed partial class UsageViewModel : ObservableObject
 {
     private readonly AppHost _host;

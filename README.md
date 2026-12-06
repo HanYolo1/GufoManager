@@ -29,9 +29,12 @@ Unofficial and community-made; not part of Gufo.
   nothing is using the servers, and see which breaking changes mention options your servers use. Server
   options are checked against Gufo's `--help`.
 - **Connect apps**: the base URL, model name and API key, with ready-to-paste settings for VS Code,
-  Continue, Hermes and other OpenAI-compatible tools, and how many requests and tokens each program used.
-- **Settings**: folders, starting with Windows, closing to the notification area, export / import
-  of settings, and "Copy diagnostics" for bug reports (your user name and tokens are removed).
+  Continue, Hermes and other OpenAI-compatible tools.
+- **Usage**: how many requests and tokens each program used, per server, over a day to 90 days.
+- **Settings**: folders, starting with Windows, closing to the notification area, notifications, GPU
+  memory warning and keeping the PC awake.
+- **Help**: "Check this PC", "Copy diagnostics" for bug reports (your user name and tokens are
+  removed), the setup summary, export / import of settings, and the terminal environment.
 - A notification-area icon whose dot shows the text server's state (green running, amber loading,
   red crashed). Its menu lists every server with Start/Stop and Copy base URL.
 - A status line under every page (servers running, GPU memory, Gufo up to date), and on each
@@ -62,7 +65,7 @@ Unofficial and community-made; not part of Gufo.
   existing gufo.exe, or to decide later (the Updates page can install it any time).
 - **Hardware check:** it runs `gufo diagnose` once, and again after each Gufo update. If Gufo
   says the PC isn't supported, servers don't start, and a banner at the top of the window says
-  what's missing. Settings → "Check this PC" runs the check again, for example after a driver
+  what's missing. Help → "Check this PC" runs the check again, for example after a driver
   update.
 - **Upgrading:** an existing `settings.json` keeps its folders and server settings. Only a new
   install gets the defaults above.

@@ -1,6 +1,6 @@
 namespace GufoManager.Core.Util;
 
-/// <summary>What Gufo Manager found, for the summary after the first start (and Settings, "Setup summary...").</summary>
+/// <summary>What Gufo Manager found, for the summary after the first start (and Help, "Setup summary...").</summary>
 public sealed record SummaryFacts(
     string? GufoVersion, string GufoDir, long GpuTotalBytes,
     int ModelsInstalled, long ModelsBytes, string ModelsDir,

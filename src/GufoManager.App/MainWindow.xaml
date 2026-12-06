@@ -1040,6 +1040,186 @@
                 </Grid>
             </TabItem>
 
+            <!-- ============================================================ CONNECT -->
+            <TabItem Header="Connect apps" Tag="&#xE71B;" DataContext="{Binding TextServer}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24,20,24,24" MaxWidth="860" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Connection details" Style="{StaticResource Section}"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+                                           Text="Every app needs these three values. The model name is what the running server reports, not the install id. Any API key text works."/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="110"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Base URL" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Column="1" Style="{StaticResource Value}" Text="{Binding BaseUrl, Mode=OneWay}" Margin="0,4"/>
+                                    <Button Grid.Column="2" Command="{Binding CopyBaseUrlCommand}" Margin="8,4,0,4">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
+                                    </Button>
+                                    <TextBlock Grid.Row="1" Text="Model name" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Row="1" Grid.Column="1" Margin="0,4">
+                                        <TextBox.Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource Value}">
+                                                <Setter Property="Text" Value="{Binding ServedModel, Mode=OneWay}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ServedModel}" Value="">
+                                                        <Setter Property="Text" Value="(start the server to see it)"/>
+                                                        <Setter Property="FontFamily" Value="Segoe UI"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBox.Style>
+                                    </TextBox>
+                                    <Button Grid.Row="1" Grid.Column="2" Command="{Binding CopyModelNameCommand}" Margin="8,4,0,4">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
+                                    </Button>
+                                    <TextBlock Grid.Row="2" Text="API key" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="none" Margin="0,4"/>
+                                    <Button Grid.Row="2" Grid.Column="2" Command="{Binding CopyApiKeyCommand}" Margin="8,4,0,4">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Set up an app" Style="{StaticResource Section}" Margin="0,24,0,4"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="Each app's Copy button puts its settings on the clipboard, with the model the server is running now."/>
+                        <Border Style="{StaticResource Card}" Padding="12,6">
+                            <StackPanel>
+                                <Expander Header="VS Code (Copilot chat and agent mode)" IsExpanded="True" Margin="0,4">
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8">
+                                            1. Command Palette &gt; "Chat: Manage Language Models" &gt; Custom Endpoint.<LineBreak/>
+                                            2. Enter the base URL and model name. Turn on tool calling (tested: it works) and, if asked, vision.<LineBreak/>
+                                            3. If you're not signed in to GitHub, VS Code asks for "BYOK utility models": pick the same model.<LineBreak/>
+                                            4. Agents window sessions also need the setting chat.agentHost.byokModels.enabled (experimental).
+                                        </TextBlock>
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="vscode" AutomationProperties.Name="Copy for VS Code" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="Base URL, model and API key, in the order the Custom Endpoint dialog asks"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for VS Code"/></StackPanel></Button>
+                                    </StackPanel>
+                                </Expander>
+                                <Separator Margin="0,2"/>
+                                <Expander Header="Continue (VS Code and JetBrains extension)" Margin="0,4">
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8"
+                                                   Text="Open Continue's config.yaml (the gear in Continue's panel, then the config file) and paste the entry under models: (if the file already has a models: line, paste only the lines from the dash on)."/>
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="continue" AutomationProperties.Name="Copy for Continue" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="A model entry for config.yaml: provider openai, apiBase, model, apiKey"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Continue"/></StackPanel></Button>
+                                    </StackPanel>
+                                </Expander>
+                                <Separator Margin="0,2"/>
+                                <Expander Header="Hermes (Nous Research agent)" Margin="0,4">
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8">
+                                            Run "hermes model" (or the setup wizard), choose "Custom endpoint (enter URL manually)", enter the base URL,
+                                            then pick the model from the list it fetches. If Hermes runs inside WSL, 127.0.0.1 may not reach Windows.
+                                        </TextBlock>
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="hermes" AutomationProperties.Name="Copy for Hermes" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="Endpoint URL, model and API key"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Hermes"/></StackPanel></Button>
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,0,4,8">
+                                            Speech, voice, embedding, rerank or image servers: rather than letting Hermes start its own gufo servers,
+                                            let Gufo Manager run them (Server page, Other servers: "Manage this server", then "Start with Gufo Manager"
+                                            and "Restart it if it stops unexpectedly") and give Hermes their addresses, http://127.0.0.1:&lt;port&gt;/v1.
+                                            They then survive Gufo updates and crashes, and the Server page shows what uses them.
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Expander>
+                                <Separator Margin="0,2"/>
+                                <Expander Header="Unsloth Studio" Margin="0,4">
+                                    <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8">
+                                        Settings &gt; Connections &gt; Add Connection &gt; the llama.cpp / OpenAI-compatible server option &gt; the base URL.
+                                        If Unsloth also loads its own model, stop Gufo first: they share the GPU's memory.
+                                    </TextBlock>
+                                </Expander>
+                                <Separator Margin="0,2"/>
+                                <Expander Header="Other agent tools" Margin="0,4">
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8"
+                                                   Text="Any OpenAI-compatible client works with the three values above. Many read OPENAI_BASE_URL and OPENAI_API_KEY from the environment: paste the copied lines into the PowerShell window you start the tool from. Agent tools send long prompts, so give the server a large context on the Server page."/>
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="env" AutomationProperties.Name="Copy environment variables" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="PowerShell lines: OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL (for this PowerShell window only)"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy environment variables"/></StackPanel></Button>
+                                    </StackPanel>
+                                </Expander>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{Binding CopiedText}" Style="{StaticResource Hint}" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ============================================================ USAGE -->
+            <TabItem Header="Usage" Tag="&#xE9D2;" DataContext="{Binding Usage}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24,20,24,24" MaxWidth="860" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <ComboBox ItemsSource="{Binding Periods}" SelectedIndex="{Binding PeriodIndex}" MinWidth="150" Margin="0,0,8,0"/>
+                                        <Button Content="Clear..." Command="{Binding ClearCommand}" IsEnabled="{Binding HasLines}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Use by app" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,10"
+                                           Text="Requests and tokens for the servers Gufo Manager runs, counted from Gufo's log while Gufo Manager runs. Gufo doesn't log who sent a request, so each one goes to the program connected to that server while it ran: &quot;Shared&quot; when two or more were, &quot;Not seen&quot; when it came and went between two checks."/>
+                                <TextBlock Text="Nothing counted yet. Requests show here once an app uses a server." Style="{StaticResource Hint}"
+                                           Visibility="{Binding HasLines, Converter={StaticResource FalseToVisible}}"/>
+                                <Grid Visibility="{Binding HasLines, Converter={StaticResource BoolToVis}}" Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*"/>
+                                        <ColumnDefinition Width="2*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Program" Style="{StaticResource Hint}"/>
+                                    <TextBlock Grid.Column="1" Text="Server" Style="{StaticResource Hint}"/>
+                                    <TextBlock Grid.Column="2" Text="Requests" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Column="3" Text="Prompt tokens" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Column="4" Text="Generated" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Lines}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,4" Background="Transparent">
+                                                <Grid.Style>
+                                                    <Style TargetType="Grid">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Tip}" Value=""><Setter Property="ToolTip" Value="{x:Null}"/></DataTrigger>
+                                                        </Style.Triggers>
+                                                        <Setter Property="ToolTip" Value="{Binding Tip}"/>
+                                                    </Style>
+                                                </Grid.Style>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="2*"/>
+                                                    <ColumnDefinition Width="2*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Client}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Server}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Requests}" HorizontalAlignment="Right"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding PromptTokens}" HorizontalAlignment="Right"/>
+                                                <TextBlock Grid.Column="4" Text="{Binding GeneratedTokens}" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding TotalText}" Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                           Visibility="{Binding TotalText, Converter={StaticResource TextToVisible}}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- ============================================================ UPDATES -->
             <TabItem Header="Updates" Tag="&#xE895;" DataContext="{Binding Updates}">
                 <!-- Fills the page, but never shorter than 560: below that the page scrolls, so the release notes keep room. -->
@@ -1204,181 +1384,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ============================================================ CONNECT -->
-            <TabItem Header="Connect apps" Tag="&#xE71B;" DataContext="{Binding TextServer}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="24,20,24,24" MaxWidth="860" HorizontalAlignment="Left">
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock Text="Connection details" Style="{StaticResource Section}"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
-                                           Text="Every app needs these three values. The model name is what the running server reports, not the install id. Any API key text works."/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="110"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
-                                    <TextBlock Text="Base URL" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Column="1" Style="{StaticResource Value}" Text="{Binding BaseUrl, Mode=OneWay}" Margin="0,4"/>
-                                    <Button Grid.Column="2" Command="{Binding CopyBaseUrlCommand}" Margin="8,4,0,4">
-                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
-                                    </Button>
-                                    <TextBlock Grid.Row="1" Text="Model name" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Row="1" Grid.Column="1" Margin="0,4">
-                                        <TextBox.Style>
-                                            <Style TargetType="TextBox" BasedOn="{StaticResource Value}">
-                                                <Setter Property="Text" Value="{Binding ServedModel, Mode=OneWay}"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding ServedModel}" Value="">
-                                                        <Setter Property="Text" Value="(start the server to see it)"/>
-                                                        <Setter Property="FontFamily" Value="Segoe UI"/>
-                                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBox.Style>
-                                    </TextBox>
-                                    <Button Grid.Row="1" Grid.Column="2" Command="{Binding CopyModelNameCommand}" Margin="8,4,0,4">
-                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
-                                    </Button>
-                                    <TextBlock Grid.Row="2" Text="API key" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="none" Margin="0,4"/>
-                                    <Button Grid.Row="2" Grid.Column="2" Command="{Binding CopyApiKeyCommand}" Margin="8,4,0,4">
-                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
-                                    </Button>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Requests and tokens per program, counted from the logs of the servers Gufo Manager runs -->
-                        <Border Style="{StaticResource Card}" Margin="0,12,0,0"
-                                DataContext="{Binding DataContext.Usage, RelativeSource={RelativeSource AncestorType=Window}}">
-                            <StackPanel>
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                        <ComboBox ItemsSource="{Binding Periods}" SelectedIndex="{Binding PeriodIndex}" MinWidth="150" Margin="0,0,8,0"/>
-                                        <Button Content="Clear..." Command="{Binding ClearCommand}" IsEnabled="{Binding HasLines}"/>
-                                    </StackPanel>
-                                    <TextBlock Text="Use by app" Style="{StaticResource Section}" VerticalAlignment="Center"/>
-                                </DockPanel>
-                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,10"
-                                           Text="Requests and tokens for the servers Gufo Manager runs, counted from Gufo's log while Gufo Manager runs. Gufo doesn't log who sent a request, so each one goes to the program connected to that server while it ran: &quot;Shared&quot; when two or more were, &quot;Not seen&quot; when it came and went between two checks."/>
-                                <TextBlock Text="Nothing counted yet. Requests show here once an app uses a server." Style="{StaticResource Hint}"
-                                           Visibility="{Binding HasLines, Converter={StaticResource FalseToVisible}}"/>
-                                <Grid Visibility="{Binding HasLines, Converter={StaticResource BoolToVis}}" Margin="0,0,0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="2*"/>
-                                        <ColumnDefinition Width="2*"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Program" Style="{StaticResource Hint}"/>
-                                    <TextBlock Grid.Column="1" Text="Server" Style="{StaticResource Hint}"/>
-                                    <TextBlock Grid.Column="2" Text="Requests" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
-                                    <TextBlock Grid.Column="3" Text="Prompt tokens" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
-                                    <TextBlock Grid.Column="4" Text="Generated" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
-                                </Grid>
-                                <ItemsControl ItemsSource="{Binding Lines}" Focusable="False">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid Margin="0,4" Background="Transparent">
-                                                <Grid.Style>
-                                                    <Style TargetType="Grid">
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Tip}" Value=""><Setter Property="ToolTip" Value="{x:Null}"/></DataTrigger>
-                                                        </Style.Triggers>
-                                                        <Setter Property="ToolTip" Value="{Binding Tip}"/>
-                                                    </Style>
-                                                </Grid.Style>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="2*"/>
-                                                    <ColumnDefinition Width="2*"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Client}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Grid.Column="1" Text="{Binding Server}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding Requests}" HorizontalAlignment="Right"/>
-                                                <TextBlock Grid.Column="3" Text="{Binding PromptTokens}" HorizontalAlignment="Right"/>
-                                                <TextBlock Grid.Column="4" Text="{Binding GeneratedTokens}" HorizontalAlignment="Right"/>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock Text="{Binding TotalText}" Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                           Visibility="{Binding TotalText, Converter={StaticResource TextToVisible}}"/>
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock Text="Set up an app" Style="{StaticResource Section}" Margin="0,24,0,4"/>
-                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="Each app's Copy button puts its settings on the clipboard, with the model the server is running now."/>
-                        <Border Style="{StaticResource Card}" Padding="12,6">
-                            <StackPanel>
-                                <Expander Header="VS Code (Copilot chat and agent mode)" IsExpanded="True" Margin="0,4">
-                                    <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8">
-                                            1. Command Palette &gt; "Chat: Manage Language Models" &gt; Custom Endpoint.<LineBreak/>
-                                            2. Enter the base URL and model name. Turn on tool calling (tested: it works) and, if asked, vision.<LineBreak/>
-                                            3. If you're not signed in to GitHub, VS Code asks for "BYOK utility models": pick the same model.<LineBreak/>
-                                            4. Agents window sessions also need the setting chat.agentHost.byokModels.enabled (experimental).
-                                        </TextBlock>
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="vscode" AutomationProperties.Name="Copy for VS Code" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="Base URL, model and API key, in the order the Custom Endpoint dialog asks"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for VS Code"/></StackPanel></Button>
-                                    </StackPanel>
-                                </Expander>
-                                <Separator Margin="0,2"/>
-                                <Expander Header="Continue (VS Code and JetBrains extension)" Margin="0,4">
-                                    <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8"
-                                                   Text="Open Continue's config.yaml (the gear in Continue's panel, then the config file) and paste the entry under models: (if the file already has a models: line, paste only the lines from the dash on)."/>
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="continue" AutomationProperties.Name="Copy for Continue" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="A model entry for config.yaml: provider openai, apiBase, model, apiKey"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Continue"/></StackPanel></Button>
-                                    </StackPanel>
-                                </Expander>
-                                <Separator Margin="0,2"/>
-                                <Expander Header="Hermes (Nous Research agent)" Margin="0,4">
-                                    <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8">
-                                            Run "hermes model" (or the setup wizard), choose "Custom endpoint (enter URL manually)", enter the base URL,
-                                            then pick the model from the list it fetches. If Hermes runs inside WSL, 127.0.0.1 may not reach Windows.
-                                        </TextBlock>
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="hermes" AutomationProperties.Name="Copy for Hermes" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="Endpoint URL, model and API key"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy for Hermes"/></StackPanel></Button>
-                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,0,4,8">
-                                            Speech, voice, embedding, rerank or image servers: rather than letting Hermes start its own gufo servers,
-                                            let Gufo Manager run them (Server page, Other servers: "Manage this server", then "Start with Gufo Manager"
-                                            and "Restart it if it stops unexpectedly") and give Hermes their addresses, http://127.0.0.1:&lt;port&gt;/v1.
-                                            They then survive Gufo updates and crashes, and the Server page shows what uses them.
-                                        </TextBlock>
-                                    </StackPanel>
-                                </Expander>
-                                <Separator Margin="0,2"/>
-                                <Expander Header="Unsloth Studio" Margin="0,4">
-                                    <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8">
-                                        Settings &gt; Connections &gt; Add Connection &gt; the llama.cpp / OpenAI-compatible server option &gt; the base URL.
-                                        If Unsloth also loads its own model, stop Gufo first: they share the GPU's memory.
-                                    </TextBlock>
-                                </Expander>
-                                <Separator Margin="0,2"/>
-                                <Expander Header="Other agent tools" Margin="0,4">
-                                    <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8"
-                                                   Text="Any OpenAI-compatible client works with the three values above. Many read OPENAI_BASE_URL and OPENAI_API_KEY from the environment: paste the copied lines into the PowerShell window you start the tool from. Agent tools send long prompts, so give the server a large context on the Server page."/>
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="env" AutomationProperties.Name="Copy environment variables" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="PowerShell lines: OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL (for this PowerShell window only)"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy environment variables"/></StackPanel></Button>
-                                    </StackPanel>
-                                </Expander>
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Text="{Binding CopiedText}" Style="{StaticResource Hint}" Margin="0,8,0,0"/>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
             <!-- ============================================================ SETTINGS -->
             <TabItem Header="Settings" Tag="&#xE713;" DataContext="{Binding Settings}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -1514,21 +1519,24 @@
                                     ToolTip="Put this page's options back to their defaults; a copy of your current settings is saved first"/>
                             <TextBlock Text="{Binding SavedText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
 
-                        <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+            <!-- ============================================================ HELP -->
+            <TabItem Header="Help" Tag="&#xE897;" DataContext="{Binding Settings}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24,20,24,24" MaxWidth="820" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="Diagnostics and data" Style="{StaticResource Section}"/>
+                                <TextBlock Text="This PC" Style="{StaticResource Section}"/>
                                 <WrapPanel>
-                                    <Button Content="Export settings..." Command="{Binding ExportCommand}" Margin="0,0,8,8"
-                                            ToolTip="Save the folders, options and servers to a file (to keep, or to set up another PC)"/>
-                                    <Button Content="Import settings..." Command="{Binding ImportCommand}" Margin="0,0,8,8"
-                                            ToolTip="Use settings from an exported file; shows what changes first and keeps a copy of the current ones"/>
+                                    <Button Content="Check this PC" Command="{Binding DataContext.CheckHardwareCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"
+                                            ToolTip="Runs gufo diagnose and checks that Gufo supports this PC's GPU (done by itself once per Gufo version)"/>
                                     <Button Command="{Binding DataContext.CopyDiagnosticsCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8" AutomationProperties.Name="Copy diagnostics"
                                             ToolTip="Versions, the server's state, disk space, settings, gufo diagnose and the ends of the logs, for a bug report">
                                         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy diagnostics"/></StackPanel>
                                     </Button>
-                                    <Button Content="Check this PC" Command="{Binding DataContext.CheckHardwareCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"
-                                            ToolTip="Runs gufo diagnose and checks that Gufo supports this PC's GPU (done by itself once per Gufo version)"/>
                                     <Button Content="Setup summary..." Command="{Binding DataContext.ShowSummaryCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"
                                             ToolTip="What Gufo Manager found: Gufo, GPU memory, models, servers running and where things are (also shown after the first start)"/>
                                 </WrapPanel>
@@ -1536,26 +1544,38 @@
                                            Visibility="{Binding DataContext.HardwareText, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource TextToVisible}}"/>
                                 <TextBlock Style="{StaticResource Hint}" Text="{Binding DataContext.DiagnosticsText, RelativeSource={RelativeSource AncestorType=Window}}"
                                            Visibility="{Binding DataContext.DiagnosticsText, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource TextToVisible}}"/>
-                                <!-- The terminal environment, when a folder here differs from what new terminals get -->
-                                <StackPanel Margin="0,12,0,0">
-                                    <TextBlock Text="Terminal environment" Style="{StaticResource Label}"/>
+                                <!-- The terminal environment, when a folder in Settings differs from what new terminals get -->
+                                <TextBlock Text="Terminal environment" Style="{StaticResource Label}" Margin="0,12,0,0"/>
                                 <TextBlock Text="{Binding EnvironmentText}" TextWrapping="Wrap" FontSize="12.5"/>
                                 <Button Content="Fix environment variables..." Command="{Binding FixEnvironmentCommand}" HorizontalAlignment="Left" Margin="0,10,0,0"
                                         Visibility="{Binding EnvironmentNeedsFix, Converter={StaticResource BoolToVis}}"/>
-                                </StackPanel>
-                                <StackPanel Margin="0,14,0,0">
-                        <DockPanel Margin="0,16,0,0">
-                            <Button DockPanel.Dock="Right" Content="Open settings folder" Command="{Binding OpenSettingsFileCommand}"/>
-                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center">
-                                <Run Text="Settings are stored in "/><Run Text="{Binding SettingsFile, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="12"/>
-                            </TextBlock>
-                        </DockPanel>
-                        <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap">
-                            <Run Text="{Binding AppVersion, Mode=OneTime}" FontWeight="SemiBold"/><Run Text=", running from "/><Run Text="{Binding AppPath, Mode=OneTime}" FontFamily="{StaticResource Mono}" FontSize="12"/>
-                        </TextBlock>
-                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                   Text="Unofficial and community-made: not part of Gufo, nor made by its maintainers. Open source under the MIT license."/>
-                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Your settings" Style="{StaticResource Section}"/>
+                                <WrapPanel>
+                                    <Button Content="Export settings..." Command="{Binding ExportCommand}" Margin="0,0,8,8"
+                                            ToolTip="Save the folders, options and servers to a file (to keep, or to set up another PC)"/>
+                                    <Button Content="Import settings..." Command="{Binding ImportCommand}" Margin="0,0,8,8"
+                                            ToolTip="Use settings from an exported file; shows what changes first and keeps a copy of the current ones"/>
+                                    <Button Content="Open settings folder" Command="{Binding OpenSettingsFileCommand}" Margin="0,0,8,8"/>
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap">
+                                    <Run Text="Stored in "/><Run Text="{Binding SettingsFile, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="12"/>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="About" Style="{StaticResource Section}"/>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap">
+                                    <Run Text="{Binding AppVersion, Mode=OneTime}" FontWeight="SemiBold"/><Run Text=", running from "/><Run Text="{Binding AppPath, Mode=OneTime}" FontFamily="{StaticResource Mono}" FontSize="12"/>
+                                </TextBlock>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Text="Unofficial and community-made: not part of Gufo, nor made by its maintainers. Open source under the MIT license."/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

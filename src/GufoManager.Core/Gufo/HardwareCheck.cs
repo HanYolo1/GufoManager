@@ -50,7 +50,7 @@ public static class HardwareCheck
                (details.Count > 0
                    ? "\n\nWhat gufo diagnose found:\n" + string.Join("\n", details)
                    : " Gufo 0.40 needs an AMD Strix Halo GPU (gfx1151, such as the Radeon 8060S) with the AMD display driver.") +
-               "\n\nIf this is wrong (for example after a driver update), check again on the Settings page.";
+               "\n\nIf this is wrong (for example after a driver update), use \"Check this PC\" on the Help page.";
     }
 
     private static bool IsUnsupported(string status)

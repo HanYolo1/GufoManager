@@ -21,7 +21,8 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-- **v0.9 (branch release-0.9, PR #9):** Release 1b: setup program, notification setting, uninstall clean-up.
+- **v0.9.1 (branch release-0.9.1, PR #10):** GUI clean-up, step 1: Usage and Help pages.
+- **v0.9 (merged, PR #9; released as v0.9.0):** Release 1b: setup program, notification setting, uninstall clean-up.
 - **v0.8 (merged, PR #8; released as v0.8.0):** measuring: speed chart per model on the Server page's "Speed and chat"
   (labelled by version, speed-up, context and sessions, power), a test chat for managed text servers, requests
   and tokens per program on Connect apps (matched to the connections open while each request ran; the user
@@ -328,6 +329,20 @@ Added 6 Dec 2026 at the user's request (items 1 and 2 of their list). Design cho
   is unticked too.
 - [x] Uninstall clean-up (item 4): asks, unticked by default, whether to remove Gufo Manager's own data;
   never the models, GGUF files, the Hugging Face cache, Gufo or its backups. A silent uninstall keeps it.
+
+### GUI clean-up (0.9.x)
+
+Asked for by the user on 6 Dec 2026 ("the interface looks a little cluttered"), from mockups they approved.
+One step per patch release (0.9.1, 0.9.2, ...), not one v0.10.
+
+- [x] 0.9.1: seven sidebar pages instead of five: Server, Models, Connect apps, Usage (new: "Use by app"
+  moved from Connect apps), Updates, Settings (options only), Help (new: Check this PC, Copy diagnostics,
+  setup summary, export / import, terminal environment, About). The profile row stays as one row of buttons
+  (a dropdown would add a click).
+- [ ] 0.9.2: Models in two views, "Installed" and "Get models", with buttons on each row instead of tick
+  boxes and a bar of "... checked" buttons; output only while a task runs.
+- [ ] 0.9.3: Connect apps lists the apps connected now (server, since when, requests today) and the ones seen
+  recently; the setup guides say which apps are connected.
 
 ### Sharing with the Gufo maintainers (after Release 1 and a few days of use)
 
