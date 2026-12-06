@@ -12,7 +12,7 @@ public static class SettingsTransfer
     {
         var copy = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(s, SettingsStore.Json), SettingsStore.Json)!;
         copy.Window = null;
-        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; // about this PC, not settings
+        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); // about this PC, not settings
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
 
@@ -43,7 +43,8 @@ public static class SettingsTransfer
     public static void ApplyInto(AppSettings target, AppSettings imported)
     {
         CopyProperties(imported, target, nameof(AppSettings.Servers), nameof(AppSettings.Window),
-            nameof(AppSettings.HardwareProblem), nameof(AppSettings.HardwareCheckedFor));
+            nameof(AppSettings.HardwareProblem), nameof(AppSettings.HardwareCheckedFor),
+            nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes));
         foreach (var p in imported.Servers)
         {
             if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);
@@ -78,6 +79,8 @@ public static class SettingsTransfer
         Cmp("Include pre-releases", current.IncludePrereleases, imported.IncludePrereleases);
         Cmp("Previous versions to keep", current.KeepBackups, imported.KeepBackups);
         Cmp("Release repository", current.ReleaseRepo, imported.ReleaseRepo);
+        Cmp("GPU memory warning (%)", current.GpuWarnPercent, imported.GpuWarnPercent);
+        Cmp("Keep the PC awake", current.KeepAwake, imported.KeepAwake);
         foreach (var p in imported.Servers)
         {
             var c = current.FindServer(p.Id);

@@ -4,6 +4,8 @@ using CommunityToolkit.Mvvm.Input;
 using GufoManager.App.Services;
 using GufoManager.Core.Gufo;
 using GufoManager.Core.Servers;
+using GufoManager.Core.Settings;
+using GufoManager.Core.Util;
 
 namespace GufoManager.App.ViewModels;
 
@@ -12,6 +14,9 @@ public enum ServerPage { Overview, Settings, Log, Speed }
 
 /// <summary>An entry of the "Add a server" menu.</summary>
 public sealed record AddServerChoice(ServerKind Kind, string Label, bool Enabled);
+
+/// <summary>A coloured part of the GPU memory bar: who uses it, and its share of the total.</summary>
+public sealed record MemorySegment(string Label, double Fraction, System.Windows.Media.Brush Fill);
 
 public sealed partial class MainViewModel : ObservableObject
 {
@@ -138,6 +143,10 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedOutside = null;
         SelectedServer = ExtraServer(p);   // picks the first installed model and saves it
         ServerPage = ServerPage.Settings;
+        // The kind's usual port held by a program that isn't a Gufo server: say who, so it isn't a mystery.
+        var usual = ServerPorts.Default(kind);
+        if (p.Port != usual && !taken.Contains(usual) && PortHolder.Who(usual) is { } who)
+            Shell.Info($"Port {usual}, the usual one for {kind.DisplayName().ToLowerInvariant()}, is held by {who}, so the new server got port {p.Port}.");
     }
 
     [RelayCommand] private void CopyUrl(object? card)
@@ -253,7 +262,8 @@ public sealed partial class MainViewModel : ObservableObject
             : $"{running} of {total} servers running";
         if (elsewhere > 0) servers += $", {elsewhere} started elsewhere";
         ServersSummary = servers;
-        StatusLine = string.Join("  ·  ", new[] { servers, TextServer.GpuText, Updates.StatusShort }.Where(x => x.Length > 0));
+        var gpuPart = _memory is { } m ? $"GPU {MemoryPlan.Gb(Math.Max(m.Used, m.ServersBytes))} / {MemoryPlan.Gb(m.Total)}" : TextServer.GpuText;
+        StatusLine = string.Join("  ·  ", new[] { servers, gpuPart, KeepingAwake ? "keeping the PC awake" : "", Updates.StatusShort }.Where(x => x.Length > 0));
         StatusTone = TextServer.StateTone == StatusTone.Bad ? StatusTone.Bad
             : TextServer.StateTone == StatusTone.Busy ? StatusTone.Busy
             : running > 0 ? StatusTone.Good : StatusTone.Off;
@@ -279,6 +289,119 @@ public sealed partial class MainViewModel : ObservableObject
         return list;
     }
 
+    // ---- GPU memory planner (Server page) and the check before a start
+    /// <summary>The bar's coloured parts: one per Gufo server using GPU memory, then other programs.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<MemorySegment> MemorySegments { get; } = new();
+    [ObservableProperty] private bool _hasMemory;
+    /// <summary>"GPU memory 42.5 of 115.7 GB (37%)".</summary>
+    [ObservableProperty] private string _memoryText = "";
+    /// <summary>The free part and the warning ("73.2 GB free  ·  warning at 90%"), or why there's no bar.</summary>
+    [ObservableProperty] private string _memoryNote = "";
+    [ObservableProperty] private double _memoryWarnFraction = 0.9;
+    [ObservableProperty] private bool _memoryOverWarning;
+    private MemoryPlan? _memory;
+    private DateTime _memoryAt;
+
+    private static readonly System.Windows.Media.Brush[] ServerFills = new[] { "#3B82F6", "#8B5CF6", "#14B8A6", "#F59E0B", "#EC4899", "#22C55E" }
+        .Select(c => { var b = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(c)); b.Freeze(); return (System.Windows.Media.Brush)b; }).ToArray();
+    private static readonly System.Windows.Media.Brush OtherFill = Frozen("#9CA3AF");
+    private static System.Windows.Media.Brush Frozen(string c) { var b = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(c)); b.Freeze(); return b; }
+
+    private async Task RefreshMemoryAsync()
+    {
+        var (used, byPid) = await Task.Run(() => (GpuMemory.AdapterUsed(), GpuMemory.ByProcess()));
+        ApplyMemory(used, byPid);
+    }
+
+    private void ApplyMemory(long? used, Dictionary<int, long> byPid)
+    {
+        _memoryAt = DateTime.Now;
+        var s = _host.Settings;
+        var servers = new List<(MemoryUse Use, ServerProfile? Profile, bool Running)>();
+        if (TextServer.Pid is { } tp && byPid.TryGetValue(tp, out var tb))
+            servers.Add((new MemoryUse("Text server", tb), TextServer.Profile, TextServer.State == ServerState.Running));
+        foreach (var r in OtherServers.Rows.ToList())
+            if (r.Pid is { } pid && byPid.TryGetValue(pid, out var b))
+                servers.Add((new MemoryUse($"{r.KindTitle} ({r.Port})", b), r.Profile, r.IsRunning));
+        RecordMeasured(servers.Where(x => x.Profile is not null && x.Running).Select(x => (x.Profile!, x.Use.Bytes)));
+
+        if (used is null || s.GpuTotalBytes <= 0)
+        {
+            _memory = null; HasMemory = false; MemorySegments.Clear();
+            MemoryNote = used is null ? "" : "The GPU memory bar appears once the text server has loaded a model (Gufo's log says how much the GPU has).";
+            return;
+        }
+        var plan = _memory = new MemoryPlan(s.GpuTotalBytes, used.Value, servers.Select(x => x.Use), s.GpuWarnPercent);
+        MemorySegments.Clear();
+        int i = 0;
+        foreach (var u in plan.Servers)
+            MemorySegments.Add(new MemorySegment($"{u.Name}  {MemoryPlan.Gb(u.Bytes)}", plan.Fraction(u.Bytes), ServerFills[i++ % ServerFills.Length]));
+        if (plan.Other >= 100_000_000)
+            MemorySegments.Add(new MemorySegment($"Other programs  {MemoryPlan.Gb(plan.Other)}", plan.Fraction(plan.Other), OtherFill));
+        MemoryText = plan.Summary;
+        MemoryWarnFraction = plan.WarnFraction;
+        MemoryOverWarning = plan.OverWarning;
+        MemoryNote = $"{MemoryPlan.Gb(plan.Free)} free  ·  " + (plan.OverWarning
+            ? $"past your {plan.WarnPercent}% warning: starting another server may fail or slow Windows down"
+            : $"Gufo Manager asks before a start would pass {plan.WarnPercent}% (Settings)");
+        HasMemory = true;
+    }
+
+    /// <summary>
+    /// Remembers what each model used when it last ran here, for the check before a start. Kept apart from
+    /// Gufo's own numbers; saved only when it moves by more than 5%.
+    /// </summary>
+    private void RecordMeasured(IEnumerable<(ServerProfile Profile, long Bytes)> running)
+    {
+        var m = _host.Settings.MeasuredGpuBytes;
+        bool changed = false;
+        foreach (var (p, bytes) in running)
+        {
+            var key = p.Model.Trim();
+            if (key.Length == 0 || bytes < 50_000_000) continue;
+            if (m.TryGetValue(key, out var old) && Math.Abs(old - bytes) <= old * 0.05) continue;
+            m[key] = bytes; changed = true;
+        }
+        if (changed) _host.Save();
+    }
+
+    /// <summary>Before a start by hand: asks when it would take GPU memory past the warning.</summary>
+    private bool ConfirmStart(ServerProfile p)
+    {
+        if (_host.Settings.GpuTotalBytes <= 0) return true;
+        if (_memory is null || DateTime.Now - _memoryAt > TimeSpan.FromSeconds(15))
+            ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
+        if (_memory is not { } plan) return true;
+        var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, Models.FileBytes(p.Model));
+        var what = p == TextServer.Profile ? $"the text server ({TextServer.ModelName})" : $"the {p.Kind.DisplayName()} server ({p.Model})";
+        var question = plan.StartWarning(what, estimate);
+        return question is null || Shell.ConfirmRisky(question, "Start server: GPU memory");
+    }
+
+    // ---- Keeping the PC awake
+    [ObservableProperty] private bool _keepingAwake;
+    private DateTime _awakeLook;
+
+    /// <summary>Every 10 seconds: should the PC stay awake (by the Settings choice), from server state and their logs.</summary>
+    private void UpdateKeepAwake(DateTime now)
+    {
+        var mode = _host.Settings.KeepAwake;
+        if (mode == KeepAwakeMode.Off) { KeepingAwake = false; Services.KeepAwake.Set(false); return; }
+        if (now - _awakeLook < TimeSpan.FromSeconds(10)) return;
+        _awakeLook = now;
+        var running = OtherServers.Rows.Where(r => r.IsRunning).ToList();
+        bool anyRunning = TextServer.IsManagedRunning || TextServer.State == ServerState.External || running.Count > 0;
+        bool anyOpen = false;
+        if (mode == KeepAwakeMode.WhileWorking)
+        {
+            var logs = running.Select(r => r.LogPath).OfType<string>().ToList();
+            if (TextServer.IsManagedRunning) logs.Add(TextServer.LogFile);
+            anyOpen = logs.Distinct(StringComparer.OrdinalIgnoreCase).Any(l => GufoLog.OpenRequestsIn(l).Count > 0);
+        }
+        KeepingAwake = KeepAwakePolicy.ShouldStayAwake(mode, anyRunning, anyOpen);
+        Services.KeepAwake.Set(KeepingAwake);
+    }
+
     /// <summary>Raised after every status poll (for the tray icon).</summary>
     public event Action? StatusUpdated;
 
@@ -300,6 +423,9 @@ public sealed partial class MainViewModel : ObservableObject
         Models.CatalogChanged += () => TextServer.CatalogChanged();
         Updates.GufoChanged += async () => { await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
         Settings.Saved += async () => { await Updates.LoadInstalledAsync(); await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
+
+        host.ConfirmStart = ConfirmStart;
+        Models.GpuRoom = () => _memory is { } m ? (m.Total, m.Free) : _host.Settings.GpuTotalBytes > 0 ? (_host.Settings.GpuTotalBytes, Math.Max(0, _host.Settings.GpuTotalBytes - (GpuMemory.AdapterUsed() ?? 0))) : null;
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _timer.Tick += async (_, _) => await PollAsync();
@@ -357,13 +483,15 @@ public sealed partial class MainViewModel : ObservableObject
             if (SelectedTab == 0 && SelectedServer != TextServer) SelectedServer.RefreshLog();
             // GPU memory per process is a slower query: every 10 seconds, and only while the Server page shows.
             Dictionary<int, long>? gpu = null;
+            long? adapterUsed = null;
             if (SelectedTab == 0 && DateTime.Now - _lastGpuLook > TimeSpan.FromSeconds(10))
             {
                 _lastGpuLook = DateTime.Now;
-                gpu = await Task.Run(Core.Util.GpuMemory.ByProcess);
+                (adapterUsed, gpu) = await Task.Run(() => (GpuMemory.AdapterUsed(), GpuMemory.ByProcess()));
             }
             await TrackStartersAndUsersAsync(procs);
             OtherServers.Update(procs, gpu);
+            if (gpu is not null) ApplyMemory(adapterUsed, gpu);
             OtherServers.StopIdle(procs, DateTime.Now);
             var now = DateTime.Now;
             if (SelectedTab == 0)
@@ -373,6 +501,7 @@ public sealed partial class MainViewModel : ObservableObject
                 TextServer.UpdateActivity(now);
             }
             TextServer.ExpireUndo(now);
+            UpdateKeepAwake(now);
             MarkSelection();
             TextServer.UsedByText = _host.Users.Text(TextServer.Profile.Port, now);
             UpdateStatusLine();

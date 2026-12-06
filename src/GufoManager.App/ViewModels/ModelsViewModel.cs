@@ -329,6 +329,34 @@ public sealed partial class ModelsViewModel : ObservableObject
         if (r is not null) r.Status = status;
     }
 
+    /// <summary>The GPU's total and free memory now, for the download question (null: not known).</summary>
+    public Func<(long Total, long Free)?>? GpuRoom { get; set; }
+
+    /// <summary>
+    /// The size of a model's files, to estimate the GPU memory it needs: on disk if installed, else the catalog's
+    /// download size; for a GGUF path, the file (all parts of a split file). Null when not known.
+    /// </summary>
+    public long? FileBytes(string model)
+    {
+        model = model.Trim();
+        if (Core.Servers.ServerArgs.IsGgufPath(model))
+        {
+            try
+            {
+                var f = new FileInfo(model);
+                if (!f.Exists) return null;
+                var m = System.Text.RegularExpressions.Regex.Match(f.Name, @"^(.*)-00001-of-(\d+)\.gguf$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                return m.Success
+                    ? f.Directory!.EnumerateFiles(m.Groups[1].Value + "-*-of-" + m.Groups[2].Value + ".gguf").Sum(x => x.Length)
+                    : f.Length;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
+        }
+        var r = Rows.FirstOrDefault(x => x.Id.Equals(model, StringComparison.OrdinalIgnoreCase));
+        if (r is null) return null;
+        return r.Installed && r.OnDiskBytes > 0 ? r.OnDiskBytes : r.Model.DefaultBytes > 0 ? r.Model.DefaultBytes : null;
+    }
+
     [RelayCommand(CanExecute = nameof(CanDownload))]
     private void DownloadChecked()
     {
@@ -343,7 +371,11 @@ public sealed partial class ModelsViewModel : ObservableObject
             Shell.Error($"There isn't room for these downloads: {DiskSpace.DriveOf(ModelsDir)} has {Format.Size(free)} free and they need about {Format.Size(total)} (plus 1 GB to spare).\n\nRemove a model you don't use, or untick some, and try again.");
             return;
         }
-        if (!Shell.Confirm($"Download these models (about {Format.Size(total)} in all)?\n\n{list}\n\nThey download one at a time; you can keep using Gufo Manager.")) return;
+        var fit = GpuRoom?.Invoke() is { } room
+            ? MemoryPlan.FitLine(room.Total, room.Free, rows.Select(r => (r.Id, r.Model.DefaultBytes)))
+            : null;
+        if (!Shell.Confirm($"Download these models (about {Format.Size(total)} in all)?\n\n{list}\n\n" +
+            (fit is null ? "" : fit + "\n\n") + "They download one at a time; you can keep using Gufo Manager.")) return;
         foreach (var r in rows)
         {
             Jobs.Enqueue(new GufoJob($"Downloading {r.Id}", ModelParts.InstallArgs(r.Id, Chosen(r).Select(p => p.Role)), r.Id));

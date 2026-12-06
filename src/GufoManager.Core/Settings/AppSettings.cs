@@ -3,6 +3,9 @@ using GufoManager.Core.Servers;
 namespace GufoManager.Core.Settings;
 
 /// <summary>Everything Gufo Manager remembers between runs.</summary>
+/// <summary>When Gufo Manager keeps the PC awake.</summary>
+public enum KeepAwakeMode { Off, WhileWorking, WhileServing }
+
 public sealed class AppSettings
 {
     // The folders are filled in by SettingsStore.CreateDefaults from what's on this PC (where gufo.exe is,
@@ -50,6 +53,18 @@ public sealed class AppSettings
 
     /// <summary>How many previous Gufo versions to keep for rollback.</summary>
     public int KeepBackups { get; set; } = 2;
+
+    /// <summary>Warn before a start would take GPU memory past this share of the total (50 to 99).</summary>
+    public int GpuWarnPercent { get; set; } = 90;
+
+    /// <summary>Keep the PC from sleeping: never (default), while a request runs, or while a server runs.</summary>
+    public KeepAwakeMode KeepAwake { get; set; } = KeepAwakeMode.Off;
+
+    /// <summary>The GPU's memory in bytes, as Gufo last reported it at load (0: not seen yet).</summary>
+    public long GpuTotalBytes { get; set; }
+
+    /// <summary>GPU memory each model used when it last ran here, by model (for the warning before a start).</summary>
+    public Dictionary<string, long> MeasuredGpuBytes { get; set; } = new();
 
     /// <summary>GitHub repository the Gufo releases come from (owner/name).</summary>
     public string ReleaseRepo { get; set; } = "gufo-org/gufo";

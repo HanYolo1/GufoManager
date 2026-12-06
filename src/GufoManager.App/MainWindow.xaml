@@ -471,6 +471,61 @@
                                     </DockPanel>
                                 </Border>
 
+
+                                <!-- GPU memory planner: who uses the GPU's memory, and the warning line -->
+                                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasMemory, Converter={StaticResource BoolToVis}}"
+                                        AutomationProperties.Name="GPU memory">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding MemoryWarnFraction, StringFormat='warning at {0:P0}'}" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding MemoryText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <Grid Height="16" Margin="0,8,0,0" ToolTip="GPU memory from Windows' counters; the total from Gufo's log. The line marks your warning.">
+                                            <Border CornerRadius="3" Background="{DynamicResource ControlStrokeColorDefaultBrush}" Opacity="0.6"/>
+                                            <ItemsControl x:Name="MemoryBar" ItemsSource="{Binding MemorySegments}" Focusable="False" ClipToBounds="True">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{Binding Fill}" Height="16" ToolTip="{Binding Label}" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                                                            <Border.Width>
+                                                                <MultiBinding Converter="{StaticResource FractionWidth}">
+                                                                    <Binding Path="Fraction"/>
+                                                                    <Binding Path="ActualWidth" RelativeSource="{RelativeSource AncestorType=ItemsControl}"/>
+                                                                </MultiBinding>
+                                                            </Border.Width>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Border HorizontalAlignment="Left" BorderThickness="0,0,2,0" BorderBrush="#E5484D" Margin="0,-3">
+                                                <Border.Width>
+                                                    <MultiBinding Converter="{StaticResource FractionWidth}">
+                                                        <Binding Path="MemoryWarnFraction"/>
+                                                        <Binding Path="ActualWidth" ElementName="MemoryBar"/>
+                                                    </MultiBinding>
+                                                </Border.Width>
+                                            </Border>
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding MemorySegments}" Margin="0,6,0,0" Focusable="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
+                                                        <Border Width="10" Height="10" CornerRadius="2" Background="{Binding Fill}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="{Binding MemoryNote}" Style="{StaticResource Hint}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="{Binding MemoryNote}" Style="{StaticResource Hint}" Margin="0,10,0,0" TextWrapping="Wrap"
+                                           Visibility="{Binding HasMemory, Converter={StaticResource FalseToVisible}}"/>
                                 <!-- Other servers: small cards that wrap -->
                                 <ItemsControl ItemsSource="{Binding OtherServers.Rows}" Margin="-6,6,-6,0" Focusable="False">
                                     <ItemsControl.ItemsPanel>
@@ -1126,6 +1181,26 @@
                                 <CheckBox Content="Closing the window keeps Gufo Manager running in the notification area" IsChecked="{Binding CloseToTray}" Margin="0,2"/>
                                 <CheckBox Content="Stop the servers when I quit Gufo Manager" IsChecked="{Binding StopServersOnExit}" Margin="0,2"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="28,0,0,0" Text="Off: servers keep running for your apps after Gufo Manager quits."/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="GPU memory and sleep" Style="{StaticResource Section}"/>
+                                <WrapPanel>
+                                    <StackPanel Margin="0,0,24,8">
+                                        <TextBlock Text="Warn before a start passes" Style="{StaticResource Label}"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBox Width="64" Text="{Binding GpuWarnPercent, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="GPU memory warning percent"/>
+                                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" Text="% of GPU memory (50 to 99; default 90)"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,24,8">
+                                        <TextBlock Text="Keep the PC awake" Style="{StaticResource Label}"/>
+                                        <ComboBox Width="320" ItemsSource="{Binding KeepAwakeChoices}" SelectedIndex="{Binding KeepAwakeIndex}" AutomationProperties.Name="Keep the PC awake"/>
+                                    </StackPanel>
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="Starting a server by hand asks first when it would take GPU memory past the warning, using what that model used here last time, or else the size of its files. Keeping awake stops Windows from sleeping (the screen can still turn off) while Gufo Manager is running."/>
                             </StackPanel>
                         </Border>
 

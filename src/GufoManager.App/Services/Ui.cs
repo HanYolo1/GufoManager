@@ -153,3 +153,11 @@ public static class Narrow
     public static bool GetIsOn(DependencyObject d) => (bool)d.GetValue(IsOnProperty);
     public static void SetIsOn(DependencyObject d, bool value) => d.SetValue(IsOnProperty, value);
 }
+
+/// <summary>A share (0 to 1) times a width, for the GPU memory bar: values are the fraction and the track's ActualWidth.</summary>
+public sealed class FractionWidth : System.Windows.Data.IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+        values.Length >= 2 && values[0] is double f && values[1] is double w && !double.IsNaN(w) ? Math.Max(0, Math.Round(f * w)) : 0.0;
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
+}

@@ -23,6 +23,13 @@ public sealed class AppHost
     /// <summary>Hears about each new gufo.exe within a second, so its starter is read before it exits.</summary>
     public GufoStartWatcher StartWatcher { get; } = new();
 
+    /// <summary>
+    /// Asked before a server is started by hand (Start, Undo); false cancels. Set by the main view model to
+    /// warn when the start would take GPU memory past the warning. Automatic starts and crash restarts don't ask.
+    /// </summary>
+    public Func<ServerProfile, bool>? ConfirmStart { get; set; }
+    public bool OkToStart(ServerProfile p) => ConfirmStart?.Invoke(p) ?? true;
+
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>
     public event Action<string, string>? Notify;
 

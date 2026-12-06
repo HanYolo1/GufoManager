@@ -293,6 +293,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
     private void Start(OtherServerRow? r)
     {
         if (r?.Profile is not { } p) return;
+        if (!_host.OkToStart(p)) return;
         r.StopRequested = false;
         r.CanUndo = false;
         r.Guard.Reset();

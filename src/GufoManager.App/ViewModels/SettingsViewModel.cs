@@ -24,6 +24,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _includePrereleases;
     [ObservableProperty] private int _keepBackups;
     [ObservableProperty] private string _releaseRepo = "";
+    /// <summary>Warn before a start would pass this share of GPU memory (50 to 99).</summary>
+    [ObservableProperty] private int _gpuWarnPercent = 90;
+    /// <summary>0 never, 1 while a request runs, 2 while a server runs (KeepAwakeMode).</summary>
+    [ObservableProperty] private int _keepAwakeIndex;
+    public IReadOnlyList<string> KeepAwakeChoices { get; } = Enum.GetValues<KeepAwakeMode>().Select(KeepAwakePolicy.Describe).ToList();
     [ObservableProperty] private string _environmentText = "";
     [ObservableProperty] private bool _environmentNeedsFix;
     [ObservableProperty] private string _savedText = "";
@@ -48,6 +53,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         CloseToTray = s.CloseToTray; StopServersOnExit = s.StopServersOnExit;
         CheckForUpdatesOnStart = s.CheckForUpdatesOnStart; IncludePrereleases = s.IncludePrereleases;
         KeepBackups = s.KeepBackups; ReleaseRepo = s.ReleaseRepo;
+        GpuWarnPercent = s.GpuWarnPercent; KeepAwakeIndex = (int)s.KeepAwake;
         RefreshEnvironment();
     }
 
@@ -78,6 +84,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.CloseToTray = CloseToTray; s.StopServersOnExit = StopServersOnExit;
         s.CheckForUpdatesOnStart = CheckForUpdatesOnStart; s.IncludePrereleases = IncludePrereleases;
         s.KeepBackups = Math.Clamp(KeepBackups, 0, 10); s.ReleaseRepo = ReleaseRepo.Trim();
+        s.GpuWarnPercent = GpuWarnPercent = MemoryPlan.ClampWarn(GpuWarnPercent);
+        s.KeepAwake = Enum.IsDefined((KeepAwakeMode)KeepAwakeIndex) ? (KeepAwakeMode)KeepAwakeIndex : KeepAwakeMode.Off;
         s.StartWithWindows = StartWithWindows;
         try { Autostart.Set(StartWithWindows, AppHost.ExePath); }
         catch (Exception e) { Shell.Error("Couldn't change starting with Windows: " + ErrorHints.Explain(e)); }

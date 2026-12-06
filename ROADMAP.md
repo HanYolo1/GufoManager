@@ -18,13 +18,18 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   v0.2.1 (6 Dec) adds the touch fixes.
 - **v0.3 (merged, PR #3):** Add a server, health line on cards, requests in progress in Stop/Restart (Restart
   waits up to 2 min), README screenshots, "unofficial" line.
-- **v0.4 (branch release-0.4, PR open, waiting for the user to merge and test):** per-server tray menu, status
+- **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-  Plan after it, one release at a time, each on its own branch and PR, stopping for the user in between:
-  v0.5 memory planner (+ model fit hints, port clashes), v0.6 task profiles, v0.7 safer updates,
-  v0.8 measuring (+ requests and tokens per client). Release 1b (installer, notification setting,
-  uninstall clean-up) is due before sharing; the user picks its slot. Nothing of these is built yet.
+- **v0.5 (branch release-0.5, PR #5):** GPU memory bar on the Server page (Windows' adapter and per-process
+  counters; the total from Gufo's load line, remembered), a question before a start by hand that would pass the
+  warning (user-set, default 90%; estimate: measured here last time, else the model's file size), a fit line in the
+  download question, keep the PC awake (off by default; while a request runs, or while a server runs), and port
+  clashes name the program holding the port.
+  Plan after it, one release at a time, each on its own branch and PR. The user said (6 Dec) to keep merging and
+  releasing without stopping unless there's a design question: v0.6 task profiles, v0.7 safer updates,
+  v0.8 measuring (+ requests and tokens per client; dropping the proxy needs the user's answer). Release 1b
+  (installer, notification setting, uninstall clean-up) is due before sharing; the user picks its slot.
 - **Checked by the user on the undocked Z13 (6 Dec):** finger scrolling works. The rest of the new GUI there: not
   reported yet.
 - **Next:** the user's verdict on the new GUI on the Z13. Only after that: the "later GUI ideas" below.
@@ -359,7 +364,7 @@ How to offer it
 - [x] Health probe (v0.3: "answering" on each running server's card; `--stall-timeout-ms` done earlier).
 - [x] Wait for in-progress requests before a restart (v0.3, text server; Stop says what it cuts off).
 - [x] Add a server from the app with a free port by kind (v0.3).
-- Port clashes with other apps (added 6 Dec, item 3; planned with v0.5): when a port is held by
+- [x] Port clashes with other apps (added 6 Dec, item 3; done in v0.5): when a port is held by
   something other than a Gufo server (LM Studio, Ollama...), name the process. Today Start only says
   "Another program is already using port N", and Add a server skips busy ports without saying why.
   Warn both when adding and when starting. The TCP table (`TcpTable`) already has the listener's pid.
@@ -370,13 +375,13 @@ Done when: the installed voice, search and image servers run beside Qwen4 with c
 
 - Task profiles (Coding, Writing, Voice, Art): one click stops and starts servers, with a
   preview ("will stop: text server, 1 request in progress").
-- GPU memory planner: used / about to be used / free bar from `state_capacity` and
+- [x] (v0.5: bar, warning before a start, remembered measurements; host RAM not yet) GPU memory planner: used / about to be used / free bar from `state_capacity` and
   `gpu_device_used_mib`; warn before overcommitting and suggest what to stop. Include host RAM:
   `gufo diagnose` showed about 9 GB free with Qwen4 loaded, and Gufo's RAM cache takes half
   of free RAM by default (`--cache-ram-bytes`).
-- Model fit hints (added 6 Dec, item 6; with the planner in v0.5): before a download or a start,
+- [x] Model fit hints (added 6 Dec, item 6; done in v0.5): before a download or a start,
   say whether the model fits in GPU memory beside what's already running.
-- Battery awareness (lighter profile on battery); keep the PC awake while serving
+- Battery awareness (lighter profile on battery); [x] keep the PC awake while serving (v0.5, a Settings choice)
   (`SetThreadExecutionState`); global hotkey.
 
 Done when: Coding -> Art -> Coding switches without running out of memory, and the planner
