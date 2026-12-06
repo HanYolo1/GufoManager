@@ -22,6 +22,12 @@ public sealed class AppHost
     public ServerUsers Users { get; } = new();
     /// <summary>Hears about each new gufo.exe within a second, so its starter is read before it exits.</summary>
     public GufoStartWatcher StartWatcher { get; } = new();
+    /// <summary>Credits finished requests to the programs connected at the time.</summary>
+    public UsageTracker Usage { get; } = new();
+    /// <summary>Requests and tokens per program and day (usage.json).</summary>
+    public UsageBook UsageBook { get; }
+    /// <summary>Speed measurements (speed-history.jsonl in the app's data folder).</summary>
+    public SpeedTest Speed { get; }
 
     /// <summary>
     /// Asked before a server is started by hand (Start, Undo); false cancels. Set by the main view model to
@@ -42,6 +48,8 @@ public sealed class AppHost
         Updates = new UpdateService(() => Settings, Cli, Servers);
         Origins = new ServerOrigins(Path.Combine(Store.Machine.AppData, "servers-seen.json"));
         Checks = new ModelCheckHistory(Path.Combine(Store.Machine.AppData, "checks.json"));
+        UsageBook = new UsageBook(Path.Combine(Store.Machine.AppData, "usage.json"));
+        Speed = new SpeedTest(Path.Combine(Store.Machine.AppData, "speed-history.jsonl"));
         StartWatcher.Started += (p, parent, grand) => Origins.Seen(p, parent, grand, DateTime.Now);
         StartWatcher.Start();
     }

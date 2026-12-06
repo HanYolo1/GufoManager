@@ -13,7 +13,8 @@ Unofficial and community-made; not part of Gufo.
 - **Server**: start, stop and restart Gufo's text (LLM) server; choose the model, port, context,
   sessions and speed-up (MTP, DFlash2). New servers use Gufo's own recommended setup; anything you
   change is marked "changed · reset". Shows what the running server loaded with and how much GPU
-  memory it uses (from Gufo's log), and measures generation speed.
+  memory it uses (from Gufo's log), and measures generation speed, with a chart of past measurements
+  and a test chat.
 - **Other servers**: "Add a server..." adds a speech, voice, embeddings, reranker or image server
   with an installed model and a free port. Each card shows whether the server is answering.
   Stopping a server says when a request is in progress; restarting the text server can wait for
@@ -28,7 +29,7 @@ Unofficial and community-made; not part of Gufo.
   nothing is using the servers, and see which breaking changes mention options your servers use. Server
   options are checked against Gufo's `--help`.
 - **Connect apps**: the base URL, model name and API key, with ready-to-paste settings for VS Code,
-  Continue, Hermes and other OpenAI-compatible tools.
+  Continue, Hermes and other OpenAI-compatible tools, and how many requests and tokens each program used.
 - **Settings**: folders, starting with Windows, closing to the notification area, export / import
   of settings, and "Copy diagnostics" for bug reports (your user name and tokens are removed).
 - A notification-area icon whose dot shows the text server's state (green running, amber loading,

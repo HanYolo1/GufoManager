@@ -161,3 +161,21 @@ public sealed class FractionWidth : System.Windows.Data.IMultiValueConverter
         values.Length >= 2 && values[0] is double f && values[1] is double w && !double.IsNaN(w) ? Math.Max(0, Math.Round(f * w)) : 0.0;
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
 }
+
+/// <summary>Speed chart bars: blue with MTP, purple with a draft model, grey with the speed-up off (the legend names them).</summary>
+public sealed class SpeedKindBrush : IValueConverter
+{
+    private static SolidColorBrush Make(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
+    public static readonly SolidColorBrush Mtp = Make(0x4A, 0x78, 0xD8);
+    public static readonly SolidColorBrush Draft = Make(0x9B, 0x6B, 0xD6);
+    public static readonly SolidColorBrush Off = Make(0x8B, 0x94, 0x9E);
+
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value switch
+    {
+        GufoManager.Core.Servers.SpeedUpKind.Mtp => Mtp,
+        GufoManager.Core.Servers.SpeedUpKind.Draft => Draft,
+        _ => Off,
+    };
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
+}

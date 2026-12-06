@@ -554,7 +554,7 @@ public sealed partial class ServerViewModel : ObservableObject
     }
 
     // ---- Speed measurement ------------------------------------------------------------
-    private readonly SpeedTest _speedTest = new();
+    private SpeedTest _speedTest => _host.Speed;
     [ObservableProperty] private string _speedText = "";
     [ObservableProperty] private bool _measuring;
 
@@ -597,7 +597,9 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>The last saved measurement for this model, and the one before it to compare.</summary>
     private void ShowLastSpeed()
     {
-        var h = _speedTest.History().Where(r => r.Model == ServedModel || r.Model == Profile.Model).ToList();
+        var all = _speedTest.History();
+        RefreshSpeedChart(all);
+        var h = all.Where(r => r.Model == ServedModel || r.Model == Profile.Model).ToList();
         if (h.Count == 0) { SpeedText = ""; return; }
         var last = h[^1];
         SpeedText = $"Last measured {Format.When(last.Time)}: {last.Describe()}" +
@@ -617,7 +619,9 @@ public sealed partial class ServerViewModel : ObservableObject
         {
             var version = (await _host.Cli.GetVersionAsync())?.Version;
             var progress = new Progress<string>(s => SpeedText = "Measuring: " + s);
-            await _speedTest.RunAsync(BaseUrl, ServedModel, RunningDraftName(), version, ServedContext ?? Profile.Context, Profile.Sessions, progress);
+            _host.Usage.OwnBusy(Profile.Port);
+            try { await _speedTest.RunAsync(BaseUrl, ServedModel, RunningDraftName(), version, ServedContext ?? Profile.Context, Profile.Sessions, progress); }
+            finally { _host.Usage.OwnDone(Profile.Port); }
             ShowLastSpeed();
         }
         catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
@@ -628,6 +632,90 @@ public sealed partial class ServerViewModel : ObservableObject
     }
 
     [RelayCommand] private void OpenSpeedHistory() { if (File.Exists(_speedTest.HistoryPath)) Shell.OpenFile(_speedTest.HistoryPath); else Shell.Info("No measurements yet."); }
+
+    // ---- Speed chart: the saved measurements of one model as bars ------------------------
+    public ObservableCollection<string> SpeedModels { get; } = new();
+    public ObservableCollection<SpeedBar> SpeedBars { get; } = new();
+    [ObservableProperty] private string? _speedModel;
+    public bool HasSpeedBars => SpeedBars.Count > 0;
+    partial void OnSpeedModelChanged(string? value) => FillSpeedBars(_speedTest.History());
+
+    private void RefreshSpeedChart(IReadOnlyList<SpeedResult> all)
+    {
+        var models = SpeedChart.Models(all);
+        var keep = SpeedModel;
+        SpeedModels.Clear();
+        foreach (var m in models) SpeedModels.Add(m);
+        var pick = keep is not null && models.Contains(keep) ? keep
+            : models.FirstOrDefault(m => m == ServedModel) ?? models.FirstOrDefault(m => m == Profile.Model) ?? models.FirstOrDefault();
+        if (pick == SpeedModel) FillSpeedBars(all); else SpeedModel = pick;
+    }
+
+    private void FillSpeedBars(IReadOnlyList<SpeedResult> all)
+    {
+        SpeedBars.Clear();
+        if (SpeedModel is { } m) foreach (var b in SpeedChart.Bars(all, m)) SpeedBars.Add(b);
+        OnPropertyChanged(nameof(HasSpeedBars));
+    }
+
+    /// <summary>Fills the chart when the Speed page opens.</summary>
+    public void LoadSpeedChart() => ShowLastSpeed();
+
+    // ---- Test chat: a quick conversation with this server -------------------------------
+    private readonly TestChat _chat = new();
+    private CancellationTokenSource? _chatCancel;
+    public ObservableCollection<ChatLine> ChatLines { get; } = new();
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SendChatCommand))] private string _chatInput = "";
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SendChatCommand)), NotifyCanExecuteChangedFor(nameof(StopChatCommand))] private bool _chatBusy;
+    [ObservableProperty] private string _chatStatus = "";
+
+    private bool CanSendChat() => !ChatBusy && ChatInput.Trim().Length > 0 && State == ServerState.Running && IsText;
+
+    [RelayCommand(CanExecute = nameof(CanSendChat))]
+    private async Task SendChatAsync()
+    {
+        var text = ChatInput.Trim();
+        ChatInput = "";
+        ChatLines.Add(new ChatLine("You", text, ""));
+        ChatBusy = true;
+        ChatStatus = "Waiting for the answer...";
+        _chatCancel = new CancellationTokenSource();
+        _host.Usage.OwnBusy(Profile.Port);
+        try
+        {
+            var model = ServedModel.Length > 0 ? ServedModel : await TestChat.ServedModelAsync(BaseUrl) ?? Profile.Model;
+            var reply = await _chat.SendAsync(BaseUrl, model, text, ct: _chatCancel.Token);
+            ChatLines.Add(new ChatLine(Profile.Kind == ServerKind.Llm ? ShortModel(model) : "Server",
+                reply.Text.Length > 0 ? reply.Text : "(an empty answer)", reply.Describe(), reply.Reasoning));
+            ChatStatus = "";
+        }
+        catch (OperationCanceledException) when (_chatCancel.IsCancellationRequested) { ChatStatus = "Stopped. (The server may finish the answer anyway.)"; }
+        catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            ChatStatus = "No answer: " + ErrorHints.Explain(e);
+        }
+        finally
+        {
+            _host.Usage.OwnDone(Profile.Port);
+            ChatBusy = false;
+            _chatCancel.Dispose();
+            _chatCancel = null;
+        }
+    }
+
+    private static string ShortModel(string m) => Path.GetFileNameWithoutExtension(m) is { Length: > 0 } n ? n : m;
+
+    private bool CanStopChat() => ChatBusy;
+    [RelayCommand(CanExecute = nameof(CanStopChat))] private void StopChat() => _chatCancel?.Cancel();
+
+    [RelayCommand]
+    private void NewChat()
+    {
+        _chatCancel?.Cancel();
+        _chat.Messages.Clear();
+        ChatLines.Clear();
+        ChatStatus = "";
+    }
 
     /// <summary>After a crash: offer to check the model's files (damaged files can make it crash).</summary>
     [ObservableProperty] private bool _crashCheckOffered;
@@ -803,6 +891,7 @@ public sealed partial class ServerViewModel : ObservableObject
     private void RefreshCommands()
     {
         MeasureSpeedCommand.NotifyCanExecuteChanged();
+        SendChatCommand.NotifyCanExecuteChanged();
         ToggleCommand.NotifyCanExecuteChanged();
         RestartCommand.NotifyCanExecuteChanged();
         UndoStopCommand.NotifyCanExecuteChanged();
@@ -907,4 +996,11 @@ public sealed partial class ServerViewModel : ObservableObject
         LogLines.Clear();
         foreach (var l in shown) LogLines.Add(l);
     }
+}
+
+/// <summary>One message in the test chat: who, the text, and a grey line (tokens and time) under a reply.</summary>
+public sealed record ChatLine(string Who, string Text, string Detail, string? Reasoning = null)
+{
+    public bool HasDetail => Detail.Length > 0;
+    public bool HasReasoning => Reasoning is { Length: > 0 };
 }

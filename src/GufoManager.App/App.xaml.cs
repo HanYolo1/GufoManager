@@ -154,10 +154,18 @@ public partial class App : Application
         else if (_host.Store.CorruptCopy is null && _host.Store.CorruptCopyFailed)
             Shell.Error("Gufo Manager couldn't read its settings file and couldn't keep a copy of it either. It started with default settings; " +
                         $"the old file at {_host.Store.FilePath} is replaced the next time settings are saved.");
+        _vm.ShowSummary = (heading, sections) => new SummaryWindow(heading, sections) { Owner = _window }.ShowDialog();
         await _vm.StartAsync();
         if (!background && !File.Exists(_host.Settings.GufoExe)) await SetUpGufoAsync();
         await CheckHardwareAsync();
         await StartAutomaticServersAsync();
+        // The first start here: say what was found (Settings, "Setup summary...", shows it again). Saving the
+        // settings now means it's shown once.
+        if (_host.Store.IsNew && !background)
+        {
+            _vm.ShowSummary("Welcome to Gufo Manager. Here's what it found", await _vm.SummaryAsync());
+            _host.Save();
+        }
         if (_host.Settings.CheckForUpdatesOnStart) await _vm.Updates.CheckForUpdatesAsync(quiet: true);
     }
 

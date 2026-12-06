@@ -58,9 +58,13 @@ public sealed class SettingsStore
     /// <summary>settings.json couldn't be read and no copy could be made of it.</summary>
     public bool CorruptCopyFailed { get; private set; }
 
+    /// <summary>Set by <see cref="Load"/> when there was no settings.json yet: Gufo Manager's first start here.</summary>
+    public bool IsNew { get; private set; }
+
     public AppSettings Load()
     {
         AppSettings? s = null;
+        IsNew = !File.Exists(FilePath);
         if (File.Exists(FilePath))
         {
             try { s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json); }

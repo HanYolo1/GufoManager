@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0: measuring
+
+- Speed history as a chart on the Server page ("Speed and chat"): each measurement of a model as a bar, labelled
+  with the Gufo version, speed-up (coloured: MTP, a draft model, or off), context and sessions, and whether the
+  PC was plugged in and in which Windows power mode (saved with measurements from now on).
+- Test chat on the same page: ask a running text server something and see its answer, tokens and speed.
+- "Use by app" on Connect apps: requests, prompt tokens and generated tokens per program and server (today, 7,
+  30 or 90 days), for the servers Gufo Manager runs. Gufo's log doesn't say who sent a request, so each one goes
+  to the program connected to that server while it ran; "Shared" when two or more were, "Not seen" when it came
+  and went between two checks. Gufo Manager's own test chat and speed measurements count as its own.
+- After the first start, a summary of what Gufo Manager found: Gufo, GPU memory, models, servers running, the
+  text server's setup and where things are. Settings, "Setup summary...", shows it again.
+- The speed history of a test copy (GUFOMANAGER_TEST_ROOT) now stays in the test copy's folder.
+
 ## 0.7.0: safer updates
 
 - "Stay on this version" on the Updates page pins the installed Gufo: newer releases are still listed but not

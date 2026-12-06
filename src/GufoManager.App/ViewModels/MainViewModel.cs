@@ -32,6 +32,8 @@ public sealed partial class MainViewModel : ObservableObject
     public UpdatesViewModel Updates { get; }
     public SettingsViewModel Settings { get; }
     public OtherServersViewModel OtherServers { get; }
+    /// <summary>Requests and tokens per program (Connect apps page).</summary>
+    public UsageViewModel Usage { get; }
     private DateTime _lastGpuLook;
 
     [ObservableProperty] private int _selectedTab;
@@ -56,8 +58,17 @@ public sealed partial class MainViewModel : ObservableObject
     public bool ManagedSelected => SelectedOutside is null;
     /// <summary>The "started elsewhere" panel shows on Settings, Log and Speed when such a server is picked.</summary>
     public bool OutsidePanelVisible => SelectedOutside is not null && ServerPage != ServerPage.Overview;
-    partial void OnServerPageChanged(ServerPage value) => OnPropertyChanged(nameof(OutsidePanelVisible));
-    partial void OnSelectedServerChanged(ServerViewModel value) { OnPropertyChanged(nameof(SelectedTitle)); MarkSelection(); if (value != TextServer) value.RefreshLog(); }
+    partial void OnServerPageChanged(ServerPage value)
+    {
+        OnPropertyChanged(nameof(OutsidePanelVisible));
+        if (value == ServerPage.Speed) SelectedServer.LoadSpeedChart();
+    }
+    partial void OnSelectedServerChanged(ServerViewModel value)
+    {
+        OnPropertyChanged(nameof(SelectedTitle)); MarkSelection();
+        if (value != TextServer) value.RefreshLog();
+        if (ServerPage == ServerPage.Speed) value.LoadSpeedChart();
+    }
     partial void OnSelectedOutsideChanged(OtherServerRow? value)
     {
         OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(OutsideSelected)); OnPropertyChanged(nameof(ManagedSelected)); OnPropertyChanged(nameof(OutsidePanelVisible));
@@ -581,6 +592,7 @@ public sealed partial class MainViewModel : ObservableObject
         TextServer.IsSelected = true;
         Models = new ModelsViewModel(host);
         Updates = new UpdatesViewModel(host);
+        Usage = new UsageViewModel(host);
         Settings = new SettingsViewModel(host);
 
         Models.ModelsChanged += () => { TextServer.FillModelChoices(); RefreshAddChoices(); };
@@ -698,9 +710,72 @@ public sealed partial class MainViewModel : ObservableObject
         var ports = s.Servers.Select(p => p.Port)
             .Concat(procs.Select(p => ServerArgs.ParseServe(p.CommandLine)?.Port).OfType<int>())
             .Distinct();
+        var uses = new Dictionary<int, ServerUse>();
         foreach (var port in ports)
-            _host.Users.Record(port, ServerUsers.Find(tcp, port, Environment.ProcessId), _host.ProgramName, now);
+            _host.Users.Record(port, uses[port] = ServerUsers.Find(tcp, port, Environment.ProcessId), _host.ProgramName, now);
+        await CountUsageAsync(uses, now);
     }
+
+    private readonly Dictionary<string, (long Length, DateTime Written, IReadOnlyList<GufoLogLine> Lines)> _usageLogs = new();
+
+    /// <summary>
+    /// Requests and tokens per program, for the servers Gufo Manager runs (their logs are its own): each finished
+    /// request goes to the program connected while it ran. A log is only read again when it has grown.
+    /// </summary>
+    private async Task CountUsageAsync(IReadOnlyDictionary<int, ServerUse> uses, DateTime now)
+    {
+        var s = _host.Settings;
+        bool added = false;
+        foreach (var p in s.Servers)
+        {
+            var log = s.LogFileFor(p);
+            var info = new FileInfo(log);
+            if (!info.Exists) continue;
+            if (!_usageLogs.TryGetValue(log, out var cached) || cached.Length != info.Length || cached.Written != info.LastWriteTimeUtc)
+            {
+                var lines = await Task.Run(() => GufoLog.Tail(log));
+                _usageLogs[log] = cached = (info.Length, info.LastWriteTimeUtc, lines);
+            }
+            var names = uses.TryGetValue(p.Port, out var use) ? UsageTracker.Names(use, _host.ProgramName) : new HashSet<string>();
+            foreach (var r in _host.Usage.Check(p.Port, cached.Lines, names, now))
+            {
+                _host.UsageBook.Add(now, UsageServerName(p), r);
+                added = true;
+            }
+        }
+        if (added) { _host.UsageBook.Save(now); Usage.Refresh(); }
+    }
+
+    /// <summary>What Gufo Manager found, for the summary window.</summary>
+    public async Task<IReadOnlyList<SummarySection>> SummaryAsync()
+    {
+        var s = _host.Settings;
+        var version = (await _host.Cli.GetVersionAsync())?.Version;
+        var installed = Models.Rows.Where(r => r.Installed).ToList();
+        var running = new List<string>();
+        if (TextServer.State == ServerState.Running || TextServer.State == ServerState.External)
+            running.Add($"Text server, port {TextServer.Profile.Port}: {(TextServer.ServedModel.Length > 0 ? TextServer.ServedModel : TextServer.Profile.Model)}");
+        foreach (var r in OtherServers.Rows.Where(r => r.IsRunning))
+            running.Add($"{r.KindTitle}, port {r.Port}: {r.Model}{(r.IsManaged ? "" : $" ({r.StartedBy})")}");
+        var p = TextServer.Profile;
+        var setup = $"{(p.Model.Length > 0 ? p.Model : "no model chosen yet")} on port {p.Port}: " +
+                    $"{(p.Context > 0 ? $"{p.Context:N0} tokens of context" : "the model's own context")}, " +
+                    $"{(p.Sessions > 0 ? $"{p.Sessions} sessions" : "Gufo's default sessions")}, " +
+                    $"speed-up {(p.Mtp is null ? "as Gufo recommends" : p.Mtp.Value ? "on" : "off")}.";
+        return SetupSummary.Sections(new SummaryFacts(version, s.GufoDir, s.GpuTotalBytes, installed.Count,
+            installed.Sum(r => r.OnDiskBytes ?? 0), s.ModelsDir, running, setup,
+            TextServer.State == ServerState.Running, _host.Store.FilePath, s.LogDir));
+    }
+
+    [RelayCommand]
+    private async Task ShowSummaryAsync() => ShowSummary("What Gufo Manager found", await SummaryAsync());
+
+    /// <summary>Set by the app: shows the summary window over the main window.</summary>
+    public Action<string, IReadOnlyList<SummarySection>> ShowSummary { get; set; } = (_, _) => { };
+
+    /// <summary>"Text: Qwen4-35B-A3B": the server's kind and model, as the usage table shows it.</summary>
+    private static string UsageServerName(ServerProfile p) =>
+        $"{(p.Kind == ServerKind.Llm ? "Text" : p.Kind.DisplayName())}: {(p.Model.Contains('\\') || p.Model.Contains('/') ? Path.GetFileNameWithoutExtension(p.Model) : p.Model)}";
 
     public void StopPolling() => _timer.Stop();
 
