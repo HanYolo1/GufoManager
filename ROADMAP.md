@@ -21,7 +21,8 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-- **v0.9.3 (branch release-0.9.3, PR #12):** GUI clean-up, step 3: Connect apps shows the apps connected now.
+- **v0.10.0 (branch release-0.10.0, PR #13):** servers.json, the read-only server list for agent harnesses.
+- **v0.9.3 (merged, PR #12; released as v0.9.3):** GUI clean-up, step 3: Connect apps shows the apps connected now.
 - **v0.9.2 (merged, PR #11; released as v0.9.2):** GUI clean-up, step 2: Models in two views with buttons per model.
 - **v0.9.1 (merged, PR #10; released as v0.9.1):** GUI clean-up, step 1: Usage and Help pages.
 - **v0.9 (merged, PR #9; released as v0.9.0):** Release 1b: setup program, notification setting, uninstall clean-up.
@@ -443,19 +444,21 @@ matches Gufo's figures.
   apps keep their own URLs and nothing breaks when Gufo Manager isn't running.
 - [x] First-run summary screen (v0.8): after the first start here, and from Settings, "Setup summary...".
 
-### Server discovery list, read-only (plan after v0.9.0; ask the user before building)
+### Server discovery list, read-only (v0.10.0)
 
 Asked for by the user on 6 Dec 2026, for agent work. Agent harnesses (Hermes, VS Code tools, Continue) see
 what's available and choose the model themselves: Gufo Manager never routes requests or picks a model for
 them. That stays the harness's job, in line with Gufo's principles (one best model per use case, quality
 before speed, small footprint). Replaces the dropped single-port proxy idea.
 
-- [ ] A list, as a JSON file in Gufo Manager's data folder or a small local read-only endpoint (127.0.0.1
-  only), with: each server Gufo Manager knows about; its kind (text, speech, embeddings...); its base URL
+- [x] v0.10.0: servers.json beside settings.json (a file for now; the MCP server comes later), with a format
+  number and: each server Gufo Manager knows about; its kind (text, speech, embeddings...); its base URL
   and model name; whether it's running; which servers are outside ones; the active task profile.
 - Never include tokens or keys in it.
-- To decide when planning, and ask the user about: a file, an endpoint or both; its schema; how harnesses
-  get told about it (for example through the existing "Copy settings for..." buttons).
+- Written when something in it changes (checked every 2 s) and on exit, with "managerRunning": false then.
+  Connect apps, "All your servers, for agent tools", copies its path.
+- Versions after the GUI clean-up (the user's choice, 6 Dec): 0.10.0 discovery list, 0.11.0 quality wording,
+  0.12.0 per-harness setup, 0.13.0 MCP server.
 
 ### MCP server and per-harness setup (plan after the discovery list; ask the user before building)
 
@@ -468,8 +471,9 @@ The user's choice on 6 Dec 2026: this "middle path" instead of building their ow
   - Read-only by default. The control tools only when the user turns them on in Settings, and they always
     respect the rules for outside servers and requests in progress.
   - Local only, never tokens or keys. Built after the discovery list, sharing its data.
-  - To ask the user when planning: stdio or local HTTP; which control tools; how a harness is set up to
-    use it.
+  - The user's answers (6 Dec): both stdio and local HTTP; control tools: start or stop a server and
+    switch profile; set-up both by a "Copy MCP settings for..." snippet and by Gufo Manager writing a
+    harness's config (with the user's OK each time).
 - [ ] Per-harness setup: "Copy settings for..." can give a harness a role-to-model mapping instead of one
   model (for Hermes, for example: a main or planner model, a fast tool-call model, embeddings and a
   reranker), from the running servers or a task profile. Check what each harness's config format actually

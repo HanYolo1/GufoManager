@@ -692,6 +692,7 @@ public sealed partial class MainViewModel : ObservableObject
             UpdateKeepAwake(now);
             if (SelectedTab == Pages.Server || _host.Settings.Profiles.Count > 0 && now - _chipsAt > TimeSpan.FromSeconds(10)) { _chipsAt = now; RefreshProfileChips(); }
             MarkSelection();
+            WriteServerDirectory();
             TextServer.UsedByText = _host.Users.Text(TextServer.Profile.Port, now);
             UpdateStatusLine();
             await Models.PollDownloadsAsync(procs);
@@ -789,6 +790,41 @@ public sealed partial class MainViewModel : ObservableObject
         $"{(p.Kind == ServerKind.Llm ? "Text" : p.Kind.DisplayName())}: {(p.Model.Contains('\\') || p.Model.Contains('/') ? Path.GetFileNameWithoutExtension(p.Model) : p.Model)}";
 
     public void StopPolling() => _timer.Stop();
+
+    // ---- servers.json: the read-only server list for agent harnesses
+    private string? _directoryJson;
+    /// <summary>servers.json beside settings.json.</summary>
+    public string ServerDirectoryPath => Path.Combine(Path.GetDirectoryName(_host.Store.FilePath)!, ServerDirectory.FileName);
+
+    [RelayCommand] private void CopyServerDirectoryPath() { Shell.Copy(ServerDirectoryPath); TextServer.CopiedText = "Copied the path of servers.json."; }
+    [RelayCommand] private void OpenServerDirectory() => Shell.OpenFile(ServerDirectoryPath);
+
+    /// <summary>Writes servers.json when something in it changed (every 2 s while running, and once on exit with managerRunning false).</summary>
+    public void WriteServerDirectory(bool managerRunning = true)
+    {
+        try
+        {
+            var t = TextServer;
+            var servers = new List<DirectoryServer>
+            {
+                new(t.State == ServerState.External ? null : t.Profile.Id, t.Profile.Name, t.Profile.Kind.Subcommand(), t.Profile.Kind.DisplayName(),
+                    t.Profile.Port, ServerDirectory.BaseUrl(t.Profile.Port), t.ServedModel.Length > 0 ? t.ServedModel : t.Profile.Model,
+                    t.State is ServerState.Running or ServerState.Starting or ServerState.External, t.State == ServerState.External),
+            };
+            foreach (var r in OtherServers.Rows.ToList())
+                servers.Add(new DirectoryServer(r.Profile?.Id, r.Profile?.Name ?? $"{r.KindTitle} (started elsewhere)", r.Kind.Subcommand(), r.KindTitle,
+                    r.Port, ServerDirectory.BaseUrl(r.Port), r.Model.Length > 0 ? r.Model : r.Profile?.Model ?? "", r.IsRunning, !r.IsManaged));
+            var profiles = _host.Settings.Profiles;
+            var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
+            var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now));
+            var json = ServerDirectory.Build(servers, profiles.Select(p => new DirectoryProfile(p.Id, p.Name, p.Servers.ToList())),
+                active?.Id, managerRunning, AppVersion, DateTimeOffset.Now);
+            if (ServerDirectory.SameExceptTime(json, _directoryJson)) return;
+            ServerDirectory.Write(ServerDirectoryPath, json);
+            _directoryJson = json;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* tried again in 2 s */ }
+    }
 
     [ObservableProperty] private string _diagnosticsText = "";
 

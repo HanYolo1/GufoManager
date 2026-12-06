@@ -33,7 +33,8 @@ Unofficial and community-made; not part of Gufo.
   options are checked against Gufo's `--help`.
 - **Connect apps**: the base URL, model name and API key, with ready-to-paste settings for VS Code,
   Continue, Hermes and other OpenAI-compatible tools, and which programs are connected to your servers now
-  or were earlier today.
+  or were earlier today. Agent tools can read servers.json (path on Connect apps) to see every server, its
+  model and whether it runs, and choose for themselves.
 - **Usage**: how many requests and tokens each program used, per server, over a day to 90 days.
 - **Settings**: folders, starting with Windows, closing to the notification area, notifications, GPU
   memory warning and keeping the PC awake.

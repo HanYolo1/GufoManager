@@ -1146,6 +1146,17 @@
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="env" AutomationProperties.Name="Copy environment variables" HorizontalAlignment="Left" Margin="4,0,0,8" ToolTip="PowerShell lines: OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL (for this PowerShell window only)"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy environment variables"/></StackPanel></Button>
                                     </StackPanel>
                                 </Expander>
+                                <Separator Margin="0,2"/>
+                                <Expander Header="All your servers, for agent tools (servers.json)" Margin="0,4">
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="4,8,4,8"
+                                                   Text="Gufo Manager keeps a list of your servers in servers.json: each server's kind, base URL, model name, whether it's running and whether it was started elsewhere, plus your task profiles and which one is active. An agent tool can read it to see what's available and choose the model itself; Gufo Manager never picks a model or routes requests. The file is updated as things change, holds no tokens or keys, and is read-only for tools."/>
+                                        <StackPanel Orientation="Horizontal" Margin="4,0,0,8">
+                                            <Button Command="{Binding DataContext.CopyServerDirectoryPathCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Copy the path of servers.json"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy its path"/></StackPanel></Button>
+                                            <Button Command="{Binding DataContext.OpenServerDirectoryCommand, RelativeSource={RelativeSource AncestorType=Window}}" Content="Open it" Margin="8,0,0,0" AutomationProperties.Name="Open servers.json"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Expander>
                             </StackPanel>
                         </Border>
                         <TextBlock Text="{Binding CopiedText}" Style="{StaticResource Hint}" Margin="0,8,0,0"/>
