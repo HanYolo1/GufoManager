@@ -153,6 +153,31 @@ public sealed partial class ServerViewModel : ObservableObject
         return GufoLog.OpenRequests(_allLines);
     }
 
+    /// <summary>"Working on 1 request · 45 s · for Hermes (1)" or "Last answer at 16:49: 530 tokens, 68 tokens/s" (from the log).</summary>
+    [ObservableProperty] private string _activityText = "";
+
+    /// <summary>Updates the activity line from the log read last (the poll calls it while the Server page shows).</summary>
+    public void UpdateActivity(DateTime now) =>
+        ActivityText = State == ServerState.Running
+            ? GufoLog.Activity(GufoLog.OpenRequests(_allLines), GufoLog.LastFinished(_allLines), now)
+            : "";
+
+    // ---- "Stopped · Undo": after a Stop, starting it again is one click for a few seconds
+    public static readonly TimeSpan UndoFor = TimeSpan.FromSeconds(10);
+    private DateTime _undoUntil;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowUndo))] private bool _canUndo;
+    public bool ShowUndo => CanUndo && State == ServerState.Stopped;
+
+    /// <summary>Ends the Undo offer once its time is up.</summary>
+    public void ExpireUndo(DateTime now) { if (CanUndo && now > _undoUntil) CanUndo = false; }
+
+    [RelayCommand(CanExecute = nameof(NotBusy))]
+    private async Task UndoStopAsync()
+    {
+        CanUndo = false;
+        if (State == ServerState.Stopped) await StartAsync();
+    }
+
     /// <summary>How long a restart waits for requests in progress before it goes ahead anyway.</summary>
     public static readonly TimeSpan WaitForRequests = TimeSpan.FromMinutes(2);
 
@@ -303,6 +328,8 @@ public sealed partial class ServerViewModel : ObservableObject
         OnPropertyChanged(nameof(IsRunning));
         OnPropertyChanged(nameof(IsManagedRunning));
         OnPropertyChanged(nameof(ToggleText));
+        OnPropertyChanged(nameof(ShowUndo));
+        if (value != ServerState.Running) ActivityText = "";
         RefreshCommands();
     }
 
@@ -622,6 +649,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Save();
         if (ValidationText.Length > 0) { Shell.Info(ValidationText); return; }
         if (!OkToRunModel()) return;
+        CanUndo = false;
         Busy = true;
         try
         {
@@ -645,6 +673,8 @@ public sealed partial class ServerViewModel : ObservableObject
             await _host.Servers.StopAsync(Profile);
             State = ServerState.Stopped;
             ShowStopped();
+            _undoUntil = DateTime.Now + UndoFor;
+            CanUndo = true;
         }
         finally { Busy = false; RefreshCommands(); }
     }
@@ -762,6 +792,7 @@ public sealed partial class ServerViewModel : ObservableObject
         MeasureSpeedCommand.NotifyCanExecuteChanged();
         ToggleCommand.NotifyCanExecuteChanged();
         RestartCommand.NotifyCanExecuteChanged();
+        UndoStopCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Applies a status poll (UI thread). Notifies when the server comes up or stops by itself.</summary>

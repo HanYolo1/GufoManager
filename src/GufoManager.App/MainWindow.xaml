@@ -331,7 +331,17 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
+
+        <!-- Status line under every page: servers, GPU memory, Gufo version -->
+        <Border Grid.Row="3" Padding="20,6" BorderBrush="#2A2F38" BorderThickness="0,1,0,0" Background="{StaticResource HeaderBackground}">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse Style="{StaticResource Dot}" Fill="{Binding StatusTone, Converter={StaticResource ToneToBrush}}"/>
+                <TextBlock Text="{Binding StatusLine}" Foreground="{StaticResource HeaderSubtext}" FontSize="12.5" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding StatusLine}"/>
+            </StackPanel>
+        </Border>
 
         <!-- Header: the text server at a glance, and what apps need to reach it -->
         <Border Background="{StaticResource HeaderBackground}" Padding="20,12,20,12" DataContext="{Binding TextServer}"
@@ -438,12 +448,18 @@
                                                 <Ellipse Style="{StaticResource Dot}" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
                                                 <TextBlock Text="{Binding CardTitle}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding StateLabel}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                                <Button Content="Undo" Command="{Binding UndoStopCommand}" Margin="10,0,0,0" Padding="12,2" MinHeight="0" VerticalAlignment="Center"
+                                                        Visibility="{Binding ShowUndo, Converter={StaticResource BoolToVis}}"
+                                                        ToolTip="Start it again with the same settings"/>
                                             </StackPanel>
                                             <WrapPanel Margin="18,3,0,0">
                                                 <TextBlock Text="{Binding ConnectLine}" Style="{StaticResource Hint}" Margin="0,0,10,0"/>
                                                 <TextBlock Text="{Binding GpuText}" Style="{StaticResource Hint}"
                                                            ToolTip="GPU memory in use on the whole GPU, and its total, as Gufo reported when the model loaded"/>
                                             </WrapPanel>
+                                            <TextBlock Text="{Binding ActivityText}" Margin="18,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                                       Visibility="{Binding ActivityText, Converter={StaticResource TextToVisible}}"
+                                                       ToolTip="From Gufo's log: it logs each request when it arrives and when it ends (with its tokens and speed)"/>
                                             <TextBlock Text="{Binding UsedByText}" Style="{StaticResource Hint}" Margin="18,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                                                        Visibility="{Binding HasUsedBy, Converter={StaticResource BoolToVis}}"/>
                                             <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource Hint}" Margin="18,2,0,0" TextWrapping="Wrap"
@@ -486,8 +502,13 @@
                                                     </StackPanel>
                                                     <TextBlock Text="{Binding CardLine1}" Style="{StaticResource Hint}" Margin="18,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
                                                     <TextBlock Text="{Binding CardLine2}" Style="{StaticResource Hint}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                                    <TextBlock Text="{Binding Activity}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                                               Visibility="{Binding HasActivity, Converter={StaticResource BoolToVis}}" ToolTip="{Binding Activity}"/>
                                                     <StackPanel Orientation="Horizontal" Margin="18,8,0,0">
-                                                        <Button Content="Start" MinWidth="76" Visibility="{Binding CanStart, Converter={StaticResource BoolToVis}}"
+                                                        <Button Content="Undo" MinWidth="76" Margin="0,0,8,0" Visibility="{Binding ShowUndo, Converter={StaticResource BoolToVis}}"
+                                                                ToolTip="Stopped just now: start it again with the same settings"
+                                                                Command="{Binding DataContext.OtherServers.UndoCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                                        <Button Content="Start" MinWidth="76" Visibility="{Binding ShowStart, Converter={StaticResource BoolToVis}}"
                                                                 Command="{Binding DataContext.OtherServers.StartCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
                                                         <Button Content="Stop" MinWidth="76" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
                                                                 Command="{Binding DataContext.OtherServers.StopCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>

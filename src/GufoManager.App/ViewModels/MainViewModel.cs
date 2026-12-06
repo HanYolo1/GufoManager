@@ -234,6 +234,51 @@ public sealed partial class MainViewModel : ObservableObject
 
     public static string AppVersion => $"Gufo Manager {typeof(MainViewModel).Assembly.GetName().Version?.ToString(3)}";
 
+    // ---- The status line under every page, and the tray menu's server list
+    /// <summary>"2 of 3 servers running  ·  GPU 38.8 / 115.7 GB  ·  Gufo 0.40.0, up to date".</summary>
+    [ObservableProperty] private string _statusLine = "";
+    [ObservableProperty] private StatusTone _statusTone = StatusTone.Off;
+    /// <summary>The servers part alone ("2 of 3 servers running"), for the tray icon's tooltip.</summary>
+    public string ServersSummary { get; private set; } = "";
+
+    private void UpdateStatusLine()
+    {
+        var managed = OtherServers.Rows.Where(r => r.IsManaged).ToList();
+        int total = 1 + managed.Count;
+        int running = (TextServer.IsManagedRunning ? 1 : 0) + managed.Count(r => r.IsRunning);
+        int elsewhere = OtherServers.Rows.Count(r => !r.IsManaged);
+        var servers = total == 1 ? $"Text server {TextServer.StateLabel.ToLowerInvariant()}"
+            : running == total ? $"All {total} servers running"
+            : running == 0 ? $"None of {total} servers running"
+            : $"{running} of {total} servers running";
+        if (elsewhere > 0) servers += $", {elsewhere} started elsewhere";
+        ServersSummary = servers;
+        StatusLine = string.Join("  ·  ", new[] { servers, TextServer.GpuText, Updates.StatusShort }.Where(x => x.Length > 0));
+        StatusTone = TextServer.StateTone == StatusTone.Bad ? StatusTone.Bad
+            : TextServer.StateTone == StatusTone.Busy ? StatusTone.Busy
+            : running > 0 ? StatusTone.Good : StatusTone.Off;
+    }
+
+    /// <summary>The tray menu's servers: the text server, then the others, each with Start/Stop where Gufo Manager can.</summary>
+    public IReadOnlyList<TrayServer> TrayServers(Action showWindow)
+    {
+        var list = new List<TrayServer>();
+        var t = TextServer;
+        list.Add(new TrayServer($"Text  ·  {t.ModelName}", t.StateLabel, t.StateTone,
+            t.Busy || t.State == ServerState.External ? null : t.ToggleText,
+            () => _ = t.ToggleAsync(), t.BaseUrl, () => { showWindow(); SelectedTab = 0; ServerPage = ServerPage.Overview; SelectServer(t); }));
+        foreach (var r in OtherServers.Rows.ToList())
+        {
+            var state = r.IsManaged ? (r.IsRunning ? "Running" : "Stopped") : "Started elsewhere";
+            string? toggle = !r.IsManaged ? null : r.IsRunning ? "Stop" : "Start";
+            var row = r;
+            list.Add(new TrayServer($"{r.KindTitle}  ·  port {r.Port}", state, r.Tone, toggle,
+                () => { if (row.IsRunning) OtherServers.StopCommand.Execute(row); else OtherServers.StartCommand.Execute(row); },
+                r.BaseUrl, () => { showWindow(); SelectedTab = 0; ServerPage = ServerPage.Overview; SelectServer(row); }));
+        }
+        return list;
+    }
+
     /// <summary>Raised after every status poll (for the tray icon).</summary>
     public event Action? StatusUpdated;
 
@@ -320,9 +365,17 @@ public sealed partial class MainViewModel : ObservableObject
             await TrackStartersAndUsersAsync(procs);
             OtherServers.Update(procs, gpu);
             OtherServers.StopIdle(procs, DateTime.Now);
-            if (SelectedTab == 0) await OtherServers.CheckHealthAsync(DateTime.Now);
+            var now = DateTime.Now;
+            if (SelectedTab == 0)
+            {
+                await OtherServers.CheckHealthAsync(now);
+                OtherServers.UpdateActivity(now);
+                TextServer.UpdateActivity(now);
+            }
+            TextServer.ExpireUndo(now);
             MarkSelection();
-            TextServer.UsedByText = _host.Users.Text(TextServer.Profile.Port, DateTime.Now);
+            TextServer.UsedByText = _host.Users.Text(TextServer.Profile.Port, now);
+            UpdateStatusLine();
             await Models.PollDownloadsAsync(procs);
             MaybeRunMonthlyCheck(procs);
             StatusUpdated?.Invoke();

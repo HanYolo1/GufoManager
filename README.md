@@ -29,8 +29,11 @@ Unofficial and community-made; not part of Gufo.
   Continue, Hermes and other OpenAI-compatible tools.
 - **Settings**: folders, starting with Windows, closing to the notification area, export / import
   of settings, and "Copy diagnostics" for bug reports (your user name and tokens are removed).
-- A notification-area icon whose dot shows the server's state (green running, amber loading,
-  red crashed).
+- A notification-area icon whose dot shows the text server's state (green running, amber loading,
+  red crashed). Its menu lists every server with Start/Stop and Copy base URL.
+- A status line under every page (servers running, GPU memory, Gufo up to date), and on each
+  server card what it's doing ("Working on 1 request · 45 s", or its last answer's tokens and speed).
+  Stopping a server nothing is using offers Undo instead of asking first.
 
 ## Requirements
 

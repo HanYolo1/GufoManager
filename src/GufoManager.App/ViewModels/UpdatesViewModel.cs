@@ -37,6 +37,8 @@ public sealed partial class UpdatesViewModel : ObservableObject
     [ObservableProperty] private string _cardTitle = "Checking...";
     [ObservableProperty] private string _cardDetail = "";
     [ObservableProperty] private StatusTone _cardTone = StatusTone.Off;
+    /// <summary>For the status line: "Gufo 0.40.0, up to date", "Gufo 0.41.0 available", "Gufo not installed".</summary>
+    [ObservableProperty] private string _statusShort = "";
     [ObservableProperty] private string _notesTitle = "Release notes";
     [ObservableProperty] private List<NoteLine> _notes = new();
     /// <summary>"What happened" is shown from the start of an update or rollback until the next check.</summary>
@@ -156,6 +158,10 @@ public sealed partial class UpdatesViewModel : ObservableObject
             CardTitle = "You're up to date";
             CardDetail = $"Gufo {installed}  ·  {checkedText}";
         }
+        StatusShort = installed is null ? "Gufo not installed"
+            : UpdateAvailable && Latest is { } nl ? $"Gufo {nl.VersionText} available (you have {installed})"
+            : _checkedAt is null ? $"Gufo {installed}"
+            : $"Gufo {installed}, up to date";
     }
 
     private bool CanUpdate() => !Busy && UpdateAvailable && Latest is not null;
