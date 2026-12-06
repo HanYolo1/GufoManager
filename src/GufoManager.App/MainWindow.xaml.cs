@@ -116,10 +116,4 @@ public partial class MainWindow : Window
         };
         box.TextChanged += (_, _) => { if (atEnd) box.ScrollToEnd(); };
     }
-
-    private void ModelGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (ModelGrid.SelectedItem is ModelRowViewModel row && Vm is { } vm)
-            vm.Models.OpenModelFolderCommand.Execute(row);
-    }
 }

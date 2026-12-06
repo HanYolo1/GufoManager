@@ -1,0 +1,45 @@
+using GufoManager.Core.Util;
+
+namespace GufoManager.Tests;
+
+/// <summary>0.9.2: the Models page's search, task states and labels.</summary>
+public class ModelBrowseTests
+{
+    [Theory]
+    [InlineData("", "All types", true)]
+    [InlineData("qwen", "All types", true)]
+    [InlineData("QWEN coder", "All types", true)]          // every word, any case, id or description
+    [InlineData("qwen llama", "All types", false)]
+    [InlineData("text", "All types", true)]                // the type counts as text too
+    [InlineData("", "Text", true)]
+    [InlineData("", "Speech to text", false)]
+    [InlineData("coder", "", true)]                        // no filter chosen
+    public void Search_matches_every_word_and_the_type(string search, string kind, bool expected) =>
+        Assert.Equal(expected, ModelBrowse.Matches("qwen3-coder-30b", "Qwen3 Coder 30B, for code", "Text", search, kind));
+
+    [Theory]
+    [InlineData("queued", true)]
+    [InlineData("working on it...", true)]
+    [InlineData("downloading 42% (3 min left)", true)]
+    [InlineData("checking files...", true)]
+    [InlineData("not installed", false)]
+    [InlineData("installed", false)]
+    public void Task_states_are_recognised(string status, bool expected) => Assert.Equal(expected, ModelBrowse.IsTask(status));
+
+    [Fact]
+    public void Too_big_only_when_bigger_than_the_gpu_and_the_gpu_is_known()
+    {
+        const long Gb = 1L << 30;
+        Assert.Equal("Bigger than this GPU's 16.0 GB", ModelBrowse.TooBig(20 * Gb, 16 * Gb));
+        Assert.Null(ModelBrowse.TooBig(10 * Gb, 16 * Gb));
+        Assert.Null(ModelBrowse.TooBig(20 * Gb, 0));
+    }
+
+    [Fact]
+    public void Used_by_names_each_server_once()
+    {
+        var servers = new[] { ("Text model", "qwen27-q8"), ("Second text", " QWEN27-Q8 "), ("Embeddings", "nomic"), ("Text model", "qwen27-q8") };
+        Assert.Equal("Used by Text model, Second text", ModelBrowse.UsedBy(servers, "qwen27-q8"));
+        Assert.Equal("", ModelBrowse.UsedBy(servers, "whisper"));
+    }
+}

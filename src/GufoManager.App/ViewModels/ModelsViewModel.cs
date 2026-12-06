@@ -30,9 +30,6 @@ public sealed partial class ModelPartViewModel : ObservableObject
     public string StateText => Installed ? ": installed" : "";
 
     [ObservableProperty] private bool _isChosen;
-
-    // Choosing a part of a model to download ticks the model too.
-    partial void OnIsChosenChanged(bool value) { if (value && Row.CanTick) Row.IsChecked = true; }
 }
 
 public sealed partial class ModelRowViewModel : ObservableObject
@@ -77,16 +74,30 @@ public sealed partial class ModelRowViewModel : ObservableObject
         : "Download size of the default files (from Gufo's catalog).";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Size), nameof(SizeTip))]
+    [NotifyPropertyChangedFor(nameof(Size), nameof(SizeTip), nameof(Details))]
     private long? _onDiskBytes;
     public string Description => Model.Description;
     public bool Installed => Model.IsInstalled;
-    public bool CanTick => Installed || Model.CanDownload;
-    public string Group => Installed ? "Installed" : Model.NeedsExtension ? "Need an extra extension (not downloadable here)" : "Available to download";
-    public int GroupOrder => Installed ? 0 : Model.NeedsExtension ? 2 : 1;
+    /// <summary>A model in the catalog that Gufo can download here (not one that needs an extension first).</summary>
+    public bool CanGet => !Installed && Model.CanDownload && !IsTask;
+    public bool NeedsExtension => !Installed && Model.NeedsExtension;
 
-    [ObservableProperty] private string _status;
-    [ObservableProperty] private bool _isChecked;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTask), nameof(TaskText), nameof(CanGet))]
+    private string _status;
+
+    /// <summary>A task in progress for this model (queued, downloading, checking).</summary>
+    public bool IsTask => ModelBrowse.IsTask(Status);
+    public string TaskText => IsTask ? char.ToUpperInvariant(Status[0]) + Status[1..] : "";
+
+    /// <summary>"Used by Text model": the servers set up to run it.</summary>
+    [ObservableProperty] private string _usedBy = "";
+    /// <summary>A warning when the model is bigger than the GPU's memory.</summary>
+    [ObservableProperty] private string? _tooBig;
+    /// <summary>Type and size, and for an installed model the optional parts it has.</summary>
+    public string Details => Installed
+        ? string.Join(" · ", new[] { Kind, Size }.Concat(Parts.Where(p => p.Installed).Select(p => "+ " + p.Label)))
+        : $"{Kind} · {Size}";
 
     /// <summary>For an installed model: a task in progress (adding a part), shown under the Installed tag.</summary>
     public string StatusNote => Installed && !Status.StartsWith("installed", StringComparison.OrdinalIgnoreCase) ? Status : "";
@@ -103,12 +114,6 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public string CheckTip => Check is null ? "" : Check.Ok
         ? $"gufo model verify found every file intact ({Check.Time:yyyy-MM-dd HH:mm})."
         : $"gufo model verify ({Check.Time:yyyy-MM-dd HH:mm}):\n" + string.Join("\n", Check.Problems);
-
-    // Rows that can't be downloaded (they need an extension) never stay ticked.
-    partial void OnIsCheckedChanged(bool value)
-    {
-        if (value && !CanTick) IsChecked = false;
-    }
 }
 
 public sealed partial class ModelsViewModel : ObservableObject
@@ -119,7 +124,31 @@ public sealed partial class ModelsViewModel : ObservableObject
     private bool _wasDownloading;
 
     public JobQueue Jobs { get; }
+    /// <summary>Every model in Gufo's catalog (installed or not).</summary>
     public ObservableCollection<ModelRowViewModel> Rows { get; } = new();
+    /// <summary>The "Installed" view.</summary>
+    public ObservableCollection<ModelRowViewModel> InstalledRows { get; } = new();
+    /// <summary>The "Get models" view: models not installed, after the search and type filter.</summary>
+    public ObservableCollection<ModelRowViewModel> CatalogRows { get; } = new();
+
+    /// <summary>Which view of the page shows: true for Installed, false for Get models.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowCatalog))]
+    private bool _showInstalled = true;
+    public bool ShowCatalog { get => !ShowInstalled; set => ShowInstalled = !value; }
+    private bool _viewChosen;
+    partial void OnShowInstalledChanged(bool value) => _viewChosen = true;
+    [ObservableProperty] private string _search = "";
+    partial void OnSearchChanged(string value) => FilterCatalog();
+    public ObservableCollection<string> Kinds { get; } = new() { ModelBrowse.AllKinds };
+    [ObservableProperty] private string _kind = ModelBrowse.AllKinds;
+    partial void OnKindChanged(string value) => FilterCatalog();
+    public string InstalledTitle => $"Installed ({InstalledRows.Count})";
+    /// <summary>Under the Installed view's header: updates, problems and when the files were last checked.</summary>
+    [ObservableProperty] private string _installedSummary = "";
+    /// <summary>The Get models view when nothing matches.</summary>
+    public string CatalogEmptyText => Rows.Count == 0 || CatalogRows.Count > 0 ? ""
+        : Rows.Any(r => !r.Installed) ? "No model matches." : "Every model in Gufo's catalog is installed.";
 
     /// <summary>Raised after the installed models may have changed.</summary>
     public event Action? ModelsChanged;
@@ -127,7 +156,8 @@ public sealed partial class ModelsViewModel : ObservableObject
     public event Action? CatalogChanged;
 
     [ObservableProperty] private bool _showRegistry;
-    [ObservableProperty] private string _selectionText = "Tick models to download, remove or verify them.";
+    /// <summary>Why the model list couldn't be read, if it couldn't.</summary>
+    [ObservableProperty] private string _selectionText = "";
     /// <summary>Shown in place of the empty table: why there are no rows (or that the list is still being read).</summary>
     public string EmptyText => Rows.Count > 0 ? "" : _emptyReason ?? "Reading Gufo's model list...";
     private string? _emptyReason;
@@ -168,7 +198,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         Loading = true;
         try
         {
-            var ticked = Rows.Where(r => r.IsChecked).Select(r => r.Id).ToHashSet();
+            var chosen = Rows.SelectMany(r => r.Parts.Where(p => p.IsChosen).Select(p => r.Id + "+" + p.Role)).ToHashSet();
             var cat = await _host.Cli.GetCatalogAsync(ShowRegistry);
             var manifest = InstalledManifest.Load(ModelsDir);
             if (cat is not null) { _host.Servers.Catalog = cat; CatalogChanged?.Invoke(); }
@@ -176,10 +206,14 @@ public sealed partial class ModelsViewModel : ObservableObject
             OnPropertyChanged(nameof(ModelsDir));
             if (cat is null)
             {
-                SelectionText = _host.Cli.Exists ? "Couldn't run gufo to list models." : $"gufo.exe isn't at {_host.Settings.GufoExe}. Install Gufo on the Updates tab.";
+                SelectionText = _host.Cli.Exists ? "Couldn't run gufo to list models." : $"gufo.exe isn't at {_host.Settings.GufoExe}. Install Gufo on the Updates page.";
                 _emptyReason = SelectionText; OnPropertyChanged(nameof(EmptyText));
+                Split();
                 return;
             }
+            SelectionText = "";
+            var servers = _host.Settings.Servers.Select(p => (p.Name, p.Model)).ToList();
+            var gpuTotal = GpuRoom?.Invoke()?.Total ?? 0;
             foreach (var m in cat.Models.OrderBy(m => m.IsInstalled ? 0 : m.NeedsExtension ? 2 : 1).ThenBy(m => m.Kind).ThenBy(m => m.Id))
             {
                 _sizes[m.Id] = m.DefaultBytes;
@@ -190,16 +224,16 @@ public sealed partial class ModelsViewModel : ObservableObject
                 else if (Jobs.Pending.Any(j => j.ModelId == m.Id)) status = "queued";
                 var row = new ModelRowViewModel(m, status, role => ModelParts.IsInstalled(manifest, ModelsDir, m.Id, role),
                     m.IsInstalled ? ModelParts.Outdated(m, manifest?.Find(m.Id)) : null);
-                if (ticked.Contains(m.Id) && row.CanTick) row.IsChecked = true;
+                foreach (var part in row.Parts) part.IsChosen = chosen.Contains(m.Id + "+" + part.Role);
                 row.Check = _host.Checks.Get(m.Id);
-                row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ModelRowViewModel.IsChecked)) UpdateSelectionText(); };
-                foreach (var part in row.Parts) part.PropertyChanged += (_, _) => UpdateSelectionText();
+                row.UsedBy = ModelBrowse.UsedBy(servers, m.Id);
+                if (!m.IsInstalled) row.TooBig = ModelBrowse.TooBig(m.DefaultBytes, gpuTotal);
                 Rows.Add(row);
             }
-            UpdateSelectionText();
             _emptyReason = ShowRegistry ? "Gufo lists no models."
                 : "Gufo lists no models that work without an extra extension. Tick 'Also show models that need an extra extension' to see the others.";
             OnPropertyChanged(nameof(EmptyText));
+            Split();
             _ = MeasureDiskUseAsync(Rows.Where(r => r.Installed).ToList());
         }
         finally { Loading = false; }
@@ -221,7 +255,46 @@ public sealed partial class ModelsViewModel : ObservableObject
         DiskText = installed.Count == 0
             ? ("No models installed yet. " + freeText).Trim()
             : $"Installed models use {(sizes.Sum() > 0 ? Format.Size(sizes.Sum()) : "0 MB")} on {drive}" + (free is { } f2 ? $" ({Format.Size(f2)} free)." : ".") +
-              " The files in blobs are the same files as in the model folders (hardlinks): remove models with Remove checked, never by deleting files by hand.";
+              " The files in blobs are the same files as in the model folders (hardlinks): remove a model with its Remove command, never by deleting files by hand.";
+    }
+
+    /// <summary>Fills the two views from <see cref="Rows"/>. The first time, an empty Installed view opens Get models instead.</summary>
+    private void Split()
+    {
+        InstalledRows.Clear();
+        foreach (var r in Rows.Where(r => r.Installed).OrderBy(r => r.UsedBy.Length == 0).ThenBy(r => r.Kind).ThenBy(r => r.Name)) InstalledRows.Add(r);
+        var kinds = Rows.Where(r => !r.Installed).Select(r => r.Kind).Distinct().OrderBy(k => k).ToList();
+        var kind = Kind;
+        Kinds.Clear();
+        Kinds.Add(ModelBrowse.AllKinds);
+        foreach (var k in kinds) Kinds.Add(k);
+        Kind = Kinds.Contains(kind) ? kind : ModelBrowse.AllKinds;
+        FilterCatalog();
+        OnPropertyChanged(nameof(InstalledTitle));
+        var updates = InstalledRows.Count(r => r.HasUpdate);
+        var broken = InstalledRows.Count(r => r.NeedsRepair);
+        var last = _host.Checks.LastFullCheck;
+        InstalledSummary = string.Join(" · ", new[]
+        {
+            updates > 0 ? $"{updates} with newer files" : "",
+            broken > 0 ? $"{broken} to download again" : "",
+            InstalledRows.Count == 0 ? "" : last is { } t ? $"all files last checked {Format.When(t)}" : "files not all checked yet",
+        }.Where(s => s.Length > 0));
+        if (!_viewChosen && Rows.Count > 0 && InstalledRows.Count == 0 && ShowInstalled)
+        {
+            ShowInstalled = false;
+            _viewChosen = false;
+        }
+    }
+
+    /// <summary>The Get models view: models not installed that match the search box and type.</summary>
+    private void FilterCatalog()
+    {
+        CatalogRows.Clear();
+        foreach (var r in Rows.Where(r => !r.Installed && ModelBrowse.Matches(r.Id, r.Description, r.Kind, Search, Kind))
+                              .OrderBy(r => r.NeedsExtension).ThenBy(r => r.Kind).ThenBy(r => r.Name))
+            CatalogRows.Add(r);
+        OnPropertyChanged(nameof(CatalogEmptyText));
     }
 
     [RelayCommand] private void HideOutput() => OutputVisible = false;
@@ -309,20 +382,6 @@ public sealed partial class ModelsViewModel : ObservableObject
     /// <summary>Checks one model (offered after its server stopped unexpectedly).</summary>
     public void CheckModel(string id) => Jobs.Enqueue(VerifyJob(new[] { id }, $"Checking the files of {id}"));
 
-    private bool CanDownload() => Rows.Any(r => r.IsChecked && !r.Installed && r.Model.CanDownload);
-    private bool AnyInstalledTicked() => Rows.Any(r => r.IsChecked && r.Installed);
-
-    private void UpdateSelectionText()
-    {
-        DownloadCheckedCommand.NotifyCanExecuteChanged();
-        RemoveCheckedCommand.NotifyCanExecuteChanged();
-        VerifyCheckedCommand.NotifyCanExecuteChanged();
-        var ticked = Rows.Where(r => r.IsChecked).ToList();
-        if (ticked.Count == 0) { SelectionText = "Tick models to download, remove or verify them."; return; }
-        var missing = ticked.Where(r => !r.Installed).ToList();
-        SelectionText = $"{ticked.Count} ticked" + (missing.Count > 0 ? $"; downloading them fetches about {Format.Size(missing.Sum(r => (double)r.Model.DefaultBytes + r.Parts.Where(p => p.IsChosen).Sum(p => (double)p.Component.Bytes)))}" : "");
-    }
-
     private void SetRowStatus(string id, string status)
     {
         var r = Rows.FirstOrDefault(x => x.Id == id);
@@ -357,31 +416,24 @@ public sealed partial class ModelsViewModel : ObservableObject
         return r.Installed && r.OnDiskBytes > 0 ? r.OnDiskBytes : r.Model.DefaultBytes > 0 ? r.Model.DefaultBytes : null;
     }
 
-    [RelayCommand(CanExecute = nameof(CanDownload))]
-    private void DownloadChecked()
+    /// <summary>Downloads one model from the Get models view, with the optional parts ticked on its row.</summary>
+    [RelayCommand]
+    private void DownloadModel(ModelRowViewModel? row)
     {
-        var rows = Rows.Where(r => r.IsChecked && !r.Installed && r.Model.CanDownload).ToList();
-        if (rows.Count == 0) { Shell.Info("Tick one or more models that are not installed yet."); return; }
-        static List<ModelPartViewModel> Chosen(ModelRowViewModel r) => r.Parts.Where(p => p.IsChosen).ToList();
-        var total = rows.Sum(r => (double)r.Model.DefaultBytes + Chosen(r).Sum(p => (double)p.Component.Bytes));
-        var list = string.Join("\n", rows.Select(r => $"   {r.Id}  ({r.Size})" +
-            string.Concat(Chosen(r).Select(p => $"\n      + {p.Label} ({p.Size})"))));
+        if (row is not { CanGet: true }) return;
+        var chosen = row.Parts.Where(p => p.IsChosen).ToList();
+        var total = row.Model.DefaultBytes + chosen.Sum(p => (double)p.Component.Bytes);
+        var parts = string.Concat(chosen.Select(p => $"\n   + {p.Label} ({p.Size})"));
         if (DiskSpace.FreeBytes(ModelsDir) is { } free && free < total + DiskSpace.Margin)
         {
-            Shell.Error($"There isn't room for these downloads: {DiskSpace.DriveOf(ModelsDir)} has {Format.Size(free)} free and they need about {Format.Size(total)} (plus 1 GB to spare).\n\nRemove a model you don't use, or untick some, and try again.");
+            Shell.Error($"There isn't room for {row.Name}: {DiskSpace.DriveOf(ModelsDir)} has {Format.Size(free)} free and it needs about {Format.Size(total)} (plus 1 GB to spare).\n\nRemove a model you don't use and try again.");
             return;
         }
-        var fit = GpuRoom?.Invoke() is { } room
-            ? MemoryPlan.FitLine(room.Total, room.Free, rows.Select(r => (r.Id, r.Model.DefaultBytes)))
-            : null;
-        if (!Shell.Confirm($"Download these models (about {Format.Size(total)} in all)?\n\n{list}\n\n" +
-            (fit is null ? "" : fit + "\n\n") + "They download one at a time; you can keep using Gufo Manager.")) return;
-        foreach (var r in rows)
-        {
-            Jobs.Enqueue(new GufoJob($"Downloading {r.Id}", ModelParts.InstallArgs(r.Id, Chosen(r).Select(p => p.Role)), r.Id));
-            r.Status = Jobs.Current?.ModelId == r.Id ? "working on it..." : "queued";
-            r.IsChecked = false;
-        }
+        var fit = GpuRoom?.Invoke() is { } room ? MemoryPlan.FitLine(room.Total, room.Free, new[] { (row.Id, row.Model.DefaultBytes) }) : null;
+        if (!Shell.Confirm($"Download {row.Name} (about {Format.Size(total)})?\n\n   {row.Id}{parts}\n\n" +
+            (fit is null ? "" : fit + "\n\n") + "Downloads run one at a time; you can keep using Gufo Manager.")) return;
+        Jobs.Enqueue(new GufoJob($"Downloading {row.Id}", ModelParts.InstallArgs(row.Id, chosen.Select(p => p.Role)), row.Id));
+        row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
     }
 
     /// <summary>Downloads one optional part of an installed model, e.g. its separate MTP file.</summary>
@@ -401,37 +453,28 @@ public sealed partial class ModelsViewModel : ObservableObject
     public void AddPartById(string modelId, string role) =>
         AddPart(Rows.FirstOrDefault(r => r.Id == modelId)?.Parts.FirstOrDefault(p => p.Role.Equals(role, StringComparison.OrdinalIgnoreCase)));
 
-    [RelayCommand(CanExecute = nameof(AnyInstalledTicked))]
-    private async Task RemoveCheckedAsync()
+    /// <summary>Removes one installed model's files (asks first; stops a server using it, if asked to).</summary>
+    [RelayCommand]
+    private async Task RemoveModelAsync(ModelRowViewModel? row)
     {
-        var rows = Rows.Where(r => r.IsChecked && r.Installed).ToList();
-        if (rows.Count == 0) { Shell.Info("Tick one or more installed models to remove."); return; }
-        var list = string.Join("\n", rows.Select(r => $"   {r.Id}"));
-        if (!Shell.ConfirmRisky($"Delete the files of these models from {ModelsDir}?\n\n{list}\n\nThis can't be undone; you'd have to download them again.", "Remove models")) return;
+        if (row is not { Installed: true }) return;
+        if (!Shell.ConfirmRisky($"Delete the files of {row.Name} ({row.Size}) from {ModelsDir}?\n\n   {row.Id}\n\nThis can't be undone; you'd have to download it again.", "Remove a model")) return;
         var procs = await Task.Run(GufoProcesses.List);
-        var serving = _host.Settings.Servers.Where(p => rows.Any(r => r.Id == p.Model) && Core.Servers.ServerManager.FindProcess(p, procs) is not null).ToList();
+        var serving = _host.Settings.Servers.Where(p => p.Model == row.Id && Core.Servers.ServerManager.FindProcess(p, procs) is not null).ToList();
         if (serving.Count > 0)
         {
-            if (!Shell.Confirm($"{string.Join(", ", serving.Select(s => s.Name))} is using one of these models. Stop it first?")) return;
+            if (!Shell.Confirm($"{string.Join(", ", serving.Select(s => s.Name))} is using {row.Name}. Stop it first?")) return;
             foreach (var p in serving) await _host.Servers.StopAsync(p);
         }
-        foreach (var r in rows)
-        {
-            Jobs.Enqueue(new GufoJob($"Removing {r.Id}", new[] { "model", "remove", r.Id }, r.Id));
-            r.IsChecked = false;
-        }
+        Jobs.Enqueue(new GufoJob($"Removing {row.Id}", new[] { "model", "remove", row.Id }, row.Id));
+        row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
     }
 
-    [RelayCommand(CanExecute = nameof(AnyInstalledTicked))]
-    private void VerifyChecked()
+    /// <summary>Checks one installed model's files against Gufo's SHA-256 sums.</summary>
+    [RelayCommand]
+    private void CheckFiles(ModelRowViewModel? row)
     {
-        var rows = Rows.Where(r => r.IsChecked && r.Installed).ToList();
-        if (rows.Count == 0) { Shell.Info("Tick one or more installed models to verify."); return; }
-        foreach (var r in rows)
-        {
-            Jobs.Enqueue(VerifyJob(new[] { r.Id }, $"Checking the files of {r.Id}"));
-            r.IsChecked = false;
-        }
+        if (row is { Installed: true }) CheckModel(row.Id);
     }
 
     [RelayCommand]
