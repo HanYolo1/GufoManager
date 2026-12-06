@@ -221,6 +221,12 @@ public sealed partial class ServerViewModel : ObservableObject
         GpuText = load?.GpuUsedMiB is { } used
             ? (load.GpuTotalMiB is { } total ? $"GPU {used / 1024.0:0.0} / {total / 1024.0:0.0} GB" : $"GPU {used / 1024.0:0.0} GB")
             : "";
+        // Windows doesn't report this GPU's total memory; Gufo's load line does. Remembered for the memory planner.
+        if (_lastLoad?.GpuTotalMiB is { } t && t > 0 && t * 1048576L != _host.Settings.GpuTotalBytes)
+        {
+            _host.Settings.GpuTotalBytes = t * 1048576L;
+            _host.Save();
+        }
     }
     [ObservableProperty] private string _changedText = "";
     [ObservableProperty] private bool _hasChanges;
@@ -649,6 +655,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Save();
         if (ValidationText.Length > 0) { Shell.Info(ValidationText); return; }
         if (!OkToRunModel()) return;
+        if (!_host.OkToStart(Profile)) return;
         CanUndo = false;
         Busy = true;
         try
@@ -796,8 +803,12 @@ public sealed partial class ServerViewModel : ObservableObject
     }
 
     /// <summary>Applies a status poll (UI thread). Notifies when the server comes up or stops by itself.</summary>
+    /// <summary>The running server's process id (for its GPU memory), or null.</summary>
+    public int? Pid { get; private set; }
+
     public void ApplyStatus(ServerStatus st)
     {
+        Pid = st.Pid;
         var prev = _lastState;
         _lastState = st.State;
         if (Busy) return;

@@ -82,9 +82,19 @@ public sealed class ServerManager
 
     /// <summary>Explains who holds a port that no gufo this app can see is serving.</summary>
     public static string ExternalReasonFor(int port, IEnumerable<GufoProcess> processes) =>
-        processes.Any(x => !x.CanRead)
-            ? $"A Gufo server is running as administrator (started from an admin window), so Gufo Manager can't see or stop it. Stop it in that window, then start it here."
-            : $"Another program is already using port {port}. Stop it, or choose a different port.";
+        ExternalReasonFor(port, processes, Util.TcpTable.Read(), PortHolder.Describe);
+
+    /// <summary>As above, with the TCP table and a way to name a process given (for tests).</summary>
+    public static string ExternalReasonFor(int port, IEnumerable<GufoProcess> processes, IReadOnlyList<Util.TcpRow> tcp, Func<int, string?> describe)
+    {
+        var holder = PortHolder.ListenerPid(tcp, port);
+        var list = processes.ToList();
+        if (list.Any(x => !x.CanRead) && (holder is null || list.Any(x => x.Pid == holder && !x.CanRead)))
+            return "A Gufo server is running as administrator (started from an admin window), so Gufo Manager can't see or stop it. Stop it in that window, then start it here.";
+        if (holder is { } pid && describe(pid) is { } who)
+            return $"Port {port} is held by {who}, not by a Gufo server. Close that program, or choose a different port.";
+        return $"Another program is already using port {port}. Stop it, or choose a different port.";
+    }
 
     /// <summary>Asks the server what it serves; null while it isn't answering yet.</summary>
     public static async Task<(List<string>? Models, int? Context)> QueryModelsAsync(int port, ServerKind kind, CancellationToken ct = default)

@@ -37,6 +37,35 @@ public static partial class GpuMemory
         return d;
     }
 
+    /// <summary>
+    /// Bytes in use on the main GPU (the adapter using the most memory), from Windows' "GPU Adapter Memory"
+    /// counters; null when they can't be read.
+    /// </summary>
+    public static long? AdapterUsed()
+    {
+        var rows = new List<(string Name, long Dedicated, long Shared)>();
+        try
+        {
+            using var q = new ManagementObjectSearcher(
+                "SELECT Name, DedicatedUsage, SharedUsage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory");
+            foreach (ManagementObject o in q.Get())
+                using (o) rows.Add((o["Name"] as string ?? "", Convert.ToInt64(o["DedicatedUsage"] ?? 0L), Convert.ToInt64(o["SharedUsage"] ?? 0L)));
+        }
+        catch (ManagementException) { }
+        catch (System.Runtime.InteropServices.COMException) { }
+        catch (UnauthorizedAccessException) { }
+        return LargestAdapter(rows);
+    }
+
+    /// <summary>The adapter with the most memory in use (dedicated + shared); null with no rows.</summary>
+    public static long? LargestAdapter(IEnumerable<(string Name, long Dedicated, long Shared)> rows)
+    {
+        long? best = null;
+        foreach (var (_, ded, sh) in rows)
+            if (best is null || ded + sh > best) best = ded + sh;
+        return best;
+    }
+
     [GeneratedRegex(@"^pid_(\d+)_")]
     private static partial Regex PidRegex();
 }

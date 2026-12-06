@@ -1,6 +1,22 @@
 # Changelog
 
-## 0.4.0 (unreleased): tray and status
+## 0.5.0: memory planner
+
+- GPU memory bar on the Server page: each Gufo server's share, other programs and what's free, with a line at your
+  warning. Use comes from Windows' GPU counters; the GPU's total from Gufo's log when the text server loads (Windows
+  doesn't report it for this GPU), and is remembered.
+- Before you start a server (Start or Undo), Gufo Manager asks first if it would take GPU memory past the warning:
+  how much the model needs, how full that makes the GPU, and what uses memory now. The estimate is what that model
+  used on this PC the last time it ran (kept apart from Gufo's own numbers), else the size of its files. Automatic
+  starts and crash restarts don't ask.
+- Settings, "GPU memory and sleep": the warning level (50 to 99%, default 90%), and "Keep the PC awake": never
+  (default), while a server is answering a request, or while any server runs. The status line says when it's
+  keeping the PC awake.
+- The download question says how the largest model compares with the GPU's memory and what's free now.
+- Port clashes name the program: "Port 8083 is held by LM Studio (lms.exe, PID 1234), not by a Gufo server."
+  Add a server says when a kind's usual port was taken by another program, and by which.
+
+## 0.4.0: tray and status
 
 - Tray menu: every server (the text server, managed ones and ones started elsewhere) with a coloured dot and
   its state; each has Start or Stop (where Gufo Manager can), Copy base URL and Show in Gufo Manager. The

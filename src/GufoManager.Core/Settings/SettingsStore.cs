@@ -127,6 +127,7 @@ public sealed class SettingsStore
         s.StartWithWindows = d.StartWithWindows; s.CloseToTray = d.CloseToTray; s.StopServersOnExit = d.StopServersOnExit;
         s.CheckForUpdatesOnStart = d.CheckForUpdatesOnStart; s.IncludePrereleases = d.IncludePrereleases;
         s.KeepBackups = d.KeepBackups; s.ReleaseRepo = d.ReleaseRepo;
+        s.GpuWarnPercent = d.GpuWarnPercent; s.KeepAwake = d.KeepAwake;
         foreach (var p in s.Servers) p.ResetGufoOptions();
     }
 

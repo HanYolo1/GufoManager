@@ -34,6 +34,9 @@ Unofficial and community-made; not part of Gufo.
 - A status line under every page (servers running, GPU memory, Gufo up to date), and on each
   server card what it's doing ("Working on 1 request · 45 s", or its last answer's tokens and speed).
   Stopping a server nothing is using offers Undo instead of asking first.
+- A GPU memory bar on the Server page (each server, other programs, free) and a question before a start
+  that would take memory past your warning (90% unless you change it). Optionally keeps the PC awake while
+  serving. When a port is taken, it names the program holding it.
 
 ## Requirements
 

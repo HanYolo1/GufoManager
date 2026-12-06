@@ -43,6 +43,7 @@
         <ui:EnumToVisible x:Key="EnumToVisible"/>
         <ui:FalseToVisible x:Key="FalseToVisible"/>
         <ui:TextToVisible x:Key="TextToVisible"/>
+        <ui:FractionWidth x:Key="FractionWidth"/>
 
         <!-- Spacing: 8 between controls, 16 inside cards, 24 between sections. -->
         <Thickness x:Key="CardPadding">16,14,16,16</Thickness>
