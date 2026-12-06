@@ -286,8 +286,18 @@ public sealed partial class ServerViewModel : ObservableObject
         UpdatePendingRestart();
     }
 
+    /// <summary>A GGUF file picked by hand rather than a model Gufo installed: Gufo's quality reports don't cover it.</summary>
+    public bool ModelIsHandPicked => ServerArgs.IsGgufPath(Model);
+    public string HandPickedText => $"A GGUF file you picked: {QualityReports.NotChecked}.";
+    /// <summary>Gufo's quality report for the chosen model, when Gufo publishes one.</summary>
+    public string? ModelQualityUrl => ModelIsHandPicked ? null : QualityReports.Url(_host.Servers.Catalog?.Find(Model));
+    public bool HasModelQuality => ModelQualityUrl is not null;
+    [RelayCommand] private void OpenModelQuality() { if (ModelQualityUrl is { } u) Shell.OpenUrl(u); }
+    private void NotifyQuality() { OnPropertyChanged(nameof(ModelIsHandPicked)); OnPropertyChanged(nameof(ModelQualityUrl)); OnPropertyChanged(nameof(HasModelQuality)); }
+
     partial void OnModelChanged(string value)
     {
+        NotifyQuality();
         OnPropertyChanged(nameof(MtpAvailable));
         Save();
     }
@@ -530,6 +540,7 @@ public sealed partial class ServerViewModel : ObservableObject
         _loading = true;
         ModelChoices.Clear();
         foreach (var c in choices) ModelChoices.Add(c);
+        NotifyQuality();
         Model = "";          // re-select, so the ComboBox shows the refreshed item
         Model = current;
         _loading = false;

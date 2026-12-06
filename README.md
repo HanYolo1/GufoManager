@@ -23,7 +23,8 @@ Unofficial and community-made; not part of Gufo.
   files, and its own buttons (Update, Download again, Add an optional part; Check files, Open folder and
   Remove in its "..." menu). Get models searches Gufo's catalog by words and type, says when a model is
   bigger than the GPU's memory, and downloads with one button per model. Files are checked
-  (`gufo model verify`) after downloads and monthly.
+  (`gufo model verify`) after downloads and monthly. Each model links to Gufo's quality report, and a GGUF
+  file you pick yourself or options you type are marked "not checked by Gufo's quality reports".
 
   ![The Models page](docs/screenshots/models.png)
 - **Updates**: checks Gufo's GitHub releases, verifies the download's SHA-256, tests the new version

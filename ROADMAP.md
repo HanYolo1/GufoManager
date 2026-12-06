@@ -21,7 +21,8 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-- **v0.10.0 (branch release-0.10.0, PR #13):** servers.json, the read-only server list for agent harnesses.
+- **v0.11.0 (branch release-0.11.0, PR #14):** quality wording: what Gufo's quality reports don't cover, and links to them.
+- **v0.10.0 (merged, PR #13; released as v0.10.0):** servers.json, the read-only server list for agent harnesses.
 - **v0.9.3 (merged, PR #12; released as v0.9.3):** GUI clean-up, step 3: Connect apps shows the apps connected now.
 - **v0.9.2 (merged, PR #11; released as v0.9.2):** GUI clean-up, step 2: Models in two views with buttons per model.
 - **v0.9.1 (merged, PR #10; released as v0.9.1):** GUI clean-up, step 1: Usage and Help pages.
@@ -459,6 +460,21 @@ before speed, small footprint). Replaces the dropped single-port proxy idea.
   Connect apps, "All your servers, for agent tools", copies its path.
 - Versions after the GUI clean-up (the user's choice, 6 Dec): 0.10.0 discovery list, 0.11.0 quality wording,
   0.12.0 per-harness setup, 0.13.0 MCP server.
+
+### Quality wording, from Gufo's principles (v0.11.0)
+
+Asked for by the user on 6 Dec 2026. Gufo's principle "quality before speed": every model it ships has a
+quality report comparing it with an independent reference. Gufo Manager says where that check doesn't
+reach, and keeps its own measurements apart from Gufo's recommendations.
+
+- [x] A GGUF file picked by hand (Server settings, Model) and options typed in "Extra options" say "not
+  checked by Gufo's quality reports".
+- [x] The separate MTP file being off by default is labelled as a speed measurement on this machine, not a
+  Gufo recommendation.
+- [x] Each model links to Gufo's quality report (Models page, both views; Server settings under Model).
+  Checked on 6 Dec 2026: Gufo publishes docs/internal/models/<model>/QUALITY.md for all 13 of its model
+  folders (linked from each model page). Links are keyed by the built-in extension; a community extension
+  or an unknown one gets no link.
 
 ### MCP server and per-harness setup (plan after the discovery list; ask the user before building)
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0: quality wording
+
+- Each model links to Gufo's quality report (Models page, both views, and the server's settings under
+  Model), where Gufo publishes one: all 13 of its models today. Community extensions get no link.
+- A GGUF file you picked yourself and options typed in "Extra options" are marked "not checked by Gufo's
+  quality reports".
+- The separate MTP file being off by default is labelled as a speed measurement on this machine, not a
+  Gufo recommendation.
+
 ## 0.10.0: a server list for agent tools
 
 - Gufo Manager keeps servers.json beside its settings: every server it knows about with its kind, base URL,

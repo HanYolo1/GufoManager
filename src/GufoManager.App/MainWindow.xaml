@@ -109,6 +109,12 @@
                                                 </Button>
                                             </StackPanel>
                                         </Grid>
+                                        <TextBlock Text="{Binding HandPickedText}" Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                   Visibility="{Binding ModelIsHandPicked, Converter={StaticResource BoolToVis}}"
+                                                   ToolTip="Gufo checks each model it ships against an independent reference. A file from elsewhere hasn't been through that check, even when it's the same model."/>
+                                        <TextBlock FontSize="12" Margin="0,4,0,0" Visibility="{Binding HasModelQuality, Converter={StaticResource BoolToVis}}">
+                                            <Hyperlink Command="{Binding OpenModelQualityCommand}" ToolTip="{Binding ModelQualityUrl}" AutomationProperties.Name="Gufo's quality report for this model">Gufo's quality report for this model</Hyperlink>
+                                        </TextBlock>
                                     <StackPanel Margin="0,12,0,0" HorizontalAlignment="Left">
                                             <StackPanel Margin="0,0,16,0">
                                                 <TextBlock Text="Port" Style="{StaticResource Label}"/>
@@ -182,6 +188,8 @@
                                                           Visibility="{Binding MtpChoiceVisible, Converter={StaticResource BoolToVis}}"
                                                           ToolTip="Gufo lists this file as an optional download. Gufo doesn't say whether to use it once installed; off here because of a measurement on this machine (Qwen4 35B-A3B, 5 Dec 2026): 96.3 tokens/s with the file, 97.2 with the main weights' MTP part, and the file uses about 300 MB more GPU memory. Applies at the next restart."/>
                                             </WrapPanel>
+                                            <TextBlock Text="Off by default because of a speed measurement on this machine, not a Gufo recommendation." Style="{StaticResource Hint}" Margin="0,2,0,0" TextWrapping="Wrap"
+                                                       Visibility="{Binding MtpChoiceVisible, Converter={StaticResource BoolToVis}}"/>
                                         </StackPanel>
                                 </StackPanel>
                             </Expander>
@@ -230,7 +238,7 @@
                                                 <TextBlock Text="Extra options" Style="{StaticResource Label}"/>
                                                 <TextBox Text="{Binding ExtraArgs}" FontFamily="{StaticResource Mono}" AutomationProperties.Name="Extra options"
                                                          ToolTip="More gufo serve options, for example --think off or --temperature 0.7. An option typed here wins over the same one set above."/>
-                                                <TextBlock Text="Any other Gufo server option, for advanced use." Style="{StaticResource Hint}" Margin="0,4,0,0"/>
+                                                <TextBlock Text="Any other Gufo server option, for advanced use. Options typed here are not checked by Gufo's quality reports." Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                             </StackPanel>
                                         <StackPanel Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
                                             <WrapPanel>
@@ -849,6 +857,10 @@
                                                                        Visibility="{Binding MissingText, Converter={StaticResource TextToVisible}}"/>
                                                         </WrapPanel>
                                                         <TextBlock Text="{Binding Details}" Style="{StaticResource Hint}" Margin="0,2,0,0" ToolTip="{Binding SizeTip}" TextWrapping="Wrap"/>
+                                                        <TextBlock FontSize="12" Margin="0,2,0,0" Visibility="{Binding HasQuality, Converter={StaticResource BoolToVis}}">
+                                                            <Hyperlink Command="{Binding DataContext.Models.OpenQualityReportCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                                       ToolTip="{Binding QualityUrl}" AutomationProperties.Name="Gufo's quality report">Gufo's quality report</Hyperlink>
+                                                        </TextBlock>
                                                         <TextBlock Text="{Binding CheckText}" Style="{StaticResource Hint}" FontSize="12" ToolTip="{Binding CheckTip}"
                                                                    Visibility="{Binding CheckText, Converter={StaticResource TextToVisible}}"/>
                                                         <TextBlock Text="{Binding StatusNote}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
@@ -929,6 +941,10 @@
                                                         <TextBlock Text="{Binding Variant}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,0" ToolTip="{Binding Description}"
                                                                    Visibility="{Binding Variant, Converter={StaticResource TextToVisible}}"/>
                                                         <TextBlock Text="{Binding Details}" Style="{StaticResource Hint}" FontSize="12" ToolTip="{Binding SizeTip}"/>
+                                                        <TextBlock FontSize="12" Margin="0,2,0,0" Visibility="{Binding HasQuality, Converter={StaticResource BoolToVis}}">
+                                                            <Hyperlink Command="{Binding DataContext.Models.OpenQualityReportCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                                       ToolTip="{Binding QualityUrl}" AutomationProperties.Name="Gufo's quality report">Gufo's quality report</Hyperlink>
+                                                        </TextBlock>
                                                         <ItemsControl ItemsSource="{Binding Parts}" Focusable="False" Margin="0,4,0,0">
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
