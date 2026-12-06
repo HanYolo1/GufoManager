@@ -479,3 +479,5 @@ The user's choice on 6 Dec 2026: this "middle path" instead of building their ow
 
 - Home automation (MQTT, `/status`).
 - Network exposure with an API key, unless Gufo adds key support.
+- A custom Gufo-aware agent harness. Revisit only if Hermes keeps hitting limits the discovery list, the MCP
+  server and per-harness setup can't fix (for example, controlling the prompt cache).
