@@ -28,6 +28,8 @@ First version, used day to day on one PC.
   layout a larger one gets.
 - Touch: pages, lists and the Models table scroll with a finger (they ignored touch drags); a test copy
   (GUFOMANAGER_TEST_ROOT) runs next to the installed Gufo Manager instead of just showing it.
+- Touch goes through Windows' pointer input (WPF's EnablePointerSupport): on the Z13, WPF's older tablet input
+  didn't deliver finger drags, so pages still didn't scroll with a finger.
 
 ### Review fixes (5 Dec 2026)
 

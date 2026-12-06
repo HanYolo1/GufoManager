@@ -34,6 +34,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Touch through Windows' pointer messages (WM_POINTER) instead of WPF's older tablet (WISP) path, which didn't
+         deliver finger drags on the Z13, so pages didn't scroll with a finger. -->
+    <RuntimeHostConfigurationOption Include="Switch.System.Windows.Input.Stylus.EnablePointerSupport" Value="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\GufoManager.Core\GufoManager.Core.csproj" />
   </ItemGroup>
 
