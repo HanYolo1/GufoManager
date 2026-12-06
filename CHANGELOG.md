@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0: per-harness setup
+
+- Connect apps has "Copy for Hermes, all roles" and "Copy for Continue, all roles", from the servers running
+  now or a task profile (picked above the app list).
+- Hermes gets config.yaml lines for the main model, side tasks (compression, titles, search summaries) on a
+  second text server when there is one, and speech to text. Subagents stay on the main model. Hermes has no
+  setting for embeddings or a reranker, so those are left out.
+- Continue gets a models: list with chat, edit and apply on the text servers, embed on the embeddings server
+  and rerank on the reranker (Cohere format, which Gufo answers).
+- VS Code keeps its single-model values: its Custom Endpoint takes one model.
+
 ## 0.11.0: quality wording
 
 - Each model links to Gufo's quality report (Models page, both views, and the server's settings under
