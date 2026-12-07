@@ -181,6 +181,29 @@ public static partial class GufoLog
         t < TimeSpan.FromHours(1) ? $"{(int)t.TotalMinutes} min" :
         $"{(int)t.TotalHours} h {t.Minutes} min";
 
+    /// <summary>When the line was written (Gufo's "2026-12-05 14:19:23" prefix), or null for lines without one.</summary>
+    public static DateTime? TimeOf(GufoLogLine l) =>
+        l.Text.Length >= 19 && DateTime.TryParseExact(l.Text[..19], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : null;
+
+    /// <summary>
+    /// The log search: lines since <paramref name="since"/> that contain <paramref name="search"/> (any case). A request
+    /// id on its own ("r21") finds that request's lines only. Start markers show only when nothing is searched.
+    /// </summary>
+    public static bool Matches(GufoLogLine l, string? search, DateTime? since)
+    {
+        bool searching = !string.IsNullOrWhiteSpace(search);
+        if (l.IsStartMarker) return !searching;
+        if (since is { } s && TimeOf(l) is { } t && t < s) return false;
+        if (!searching) return true;
+        var q = search!.Trim();
+        return RequestIdRegex().IsMatch(q)
+            ? RequestRegex().Match(l.Text) is { Success: true } m && m.Groups[1].Value == q
+            : l.Text.Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [GeneratedRegex(@"^r\d+$")]
+    private static partial Regex RequestIdRegex();
+
     [GeneratedRegex(@"(?:^|\s)request=(\S+)\s+event=(\S+)")]
     private static partial Regex RequestRegex();
     [GeneratedRegex(@"(?:^|\s)path=(\S+)")]
