@@ -138,3 +138,23 @@ In this order; small items grouped into one release. Each was checked against th
     readable like the GPU's (GPU Engine counters). Check that before planning it.
   - Running NPU runtimes other than Gufo (Ryzen AI SDK, ONNX and the like) is out of scope: Gufo Manager manages
     Gufo.
+- AI suggestions from Windows' built-in Phi Silica model: tried 7 Dec 2026 in a throwaway app, nothing built.
+  The verdict is no-go for now.
+  - It works on a Strix Halo PC (Windows 11 26H2 build 26300). The model is part of Windows, so there's nothing
+    to download or bundle. It ran on a separate compute adapter (the NPU): the Radeon GPU stayed idle and its memory
+    was untouched.
+  - Speed: about 0.25 s to the first word, about 23 tokens/s, and 1.3 s for a one-word answer.
+  - Turning a typed request into an action ("free up some VRAM", "I want to talk with my microphone") was right
+    for 18 of 20 requests.
+  - Explaining Gufo log errors was weak. The explanations were plausible but often generic, and 2 of 6 gave
+    wrong advice: for an unknown option it suggested passing it after `--`. Gufo Manager's own checks (port
+    holder named, options checked against `--help`) are already more precise.
+  - Why not now:
+    - Phi Silica only answers apps with package identity and the `systemAIModels` capability. Gufo Manager is a
+      plain installed app, so it would need a signed sparse package, which needs code signing first.
+    - The feature unlock it needs reported "available without a token" on this build; that could change.
+  - Revisit after code signing (see "Open, the user's decision"). Then the starting point would be natural
+    language in Ctrl+K, as an extra line labelled "AI suggestion". It would be off by default, suggest-only, keep
+    the normal confirmations, and run on this PC only.
+  - The NPU's activity shows in Windows' GPU Engine counters, on its own adapter with no dedicated memory. That
+    suggests the readout above is possible; confirm which adapter is the NPU first.
