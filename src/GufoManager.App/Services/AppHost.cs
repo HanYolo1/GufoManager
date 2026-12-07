@@ -41,10 +41,38 @@ public sealed class AppHost
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>
     public event Action<string, string>? Notify;
 
-    public AppHost()
+    /// <summary>Gufo Manager's own version ("0.15.0"), recorded in settings.json as the version that last saved it.</summary>
+    public static string Version => typeof(AppHost).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
+    /// <summary>Copies of settings.json and the app's records, taken before an upgrade or a restore.</summary>
+    public SettingsBackups Backups { get; }
+    /// <summary>The copy taken at this start because the settings came from another version (null: none taken).</summary>
+    public SettingsBackup? UpgradeBackup { get; }
+    /// <summary>After a restore at this start: the restored backup and the copy of the files it replaced, or why it failed.</summary>
+    public (SettingsBackup Restored, SettingsBackup Previous)? Restored { get; }
+    public string? RestoreError { get; }
+
+    /// <param name="restoreFrom">A backup folder to put back before the settings are read (Settings > "Restore a backup...", which restarts the app).</param>
+    public AppHost(string? restoreFrom = null)
     {
         Store = new SettingsStore();
+        bool backupFailed = false; // then the version isn't recorded yet, so the next start tries again
+        Backups = new SettingsBackups(Store.FilePath, Store.Machine.AppData);
+        try
+        {
+            if (restoreFrom is not null && SettingsBackups.Parse(restoreFrom) is { } b)
+                Restored = (b, Backups.Restore(b, Version, DateTime.Now));
+            else if (restoreFrom is not null)
+                RestoreError = "the backup folder wasn't found";
+            else
+                UpgradeBackup = Backups.BeforeUpgrade(Version, DateTime.Now);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            if (restoreFrom is not null) RestoreError = e.Message; else backupFailed = true;
+        }
         Settings = Store.Load();
+        if (!Store.IsNew && Store.CorruptCopy is null && !backupFailed && Settings.LastVersion != Version) Save();
         Cli = new GufoCli(() => Settings);
         Servers = new ServerManager(() => Settings, Cli);
         Updates = new UpdateService(() => Settings, Cli, Servers);
@@ -82,7 +110,7 @@ public sealed class AppHost
     /// <summary>True while an update or rollback is stopping and restarting servers itself.</summary>
     public bool PauseAutoRestart { get; set; }
 
-    public void Save() => Store.Save(Settings);
+    public void Save() { Settings.LastVersion = Version; Store.Save(Settings); }
 
     /// <summary>A notification, if Settings allow it; <paramref name="problem"/> ones (a server stopping by itself...) show unless those are turned off too.</summary>
     public void RaiseNotify(string title, string text, bool problem = false)

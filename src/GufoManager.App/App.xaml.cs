@@ -19,6 +19,8 @@ public partial class App : Application
     private static readonly string ShowEventName = @"Local\GufoManager.Show" + InstanceTag;
     private static readonly string QuitEventName = @"Local\GufoManager.Quit" + InstanceTag;
     public const string QuitFlag = "--quit";
+    /// <summary>"--restore-backup &lt;folder&gt;": wait for the running Gufo Manager to close, put the backup back, then start.</summary>
+    public const string RestoreFlag = "--restore-backup";
     public const string UninstallFlag = "--uninstall";
     /// <summary>With --uninstall: don't ask (a silent uninstall), keep the data.</summary>
     public const string KeepDataFlag = "--keep-data";
@@ -163,7 +165,13 @@ public partial class App : Application
         // "GufoManager.exe --quit" (used by the installer and reinstall.ps1) closes the running one and waits until
         // it has closed (up to 20 s), so its files can be replaced; servers keep running.
         bool quit = e.Args.Contains(QuitFlag, StringComparer.OrdinalIgnoreCase);
+        int at = Array.FindIndex(e.Args, a => a.Equals(RestoreFlag, StringComparison.OrdinalIgnoreCase));
+        string? restoreFrom = at >= 0 && at + 1 < e.Args.Length ? e.Args[at + 1] : null;
         _mutex = new Mutex(true, MutexName, out bool first);
+        // A restore starts this copy just before the running one quits: wait for it to close (it may save on the way).
+        if (!first && restoreFrom is not null && !quit)
+            try { first = _mutex.WaitOne(TimeSpan.FromSeconds(30)); }
+            catch (AbandonedMutexException) { first = true; }
         if (!first || quit)
         {
             var name = quit ? QuitEventName : ShowEventName;
@@ -198,7 +206,7 @@ public partial class App : Application
             a.Handled = true;
         };
 
-        _host = new AppHost();
+        _host = new AppHost(restoreFrom);
         _vm = new MainViewModel(_host);
         // Sections the user opened or closed (Server settings, Connect apps, Settings) stay that way.
         Services.Remember.Get = key => _host.Settings.OpenSections.TryGetValue(key, out var open) ? open : null;
@@ -235,6 +243,11 @@ public partial class App : Application
         else if (_host.Store.CorruptCopy is null && _host.Store.CorruptCopyFailed)
             Shell.Error("Gufo Manager couldn't read its settings file and couldn't keep a copy of it either. It started with default settings; " +
                         $"the old file at {_host.Store.FilePath} is replaced the next time settings are saved.");
+        if (_host.Restored is { } r)
+            Shell.Info($"Restored the backup from {r.Restored.Label}.\n\n" +
+                       $"The settings it replaced were saved as a backup too ({Path.GetFileName(r.Previous.Folder)}), so you can go back to them on the Settings page, under Updates.");
+        else if (_host.RestoreError is { } why)
+            Shell.Error($"Couldn't restore the backup ({why}). Gufo Manager started with the settings it had.");
         _vm.ShowSummary = (heading, sections) => new SummaryWindow(heading, sections) { Owner = _window }.ShowDialog();
         await _vm.StartAsync();
         if (!background && !File.Exists(_host.Settings.GufoExe)) await SetUpGufoAsync();
@@ -293,8 +306,10 @@ public partial class App : Application
         if (problem is not null && _host.Settings.HardwareCheckedFor != before) Shell.Error(problem);
     }
 
+    /// <summary>errors.log (and running.marker beside it); a test copy (GUFOMANAGER_TEST_ROOT) keeps its own in its test folder.</summary>
     public static string ErrorLogPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GufoManager", "errors.log");
+        SettingsStore.TestRoot is { } root ? Path.Combine(root, "Local") : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "GufoManager", "errors.log");
 
     private static string WriteErrorLog(Exception e) => WriteErrorLog(e.ToString());
 
@@ -351,6 +366,19 @@ public partial class App : Application
         }
         e.Cancel = true;
         await QuitAsync();
+    }
+
+    /// <summary>
+    /// Restores a backup: starts a new Gufo Manager that waits for this one to close and puts the backup back before it
+    /// reads any settings, then closes this one. Servers keep running (the new copy finds them again).
+    /// </summary>
+    public async Task RestartToRestoreAsync(string backupFolder)
+    {
+        var psi = new System.Diagnostics.ProcessStartInfo(AppHost.ExePath) { UseShellExecute = false };
+        psi.ArgumentList.Add(RestoreFlag);
+        psi.ArgumentList.Add(backupFolder);
+        System.Diagnostics.Process.Start(psi)?.Dispose();
+        await QuitAsync(stopServers: false);
     }
 
     private async Task QuitAsync(bool stopServers = true)

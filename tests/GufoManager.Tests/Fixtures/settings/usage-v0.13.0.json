@@ -1,0 +1,4 @@
+[
+  { "Day": "2026-12-01", "Server": "Qwen4", "Client": "Hermes", "Requests": 42, "PromptTokens": 120000, "GeneratedTokens": 30000 },
+  { "Day": "2026-12-02", "Server": "Qwen4", "Client": "unknown", "Requests": 3, "PromptTokens": 900, "GeneratedTokens": 400 }
+]

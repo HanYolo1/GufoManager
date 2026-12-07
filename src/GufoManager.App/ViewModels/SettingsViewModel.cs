@@ -68,6 +68,46 @@ public sealed partial class SettingsViewModel : ObservableObject
         ShowNotifications = s.ShowNotifications; NotifyProblems = !s.HideProblemNotices;
         McpEnabled = s.McpEnabled; McpPort = s.McpPort; McpControl = s.McpControl;
         RefreshEnvironment();
+        RefreshBackups();
+    }
+
+    /// <summary>0.15.0: copies of the settings and records taken before each upgrade (and before each restore), newest first.</summary>
+    [ObservableProperty] private IReadOnlyList<SettingsBackup> _settingsBackups = Array.Empty<SettingsBackup>();
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RestoreBackupCommand))] private SettingsBackup? _selectedBackup;
+
+    public string BackupsHint => SettingsBackups.Count == 0
+        ? "None yet. A copy is taken the first time a new version of Gufo Manager starts."
+        : $"Taken when a new version first starts; the last {_host.Backups.Keep} are kept.";
+
+    public void RefreshBackups()
+    {
+        try { SettingsBackups = _host.Backups.List(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { SettingsBackups = Array.Empty<SettingsBackup>(); }
+        SelectedBackup = SettingsBackups.FirstOrDefault();
+        OnPropertyChanged(nameof(BackupsHint));
+    }
+
+    private bool CanRestoreBackup() => SelectedBackup is not null;
+
+    /// <summary>Restarts Gufo Manager to put the chosen backup back; the current files are copied first. Servers keep running.</summary>
+    [RelayCommand(CanExecute = nameof(CanRestoreBackup))]
+    private async Task RestoreBackup()
+    {
+        if (SelectedBackup is not { } b) return;
+        if (!b.Files.Contains("settings.json")) { Shell.Info("This backup has no settings.json, so it can't be restored."); return; }
+        if (!Shell.Confirm($"Restore the backup from {b.Label}?\n\n" +
+            "Gufo Manager restarts and puts back these files: " + string.Join(", ", b.Files) + ". " +
+            "Your current settings and records are copied into a new backup first, so this can be undone the same way.\n\n" +
+            "Running servers keep running; changes on this page that aren't saved are lost.", "Restore a backup")) return;
+        try { await ((App)System.Windows.Application.Current).RestartToRestoreAsync(b.Folder); }
+        catch (Exception e) { Shell.Error("Couldn't restart Gufo Manager to restore the backup: " + ErrorHints.Explain(e)); }
+    }
+
+    [RelayCommand]
+    private void OpenBackupsFolder()
+    {
+        try { Directory.CreateDirectory(_host.Backups.Folder); Shell.OpenFolder(_host.Backups.Folder); }
+        catch (Exception e) { Shell.Error("Couldn't open the backups folder: " + ErrorHints.Explain(e)); }
     }
 
     public void RefreshEnvironment()
