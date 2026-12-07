@@ -357,9 +357,9 @@ public sealed partial class MainViewModel : ObservableObject
         MemorySegments.Clear();
         int i = 0;
         foreach (var u in plan.Servers)
-            MemorySegments.Add(new MemorySegment($"{u.Name}  {MemoryPlan.Gb(u.Bytes)}", plan.Fraction(u.Bytes), ServerFills[i++ % ServerFills.Length]));
+            MemorySegments.Add(new MemorySegment($"{u.Name}  {MemoryPlan.Gb(u.Bytes)}", plan.Fraction(u.Bytes), GufoManager.App.Services.Accessible.Series(ServerFills[i % ServerFills.Length], i++)));
         if (plan.Other >= 100_000_000)
-            MemorySegments.Add(new MemorySegment($"Other programs  {MemoryPlan.Gb(plan.Other)}", plan.Fraction(plan.Other), OtherFill));
+            MemorySegments.Add(new MemorySegment($"Other programs  {MemoryPlan.Gb(plan.Other)}", plan.Fraction(plan.Other), GufoManager.App.Services.Accessible.IsOn ? System.Windows.SystemColors.GrayTextBrush : OtherFill));
         MemoryText = plan.Summary;
         MemoryWarnFraction = plan.WarnFraction;
         MemoryOverWarning = plan.OverWarning;

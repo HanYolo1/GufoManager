@@ -23,7 +23,8 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
 - **v0.13.2 (merged, PR #19; released as v0.13.2):** "Add to Hermes..." finds Hermes's config where Hermes keeps it on Windows and adds to an existing mcp_servers section.
 - **v0.14.0 (merged, PR #20; released as v0.14.0):** less scrolling: settings in columns that fill the width, explanations behind an ⓘ, rarely used sections folded and remembered, one row per app on Connect apps.
-- **v0.15.0 (in progress, branch release-0.15.0):** a safety net for upgrades: settings and records backed up on the first start of a new version (last 5 kept), "Restore a backup..." in Settings, and settings.json from v0.2, v0.6, v0.9 and v0.13 tested to load with nothing lost.
+- **v0.15.0 (merged, PR #21; released as v0.15.0):** a safety net for upgrades: settings and records backed up on the first start of a new version (last 5 kept), "Restore a backup..." in Settings, and settings.json from v0.2, v0.6, v0.9 and v0.13 tested to load with nothing lost.
+- **v0.16.0 (in progress, branch release-0.16.0):** contrast themes, one focus outline, Esc closes explanations and dialogs, names on every button, section and input, and a test that keeps it so.
 - **v0.13.1 (merged, PR #17; tagged v0.13.1):** contract tests against recorded Gufo 0.40.0 output; --sessions only for text and video servers.
 - **v0.13.0 (merged, PR #16; tagged v0.13.0):** MCP server for agent tools: local HTTP and stdio, read tools on by default, control tools off until turned on.
 - **v0.12.0 (merged, PR #15; tagged v0.12.0):** per-harness setup: "all roles" settings for Hermes and Continue.
@@ -369,7 +370,7 @@ Checked against the code first. Already done, so not planned again: Gufo Manager
   - Settings migration tests: settings.json fixtures in the formats of v0.2, v0.6, v0.9 and v0.13. Each loads
     with nothing lost: folders, servers (with the Qwen4 overrides: MTP on, 128k, 2 sessions), task profiles,
     window and usage.
-- **0.16.0: theme and accessibility.**
+- **0.16.0: theme and accessibility.** (done: see v0.16.0 above)
   - High contrast: the hard-coded colours (dark header, accent, status dots, chart bars) give way to the system's
     high-contrast colours when Windows' contrast theme is on, and status is never shown by colour alone.
   - Keyboard: every control reachable with Tab and arrow keys in a sensible order, a visible focus outline

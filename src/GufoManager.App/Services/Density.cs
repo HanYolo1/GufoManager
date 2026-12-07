@@ -95,6 +95,8 @@ public static class InfoTip
             if (b.ToolTip is ToolTip t) { t.PlacementTarget = b; t.Placement = PlacementMode.Bottom; t.IsOpen = !t.IsOpen; }
         };
         b.LostKeyboardFocus += (_, _) => { if (b.ToolTip is ToolTip t && !b.IsMouseOver) t.IsOpen = false; };
+        // Esc closes an explanation that was opened (and only that: Esc still reaches the page when none is open)
+        b.PreviewKeyDown += (_, k) => { if (k.Key == System.Windows.Input.Key.Escape && b.ToolTip is ToolTip { IsOpen: true } t) { t.IsOpen = false; k.Handled = true; } };
     }
 
     /// <summary>A text tooltip becomes a wrapped one, no wider than a short paragraph.</summary>

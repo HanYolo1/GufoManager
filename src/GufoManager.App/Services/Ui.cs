@@ -19,10 +19,10 @@ public sealed class ToneToBrush : IValueConverter
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value switch
     {
-        StatusTone.Good => Good,
-        StatusTone.Busy => Busy,
-        StatusTone.Bad => Bad,
-        _ => Off,
+        StatusTone.Good => Accessible.Status(Good),
+        StatusTone.Busy => Accessible.Status(Busy),
+        StatusTone.Bad => Accessible.Status(Bad),
+        _ => Accessible.Status(Off),
     };
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
@@ -172,9 +172,9 @@ public sealed class SpeedKindBrush : IValueConverter
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value switch
     {
-        GufoManager.Core.Servers.SpeedUpKind.Mtp => Mtp,
-        GufoManager.Core.Servers.SpeedUpKind.Draft => Draft,
-        _ => Off,
+        GufoManager.Core.Servers.SpeedUpKind.Mtp => Accessible.Series(Mtp, 0),
+        GufoManager.Core.Servers.SpeedUpKind.Draft => Accessible.Series(Draft, 1),
+        _ => Accessible.IsOn ? System.Windows.SystemColors.GrayTextBrush : Off,
     };
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();

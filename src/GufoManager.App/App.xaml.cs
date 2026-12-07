@@ -151,6 +151,9 @@ public partial class App : Application
 #pragma warning restore WPF0001
         AddTouchTargets();
         AddTouchScrolling();
+        Accessible.Watch(Resources);      // a Windows contrast theme: its colours instead of the app's own
+        Accessible.EscClosesDialogs();
+        Accessible.NameExpanderToggles();
         bool background = e.Args.Contains(Autostart.BackgroundFlag, StringComparer.OrdinalIgnoreCase);
 
         // The uninstaller runs "GufoManager.exe --uninstall" (after --quit): ask whether to remove Gufo Manager's own data.

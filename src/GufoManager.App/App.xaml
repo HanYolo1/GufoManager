@@ -35,6 +35,28 @@
         <SolidColorBrush x:Key="HeaderBackground" Color="#14171C"/>
         <SolidColorBrush x:Key="HeaderText" Color="#F2F4F7"/>
         <SolidColorBrush x:Key="HeaderSubtext" Color="#AEB6C2"/>
+        <SolidColorBrush x:Key="HeaderLine" Color="#2A2F38"/>
+        <SolidColorBrush x:Key="HeaderButtonBackground" Color="#14FFFFFF"/>
+        <SolidColorBrush x:Key="HeaderButtonBorder" Color="#33FFFFFF"/>
+        <SolidColorBrush x:Key="HeaderButtonHover" Color="#26FFFFFF"/>
+        <SolidColorBrush x:Key="HeaderButtonPressed" Color="#0AFFFFFF"/>
+        <!-- The GPU memory warning line, and the "used by" pill on Models. -->
+        <SolidColorBrush x:Key="WarnLine" Color="#E5484D"/>
+        <SolidColorBrush x:Key="UsedByBackground" Color="#2E3FB950"/>
+        <!-- The brushes above are swapped for Windows' own colours while a contrast theme is on (Services/Contrast.cs);
+             use them with DynamicResource so the swap reaches them. -->
+
+        <!-- 0.16.0: one visible outline for keyboard focus on the app's own controls (Fluent's controls draw theirs). -->
+        <Style x:Key="AppFocus">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Rectangle Margin="-2" RadiusX="4" RadiusY="4" StrokeThickness="2" SnapsToDevicePixels="True"
+                                   Stroke="{DynamicResource FocusStrokeColorOuterBrush}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <FontFamily x:Key="Mono">Cascadia Mono, Consolas</FontFamily>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
@@ -110,6 +132,7 @@
         <!-- A small "changed · reset" mark beside a setting changed from Gufo's default.
              Its touch area is 40 px tall; the negative margins keep the label row from growing. -->
         <Style x:Key="ChangedMark" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AppFocus}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="MinHeight" Value="40"/>
             <Setter Property="Margin" Value="6,-14,0,-10"/>
@@ -137,6 +160,7 @@
         <!-- The "ⓘ" beside a label: set ToolTip to the explanation and AutomationProperties.Name to "About ...".
              Shows on hover, keyboard focus, click and tap. Its touch area is 40 px; negative margins keep the row slim. -->
         <Style x:Key="Info" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AppFocus}"/>
             <Setter Property="ui:InfoTip.Enabled" Value="True"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="MinHeight" Value="40"/>
@@ -156,9 +180,6 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="G" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -190,7 +211,7 @@
         <!-- Left navigation: icon and label, with an accent bar on the selected page. -->
         <Style x:Key="NavItem" TargetType="TabItem">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AppFocus}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
@@ -225,10 +246,6 @@
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                                 <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
-                                <Setter TargetName="Bd" Property="BorderThickness" Value="1"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
