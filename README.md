@@ -6,6 +6,8 @@ A Windows app for running [Gufo](https://github.com/gufo-org/gufo) on your own P
 its servers, download and check models, install Gufo updates safely, and connect your apps to it.
 Unofficial and community-made; not part of Gufo.
 
+**[Read the guide](docs/guide.md)** for how to use it, page by page.
+
 ![The Server page: the text server and a speech server running, an embeddings server stopped, task profiles and the GPU memory bar](docs/screenshots/overview.png)
 
 ## What it does
@@ -61,6 +63,11 @@ Unofficial and community-made; not part of Gufo.
 - A GPU memory bar on the Server page (each server, other programs, free) and a question before a start
   that would take memory past your warning (90% unless you change it). Optionally keeps the PC awake while
   serving. When a port is taken, it names the program holding it.
+- Starter profiles (Chat, Coding, Voice, Search/RAG, Art) set up the servers and downloads for one use, with
+  Gufo Manager's suggested models, after showing what they add; a new install offers one on first run.
+- Ctrl+K finds any page, server, profile, action or setting. Logs can be searched and exported.
+- Compare two text servers side by side in the test chat; settings advice from how a server is really used;
+  a speed check after each Gufo update, with rollback if it got slower; a disk clean-up for old versions and caches.
 - Task profiles (Coding, Voice...): named sets of servers, switched in one click from the Server page or
   the tray menu, after a preview of what stops, what starts and the GPU memory afterwards.
 
@@ -74,7 +81,9 @@ Unofficial and community-made; not part of Gufo.
   otherwise Gufo's defaults (`%LOCALAPPDATA%\gufo\models` and the usual
   `%USERPROFILE%\.cache\huggingface`).
 - Gufo's own hardware requirements: an AMD Strix Halo GPU (gfx1151). Gufo Manager checks this
-  on first run. It is developed and tested on a Radeon 8060S with Gufo 0.39–0.40.
+  on first run. It is developed on a Radeon 8060S.
+- **Tested with Gufo 0.40.0.** Each Gufo release is checked with the routine in
+  [docs/gufo-compatibility.md](docs/gufo-compatibility.md) (its recorded output is in the tests).
 
 ## First run
 

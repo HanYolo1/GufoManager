@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.25.0: documentation
+
+- A guide, [docs/guide.md](docs/guide.md), linked from the README: getting started, servers, task and starter
+  profiles, models, Connect apps, agent tools (MCP), updates, settings, Ctrl+K and troubleshooting, with a new
+  screenshot of the Updates page.
+- The routine for checking each new Gufo release, [docs/gufo-compatibility.md](docs/gufo-compatibility.md), and
+  `scripts/record-gufo-fixtures.ps1`, which records a Gufo's output as test fixtures. It is read-only: only
+  `--version`, help texts and `model list --json`; no server is started and nothing is downloaded. The README now
+  says "Tested with Gufo 0.40.0".
+- Fixed: "What changed for you" missed notes about your model when Gufo names its family ("qwen4-35b-a3b: ...")
+  rather than the installed id ("qwen4-35b-a3b-q4"). It now matches the id without its quantisation part too.
+  The count reads "1 change mentions..." for one.
+- Ctrl+K finds the starter profiles and "Suggest settings from usage".
+
 ## 0.24.0: new users
 
 - Starter profiles ("Starter profiles..." on the Server page): Chat, Coding, Voice, Search/RAG and Art, with

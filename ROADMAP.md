@@ -37,15 +37,6 @@ planned and what's done. Changes per version are in [CHANGELOG.md](CHANGELOG.md)
 
 In this order; small items grouped into one release. Each was checked against the code first.
 
-### 0.25.0: documentation
-
-- docs/guide.md, linked from the README: servers, task profiles, Models, Connect apps, MCP and updates, with
-  screenshots from a demo test copy.
-- Gufo compatibility routine: docs/gufo-compatibility.md (steps for each Gufo release) and a read-only script that
-  records Gufo's output as test fixtures (`--version`, help texts, `model list --json`, no server started);
-  "Tested with Gufo ..." in the README.
-- A draft "Show and tell" post for the Gufo project and a note to its maintainers.
-
 ### Open, the user's decision
 
 - Code signing (SmartScreen warns "unknown publisher" until then): Azure Trusted Signing, SignPath Foundation
@@ -106,6 +97,7 @@ In this order; small items grouped into one release. Each was checked against th
   notes, settings advice from usage, and a delay and plugged-in check for servers started at login.
 - New users (0.24.0): starter profiles (Chat, Coding, Voice, Search/RAG, Art) with suggested models, and a
   "Get started" step on first run.
+- Documentation (0.25.0): the guide (docs/guide.md), the Gufo compatibility routine and its fixture recorder.
 
 ### Connecting apps
 

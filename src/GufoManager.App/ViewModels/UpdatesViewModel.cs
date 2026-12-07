@@ -157,7 +157,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             _forYou = ReleaseRelevance.ForYou(_allNotes, await Task.Run(CurrentSetup));
             HasForYou = _forYou.Count > 0;
             ForYouText = HasForYou
-                ? $"{_forYou.Count} of the changes mention your servers' options, models or kinds of server."
+                ? (_forYou.Count == 1 ? "1 change mentions" : $"{_forYou.Count} changes mention") + " your servers' options, models or kinds of server."
                 : "None of the changes mention your servers' options, models or kinds of server.";
             ShowNotes();
             NotesTitle = $"What's new in {r.VersionText}" + (date.Length > 0 ? $"  ·  released {date}" : "");

@@ -17,7 +17,7 @@ public static partial class ReleaseRelevance
     {
         var lines = notes.Where(l => !l.IsHeading && l.Text.Length > 0).ToList();
         var optionHits = UpdatePolicy.BreakingHits(lines.Select(l => l.Text), used.Options).ToHashSet(StringComparer.Ordinal);
-        var words = used.Models.Where(m => m.Length > 2)
+        var words = used.Models.SelectMany(ModelWords).Where(m => m.Length > 2)
             .Concat(used.Kinds.SelectMany(KindWords))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         return lines.Where(l => optionHits.Contains(l.Text) || words.Any(w => Mentions(l.Text, w))).ToList();
@@ -36,6 +36,20 @@ public static partial class ReleaseRelevance
         ServerKind.Decision => new[] { "decision" },
         _ => Array.Empty<string>(),
     };
+
+    /// <summary>
+    /// A model id and its family without the quantisation part: Gufo's notes name "qwen4-35b-a3b" for the
+    /// installed "qwen4-35b-a3b-q4", and "qwen27" for "qwen27-q8".
+    /// </summary>
+    public static IEnumerable<string> ModelWords(string id)
+    {
+        yield return id;
+        var family = QuantSuffix().Replace(id, "");
+        if (family.Length > 2 && !family.Equals(id, StringComparison.OrdinalIgnoreCase)) yield return family;
+    }
+
+    [GeneratedRegex(@"-(q\d\w*|ud-\w+|bf16|f16|fp8|int4|int8|turbo)$", RegexOptions.IgnoreCase)]
+    private static partial Regex QuantSuffix();
 
     private static bool Mentions(string line, string word) =>
         Regex.IsMatch(line, $@"(?<![\w-]){Regex.Escape(word)}(?![\w-])", RegexOptions.IgnoreCase);

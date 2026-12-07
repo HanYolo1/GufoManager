@@ -30,6 +30,9 @@ public sealed partial class MainViewModel
 
         void Act(string title, string hint, Action run) => list.Add(new(title, hint, run));
         Act("Stop all servers...", "Asks first", () => StopAllCommand.Execute(null));
+        foreach (var starter in Starters)
+            Act($"Starter profile: {starter.Name}...", "Shows what it adds first", () => { SelectedTab = Pages.Server; AddStarterCommand.Execute(starter); });
+        Act("Suggest settings from usage", "Text server, from its log", () => { SelectedTab = Pages.Server; TextServer.SuggestSettingsCommand.Execute(null); });
         Act("Measure the text server's speed...", "Server page", () => { SelectedTab = Pages.Server; if (TextServer.MeasureSpeedCommand.CanExecute(null)) TextServer.MeasureSpeedCommand.Execute(null); });
         Act("Check for Gufo updates", "Updates page", () => { SelectedTab = Pages.Updates; _ = Updates.CheckForUpdatesAsync(quiet: false); });
         Act("Free up disk space...", "Models page", () => FreeUpSpaceCommand.Execute(null));
