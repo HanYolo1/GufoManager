@@ -1365,6 +1365,23 @@
                     <!-- Where things stand -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
+                            <!-- 0.17.0: a newer Gufo Manager, shown only when there is one -->
+                            <Border Padding="12,8" Margin="0,0,0,12" CornerRadius="6" BorderThickness="1"
+                                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                    Visibility="{Binding AppUpdateAvailable, Converter={StaticResource BoolToVis}}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="Download and install" Style="{StaticResource Primary}" Command="{Binding InstallAppUpdateCommand}" Margin="8,0,8,0"
+                                                ToolTip="Downloads the setup program, checks it against its published checksum, then runs it"/>
+                                        <Button Content="What's new" Command="{Binding OpenAppReleasePageCommand}"/>
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding AppUpdateTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding AppUpdateStep}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                   Visibility="{Binding AppUpdateStep, Converter={StaticResource TextToVisible}}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button Content="{Binding UpdateButtonText}" Style="{StaticResource Primary}" Command="{Binding UpdateCommand}" Margin="0,0,8,0"
@@ -1686,7 +1703,7 @@
                                     <Expander.Header>
                                         <WrapPanel>
                                             <TextBlock Text="Updates" FontWeight="SemiBold" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="checking for Gufo releases, versions kept, settings backups"/>
+                                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="checking for Gufo and Gufo Manager releases, versions kept, settings backups"/>
                                         </WrapPanel>
                                     </Expander.Header>
                                     <StackPanel>
@@ -1696,6 +1713,10 @@
                                                 <TextBlock Text="Check for new Gufo releases at start" TextWrapping="Wrap"/>
                                             </CheckBox>
                                             <CheckBox Content="Include pre-releases" IsChecked="{Binding IncludePrereleases}" Margin="0,1"/>
+                                            <CheckBox IsChecked="{Binding CheckForAppUpdates}" Margin="0,1"
+                                                      ToolTip="Once a day. It only tells you; nothing is downloaded or installed until you choose to">
+                                                <TextBlock Text="Check for Gufo Manager updates" TextWrapping="Wrap"/>
+                                            </CheckBox>
                                         </StackPanel>
                                         <StackPanel>
                                             <TextBlock Text="Previous versions to keep" Style="{StaticResource Label}"/>

@@ -37,13 +37,6 @@ planned and what's done. Changes per version are in [CHANGELOG.md](CHANGELOG.md)
 
 In this order; small items grouped into one release. Each was checked against the code first.
 
-### 0.17.0: self-update for Gufo Manager
-
-- At start, at most once a day, check GitHub Releases for a newer Gufo Manager. Notify only; "Download and
-  install" downloads setup.exe and its `.sha256`, checks the sum, then runs it (it upgrades in place; the 0.15.0
-  backup is taken first). Never installs without asking. Setting "Check for Gufo Manager updates", on by default.
-  Offline or rate-limited: stays quiet.
-
 ### 0.18.0: UI smoke tests
 
 - UI tests in CI against a fake gufo (UI Automation): open every page and sub-page, check the main controls are
@@ -146,6 +139,8 @@ In this order; small items grouped into one release. Each was checked against th
 - Gufo updates with checks, staging, rollback, free-space check, install from ZIP, extension updates.
 - Stay on a version, "Install tonight", breaking changes that mention the servers' options, the servers' options
   checked against `--help` after updates.
+- Gufo Manager updates itself (0.17.0): a daily check of its GitHub releases, notify only; "Download and install" checks
+  the setup against its published SHA-256 before running it, and Gufo Manager starts again afterwards.
 
 ### Connecting apps
 

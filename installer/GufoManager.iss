@@ -49,8 +49,15 @@ Name: "{autodesktop}\Gufo Manager"; Filename: "{app}\GufoManager.exe"; Tasks: de
 
 [Run]
 Filename: "{app}\GufoManager.exe"; Description: "Start Gufo Manager"; Flags: nowait postinstall skipifsilent
+; An update started from Gufo Manager itself (/RESTARTAPP=1) starts it again, also when silent.
+Filename: "{app}\GufoManager.exe"; Flags: nowait; Check: RestartApp
 
 [Code]
+function RestartApp(): Boolean;
+begin
+  Result := ExpandConstant('{param:RESTARTAPP|0}') = '1';
+end;
+
 // Closes a running Gufo Manager from this folder and waits until it has closed (it waits up to 20 s itself).
 // Gufo's servers keep running.
 procedure QuitRunning();
