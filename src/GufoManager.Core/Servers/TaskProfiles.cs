@@ -72,6 +72,31 @@ public static class ProfileSwitch
                "\n\nServers started elsewhere are left alone. Stops go first, so their memory is free before the starts.";
     }
 
+    /// <summary>"Stop all": the managed servers that run now, as a plan that starts nothing.</summary>
+    public static SwitchPlan StopAll(IEnumerable<ServerNow> servers) =>
+        new(servers.Where(s => s.Running).ToList(), Array.Empty<ServerNow>(), Array.Empty<ServerNow>());
+
+    /// <summary>The question before "Stop all": what stops (and what that cuts off), and which servers started elsewhere keep running.</summary>
+    public static string StopAllPreview(SwitchPlan plan, IReadOnlyList<string> outside)
+    {
+        var lines = new List<string>
+        {
+            "Stops:\n" + string.Join("\n", plan.Stop.Select(s => "   " + s.Name + (s.Busy is null ? "" : $" ({s.Busy})"))),
+        };
+        if (plan.CutsSomethingOff) lines.Add("Stopping now cuts off what's marked above. Apps using these servers lose them until they're started again.");
+        else lines.Add("Apps using these servers lose them until they're started again.");
+        if (outside.Count > 0)
+            lines.Add($"Servers started by other apps ({outside.Count}) aren't included; you'll be asked about them next.");
+        return $"Stop all {(plan.Stop.Count == 1 ? "1 server" : $"{plan.Stop.Count} servers")} Gufo Manager runs?\n\n" + string.Join("\n\n", lines);
+    }
+
+    /// <summary>The second question of "Stop all": also stop servers other apps started (asked only when some run).</summary>
+    public static string StopOutsidePreview(IReadOnlyList<string> outside) =>
+        $"Also stop {(outside.Count == 1 ? "this server" : $"these {outside.Count} servers")} started by other apps?\n\n" +
+        string.Join("\n", outside.Select(o => "   " + o)) + "\n\n" +
+        "Another app started them (for example an agent) and may be using them. Gufo Manager can't start them again " +
+        "unless you choose \"Manage this server\" first.";
+
     /// <summary>A new profile from what runs now.</summary>
     public static TaskProfile FromRunning(string name, IEnumerable<ServerNow> servers, IEnumerable<TaskProfile> existing) => new()
     {

@@ -231,6 +231,7 @@ public partial class App : Application
         _tray.Servers = () => _vm.TrayServers(ShowWindow);
         _tray.Profiles = () => _vm.TrayProfiles();
         _tray.CheckUpdatesRequested += async () => { ShowWindow(); _vm.SelectedTab = Pages.Updates; await _vm.Updates.CheckForUpdatesAsync(quiet: false); };
+        _tray.StopAllRequested += async () => { ShowWindow(); await _vm.StopAllCommand.ExecuteAsync(null); };
         _tray.QuitRequested += async () => await QuitAsync();
         _host.Notify += (title, text) => _tray.ShowNotification(title, text);
         // The owl's dot follows the text server (as the header does); the tooltip counts all servers.

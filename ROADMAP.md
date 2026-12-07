@@ -37,11 +37,6 @@ planned and what's done. Changes per version are in [CHANGELOG.md](CHANGELOG.md)
 
 In this order; small items grouped into one release. Each was checked against the code first.
 
-### 0.18.0: UI smoke tests
-
-- UI tests in CI against a fake gufo (UI Automation): open every page and sub-page, check the main controls are
-  there and named, and that nothing throws.
-
 ### 0.19.0: code health and efficiency
 
 - Stricter compiler warnings, split the largest files (MainViewModel, ServerViewModel), remove dead code; no
@@ -67,7 +62,7 @@ In this order; small items grouped into one release. Each was checked against th
 
 - Context meter on the text server's card ("41k of 128k") with a warning near the limit.
 - Log search: text, errors only, request id, time range; export of just the shown lines.
-- Ctrl+K command search: pages, servers, actions and settings.
+- Ctrl+K command search: pages, servers, actions (Stop all among them) and settings.
 
 ### 0.23.0: everyday helpers
 
@@ -124,6 +119,8 @@ In this order; small items grouped into one release. Each was checked against th
 
 - GPU memory bar, a question before a start that would pass the warning, fit hints before downloads.
 - Task profiles: named sets of servers, switched from the Server page or the tray after a preview.
+- "Stop all" on the Server page and in the tray (0.18.0): one question for the servers Gufo Manager runs, a
+  separate one for servers other apps started.
 - Speed measurement (warm-up plus 3 runs) with history and a chart per model, labelled by Gufo version, speed-up,
   context, sessions and power; a test chat for text servers.
 - Keep the PC awake while serving (optional).
@@ -141,6 +138,7 @@ In this order; small items grouped into one release. Each was checked against th
   checked against `--help` after updates.
 - Gufo Manager updates itself (0.17.0): a daily check of its GitHub releases, notify only; "Download and install" checks
   the setup against its published SHA-256 before running it, and Gufo Manager starts again afterwards.
+- UI smoke tests in CI (0.18.0): every page opened in a test copy against a stand-in gufo.exe.
 
 ### Connecting apps
 

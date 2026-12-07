@@ -253,6 +253,13 @@ public sealed partial class OtherServersViewModel : ObservableObject
         await _host.Servers.StopAsync(p);
     }
 
+    /// <summary>Servers other apps started that run now (for "Stop all").</summary>
+    public List<OtherServerRow> OutsideRunning() => Rows.Where(r => r.Outside is not null && r.IsRunning).ToList();
+
+    /// <summary>For "Stop all" (the user already agreed): stops a server another app started.</summary>
+    public Task StopOutsideForAllAsync(OtherServerRow r) =>
+        r.Outside is { } o ? GufoProcesses.KillAndWaitAsync(new[] { o.Pid }, new[] { o.ParentPid }) : Task.CompletedTask;
+
     /// <summary>For a profile switch: starts a managed server without the memory question; returns an error or null.</summary>
     public string? StartForSwitch(OtherServerRow r)
     {

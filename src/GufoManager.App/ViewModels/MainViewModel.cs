@@ -471,6 +471,49 @@ public sealed partial class MainViewModel : ObservableObject
         await PollAsync();
     }
 
+    /// <summary>
+    /// "Stop all": one question for the servers Gufo Manager runs (what stops, what that cuts off), then, only if
+    /// other apps' servers run, a second one for those (No keeps them). The same stops as a profile switch.
+    /// </summary>
+    [RelayCommand]
+    private async Task StopAll()
+    {
+        if (_switching) return;
+        var plan = ProfileSwitch.StopAll(ServersNow());
+        var outside = OtherServers.OutsideRunning();
+        var outsideNames = outside.Select(r => $"{r.KindTitle} on port {r.Port} ({r.Model}), {r.StartedBy}").ToList();
+        if (plan.Stop.Count == 0 && outside.Count == 0) { Shell.Info("No servers are running."); return; }
+        bool stopManaged = false;
+        if (plan.Stop.Count > 0)
+        {
+            var question = ProfileSwitch.StopAllPreview(plan, outsideNames);
+            stopManaged = plan.CutsSomethingOff ? Shell.ConfirmRisky(question, "Stop all") : Shell.Confirm(question, "Stop all");
+            if (!stopManaged) return;
+        }
+        bool stopOutside = outside.Count > 0 && Shell.ConfirmRisky(ProfileSwitch.StopOutsidePreview(outsideNames), "Stop servers started elsewhere");
+
+        _switching = true;
+        try
+        {
+            if (stopManaged)
+                foreach (var s in plan.Stop)
+                {
+                    SwitchText = $"Stopping {s.Name}...";
+                    if (s.Id == TextServer.Profile.Id) await TextServer.StopForSwitchAsync();
+                    else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row) await OtherServers.StopForSwitchAsync(row);
+                }
+            if (stopOutside)
+                foreach (var r in outside)
+                {
+                    SwitchText = $"Stopping {r.KindTitle} on port {r.Port}...";
+                    try { await OtherServers.StopOutsideForAllAsync(r); }
+                    catch (Exception e) { Shell.Error($"Couldn't stop the {r.KindTitle} server on port {r.Port}: {ErrorHints.Explain(e)}"); }
+                }
+        }
+        finally { _switching = false; SwitchText = ""; _chipsKey = ""; }
+        await PollAsync();
+    }
+
     /// <summary>Stops and starts what a switch plan says (already agreed to); returns the servers that didn't start.</summary>
     private async Task<List<string>> RunSwitchAsync(TaskProfile profile, SwitchPlan plan)
     {
