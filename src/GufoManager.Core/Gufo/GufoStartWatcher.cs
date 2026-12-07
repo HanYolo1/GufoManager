@@ -40,7 +40,7 @@ public sealed class GufoStartWatcher : IDisposable
             if (e.NewEvent["TargetInstance"] is not ManagementBaseObject o) return;
             using (o)
             {
-                var p = new GufoProcess(Convert.ToInt32(o["ProcessId"]), Convert.ToInt32(o["ParentProcessId"]),
+                var p = new GufoProcess(Convert.ToInt32(o["ProcessId"], CultureInfo.InvariantCulture), Convert.ToInt32(o["ParentProcessId"], CultureInfo.InvariantCulture),
                     o["CommandLine"] as string ?? "", o["ExecutablePath"] as string)
                 { StartedAt = GufoProcesses.WmiTime(o["CreationDate"]) };
                 // Parent first: it's the one most likely to exit any moment.

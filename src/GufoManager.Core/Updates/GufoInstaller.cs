@@ -127,7 +127,7 @@ public sealed partial class GufoInstaller
             if (backup is not null)
             {
                 log?.Report("Putting the previous version back");
-                if (Directory.Exists(GufoDir)) await MoveAsync(GufoDir, StagingDir + ".failed-" + DateTime.Now.ToString("yyyyMMdd-HHmmss")).ConfigureAwait(false);
+                if (Directory.Exists(GufoDir)) await MoveAsync(GufoDir, StagingDir + ".failed-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)).ConfigureAwait(false);
                 await MoveAsync(backup.Path, GufoDir).ConfigureAwait(false);
             }
             throw;

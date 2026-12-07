@@ -29,10 +29,10 @@ public static partial class Diagnostics
         var sb = new StringBuilder();
         void Section(string title) => sb.Append("\r\n## ").Append(title).Append("\r\n");
         sb.Append("# Gufo Manager diagnostics\r\n");
-        sb.Append($"Gufo Manager: {d.AppVersion}\r\nWindows: {d.Windows}\r\nGufo: {d.GufoVersion ?? "not found"}\r\n");
+        sb.Append(CultureInfo.InvariantCulture, $"Gufo Manager: {d.AppVersion}\r\nWindows: {d.Windows}\r\nGufo: {d.GufoVersion ?? "not found"}\r\n");
         Section("Text server");
-        sb.Append($"State: {d.ServerState}\r\n");
-        if (!string.IsNullOrEmpty(d.ServerCommandLine)) sb.Append($"Command line: {d.ServerCommandLine}\r\n");
+        sb.Append(CultureInfo.InvariantCulture, $"State: {d.ServerState}\r\n");
+        if (!string.IsNullOrEmpty(d.ServerCommandLine)) sb.Append(CultureInfo.InvariantCulture, $"Command line: {d.ServerCommandLine}\r\n");
         Section("Disk");
         sb.Append(d.DiskText.TrimEnd()).Append("\r\n");
         Section("Settings");

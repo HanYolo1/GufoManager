@@ -42,7 +42,7 @@ public static class McpClientConfig
         if (hermesHomeVariable?.Trim() is { Length: > 0 } h)
         {
             h = Environment.ExpandEnvironmentVariables(h);
-            if (h == "~" || h.StartsWith("~/") || h.StartsWith("~\\")) h = userHome + h[1..];
+            if (h == "~" || h.StartsWith("~/", StringComparison.Ordinal) || h.StartsWith("~\\", StringComparison.Ordinal)) h = userHome + h[1..];
             return h;
         }
         var local = localAppData?.Trim() is { Length: > 0 } l ? l : Path.Combine(userHome, "AppData", "Local");
@@ -140,7 +140,7 @@ public static class McpClientConfig
             return (HermesChange.AlreadyThere, null);
 
         // HermesBlock's entry lines are indented by 2 (name) and 4 (settings); indent them like this file's entries.
-        var entry = block.Skip(1).Select(l => l.StartsWith("    ") ? pad + pad + l[4..] : pad + l[2..]);
+        var entry = block.Skip(1).Select(l => l.StartsWith("    ", StringComparison.Ordinal) ? pad + pad + l[4..] : pad + l[2..]);
         lines.InsertRange(at + 1, entry);
         return (HermesChange.Added, string.Join(nl, lines));
     }

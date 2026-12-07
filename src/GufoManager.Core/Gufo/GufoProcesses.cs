@@ -33,8 +33,8 @@ public static class GufoProcesses
                 using (o)
                 {
                     result.Add(new GufoProcess(
-                        Convert.ToInt32(o["ProcessId"]),
-                        Convert.ToInt32(o["ParentProcessId"]),
+                        Convert.ToInt32(o["ProcessId"], CultureInfo.InvariantCulture),
+                        Convert.ToInt32(o["ParentProcessId"], CultureInfo.InvariantCulture),
                         o["CommandLine"] as string ?? "",
                         o["ExecutablePath"] as string)
                     { StartedAt = WmiTime(o["CreationDate"]) });
@@ -64,7 +64,7 @@ public static class GufoProcesses
                 $"SELECT ProcessId, ParentProcessId, Name, ExecutablePath, CreationDate FROM Win32_Process WHERE ProcessId={pid}");
             foreach (ManagementObject o in q.Get())
                 using (o)
-                    return new ProcessInfo(pid, Convert.ToInt32(o["ParentProcessId"]), o["Name"] as string ?? "",
+                    return new ProcessInfo(pid, Convert.ToInt32(o["ParentProcessId"], CultureInfo.InvariantCulture), o["Name"] as string ?? "",
                         o["ExecutablePath"] as string, WmiTime(o["CreationDate"]));
         }
         catch (ManagementException) { }

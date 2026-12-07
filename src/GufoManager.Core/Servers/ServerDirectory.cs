@@ -48,7 +48,7 @@ public static class ServerDirectory
             about = "Gufo servers known to Gufo Manager. Read-only: Gufo Manager never routes requests or picks a model; " +
                     "choose the server and model yourself. 'running' is as of 'updated' and while 'managerRunning' is true.",
             writtenBy,
-            updated = updated.ToString("yyyy-MM-ddTHH:mm:sszzz"),
+            updated = updated.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture),
             managerRunning,
             activeProfile = active is null ? null : new { id = active.Id, name = active.Name },
             servers = servers.OrderBy(s => s.Port).ToList(),

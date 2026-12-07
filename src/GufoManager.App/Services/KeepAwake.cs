@@ -18,6 +18,6 @@ public static class KeepAwake
     {
         if (on == _on) return;
         _on = on;
-        SetThreadExecutionState(on ? EsContinuous | EsSystemRequired : EsContinuous);
+        _ = SetThreadExecutionState(on ? EsContinuous | EsSystemRequired : EsContinuous);
     }
 }

@@ -52,7 +52,7 @@ public sealed class McpHttpHost : IDisposable
             TcpClient client;
             try { client = await listener.AcceptTcpClientAsync(ct); }
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
-            _ = Task.Run(() => ServeAsync(client, ct));
+            _ = Task.Run(() => ServeAsync(client, ct), CancellationToken.None);
         }
     }
 

@@ -363,19 +363,19 @@ public sealed partial class ServerViewModel : ObservableObject
         _loading = true;
         Model = Profile.Model;
         SelectedContext = ContextChoices.FirstOrDefault(c => c.Tokens == Profile.Context) ?? CustomContext;
-        ContextText = Profile.Context.ToString();
-        SessionsText = Profile.Sessions > 0 ? Profile.Sessions.ToString() : "";
-        PortText = Profile.Port.ToString();
+        ContextText = Profile.Context.ToString(CultureInfo.CurrentCulture);
+        SessionsText = Profile.Sessions > 0 ? Profile.Sessions.ToString(CultureInfo.CurrentCulture) : "";
+        PortText = Profile.Port.ToString(CultureInfo.CurrentCulture);
         SpeedUpIndex = Profile.Mtp switch { null => 0, true => 1, false => 2 };
         UseSeparateMtpFile = Profile.UseSeparateMtpFile;
         ExtraArgs = Profile.ExtraArgs;
         StartAutomatically = Profile.StartAutomatically;
         RestartOnCrash = Profile.RestartOnCrash;
         StallTimeout = Profile.StallTimeout;
-        StallSecondsText = Profile.StallTimeoutSeconds.ToString();
+        StallSecondsText = Profile.StallTimeoutSeconds.ToString(CultureInfo.CurrentCulture);
         DiskCache = Profile.DiskCache;
         DiskCacheDir = Profile.DiskCacheDir;
-        DiskCacheGbText = Profile.DiskCacheGb.ToString();
+        DiskCacheGbText = Profile.DiskCacheGb.ToString(CultureInfo.CurrentCulture);
         _loading = false;
         RefreshChanges();
     }
