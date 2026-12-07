@@ -327,7 +327,7 @@ public sealed partial class ServerViewModel : ObservableObject
     partial void OnPortTextChanged(string value) => Save();
     partial void OnSpeedUpIndexChanged(int value) => Save();
     partial void OnUseSeparateMtpFileChanged(bool value) => Save();
-    partial void OnServedModelChanged(string value) { ShowLastSpeed(); MeasureSpeedCommand.NotifyCanExecuteChanged(); QualityRunCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(QualityEstimate)); }
+    partial void OnServedModelChanged(string value) { MeasureSpeedCommand.NotifyCanExecuteChanged(); QualityRunCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(QualityEstimate)); }
     partial void OnStartAutomaticallyChanged(bool value) => Save();
     partial void OnRestartOnCrashChanged(bool value) => Save();
     partial void OnStallTimeoutChanged(bool value) => Save();

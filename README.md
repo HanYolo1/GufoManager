@@ -108,9 +108,9 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - **Ctrl+K** finds any page, server, profile, setting or action.
 - Server logs coloured by level, with search, time ranges and export.
 - Compare two text servers with one message, side by side.
-- **Quality check**: runs Gufo's `gufo eval` (its DS4 capability questions) against a text server, keeps each
-  result with the Gufo version, quantization and settings, and compares two runs question by question. Measured
-  on your PC, apart from Gufo's quality reports.
+- **Benchmarks**: speed measurements and Gufo's `gufo eval` quality check (its DS4 capability questions) in one
+  table. Tick two runs for a one-line verdict, a like-for-like warning, a metrics table and the questions graded
+  differently, with both answers. Measured on your PC, apart from Gufo's quality reports.
 - "Suggest settings from usage" reads a server's log and suggests a context and number of sessions.
 - **Free up disk space...** lists old Gufo versions, downloads, unfinished files and caches that can go.
 
@@ -153,7 +153,8 @@ dotnet publish src\GufoManager.App -c Release -o "$env:LOCALAPPDATA\Programs\Guf
 ```
 
 The UI tests (`tests\GufoManager.UiTests`) start a built copy of the app; set `GUFOMANAGER_UI_EXE` to one in a
-short folder.
+short folder. `SmallWindowTests` resizes the window to 1280x752 and 1280x672 layout units and fails on controls
+cut off at the right or on top of each other.
 
 To rebuild and reinstall your copy after pulling changes, run this from the repository folder in your own
 terminal (not from an app that redirects AppData, such as a Claude session):

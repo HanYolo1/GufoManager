@@ -141,11 +141,11 @@ public class SmokeTests(AppUnderTest app)
         Assert.True(((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected);
     }
 
-    /// <summary>The Server page's sub-pages, and a control on each (0.27.0 added Quality check).</summary>
+    /// <summary>The Server page's sub-pages, and a control on each (0.28.0: Benchmarks and Test chat).</summary>
     public static TheoryData<string, string> ServerPages => new()
     {
-        { "Speed and chat", "Measure speed" },
-        { "Quality check", "Run quality check..." },
+        { "Benchmarks", "Measure speed" },
+        { "Test chat", "New chat" },
         { "Overview", "Stop all..." },
     };
 

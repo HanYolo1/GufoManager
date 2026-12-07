@@ -1,0 +1,2947 @@
+{
+ "schema": "gufo.eval-result.v1",
+ "run": {
+  "model": {
+   "id": "qwen4-35b-a3b-q4"
+  },
+  "temperature_policy": "greedy",
+  "max_completion_tokens": 16000
+ },
+ "summary": {
+  "total_cases": 75,
+  "completed_cases": 75,
+  "passed": 59,
+  "failed": 16,
+  "not_graded": 0,
+  "execution_errors": 0,
+  "length_finishes": 9,
+  "completion_tokens": 292304
+ },
+ "cases": [
+  {
+   "index": 0,
+   "source": "GPQA Diamond",
+   "case_id": "recNu3MXkvWUzHZr9",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "An intelligent civilization in the Large Magellanic Cloud has engineered an extraordinary spacecraft capable of traveling at a substantial fraction of the speed"
+    }
+   ],
+   "expected_answer": "B",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 10427.3662,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 239,
+    "completion_tokens": 955,
+    "draft_tokens": 938,
+    "draft_tokens_accepted": 578,
+    "gufo": {
+     "prefill_ms": 0,
+     "decode_ms": 10415.569899999997,
+     "ttft_ms": 7.7773
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\n**Distance:** The Large Magellanic Cloud is about **160,000 light‑years** from Earth.\n\n**Speed:** β = v/c",
+    "reasoning_content": "We need distance LMC to Earth ~ 160,000 light years. Speed 0.99999987c.\n\ngamma = 1/sqrt(1 - v²/c²). v/c = 0.99999987, so",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "B",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 1,
+   "source": "SuperGPQA",
+   "case_id": "001b51d76b4d422988f2c11f104a2c6c",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "In production, grass powder is often pressed into pellets , and crushed hay is processed into ____, grass cake.\n\nChoices:\nA. a sheet of paper\nB. a box of flower"
+    }
+   ],
+   "expected_answer": "C",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 4183.7402,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 175,
+    "completion_tokens": 306,
+    "draft_tokens": 268,
+    "draft_tokens_accepted": 160,
+    "gufo": {
+     "prefill_ms": 184.8828,
+     "decode_ms": 3972.761300000003,
+     "ttft_ms": 192.2592
+    }
+   },
+   "response": {
+    "content": "**Reasoning:** The sentence describes how processed grass products are formed: grass powder is compressed into pellets, ",
+    "reasoning_content": "The question: \"In production, grass powder is often pressed into pellets, and crushed hay is processed into ____, grass ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "C",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 2,
+   "source": "AIME2025",
+   "case_id": "aime2025-01",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Find the sum of all integer bases $b>9$ for which $17_b$ is a divisor of $97_b.$\n\nSolve the problem. At the end, write exactly one final line in this format and"
+    }
+   ],
+   "expected_answer": "70",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 5758.692,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 108,
+    "completion_tokens": 546,
+    "draft_tokens": 518,
+    "draft_tokens_accepted": 356,
+    "gufo": {
+     "prefill_ms": 140.4812,
+     "decode_ms": 5594.5109,
+     "ttft_ms": 144.1845
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nIn base $b$:\n- $17_b = b + 7$\n- $97_b = 9b + 7$\n\nWe need $(b+7) \\mid (9b+7)$.\n\n## Reducing\n\nSince\n$$9(b+7",
+    "reasoning_content": "We need 17_b = b + 7, and 97_b = 9b + 7.\n\nWe need (b+7) | (9b+7). 9(b+7) = 9b + 63, so 9b+7 = 9(b+7) - 56. So (b+7) | 56",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "70",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 3,
+   "source": "GPQA Diamond",
+   "case_id": "recoiTJPGUmzAkief",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Imagine an uncharged spherical conductor of radius $R$ having a small spherical cavity inside. The centre of the cavity is separated by a distance $s$ from the "
+    }
+   ],
+   "expected_answer": "C",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 8094.954100000001,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 360,
+    "completion_tokens": 652,
+    "draft_tokens": 578,
+    "draft_tokens_accepted": 357,
+    "gufo": {
+     "prefill_ms": 266.3125,
+     "decode_ms": 7810.499200000001,
+     "ttft_ms": 270.481
+    }
+   },
+   "response": {
+    "content": "## Setting Up the Physics\n\n**Step 1: Induced charges**\n\nThe charge $+q$ inside the cavity induces $-q$ on the cavity's i",
+    "reasoning_content": "The conductor is uncharged, with a cavity containing charge +q. Outside the conductor, the field is determined by the to",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "C",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 4,
+   "source": "SuperGPQA",
+   "case_id": "b7e20eac98764fb0bf30e8366d951daa",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Given a brick masonry compression member with $e / h=0.18$; height-to-thickness ratio $\\beta=17$, seismic fortification intensity of 7 degrees, and Class $\\math"
+    }
+   ],
+   "expected_answer": "J",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 16218.591400000001,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 301,
+    "completion_tokens": 1216,
+    "draft_tokens": 1078,
+    "draft_tokens_accepted": 626,
+    "gufo": {
+     "prefill_ms": 266.7474,
+     "decode_ms": 15937.615100000008,
+     "ttft_ms": 272.1646
+    }
+   },
+   "response": {
+    "content": "## Analysis\n\n**Given conditions:**\n- $e/h = 0.18$ → a fairly large relative eccentricity (the section is not uniformly c",
+    "reasoning_content": "We need to parse this question. It's a Chinese masonry structure question about composite masonry (组合砖砌体) — brick masonr",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "J",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 5,
+   "source": "AIME2025",
+   "case_id": "aime2025-16",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Six points $A, B, C, D, E$ and $F$ lie in a straight line in that order. Suppose that $G$ is a point not on the line and that $AC = 26$, $BD = 22$, $CE = 31$, $"
+    }
+   ],
+   "expected_answer": "468",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 8792.7698,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 179,
+    "completion_tokens": 797,
+    "draft_tokens": 750,
+    "draft_tokens_accepted": 506,
+    "gufo": {
+     "prefill_ms": 186.3068,
+     "decode_ms": 8580.484199999997,
+     "ttft_ms": 193.4673
+    }
+   },
+   "response": {
+    "content": "## Setting Up Coordinates\n\nPlace the line on a number line with $A = 0$.\n\n- $AC = 26 \\Rightarrow C = 26$\n- $CE = 31 \\Rig",
+    "reasoning_content": "Let positions on line: A=0, B=b, C=c, D=d, E=e, F=f increasing.\n\nAC = 26 → c = 26.\nBD = 22 → d - b = 22.\nCE = 31 → e = 5",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "468",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 6,
+   "source": "GPQA Diamond",
+   "case_id": "rec4UqStf9WUVif1f",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Find KE of product particles in,\nPi(+) = mu(+) + nu\nhere Pi(+) is stationary.\nRest mass of Pi(+) & mu(+) is 139.6 MeV & 105.7 MeV respectively.\n\nChoices:\nA. 7.2"
+    }
+   ],
+   "expected_answer": "B",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 8912.6122,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 210,
+    "completion_tokens": 774,
+    "draft_tokens": 748,
+    "draft_tokens_accepted": 476,
+    "gufo": {
+     "prefill_ms": 198.8207,
+     "decode_ms": 8691.0538,
+     "ttft_ms": 204.1903
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nFor a pion at rest decaying into a muon + neutrino (massless), momentum conservation gives equal and oppo",
+    "reasoning_content": "We need KE of muon and neutrino in pion decay at rest.\n\nm_π = 139.6, m_μ = 105.7, m_ν = 0.\n\nEnergy of muon: E_μ = (m_π² ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "B",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 7,
+   "source": "SuperGPQA",
+   "case_id": "4a1d1780a93f4093b6fb7d3c314cbea8",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "What is the key factor in selecting a reasonable amount of blasting charge in mining blasting operations?\n\nChoices:\nA. ore thickness\nB. blast pattern\nC. mine de"
+    }
+   ],
+   "expected_answer": "E",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 8755.013,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 151,
+    "completion_tokens": 634,
+    "draft_tokens": 505,
+    "draft_tokens_accepted": 298,
+    "gufo": {
+     "prefill_ms": 175.3265,
+     "decode_ms": 8565.178800000002,
+     "ttft_ms": 180.8726
+    }
+   },
+   "response": {
+    "content": "## Reasoning\n\nThe quantity of explosive loaded per blasthole is not chosen arbitrarily — it must match the volume and fr",
+    "reasoning_content": "The question: \"What is the key factor in selecting a reasonable amount of blasting charge in mining blasting operations?",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "B",
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 8,
+   "source": "AIME2025",
+   "case_id": "aime2025-02",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "On $\\triangle ABC$ points $A, D, E$, and $B$ lie in that order on side $\\overline{AB}$ with $AD = 4$, $DE = 16$, $EB = 8$. Points $A, F, G$ and $C$ lie in that "
+    }
+   ],
+   "expected_answer": "588",
+   "execution": {
+    "status": "length",
+    "transport_ms": 194017.20190000001,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 707,
+    "completion_tokens": 16000,
+    "draft_tokens": 15126,
+    "draft_tokens_accepted": 9726,
+    "gufo": {
+     "prefill_ms": 487.9461,
+     "decode_ms": 193500.72370000058,
+     "ttft_ms": 493.7069
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nLet $[ABC]=S$ and let $\\angle A = \\theta$.\n\n**Ratios along the sides:**\n- $AB = 4+16+8 = 28$, so $AD=4$, ",
+    "reasoning_content": "We have triangle ABC. On AB: A, D, E, B in order with AD=4, DE=16, EB=8, so AB = 28, AD=4, AE=20, AB=28.\n\nOn AC: A, F, G",
+    "finish_reason": "length"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "5",
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 9,
+   "source": "GPQA Diamond",
+   "case_id": "recgI6tUQ7RLJRWGx",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "For a magnetic field \\vec{B}, parallel to Oz, with small values of m (orbital magnetic quantum number) and B=1T, compare the order of magnitude of the paramagne"
+    }
+   ],
+   "expected_answer": "B",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 7851.6817,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 228,
+    "completion_tokens": 597,
+    "draft_tokens": 566,
+    "draft_tokens_accepted": 343,
+    "gufo": {
+     "prefill_ms": 300.3943,
+     "decode_ms": 7440.6238,
+     "ttft_ms": 397.097
+    }
+   },
+   "response": {
+    "content": "## Setting Up the Comparison\n\n**Transition energy** (λ = 0.4861 μm = 486.1 nm, the H$_\\beta$ Balmer line):\n\n$$\\Delta E=\\",
+    "reasoning_content": "We need to compare the paramagnetic coupling term (orbital Zeeman interaction) ⟨H⟩ = μ_B m B with the transition energy ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "B",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 10,
+   "source": "SuperGPQA",
+   "case_id": "6082513c8dba4ec68aa68f1bf5854d09",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "What is the concept called that suggests crime can be reduced by altering the physical features of an environment?\n\nChoices:\nA. Defensible space\nB. Zone of tran"
+    }
+   ],
+   "expected_answer": "A",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 15923.5143,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 162,
+    "completion_tokens": 1235,
+    "draft_tokens": 1069,
+    "draft_tokens_accepted": 679,
+    "gufo": {
+     "prefill_ms": 198.0192,
+     "decode_ms": 15711.309900000007,
+     "ttft_ms": 203.6402
+    }
+   },
+   "response": {
+    "content": "**Reasoning:**\n\nThe question asks for a *named concept* in criminology/urban planning holding that changes to the physic",
+    "reasoning_content": "The concept: Crime Prevention Through Environmental Design (CPTED) — but the question asks \"concept called that suggests",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "A",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 11,
+   "source": "AIME2025",
+   "case_id": "aime2025-03",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "The 9 members of a baseball team went to an ice-cream parlor after their game. Each player had a singlescoop cone of chocolate, vanilla, or strawberry ice cream"
+    }
+   ],
+   "expected_answer": "16",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 10614.049700000001,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 191,
+    "completion_tokens": 877,
+    "draft_tokens": 860,
+    "draft_tokens_accepted": 548,
+    "gufo": {
+     "prefill_ms": 225.1744,
+     "decode_ms": 10370.7103,
+     "ttft_ms": 233.8869
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nLet $c, v, s$ be the numbers of players choosing chocolate, vanilla, and strawberry. We need:\n$$c + v + s",
+    "reasoning_content": "We need counts (c, v, s) positive integers, c > v > s, c+v+s = 9.\n\nPossible: s=1, v=2, c=6; s=1,v=3,c=5; s=1,v=4,c=4 no ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "16",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 12,
+   "source": "GPQA Diamond (modified)",
+   "case_id": "recDytVnNYZe2HuUU",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "What is the energy of the Relativistic Heavy Ion Collider (RHIC) so that the speed of the nucleus X is equal to 0.96c?\n\nKnowing that X is defined as Li with 3 n"
+    }
+   ],
+   "expected_answer": "A",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 9154.9008,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 193,
+    "completion_tokens": 735,
+    "draft_tokens": 717,
+    "draft_tokens_accepted": 444,
+    "gufo": {
+     "prefill_ms": 218.89,
+     "decode_ms": 8914.826899999996,
+     "ttft_ms": 228.6512
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\n**Identifying the nucleus:** Lithium has Z = 3 protons. \"Li with 3 neutrons\" → A = 3 + 3 = 6, so X = ⁶Li.",
+    "reasoning_content": "We need the energy of a nucleus X = Li with 3 neutrons, i.e., Lithium-... Li with 3 neutrons? Lithium has Z=3. \"Li with ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "A",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 13,
+   "source": "SuperGPQA",
+   "case_id": "bebf1ed45ae14ad7b4f205f3909cb58a",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Which character book did the Eastern Han person Xu Shen innovate with the radical method?\n\nChoices:\nA. Shuowen Jiezhi\nB. Shuowen Jiezao\nC. Shuowen Jiejiu\nD. Shu"
+    }
+   ],
+   "expected_answer": "J",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 3248.4316,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 201,
+    "completion_tokens": 203,
+    "draft_tokens": 177,
+    "draft_tokens_accepted": 96,
+    "gufo": {
+     "prefill_ms": 218.323,
+     "decode_ms": 3010.588400000002,
+     "ttft_ms": 224.005
+    }
+   },
+   "response": {
+    "content": "**Answer explanation:**\n\nXu Shen (許慎, c. 58–147 CE) was a scholar of the Eastern Han dynasty. He authored the *Shuōwén J",
+    "reasoning_content": "The answer is Shuowen Jiezi — option A.\n\nXu Shen's Shuowen Jiezi, using the 600 radicals method (600 bushou, an radical ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "A",
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 14,
+   "source": "AIME2025",
+   "case_id": "aime2025-18",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Four unit squares form a $2\\times 2$ grid. Each of the $12$ unit line segments forming the sides of the squares is colored either red or blue in such a way that"
+    }
+   ],
+   "expected_answer": "82",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 32712.421999999995,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 348,
+    "completion_tokens": 2677,
+    "draft_tokens": 2475,
+    "draft_tokens_accepted": 1634,
+    "gufo": {
+     "prefill_ms": 334.7541,
+     "decode_ms": 32352.7915,
+     "ttft_ms": 337.6398
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nLabel the 12 unit segments:\n\n**Horizontal:** $h_1,h_2$ (bottom row), $h_3,h_4$ (middle row), $h_5,h_6$ (t",
+    "reasoning_content": "We have a 2×2 grid of unit squares. The edges: total 12 unit segments. Let's set up coordinates.\n\nVertices: (x,y) for x,",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "82",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 15,
+   "source": "GPQA Diamond",
+   "case_id": "recNFJjE5PPTqVJGv",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Determine the pH of the solution of 500 mL of 0.1 M CH3COOH, 400 mL of 0.2 M HCl, and 300 mL of 0.3 M Ba(OH)2.\n\nChoices:\nA. 8.92\nB. 8.68\nC. 1.38\nD. 12.62\n\nSolve"
+    }
+   ],
+   "expected_answer": "D",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 9364.6801,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 172,
+    "completion_tokens": 752,
+    "draft_tokens": 752,
+    "draft_tokens_accepted": 465,
+    "gufo": {
+     "prefill_ms": 210.7856,
+     "decode_ms": 9131.089099999996,
+     "ttft_ms": 212.7028
+    }
+   },
+   "response": {
+    "content": "## Step 1: Moles of each species\n\n**Acetic acid (weak acid):**\nn = 0.500 L × 0.1 M = 0.050 mol CH₃COOH\n\n**HCl (strong ac",
+    "reasoning_content": "We have 500 mL of 0.1 M CH3COOH = 0.05 mol acetic acid (weak acid).\n400 mL of 0.2 M HCl = 0.08 mol HCl (strong acid).\n30",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "D",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 16,
+   "source": "SuperGPQA",
+   "case_id": "7ca71b86327744b78e93185a45bc5cef",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Fresh Rehmannia has a light orange exterior and a fleshy texture. It is easy to break, ________.\n\nChoices:\nA. Often has a grainy consistency.\nB. Flavor is extre"
+    }
+   ],
+   "expected_answer": "I",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 8125.8414999999995,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 209,
+    "completion_tokens": 589,
+    "draft_tokens": 543,
+    "draft_tokens_accepted": 324,
+    "gufo": {
+     "prefill_ms": 236.3955,
+     "decode_ms": 7866.440299999998,
+     "ttft_ms": 239.1736
+    }
+   },
+   "response": {
+    "content": "**Analysis**\n\nFresh Rehmannia (鲜地黄, *Radix Rehmanniae* recent) is described in the pharmacopoeia as spindle‑shaped or lo",
+    "reasoning_content": "The question is about 鲜地黄 (Fresh Rehmannia root, Radix Rehmanniae recent). Description: 呈纺锤形或长条形, 表面浅棕色或灰黄色... Actually ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "I",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 17,
+   "source": "AIME2025",
+   "case_id": "aime2025-04",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Find the number of ordered pairs $(x,y)$, where both $x$ and $y$ are integers between $-100$ and $100$, inclusive, such that $12x^2-xy-6y^2=0$.\n\nSolve the probl"
+    }
+   ],
+   "expected_answer": "117",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 11842.9642,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 135,
+    "completion_tokens": 989,
+    "draft_tokens": 1024,
+    "draft_tokens_accepted": 644,
+    "gufo": {
+     "prefill_ms": 191.1703,
+     "decode_ms": 11641.309099999999,
+     "ttft_ms": 192.8892
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nFactor the quadratic form:\n\n$$12x^2 - xy - 6y^2 = (4x - 3y)(3x + 2y)$$\n\nCheck: $(4x-3y)(3x+2y) = 12x^2 + ",
+    "reasoning_content": "We need integer solutions with -100 ≤ x,y ≤ 100 to 12x² - xy - 6y² = 0.\n\nFactor: 12x² - xy - 6y². Discriminant in terms ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "117",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 18,
+   "source": "GPQA Diamond",
+   "case_id": "rec2UlKqC6RFHdcro",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "The universe is filled with the Cosmic Microwave Background. Consider the annihilation of high energy \\gamma-rays with a photon from the CMB Radiation into elec"
+    }
+   ],
+   "expected_answer": "B",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 8398.176599999999,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 225,
+    "completion_tokens": 653,
+    "draft_tokens": 620,
+    "draft_tokens_accepted": 393,
+    "gufo": {
+     "prefill_ms": 243.0003,
+     "decode_ms": 8131.845800000002,
+     "ttft_ms": 245.4573
+    }
+   },
+   "response": {
+    "content": "## Setting Up the Threshold Condition\n\nFor two photons colliding with angle θ between their momenta, the invariant mass ",
+    "reasoning_content": "We need threshold for γγ → e+e-. For head-on collision, threshold: E_γ E_CMB (1 - cosθ) = 2 m_e^2 c^4... Let's recall: s",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "B",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 19,
+   "source": "SuperGPQA",
+   "case_id": "d44b94f7749345a39a65f6312bda8764",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Given the system $H(s)=\\frac{s+k}{s^2+2s+k}$ is a minimum phase system, then the range of $k$ is?\n\nChoices:\nA. $k<-1$\nB. $k \\geq 1$\nC. $k \\geq 0$\nD. $k<0$\nE. $k"
+    }
+   ],
+   "expected_answer": "E",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 8713.6366,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 213,
+    "completion_tokens": 636,
+    "draft_tokens": 583,
+    "draft_tokens_accepted": 377,
+    "gufo": {
+     "prefill_ms": 243.8571,
+     "decode_ms": 8456.488700000004,
+     "ttft_ms": 245.7276
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nFor a system to be **minimum phase**, all poles **and** all zeros must lie in the open left half of the s",
+    "reasoning_content": "H(s) = (s+k)/(s²+2s+k). Minimum phase: all poles and zeros in left half plane.\n\nZero: s = -k, need -k < 0 → k > 0.\nPoles",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "E",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 20,
+   "source": "AIME2025",
+   "case_id": "aime2025-19",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "The product\n$$\\prod_{k=4}^{63} \\frac{\\log_k \\left(5^{k^2 - 1}\\right)}{\\log_{k+1} \\left(5^{k^2 - 4}\\right)} = \\frac{\\log_4 (5^{15})}{\\log_5 (5^{12})} \\cdot \\frac"
+    }
+   ],
+   "expected_answer": "106",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 15655.974,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 279,
+    "completion_tokens": 1160,
+    "draft_tokens": 1215,
+    "draft_tokens_accepted": 760,
+    "gufo": {
+     "prefill_ms": 397.5942,
+     "decode_ms": 14997.247799999996,
+     "ttft_ms": 642.88
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nUsing the change of base formula:\n\n$$\\log_k\\left(5^{k^2-1}\\right) = (k^2-1)\\frac{\\ln 5}{\\ln k}, \\qquad \\l",
+    "reasoning_content": "We need to compute $\\prod_{k=4}^{63} \\frac{\\log_k(5^{k^2-1})}{\\log_{k+1}(5^{k^2-4})}$.\n\n$\\log_k(5^{k^2-1}) = (k^2-1)\\log",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "106",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 21,
+   "source": "GPQA Diamond",
+   "case_id": "recv7GsQg3f0fvB1f",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "You are analyzing a small peptidic compound that has been chemically synthesized. The 1H NMR spectrum of the crude compound appears consistent with the expected"
+    }
+   ],
+   "expected_answer": "B",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 26615.439899999998,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 285,
+    "completion_tokens": 1899,
+    "draft_tokens": 1604,
+    "draft_tokens_accepted": 966,
+    "gufo": {
+     "prefill_ms": 316.0852,
+     "decode_ms": 26272.48399999997,
+     "ttft_ms": 320.5325
+    }
+   },
+   "response": {
+    "content": "## Reasoning\n\n**Ruling out the alternatives:**\n\n- **A (precursor contamination):** A precursor would have a different ma",
+    "reasoning_content": "The compound is peptidic, chemically synthesized. Two peaks for the same alpha proton, similar chemical shifts, roughly ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "B",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 22,
+   "source": "SuperGPQA",
+   "case_id": "febe406f44d74a40b50bb5b7c69d5dc1",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Which unit initially hosted the 'Ethnic Research' journal, supervised by the Chinese Academy of Social Sciences?\n\nChoices:\nA. Institute of Ethnology and Anthrop"
+    }
+   ],
+   "expected_answer": "B",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 12738.2007,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 269,
+    "completion_tokens": 952,
+    "draft_tokens": 867,
+    "draft_tokens_accepted": 540,
+    "gufo": {
+     "prefill_ms": 301.6129,
+     "decode_ms": 12412.120400000014,
+     "ttft_ms": 304.0279
+    }
+   },
+   "response": {
+    "content": "**Answer: B**\n\nThe journal *Ethnic Research* (《民族研究》) is the academic organ published under the auspices of the Chinese ",
+    "reasoning_content": "The question asks about the journal \"Ethnic Research\" (民族研究) — actually \"Ethnic Research\" might be 《民族研究》 which is hoste",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "B",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 23,
+   "source": "AIME2025",
+   "case_id": "aime2025-05",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "There are $8!= 40320$ eight-digit positive integers that use each of the digits 1, 2, 3, 4, 5, 6, 7, 8 exactly once. Let N be the number of these integers that "
+    }
+   ],
+   "expected_answer": "279",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 46766.661499999995,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 158,
+    "completion_tokens": 3661,
+    "draft_tokens": 3385,
+    "draft_tokens_accepted": 2184,
+    "gufo": {
+     "prefill_ms": 208.1571,
+     "decode_ms": 46535.92910000001,
+     "ttft_ms": 209.89
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nA number is divisible by 22 exactly when it's divisible by both 2 and 11.\n\n**Divisibility by 11:** Let $A",
+    "reasoning_content": "We need permutations of 1..8 divisible by 22, i.e., divisible by 2 and 11.\n\nDivisibility by 11: alternating sum. Positio",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "279",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 24,
+   "source": "GPQA Diamond",
+   "case_id": "recrHBEJJoDTV05JR",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Substance X, known for incorporating a heavier isotope of one of its constituent elements, reacts violently with liquid Y with the release of a gas W whose mole"
+    }
+   ],
+   "expected_answer": "C",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 174482.96250000002,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 267,
+    "completion_tokens": 13235,
+    "draft_tokens": 12823,
+    "draft_tokens_accepted": 7895,
+    "gufo": {
+     "prefill_ms": 313.7694,
+     "decode_ms": 174136.9717999999,
+     "ttft_ms": 316.2158
+    }
+   },
+   "response": {
+    "content": "## Decoding the puzzle\n\n**Gas W** – a molecule with equal numbers of protons and neutrons → **D₂** (2 protons, 2 neutron",
+    "reasoning_content": "We need to parse this riddle.\n\nSubstance X, known for incorporating a heavier isotope of one of its constituent elements",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "C",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 25,
+   "source": "SuperGPQA",
+   "case_id": "31950dc80ded400a9181f50626d1f75c",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Evaluate the definite integral $\\int_{1/e}^{e} |\\ln x|\\,dx$.\n\nChoices:\nA. $1-2/e$\nB. $2$\nC. $2-2/e$\nD. $2-2/e^3$\nE. $2-1/e^3$\nF. $1-1/e$\nG. $2-1/e^2$\nH. $2-2/e^"
+    }
+   ],
+   "expected_answer": "C",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 6895.357,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 196,
+    "completion_tokens": 549,
+    "draft_tokens": 551,
+    "draft_tokens_accepted": 355,
+    "gufo": {
+     "prefill_ms": 227.0455,
+     "decode_ms": 6647.082699999997,
+     "ttft_ms": 228.8504
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nSplit the integral at $x=1$, where $\\ln x$ changes sign:\n\n$$\\int_{1/e}^{e} |\\ln x|\\,dx = \\int_{1/e}^{1} (",
+    "reasoning_content": "We need ∫_{1/e}^{e} |ln x| dx = ∫_{1/e}^{1} (-ln x) dx + ∫_{1}^{e} ln x dx.\n\n∫ ln x dx = x ln x - x.\n\n∫_1^e ln x dx = (e",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "C",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 26,
+   "source": "AIME2025",
+   "case_id": "aime2025-06",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "An isosceles trapezoid has an inscribed circle tangent to each of its four sides. The radius of the circle is $3$, and the area of the trapezoid is $72$. Let th"
+    }
+   ],
+   "expected_answer": "504",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 14640.24,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 161,
+    "completion_tokens": 1124,
+    "draft_tokens": 1015,
+    "draft_tokens_accepted": 659,
+    "gufo": {
+     "prefill_ms": 215.9209,
+     "decode_ms": 14407.488600000013,
+     "ttft_ms": 218.0561
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\n**Height:** Since the circle is inscribed and tangent to both parallel sides, the height equals the diame",
+    "reasoning_content": "For a tangential trapezoid with inscribed circle radius r_c = 3, height = 6. Area = (1/2)(r+s)(6) = 3(r+s) = 72, so r+s ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "504",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 27,
+   "source": "GPQA Diamond",
+   "case_id": "recb80OwMgNnceA9t",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Identify the possible product when (1S,4R)-2-vinyl-2-azabicyclo[2.2.1]hept-5-ene undergoes Cope rearrangement.\n\nChoices:\nA. 4,6,7,7a-tetrahydro-3H-cyclopenta[c]"
+    }
+   ],
+   "expected_answer": "D",
+   "execution": {
+    "status": "length",
+    "transport_ms": 236980.8041,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 237,
+    "completion_tokens": 16000,
+    "draft_tokens": 14307,
+    "draft_tokens_accepted": 8162,
+    "gufo": {
+     "prefill_ms": 266.1499,
+     "decode_ms": 236670.02090000059,
+     "ttft_ms": 269.2308
+    }
+   },
+   "response": {
+    "content": "",
+    "reasoning_content": "We need solve. Need carefully chemistry. Need identify possible product Cope rearrangement of (1S,4R)-2-vinyl-2-azabicyc",
+    "finish_reason": "length"
+   },
+   "grade": {
+    "extraction_status": "no_answer",
+    "extracted_answer": null,
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 28,
+   "source": "SuperGPQA",
+   "case_id": "0f14cd17be174618af6d60227e7dca9f",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "On a certain satellite channel, the sender transmits frames with a length of 512B from one direction, and the data transmission rate of the sender is 64kb/s. Th"
+    }
+   ],
+   "expected_answer": "C",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 11045.4901,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 807,
+    "completion_tokens": 816,
+    "draft_tokens": 706,
+    "draft_tokens_accepted": 492,
+    "gufo": {
+     "prefill_ms": 739.0423,
+     "decode_ms": 10290.836500000007,
+     "ttft_ms": 741.0193
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\n**Frame transmission time:**\n- Frame = 512 B = 4096 bits\n- T_t = 4096 bits ÷ 64 kb/s = **64 ms**\n\n**Round",
+    "reasoning_content": "Frame length 512 B = 4096 bits. Rate 64 kb/s → transmission time = 4096/64000 = 64 ms.\n\nRTT = 2*270 = 540 ms. ACK neglig",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "C",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 29,
+   "source": "AIME2025",
+   "case_id": "aime2025-21",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Circle $\\omega_1$ with radius $6$ centered at point $A$ is internally tangent at point $B$ to circle $\\omega_2$ with radius $15$. Points $C$ and $D$ lie on $\\om"
+    }
+   ],
+   "expected_answer": "293",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 22250.850599999998,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 842,
+    "completion_tokens": 1690,
+    "draft_tokens": 1510,
+    "draft_tokens_accepted": 1035,
+    "gufo": {
+     "prefill_ms": 756.3693,
+     "decode_ms": 21482.72410000002,
+     "ttft_ms": 759.1947
+    }
+   },
+   "response": {
+    "content": "## Setting Up Coordinates\n\nPlace $A=(0,0)$ and $B=(6,0)$, so $\\omega_1$ has radius 6.\n\nSince $\\omega_2$ (radius 15) is i",
+    "reasoning_content": "We need to set up coordinates. Let A = (0,0), B = (6,0). ω1 radius 6 centered A. ω2 radius 15 internally tangent at B, s",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "293",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 30,
+   "source": "GPQA Diamond",
+   "case_id": "recA1i5ZAh0Uzclxp",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "In an experiment, a researcher reacted ((2,2-dimethylbut-3-en-1-yl)oxy)benzene with hydrogen bromide. After some time, they checked the progress of the reaction"
+    }
+   ],
+   "expected_answer": "C",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 19265.678,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 305,
+    "completion_tokens": 1400,
+    "draft_tokens": 1260,
+    "draft_tokens_accepted": 779,
+    "gufo": {
+     "prefill_ms": 345.4698,
+     "decode_ms": 18906.88659999998,
+     "ttft_ms": 348.2838
+    }
+   },
+   "response": {
+    "content": "## Analysis\n\n**Substrate:** PhO–CH₂–C(CH₃)₂–CH=CH₂ (an aryl ether bearing a 3,3‑disubstituted terminal alkene)\n\n**Step 1",
+    "reasoning_content": "We have ((2,2-dimethylbut-3-en-1-yl)oxy)benzene: PhO-CH2-C(CH3)2-CH=CH2.\n\nReaction with HBr. The alkene is a terminal al",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "C",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 31,
+   "source": "SuperGPQA",
+   "case_id": "cef9bcc087434cc2b4e354a9baef55eb",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "What is the diffusion coefficient for coper in aluminum at 600 degrees C?Preexponential and activation energy values for this system are $6. 5 \\times1 0^{-5} m^"
+    }
+   ],
+   "expected_answer": "J",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 6725.1332999999995,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 465,
+    "completion_tokens": 501,
+    "draft_tokens": 487,
+    "draft_tokens_accepted": 318,
+    "gufo": {
+     "prefill_ms": 469.3192,
+     "decode_ms": 6239.911300000001,
+     "ttft_ms": 471.2107
+    }
+   },
+   "response": {
+    "content": "## Solution\n\n**Arrhenius equation for diffusion:**\n\n$$D = D_0 \\exp\\left(-\\frac{Q_d}{RT}\\right)$$\n\n**Given:**\n- $D_0 = 6.",
+    "reasoning_content": "We need D = D0 exp(-Qd/RT) = 6.5e-5 * exp(-136000/(8.314*873)).\n\nCompute RT = 8.314 * 873 = 7258.122. 136000/7258.122 = ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "J",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 32,
+   "source": "AIME2025",
+   "case_id": "aime2025-07",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "The twelve letters $A$,$B$,$C$,$D$,$E$,$F$,$G$,$H$,$I$,$J$,$K$, and $L$ are randomly grouped into six pairs of letters. The two letters in each pair are placed "
+    }
+   ],
+   "expected_answer": "821",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 29917.519500000002,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 222,
+    "completion_tokens": 2264,
+    "draft_tokens": 1999,
+    "draft_tokens_accepted": 1311,
+    "gufo": {
+     "prefill_ms": 258.2552,
+     "decode_ms": 29650.556499999955,
+     "ttft_ms": 260.0855
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nSince each letter appears exactly once, the six words have **distinct first letters**. So the last word l",
+    "reasoning_content": "We need the probability that the last word in the alphabetical list contains G.\n\nThe last word listed alphabetically is ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "821",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 33,
+   "source": "GPQA Diamond",
+   "case_id": "recqGD3fxPCI59vPQ",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "A synchrocyclotron is a special type of cyclotron. A proton is injected at \\$t=0\\$ with negligible kinetic energy, i.e. \\$T\\simeq0\\$ undergoes two accelerations"
+    }
+   ],
+   "expected_answer": "B",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 22581.2322,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 267,
+    "completion_tokens": 1481,
+    "draft_tokens": 1080,
+    "draft_tokens_accepted": 632,
+    "gufo": {
+     "prefill_ms": 327.3773,
+     "decode_ms": 22237.363999999998,
+     "ttft_ms": 330.1522
+    }
+   },
+   "response": {
+    "content": "Each revolution provides two accelerations, so the energy gained per revolution is\n\n\\[\n\\Delta T=2eU_0\\cos\\Phi_0\n=2(190\\,",
+    "reasoning_content": "We need solve. Need parse ambiguity. Need derive likely number revolutions given energy gain per acceleration q U? Synch",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "B",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 34,
+   "source": "SuperGPQA",
+   "case_id": "9f93aa2cfdb547b5b3a4623f80f7fff6",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "A channel samples once every 1/8 second, and the transmission signal has a total of 16 different states. The maximum data transmission rate is ().\n\nChoices:\nA. "
+    }
+   ],
+   "expected_answer": "I",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 1689.4377,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 194,
+    "completion_tokens": 114,
+    "draft_tokens": 106,
+    "draft_tokens_accepted": 68,
+    "gufo": {
+     "prefill_ms": 236.6841,
+     "decode_ms": 1439.1607999999997,
+     "ttft_ms": 238.2965
+    }
+   },
+   "response": {
+    "content": "**Reasoning:**\n\n- Sampling rate: once every 1/8 s → 8 samples per second (baud rate = 8 Baud).\n- Number of states: 16 → ",
+    "reasoning_content": "Nyquist: sampling rate 8 samples/s, 16 states = 4 bits per sample → 32 b/s.\n\nAnswer: I.",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "I",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 35,
+   "source": "AIME2025",
+   "case_id": "aime2025-22",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Let $A$ be the set of positive integer divisors of $2025$. Let $B$ be a randomly selected subset of $A$. The probability that $B$ is a nonempty set with the pro"
+    }
+   ],
+   "expected_answer": "237",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 13759.571899999999,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 170,
+    "completion_tokens": 1093,
+    "draft_tokens": 1069,
+    "draft_tokens_accepted": 687,
+    "gufo": {
+     "prefill_ms": 215.1159,
+     "decode_ms": 13535.522899999998,
+     "ttft_ms": 217.0232
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nSince $2025 = 3^4 \\cdot 5^2$, the divisors are $3^a 5^b$ with $0 \\le a \\le 4$, $0 \\le b \\le 2$, giving $|",
+    "reasoning_content": "2025 = 81 * 25 = 3^4 * 5^2. Divisors: 5*3 = 15 divisors.\n\nWe need subsets B of A (nonempty) with lcm = 2025.\n\nCount subs",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "237",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 36,
+   "source": "GPQA Diamond",
+   "case_id": "rechKl68Uc6H7vU0N",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Complete the following reactions and select the major products by considering the steric hindrance, and the stability of the products.\n2-ethyl-2,6-dimethylcyclo"
+    }
+   ],
+   "expected_answer": "A",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 76342.2638,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 375,
+    "completion_tokens": 5342,
+    "draft_tokens": 4751,
+    "draft_tokens_accepted": 2764,
+    "gufo": {
+     "prefill_ms": 369.3758,
+     "decode_ms": 75945.33149999987,
+     "ttft_ms": 372.8868
+    }
+   },
+   "response": {
+    "content": "1. The ketone can form an enolate only at C-6 because C-2 has no α-hydrogen. Michael addition to ethyl acrylate gives **",
+    "reasoning_content": "We need solve. Need carefully parse nomenclature/regiochemistry Michael additions. Need select choices likely A/B. Need ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "A",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 37,
+   "source": "SuperGPQA",
+   "case_id": "97ad69dda7b2462c98638b79e78aea0b",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "The paranasal sinuses opening in the upper nasal canal are ().\n\nChoices:\nA. Anterior and superior ethmoid sinus groups\nB. Superior frontal sinuses\nC. Frontal si"
+    }
+   ],
+   "expected_answer": "E",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 5758.9224,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 183,
+    "completion_tokens": 407,
+    "draft_tokens": 337,
+    "draft_tokens_accepted": 217,
+    "gufo": {
+     "prefill_ms": 218.2744,
+     "decode_ms": 5519.353900000003,
+     "ttft_ms": 221.2999
+    }
+   },
+   "response": {
+    "content": "**Reasoning:**\n\nThe paranasal sinuses drain into specific sites of the lateral nasal wall:\n\n- **Middle meatus** – fronta",
+    "reasoning_content": "The paranasal sinuses opening into the superior meatus (upper nasal canal / superior nasal meatus) — the posterior ethmo",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "E",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 38,
+   "source": "AIME2025",
+   "case_id": "aime2025-08",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Let $k$ be a real number such that the system\n\\begin{align*} |25+20i-z|&=5\\\\ |z-4-k|&=|z-3i-k| \\\\ \\end{align*}\nhas exactly one complex solution $z$. The sum of "
+    }
+   ],
+   "expected_answer": "77",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 16537.715500000002,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 193,
+    "completion_tokens": 1313,
+    "draft_tokens": 1284,
+    "draft_tokens_accepted": 823,
+    "gufo": {
+     "prefill_ms": 265.2352,
+     "decode_ms": 16231.249500000005,
+     "ttft_ms": 267.8346
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\n**First equation:** $|z - (25+20i)| = 5$ describes a circle centered at $(25,20)$ with radius $5$.\n\n**Sec",
+    "reasoning_content": "We need |25+20i - z| = 5, so z lies on circle centered at (25,20) radius 5.\n\nSecond: |z - (4+k)| = |z - (3i + k)|. So z ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "77",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 39,
+   "source": "GPQA Diamond",
+   "case_id": "rec1zl5LvaatzGhFt",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Calculate the eigenvector of a quantum mechanical operator $\\vec{P}$ for a muon along an arbitrary direction $\\vec{n}$ lying in the x-z plane corresponding to t"
+    }
+   ],
+   "expected_answer": "B",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 7726.9008,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 418,
+    "completion_tokens": 592,
+    "draft_tokens": 586,
+    "draft_tokens_accepted": 371,
+    "gufo": {
+     "prefill_ms": 412.4983,
+     "decode_ms": 7300.527900000004,
+     "ttft_ms": 414.4598
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nFor a direction $\\vec{n}$ in the x–z plane, write\n\n$$\\vec{n} = (\\sin\\theta,\\, 0,\\, \\cos\\theta)$$\n\nThen th",
+    "reasoning_content": "We need eigenvector of P·n with n in x-z plane, n = (sinθ, 0, cosθ). Then P·n = (ħ/2)[[cosθ, sinθ],[sinθ, -cosθ]]. Eigen",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "B",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 40,
+   "source": "SuperGPQA",
+   "case_id": "e78e4e539d6f4e379ac140d923d7b1be",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "In military logistics, the minimum requirement theory is commonly applied to which aspect?\n\nChoices:\nA. Troop movements\nB. Vehicle maintenance\nC. Medical suppli"
+    }
+   ],
+   "expected_answer": "H",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 27995.749499999998,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 154,
+    "completion_tokens": 1889,
+    "draft_tokens": 1417,
+    "draft_tokens_accepted": 832,
+    "gufo": {
+     "prefill_ms": 209.9036,
+     "decode_ms": 27772.405200000034,
+     "ttft_ms": 212.0041
+    }
+   },
+   "response": {
+    "content": "**Reasoning:**\n\nThe \"minimum requirement theory\" in logistics concerns establishing the smallest quantity of an item tha",
+    "reasoning_content": "The question: \"In military logistics, the minimum requirement theory is commonly applied to which aspect?\" Options inclu",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "C",
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 41,
+   "source": "AIME2025",
+   "case_id": "aime2025-09",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "The parabola with equation $y = x^2 - 4$ is rotated $60^\\circ$ counterclockwise around the origin. The unique point in the fourth quadrant where the original pa"
+    }
+   ],
+   "expected_answer": "62",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 82359.71,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 182,
+    "completion_tokens": 6688,
+    "draft_tokens": 6362,
+    "draft_tokens_accepted": 4195,
+    "gufo": {
+     "prefill_ms": 230.7785,
+     "decode_ms": 82108.35719999974,
+     "ttft_ms": 232.969
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nA point $(x,y)$ lies on both the original parabola and its image iff $(x,y)$ is on $y=x^2-4$ **and** rota",
+    "reasoning_content": "We need to find intersection of parabola y = x² - 4 with its image under rotation by 60° counterclockwise about origin.\n",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "62",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 42,
+   "source": "GPQA Diamond",
+   "case_id": "recTs7qzfJs6kfLUK",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "You want to study the role of the GADD45G protein in a mouse model. You are highly interested in whether the IL-2-induced protein has a role in the SARS-CoV-2 i"
+    }
+   ],
+   "expected_answer": "A",
+   "execution": {
+    "status": "length",
+    "transport_ms": 147162.6935,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 672,
+    "completion_tokens": 16000,
+    "draft_tokens": 11332,
+    "draft_tokens_accepted": 10869,
+    "gufo": {
+     "prefill_ms": 613.6797,
+     "decode_ms": 146528.45969999934,
+     "ttft_ms": 618.036
+    }
+   },
+   "response": {
+    "content": "",
+    "reasoning_content": "We need to parse the sequence. The plus strand reads:\n\n5'ATG TAC CCA TAC GAT GTT CCA GAT TAC GCC AAA TGA CTC TGG AAG AAG",
+    "finish_reason": "length"
+   },
+   "grade": {
+    "extraction_status": "no_answer",
+    "extracted_answer": null,
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 43,
+   "source": "SuperGPQA",
+   "case_id": "8483667a25e74fdfa3188de4ea734f03",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Among the following compounds, which one has the highest reactivity in hydrolysis under alkaline conditions?\n\nChoices:\nA. 2,4-dinitrochlorobenzene\nB. 2-chloro-5"
+    }
+   ],
+   "expected_answer": "A",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 97839.83910000001,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 225,
+    "completion_tokens": 6977,
+    "draft_tokens": 6599,
+    "draft_tokens_accepted": 3689,
+    "gufo": {
+     "prefill_ms": 239.5517,
+     "decode_ms": 97577.68749999978,
+     "ttft_ms": 243.0199
+    }
+   },
+   "response": {
+    "content": "## Analysis\n\nAll the substrates here are C–Cl compounds, and the question concerns **nucleophilic aromatic substitution ",
+    "reasoning_content": "We need to determine which compound has highest reactivity in alkaline hydrolysis (nucleophilic aromatic substitution, S",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "A",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 44,
+   "source": "AIME2025",
+   "case_id": "aime2025-24",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "There are $n$ values of $x$ in the interval $0 < x < 2\\pi$ where $f(x) = \\sin\\left(7\\pi \\cdot \\sin(5x)\\right) = 0$. For $t$ of these $n$ values of $x$, the grap"
+    }
+   ],
+   "expected_answer": "149",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 25725.295599999998,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 170,
+    "completion_tokens": 2158,
+    "draft_tokens": 1977,
+    "draft_tokens_accepted": 1346,
+    "gufo": {
+     "prefill_ms": 210.4817,
+     "decode_ms": 25489.64199999995,
+     "ttft_ms": 212.2823
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nWe need $\\sin(7\\pi \\sin(5x)) = 0$, which requires\n$$7\\pi \\sin(5x) = k\\pi \\quad \\Longrightarrow \\quad \\sin",
+    "reasoning_content": "We need f(x) = sin(7π sin(5x)) = 0 on (0, 2π).\n\nsin(7π sin(5x)) = 0 ⟺ 7π sin(5x) = kπ for integer k ⟺ sin(5x) = k/7, wit",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "149",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 45,
+   "source": "GPQA Diamond",
+   "case_id": "rec32C1ZEapBnCC0E",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Astronomers are studying two binary star systems: system_1 and system_2. Observations reveal that both systems exhibit eclipses with periods of 2 years and 1 ye"
+    }
+   ],
+   "expected_answer": "C",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 6782.6743,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 276,
+    "completion_tokens": 532,
+    "draft_tokens": 528,
+    "draft_tokens_accepted": 331,
+    "gufo": {
+     "prefill_ms": 303.5712,
+     "decode_ms": 6453.7951,
+     "ttft_ms": 306.0965
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nFor a spectroscopic binary (circular orbits, edge‑on), the total mass follows from Kepler's third law:\n\n$",
+    "reasoning_content": "We need total mass from spectroscopic binary: M1 + M2 = (P (K1+K2)^3)/(2πG) for circular orbits (assuming sin i = 1).\n\nS",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "C",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 46,
+   "source": "SuperGPQA",
+   "case_id": "e5ed76ef98144f06843125daf1bccd35",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "For $\\mathbf{p}=\\uparrow\\uparrow$ and $\\mathbf{q}=1 7$ and choose $\\mathrm{e}=7$ . Apply RSA algorithm where Cipher message-11 and thus what is the plain text?\n"
+    }
+   ],
+   "expected_answer": "A",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 16395.341099999998,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 203,
+    "completion_tokens": 1362,
+    "draft_tokens": 1371,
+    "draft_tokens_accepted": 879,
+    "gufo": {
+     "prefill_ms": 227.4746,
+     "decode_ms": 16159.520999999992,
+     "ttft_ms": 229.5323
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\n**Given:** p = 11, q = 17, e = 7, cipher text C = 11\n\n**Step 1 — modulus and totient**\n- n = p·q = 11 × 1",
+    "reasoning_content": "We have p = ↑↑ ... weird notation. Probably p = 11 and q = 17? \"For p = ↑↑ and q = 17\" — hmm, \"↑↑\" might be a rendering ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "A",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 47,
+   "source": "AIME2025",
+   "case_id": "aime2025-10",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "The $27$ cells of a $3 \\times 9$ grid are filled in using the numbers $1$ through $9$ so that each row contains $9$ different numbers, and each of the three $3 "
+    }
+   ],
+   "expected_answer": "81",
+   "execution": {
+    "status": "length",
+    "transport_ms": 202908.0657,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 383,
+    "completion_tokens": 16000,
+    "draft_tokens": 14809,
+    "draft_tokens_accepted": 9486,
+    "gufo": {
+     "prefill_ms": 360.5365,
+     "decode_ms": 202519.04830000032,
+     "ttft_ms": 363.1351
+    }
+   },
+   "response": {
+    "content": "",
+    "reasoning_content": "We need to count the number of ways to fill a 3×9 grid with numbers 1-9 such that each row contains 9 different numbers ",
+    "finish_reason": "length"
+   },
+   "grade": {
+    "extraction_status": "no_answer",
+    "extracted_answer": null,
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 48,
+   "source": "GPQA Diamond",
+   "case_id": "recZWeueB7lSPR6wN",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "cyclohexanone is treated with LDA at low temperature, followed by benzaldehyde. the reaction mixture is then acidified, forming product 1.\n\n1 is then treated wi"
+    }
+   ],
+   "expected_answer": "B",
+   "execution": {
+    "status": "length",
+    "transport_ms": 220611.2329,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 269,
+    "completion_tokens": 16000,
+    "draft_tokens": 14505,
+    "draft_tokens_accepted": 8496,
+    "gufo": {
+     "prefill_ms": 305.3142,
+     "decode_ms": 220267.65240000086,
+     "ttft_ms": 308.4138
+    }
+   },
+   "response": {
+    "content": "LDA forms the cyclohexanone enolate, which adds to benzaldehyde to give the β-hydroxy ketone. Excess DAST then converts ",
+    "reasoning_content": "We need solve. Need carefully parse chemistry, likely trick DAST excess, aldol product, gem-difluorination? Need identif",
+    "finish_reason": "length"
+   },
+   "grade": {
+    "extraction_status": "no_answer",
+    "extracted_answer": null,
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 49,
+   "source": "SuperGPQA",
+   "case_id": "fd7924876c4845cd83d95d61dfa0b236",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "What is the mediator in the formation of a person's individual character traits?\n\nChoices:\nA. Environmental Conditions\nB. Cultural Influence\nC. Biological Predi"
+    }
+   ],
+   "expected_answer": "H",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 23787.2521,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 153,
+    "completion_tokens": 1618,
+    "draft_tokens": 1215,
+    "draft_tokens_accepted": 714,
+    "gufo": {
+     "prefill_ms": 206.7213,
+     "decode_ms": 23553.631700000013,
+     "ttft_ms": 209.2012
+    }
+   },
+   "response": {
+    "content": "**Reasoning:**\n\nThe question asks what *mediates* — i.e., what stands between the individual and the shaping forces (her",
+    "reasoning_content": "The question seems to be from a psychology/sociology context, possibly translated. \"What is the mediator in the formatio",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "H",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 50,
+   "source": "AIME2025",
+   "case_id": "aime2025-25",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Sixteen chairs are arranged in a row. Eight people each select a chair in which to sit so that no person sits next to two other people. Let $N$ be the number of"
+    }
+   ],
+   "expected_answer": "907",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 16823.0892,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 146,
+    "completion_tokens": 1375,
+    "draft_tokens": 1280,
+    "draft_tokens_accepted": 825,
+    "gufo": {
+     "prefill_ms": 194.6919,
+     "decode_ms": 16612.180999999997,
+     "ttft_ms": 196.5413
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nLabel the chairs 1–16. A chosen set of chairs is \"bad\" for a person if that person has occupied chairs on",
+    "reasoning_content": "We need subsets of 16 chairs of size 8 such that no person sits next to two other people — meaning no selected chair has",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "907",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 51,
+   "source": "GPQA Diamond",
+   "case_id": "recVvpD8miVjmmyfe",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "You come across an algorithm that gives the following output (written as input -> output):\n\nAGG -> 115\nTGCTGA -> 176\n\nWhat value does ACAGTGACC give?\n\nChoices:\n"
+    }
+   ],
+   "expected_answer": "C",
+   "execution": {
+    "status": "length",
+    "transport_ms": 143644.1691,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 155,
+    "completion_tokens": 16000,
+    "draft_tokens": 15594,
+    "draft_tokens_accepted": 12646,
+    "gufo": {
+     "prefill_ms": 201.3339,
+     "decode_ms": 143424.23279999974,
+     "ttft_ms": 203.0788
+    }
+   },
+   "response": {
+    "content": "",
+    "reasoning_content": "We need to find a rule mapping DNA sequences to numbers.\n\nAGG -> 115\nTGCTGA -> 176\nACAGTGACC -> ?\n\nLet's think: nucleoti",
+    "finish_reason": "length"
+   },
+   "grade": {
+    "extraction_status": "no_answer",
+    "extracted_answer": null,
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 52,
+   "source": "SuperGPQA",
+   "case_id": "6bfe7d19299d4b3184636e1f51694306",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "The lactation yield of Shanghai cows is 12% higher than that of Guenseys cows, and the butterfat content of Guenseys cows is 30% higher than that of Shanghai co"
+    }
+   ],
+   "expected_answer": "I",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 38941.1084,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 420,
+    "completion_tokens": 3057,
+    "draft_tokens": 3040,
+    "draft_tokens_accepted": 1816,
+    "gufo": {
+     "prefill_ms": 350.2885,
+     "decode_ms": 38574.725700000046,
+     "ttft_ms": 352.7864
+    }
+   },
+   "response": {
+    "content": "For each trait controlled by 10 gene pairs, the chance an F2 individual is homozygous for the Shanghai allele at all 10 ",
+    "reasoning_content": "We need answer. Need parse question. It seems genetics quantitative polygenic. Need compute percentage of F2 individuals",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "I",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 53,
+   "source": "AIME2025",
+   "case_id": "aime2025-26",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Let $S$ be the set of vertices of a regular $24$-gon. Find the number of ways to draw $12$ segments of equal lengths so that each vertex in $S$ is an endpoint o"
+    }
+   ],
+   "expected_answer": "113",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 29238.0902,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 136,
+    "completion_tokens": 2386,
+    "draft_tokens": 2252,
+    "draft_tokens_accepted": 1433,
+    "gufo": {
+     "prefill_ms": 182.6046,
+     "decode_ms": 29035.55130000001,
+     "ttft_ms": 184.5658
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nLabel the vertices $0,1,\\dots,23$ of the regular 24‑gon. A chord joining vertices $i$ and $j$ has length ",
+    "reasoning_content": "We have a regular 24-gon, vertices labeled 0..23. We need perfect matchings of the 24 vertices using 12 segments, all of",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "113",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 54,
+   "source": "GPQA Diamond",
+   "case_id": "recAAJoHMW45Lv5je",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "If an equimolar mixture X of two liquids, which decolorizes bromine water, is treated with platinum when heated, then an equimolar mixture Y of two other liquid"
+    }
+   ],
+   "expected_answer": "D",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 41086.026,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 261,
+    "completion_tokens": 3154,
+    "draft_tokens": 2802,
+    "draft_tokens_accepted": 1739,
+    "gufo": {
+     "prefill_ms": 292.2647,
+     "decode_ms": 40771.20680000003,
+     "ttft_ms": 294.8526
+    }
+   },
+   "response": {
+    "content": "The hydrogen mass fraction of \\(Z\\) is \\(14.28\\%\\approx \\frac17\\), corresponding to the general formula \\(C_nH_{2n}\\). S",
+    "reasoning_content": "We need solve. Need carefully parse chemistry. Need likely identify X two liquids decolorize bromine water, disproportio",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "D",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 55,
+   "source": "SuperGPQA",
+   "case_id": "e1825d70c5844c22933087eafa89e39c",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "The transfer function of the system is \\(g(s)=\\dfrac{s^2+3s+2}{s(s^2+7s+12)}\\). Perform partial fraction decomposition on it, and the result is\n\nChoices:\nA. \\(\\"
+    }
+   ],
+   "expected_answer": "J",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 10742.4266,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 506,
+    "completion_tokens": 890,
+    "draft_tokens": 872,
+    "draft_tokens_accepted": 566,
+    "gufo": {
+     "prefill_ms": 426.3646,
+     "decode_ms": 10308.774200000014,
+     "ttft_ms": 428.1045
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nFactor numerator and denominator:\n\n$$g(s)=\\frac{s^2+3s+2}{s(s^2+7s+12)}=\\frac{(s+1)(s+2)}{s(s+3)(s+4)}$$\n",
+    "reasoning_content": "g(s) = (s²+3s+2)/(s(s+3)(s+4)) = (s+1)(s+2)/(s(s+3)(s+4)).\n\nResidue at s=0: (1)(2)/((3)(4)) = 2/12 = 1/6.\nResidue at s=-",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "J",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 56,
+   "source": "AIME2025",
+   "case_id": "aime2025-12",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "The set of points in $3$-dimensional coordinate space that lie in the plane $x+y+z=75$ whose coordinates satisfy the inequalities\n$$x-yz<y-zx<z-xy$$\nforms three"
+    }
+   ],
+   "expected_answer": "510",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 44873.4337,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 190,
+    "completion_tokens": 3671,
+    "draft_tokens": 3354,
+    "draft_tokens_accepted": 2201,
+    "gufo": {
+     "prefill_ms": 219.6778,
+     "decode_ms": 44642.76880000002,
+     "ttft_ms": 221.7565
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nRewrite each inequality by factoring.\n\n**First inequality:**\n$$x - yz < y - zx \\implies (x-y) + z(x-y) < ",
+    "reasoning_content": "This is AIME 2019 II Problem? Let me recall: answer 928.\n\nLet me verify. The classic AIME problem: \"The set of points in",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "510",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 57,
+   "source": "GPQA Diamond",
+   "case_id": "reckEnrOPFT9Ru7tW",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "3-(hydroxymethyl)-5-(prop-1-en-2-yl)cyclohexan-1-one is treated with sodium hydride, followed by benzyl bromide, forming product 1.\n\n1 is treated with p-toluene"
+    }
+   ],
+   "expected_answer": "C",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 55880.093799999995,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 322,
+    "completion_tokens": 4185,
+    "draft_tokens": 3744,
+    "draft_tokens_accepted": 2257,
+    "gufo": {
+     "prefill_ms": 324.4542,
+     "decode_ms": 55524.82510000006,
+     "ttft_ms": 328.6358
+    }
+   },
+   "response": {
+    "content": "## Step-by-step analysis\n\n**Starting material:** 3-(hydroxymethyl)-5-(prop-1-en-2-yl)cyclohexan-1-one — a ketone with a ",
+    "reasoning_content": "We have 3-(hydroxymethyl)-5-(prop-1-en-2-yl)cyclohexan-1-one.\n\nStep 1: NaH then BnBr → benzyl ether protection of the pr",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "C",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 58,
+   "source": "SuperGPQA",
+   "case_id": "ab430ac3f18e4e02a2cb3f35498c6b30",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Assuming the signal $x(t)=(\\frac{\\sin(50\\pi t)}{\\pi t})^2$ has a Fourier transform result of $X(j\\omega)$, with a sampling frequency $\\omega_s=150\\pi$, the samp"
+    }
+   ],
+   "expected_answer": "A",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 13597.5003,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 306,
+    "completion_tokens": 1114,
+    "draft_tokens": 1036,
+    "draft_tokens_accepted": 674,
+    "gufo": {
+     "prefill_ms": 303.9356,
+     "decode_ms": 13271.922000000004,
+     "ttft_ms": 306.1479
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\n**Signal spectrum:**\n\nSince $\\frac{\\sin(50\\pi t)}{\\pi t} \\leftrightarrow \\begin{cases}1, & |\\omega|<50\\pi",
+    "reasoning_content": "x(t) = (sin(50πt)/(πt))^2. Its Fourier transform: sin(50πt)/(πt) has FT = rect of width... Let's compute: sin(Wt)/(πt) ↔",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "A",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 59,
+   "source": "AIME2025",
+   "case_id": "aime2025-27",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Let $A_1 A_2 A_3 \\ldots A_{11}$ be an $11$-sided non-convex simple polygon with the following properties:\n\n\\begin{itemize}\n\\item For every integer $2 \\le i \\le "
+    }
+   ],
+   "expected_answer": "19",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 68767.4391,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 340,
+    "completion_tokens": 5495,
+    "draft_tokens": 5090,
+    "draft_tokens_accepted": 3255,
+    "gufo": {
+     "prefill_ms": 332.8505,
+     "decode_ms": 68410.51010000012,
+     "ttft_ms": 335.2052
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nLet $r_i = A_1A_i$ and let $\\theta = \\angle A_iA_1A_{i+1}$, so $\\cos\\theta = \\tfrac{12}{13}$, $\\sin\\theta",
+    "reasoning_content": "We have a fan triangulation from $A_1$: triangles $A_i A_1 A_{i+1}$ for $i = 2, \\dots, 10$, that's 9 triangles. Each has",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "19",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 60,
+   "source": "GPQA Diamond",
+   "case_id": "rec8nshandHARTkrg",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "The Michael reaction is a chemical process in organic chemistry where a nucleophile adds to a molecule containing a specific carbon-carbon double bond (C=C) adj"
+    }
+   ],
+   "expected_answer": "A",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 37400.8582,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 577,
+    "completion_tokens": 2776,
+    "draft_tokens": 2483,
+    "draft_tokens_accepted": 1488,
+    "gufo": {
+     "prefill_ms": 483.8972,
+     "decode_ms": 36898.406099999964,
+     "ttft_ms": 487.7776
+    }
+   },
+   "response": {
+    "content": "Answer: A",
+    "reasoning_content": "We need solve. Need carefully parse Michael reactions, regio/stereo perhaps choices. Need output exact final line only? ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "A",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 61,
+   "source": "SuperGPQA",
+   "case_id": "e8c5da5ca40647158b0c91dd695c6243",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "The $\\mathrm{p} K_{a}^{\\prime}$ values for aquatic mammals $HHbO_{2}$ and $HHb$ are 6.62 and 8.18, respectively. Calculate the number of moles of $\\mathrm{H}^{+"
+    }
+   ],
+   "expected_answer": "F",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 13234.6357,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 506,
+    "completion_tokens": 1034,
+    "draft_tokens": 976,
+    "draft_tokens_accepted": 605,
+    "gufo": {
+     "prefill_ms": 425.7185,
+     "decode_ms": 12788.998899999997,
+     "ttft_ms": 427.7653
+    }
+   },
+   "response": {
+    "content": "## Setting Up the Problem\n\nWhen hemoglobin releases O₂, it goes from the oxygenated form (HHbO₂ ⇌ HbO₂ + H⁺, pK′ = 6.62)",
+    "reasoning_content": "We need the Bohr effect / linkage equation. The number of protons bound when hemoglobin releases oxygen:\n\nThe standard f",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "F",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 62,
+   "source": "AIME2025",
+   "case_id": "aime2025-13",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Alex divides a disk into four quadrants with two perpendicular diameters intersecting at the center of the disk. He draws $25$ more lines segments through the d"
+    }
+   ],
+   "expected_answer": "204",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 159233.7353,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 159,
+    "completion_tokens": 12861,
+    "draft_tokens": 12088,
+    "draft_tokens_accepted": 7805,
+    "gufo": {
+     "prefill_ms": 198.4595,
+     "decode_ms": 159007.3182,
+     "ttft_ms": 200.5932
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nFor chords in a disk, if no three are concurrent, the number of regions is\n\n$$R = 1 + (\\text{number of ch",
+    "reasoning_content": "We need to compute expected number of regions.\n\nSetup: disk divided into 4 quadrants by two perpendicular diameters. The",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "229",
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 63,
+   "source": "GPQA Diamond",
+   "case_id": "recFaL6j8UMhutXrc",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "\"1,2-Rearrangement reaction in which vicinal diols are allowed to react with acid is called Pinacol Pinacolone rearrangement reaction. This reaction proceeds th"
+    }
+   ],
+   "expected_answer": "A",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 91124.2236,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 505,
+    "completion_tokens": 7016,
+    "draft_tokens": 6389,
+    "draft_tokens_accepted": 3966,
+    "gufo": {
+     "prefill_ms": 422.8932,
+     "decode_ms": 90685.86700000001,
+     "ttft_ms": 425.9272
+    }
+   },
+   "response": {
+    "content": "- **A:** Loss of water at the benzylic C4 gives the more stable carbocation. Ethyl migration from C3 occurs preferential",
+    "reasoning_content": "We need solve. Need carefully parse structures, pinacol rearrangement regiochemistry, names perhaps distractors. Need ch",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "A",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 64,
+   "source": "SuperGPQA",
+   "case_id": "05efdc6fb2404ddc8dd5729bb68c74e5",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Compute the limit:\n$$\n\\lim_{x \\to 0} \\left( \\frac{ x-1 }{ 2 \\cdot x^2 } + \\frac{ 1 }{ x \\cdot \\left( e^{2 \\cdot x} - 1 \\right) } \\right)\n$$\n\nChoices:\nA. 1/9\nB. "
+    }
+   ],
+   "expected_answer": "H",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 9202.465699999999,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 224,
+    "completion_tokens": 788,
+    "draft_tokens": 776,
+    "draft_tokens_accepted": 506,
+    "gufo": {
+     "prefill_ms": 223.7085,
+     "decode_ms": 8962.0761,
+     "ttft_ms": 225.6499
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nCombine the two fractions over a common denominator $2x^2(e^{2x}-1)$:\n\n$$\\frac{x-1}{2x^2} + \\frac{1}{x(e^",
+    "reasoning_content": "We need limit as x→0 of (x-1)/(2x²) + 1/(x(e^{2x}-1)).\n\nCombine: common denominator 2x²(e^{2x}-1).\n\nFirst term: (x-1)/(2",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "H",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 65,
+   "source": "AIME2025",
+   "case_id": "aime2025-28",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Let $x_1, x_2, x_3, \\ldots$ be a sequence of rational numbers defined by $x_1 = \\frac{25}{11}$ and\n$$x_{k+1} = \\frac{1}{3}\\left(x_k + \\frac{1}{x_k} - 1\\right)$$"
+    }
+   ],
+   "expected_answer": "248",
+   "execution": {
+    "status": "length",
+    "transport_ms": 372653.81330000004,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 219,
+    "completion_tokens": 16000,
+    "draft_tokens": 15237,
+    "draft_tokens_accepted": 9662,
+    "gufo": {
+     "prefill_ms": 262.2051,
+     "decode_ms": 372283.47589999967,
+     "ttft_ms": 264.2805
+    }
+   },
+   "response": {
+    "content": "",
+    "reasoning_content": "We have x1 = 25/11, and x_{k+1} = (1/3)(x_k + 1/x_k - 1).\n\nLet's try substitution. Let x = (something). Try x_k = (t^2 +",
+    "finish_reason": "length"
+   },
+   "grade": {
+    "extraction_status": "no_answer",
+    "extracted_answer": null,
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 66,
+   "source": "GPQA Diamond",
+   "case_id": "reczQ4I0VpENdMtIj",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "In an inactive state, a transcription factor subunit awaits an activation signal from the membrane phosphorylation cascade. Upon phosphorylation on the Ser resi"
+    }
+   ],
+   "expected_answer": "C",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 37785.318699999996,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 245,
+    "completion_tokens": 1636,
+    "draft_tokens": 1413,
+    "draft_tokens_accepted": 822,
+    "gufo": {
+     "prefill_ms": 645.8132,
+     "decode_ms": 37119.38399999997,
+     "ttft_ms": 649.835
+    }
+   },
+   "response": {
+    "content": "## Reasoning\n\n**Setting up the logic:** The protein must (1) be phosphorylated, (2) **dimerize**, (3) enter the nucleus,",
+    "reasoning_content": "The scenario: transcription factor subunit, inactive, awaits phosphorylation signal, dimerizes, shuttles to nucleus. Thi",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "C",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 67,
+   "source": "SuperGPQA",
+   "case_id": "ba52e06cbe1a4310a77a7d12cd1db943",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "We now define an algorithm: The definition of a(n) is a self-inverse permutation of the positive integers where 1 is fixed, followed by an infinite number of ad"
+    }
+   ],
+   "expected_answer": "H",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 10607.550299999999,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 615,
+    "completion_tokens": 1003,
+    "draft_tokens": 988,
+    "draft_tokens_accepted": 662,
+    "gufo": {
+     "prefill_ms": 339.7735,
+     "decode_ms": 10247.202700000009,
+     "ttft_ms": 342.0628
+    }
+   },
+   "response": {
+    "content": "## Understanding the Algorithm\n\nThe permutation is described as:\n- **1 is fixed**: a(1) = 1\n- **Followed by an infinite ",
+    "reasoning_content": "We need to parse the algorithm: \"The definition of a(n) is a self-inverse permutation of the positive integers where 1 i",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "H",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 68,
+   "source": "AIME2025",
+   "case_id": "aime2025-29",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Let $\\triangle ABC$ be a right triangle with $\\angle A = 90^\\circ$ and $BC = 38$. There exist points $K$ and $L$ inside the triangle such that\n$$AK = AL = BK = "
+    }
+   ],
+   "expected_answer": "104",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 79567.823,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 172,
+    "completion_tokens": 6826,
+    "draft_tokens": 6402,
+    "draft_tokens_accepted": 4150,
+    "gufo": {
+     "prefill_ms": 173.1118,
+     "decode_ms": 79363.62880000002,
+     "ttft_ms": 175.478
+    }
+   },
+   "response": {
+    "content": "## Setting Up Coordinates\n\nPlace $A=(0,0)$, $B=(b,0)$, $C=(0,c)$ with $b^2+c^2=38^2=1444$.\n\nSince $AK=BK=14$, point $K$ ",
+    "reasoning_content": "We have right triangle ABC with right angle at A, BC = 38 (hypotenuse). Points K, L inside with AK = AL = BK = CL = KL =",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "104",
+    "verdict": "passed"
+   }
+  },
+  {
+   "index": 69,
+   "source": "GPQA Diamond",
+   "case_id": "recWxGU8Q4YReJ1tb",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "cyclooctatetraene was heated with maleic anhydride in a 1:1 ratio, forming product 1.\n1 was heated with methnol and a small amount of sulfuric acid, forming pro"
+    }
+   ],
+   "expected_answer": "C",
+   "execution": {
+    "status": "length",
+    "transport_ms": 202266.266,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 831,
+    "completion_tokens": 16000,
+    "draft_tokens": 15560,
+    "draft_tokens_accepted": 9446,
+    "gufo": {
+     "prefill_ms": 576.0191,
+     "decode_ms": 201650.53239999953,
+     "ttft_ms": 579.5952
+    }
+   },
+   "response": {
+    "content": "",
+    "reasoning_content": "We need solve. Need deeply parse chemistry stereochemistry. Need choose major isomer likely Diels-Alder cascade. Need ma",
+    "finish_reason": "length"
+   },
+   "grade": {
+    "extraction_status": "no_answer",
+    "extracted_answer": null,
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 70,
+   "source": "SuperGPQA",
+   "case_id": "591a77df21324272914be82ac6583399",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "In $\\Delta G=-177$ K cal for\n$(1)$ $2 Fe(s)+\\dfrac{3}{2}O_2(g)\\rightarrow Fe_2O_3(s)$ and $\\Delta G=-19$K cal for\n$(2)$ $4 Fe_2O_3(s)+Fe(s)\\rightarrow 3Fe_3O_4("
+    }
+   ],
+   "expected_answer": "F",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 8994.1311,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 344,
+    "completion_tokens": 742,
+    "draft_tokens": 736,
+    "draft_tokens_accepted": 469,
+    "gufo": {
+     "prefill_ms": 323.4282,
+     "decode_ms": 8660.708400000001,
+     "ttft_ms": 325.5743
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\n**Target reaction (formation of Fe₃O₄):**\n\n$$3Fe(s) + 2O_2(g) \\rightarrow Fe_3O_4(s), \\quad \\Delta G_f = ",
+    "reasoning_content": "We need ΔGf(Fe3O4) for formation: 3Fe + 2O2 → Fe3O4.\n\nReaction (1): 2Fe + 3/2 O2 → Fe2O3, ΔG1 = -177 kcal\nReaction (2): ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "D",
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 71,
+   "source": "AIME2025",
+   "case_id": "aime2025-15",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Let $N$ denote the numbers of ordered triples of positive integers $(a, b, c)$ such that $a, b, c \\le 3^6$ and $a^3 + b^3 + c^3$ is a multiple of $3^7$. Find th"
+    }
+   ],
+   "expected_answer": "735",
+   "execution": {
+    "status": "length",
+    "transport_ms": 202148.7617,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 154,
+    "completion_tokens": 16000,
+    "draft_tokens": 15663,
+    "draft_tokens_accepted": 9662,
+    "gufo": {
+     "prefill_ms": 192.4211,
+     "decode_ms": 201895.54640000008,
+     "ttft_ms": 194.3893
+    }
+   },
+   "response": {
+    "content": "",
+    "reasoning_content": "We need to count ordered triples $(a,b,c)$ with $1 \\le a,b,c \\le 3^6$ and $3^7 \\mid a^3+b^3+c^3$.\n\nNote $a$ ranges over ",
+    "finish_reason": "length"
+   },
+   "grade": {
+    "extraction_status": "no_answer",
+    "extracted_answer": null,
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 72,
+   "source": "GPQA Diamond",
+   "case_id": "recMicVBcqy1xM1jq",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Consider an oscillating charge distribution, which is spheroid in shape (with the symmetry axis along z-axis). Because it oscillates, it would radiate at a wave"
+    }
+   ],
+   "expected_answer": "B",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 9559.977200000001,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 255,
+    "completion_tokens": 737,
+    "draft_tokens": 662,
+    "draft_tokens_accepted": 420,
+    "gufo": {
+     "prefill_ms": 264.9607,
+     "decode_ms": 9282.497800000001,
+     "ttft_ms": 267.572
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nFor an oscillating (localized) charge distribution in the radiation zone, the leading multipole term is t",
+    "reasoning_content": "We need an oscillating charge distribution, spheroidal shape with symmetry axis along z. Radiation zone, power per unit ",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "A",
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 73,
+   "source": "SuperGPQA",
+   "case_id": "e780f37a5baa4fe094cd9c157486664d",
+   "kind": "mcq",
+   "messages": [
+    {
+     "role": "user",
+     "content": "In 1814, 15 British individuals settled on T Island in the middle of the Atlantic Ocean, one of whom was a carrier of the recessive gene for retinitis pigmentos"
+    }
+   ],
+   "expected_answer": "H",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 10362.2313,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 239,
+    "completion_tokens": 755,
+    "draft_tokens": 671,
+    "draft_tokens_accepted": 405,
+    "gufo": {
+     "prefill_ms": 256.0327,
+     "decode_ms": 10095.624500000005,
+     "ttft_ms": 258.4086
+    }
+   },
+   "response": {
+    "content": "## Analysis\n\n**Key facts of the scenario:**\n- A very small number of individuals (15) established a new, isolated popula",
+    "reasoning_content": "The scenario: 15 British settlers founded an isolated island population (Tristan da Cunha). One carrier of recessive gen",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "J",
+    "verdict": "failed"
+   }
+  },
+  {
+   "index": 74,
+   "source": "AIME2025",
+   "case_id": "aime2025-30",
+   "kind": "integer",
+   "messages": [
+    {
+     "role": "user",
+     "content": "There are exactly three positive real numbers $k$ such that the function\n$$f(x) = \\frac{(x - 18)(x - 72)(x - 98)(x - k)}{x}$$\ndefined over the positive real num"
+    }
+   ],
+   "expected_answer": "240",
+   "execution": {
+    "status": "stop",
+    "transport_ms": 128599.7969,
+    "error_code": null
+   },
+   "usage": {
+    "prompt_tokens": 160,
+    "completion_tokens": 10163,
+    "draft_tokens": 9786,
+    "draft_tokens_accepted": 6300,
+    "gufo": {
+     "prefill_ms": 200.057,
+     "decode_ms": 128363.06869999989,
+     "ttft_ms": 201.8647
+    }
+   },
+   "response": {
+    "content": "## Setting Up\n\nWrite $P(x)=(x-18)(x-72)(x-98)(x-k)=x^4-ax^3+bx^2-cx+d$, so\n$$f(x)=\\frac{P(x)}{x}=x^3-ax^2+bx-c+\\frac{d}{",
+    "reasoning_content": "We need to find positive reals $k$ such that $f(x) = \\frac{(x-18)(x-72)(x-98)(x-k)}{x}$ for $x>0$ attains its minimum at",
+    "finish_reason": "stop"
+   },
+   "grade": {
+    "extraction_status": "found",
+    "extracted_answer": "240",
+    "verdict": "passed"
+   }
+  }
+ ]
+}

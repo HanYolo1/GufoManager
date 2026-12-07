@@ -50,7 +50,7 @@ In this order; small items grouped into one release. Each was checked against th
 
 - Text server plus any number of extra servers (speech, voice, embeddings, rerank, image, video), each with its
   own settings, log, Start/Stop and "Start automatically"; free ports by kind; port clashes name the program.
-- Server page in sub-pages: Overview (a card per server), Settings, Log, Speed and chat.
+- Server page in sub-pages: Overview (a card per server), Settings, Log, Benchmarks, Test chat.
 - Gufo's recommended setup by default; options changed from Gufo's defaults show "changed · reset", with what the
   running server loaded with.
 - Speed-up options from the catalog: MTP (from the main weights or the separate file), DFlash2 and DSpark draft
@@ -103,6 +103,8 @@ In this order; small items grouped into one release. Each was checked against th
   are checked against their SHA-256. The list is in a data file; the first entry is Qwen4 35B-A3B Q8_0.
 - Quality check (0.27.0): Gufo's `gufo eval` (DS4 capability questions) against a text server, from the Server
   page, with saved results and a question-by-question comparison of two runs; labelled as measured on this PC.
+- Benchmarks (0.28.0): speed and quality runs in one table on their own sub-page; tick two for a verdict, a
+  like-for-like warning, a metrics table and the answers to the questions graded differently.
 
 ### Connecting apps
 

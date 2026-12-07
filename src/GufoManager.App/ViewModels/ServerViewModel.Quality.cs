@@ -9,8 +9,8 @@ using GufoManager.Core.Util;
 namespace GufoManager.App.ViewModels;
 
 /// <summary>
-/// The Quality check sub-page: runs `gufo eval` (Gufo's DS4 capability questions) against this text server, keeps
-/// each result, and compares two runs question by question. Measured on this PC; not one of Gufo's quality reports.
+/// The quality check on the Benchmarks sub-page: runs `gufo eval` (Gufo's DS4 capability questions) against this text
+/// server and saves each result. Measured on this PC; not one of Gufo's quality reports.
 /// </summary>
 public sealed partial class ServerViewModel
 {
@@ -28,7 +28,7 @@ public sealed partial class ServerViewModel
     [ObservableProperty] private bool _qualityMissingData;
 
     partial void OnQualityQuestionsChanged(int value) => OnPropertyChanged(nameof(QualityEstimate));
-    partial void OnQualityRunningChanged(bool value) => OnPropertyChanged(nameof(QualityIdle));
+    partial void OnQualityRunningChanged(bool value) { OnPropertyChanged(nameof(QualityIdle)); OnPropertyChanged(nameof(BenchBusy)); OnPropertyChanged(nameof(BenchIdle)); }
     public bool QualityIdle => !QualityRunning;
 
     /// <summary>"About 15 min for 20 questions, from this model's earlier runs."</summary>
@@ -37,75 +37,25 @@ public sealed partial class ServerViewModel
         get
         {
             var model = ServedModel.Length > 0 ? ServedModel : Profile.Model;
-            var (t, fromHistory) = QualityCheck.Estimate(QualityHistory, model, QualityQuestions);
+            var (t, fromHistory) = QualityCheck.Estimate(_qualitySummaries, model, QualityQuestions);
             return $"About {Format.Duration(t)} for {QualityQuestions} questions" +
                    (fromHistory ? ", from this model's earlier runs." : ", a rough guess until this model has a run (hard questions take longer).");
         }
     }
 
-    // ---- History and comparison ----------------------------------------------------------
-    public ObservableCollection<QualityRun> QualityHistory { get; } = new();
-    public ObservableCollection<EvalDiffRow> QualityRows { get; } = new();
-    [ObservableProperty] private QualityRun? _qualityRun;
-    [ObservableProperty] private QualityRun? _qualityCompare;
-    [ObservableProperty] private bool _qualityOnlyDifferences;
-    [ObservableProperty] private string _qualityCompareSummary = "";
-    public bool HasQualityHistory => QualityHistory.Count > 0;
-    public bool HasQualityCompare => QualityCompare is not null;
-
-    partial void OnQualityRunChanged(QualityRun? value) { FillQualityRows(); QualityShowRawCommand.NotifyCanExecuteChanged(); QualityDeleteCommand.NotifyCanExecuteChanged(); }
-    partial void OnQualityCompareChanged(QualityRun? value) { OnPropertyChanged(nameof(HasQualityCompare)); FillQualityRows(); }
-    partial void OnQualityOnlyDifferencesChanged(bool value) => FillQualityRows();
-
-    [RelayCommand] private void QualityClearCompare() => QualityCompare = null;
-
-    /// <summary>Fills the history when the Quality check page opens.</summary>
-    public void LoadQualityHistory()
-    {
-        var keep = QualityRun?.Id;
-        var keepCompare = QualityCompare?.Id;
-        QualityHistory.Clear();
-        foreach (var r in QualityRuns.All()) QualityHistory.Add(r);
-        OnPropertyChanged(nameof(HasQualityHistory));
-        OnPropertyChanged(nameof(QualityEstimate));
-        QualityRun = QualityHistory.FirstOrDefault(r => r.Id == keep)
-            ?? QualityHistory.FirstOrDefault(r => r.Model == ServedModel) ?? QualityHistory.FirstOrDefault();
-        QualityCompare = keepCompare is null ? null : QualityHistory.FirstOrDefault(r => r.Id == keepCompare);
-        FillQualityRows();
-        QualityRunCommand.NotifyCanExecuteChanged();
-    }
-
-    private void FillQualityRows()
-    {
-        QualityRows.Clear();
-        QualityCompareSummary = "";
-        if (QualityRun is not { } a) return;
-        if (QualityCompare is { } b && b.Id != a.Id)
-        {
-            var diff = QualityCheck.Compare(a, b);
-            QualityCompareSummary = diff.Summary("this run", "the compared run");
-            foreach (var row in diff.Rows.Where(r => !QualityOnlyDifferences || r.Differs)) QualityRows.Add(row);
-        }
-        else
-        {
-            foreach (var c in a.Cases.Where(c => !QualityOnlyDifferences || !c.Passed))
-                QualityRows.Add(new EvalDiffRow(c.Index, c.Source, c.CaseId, c.Question, c.Verdict, null));
-        }
-    }
-
     // ---- Running ------------------------------------------------------------------------
-    private bool CanRunQuality() => !QualityRuns.Running && !Busy && State == ServerState.Running && IsText && ServedModel.Length > 0;
+    private bool CanRunQuality() => !QualityRuns.Running && !Measuring && !Busy && State == ServerState.Running && IsText && ServedModel.Length > 0;
 
     [RelayCommand(CanExecute = nameof(CanRunQuality))]
     private async Task QualityRunAsync()
     {
-        var (estimate, _) = QualityCheck.Estimate(QualityHistory, ServedModel, QualityQuestions);
+        var (estimate, _) = QualityCheck.Estimate(_qualitySummaries, ServedModel, QualityQuestions);
         if (!Shell.Confirm(
                 $"Run a quality check on {Profile.Name}?\n\n" +
                 $"Gufo asks the server {QualityQuestions} of {QualityCheck.Label}, one at a time, and grades the answers" +
                 (QualityGreedy ? " (greedy: temperature 0, so runs can be compared)" : "") + $". It takes about {Format.Duration(estimate)}.\n\n" +
                 "The server is busy the whole time: apps using it get slower answers until the check finishes or you cancel it.\n\n" +
-                "The result is measured on this PC and saved in the history here. It isn't one of Gufo's quality reports.",
+                "The result is measured on this PC and saved under Benchmarks, with the speed Gufo measured on each question. It isn't one of Gufo's quality reports.",
                 "Quality check")) return;
 
         QualityRuns.Running = true;
@@ -121,7 +71,7 @@ public sealed partial class ServerViewModel
         var sw = Stopwatch.StartNew();
         var model = ServedModel;
         var settings = QualitySettingsText();
-        var quant = QualityQuantization();
+        var (quant, gpu) = LoadedModel();
         var reader = new QualityCheck.ProgressReader();
         var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         _host.Usage.OwnBusy(Profile.Port);
@@ -148,11 +98,10 @@ public sealed partial class ServerViewModel
                 return;
             }
             var run = QualityRuns.Save(output, started, version, model, quant, settings, QualityQuestions, QualityGreedy,
-                Math.Round(sw.Elapsed.TotalSeconds), imported: false, moveFile: true);
-            QualityStatus = $"Finished: {run.Score}, in {Format.Duration(sw.Elapsed)}. Saved to the history below.";
+                Math.Round(sw.Elapsed.TotalSeconds), imported: false, moveFile: true, gpuUsedMiB: gpu);
+            QualityStatus = $"Finished: {run.Score}, in {Format.Duration(sw.Elapsed)}. It's ticked in the table below.";
             _host.Activity.Record($"Quality check on {Profile.Name}: {run.Score} ({model})");
-            LoadQualityHistory();
-            QualityRun = QualityHistory.FirstOrDefault(r => r.Id == run.Id);
+            PickOnly(run.Id);
         }
         catch (OperationCanceledException)
         {
@@ -195,18 +144,6 @@ public sealed partial class ServerViewModel
         return string.Join(" · ", parts);
     }
 
-    /// <summary>The quantization of the file the server loaded (its log), else of the model setting.</summary>
-    private string? QualityQuantization()
-    {
-        try
-        {
-            var lines = FileTail.Read(LogFile, 2 * 1024 * 1024).Split('\n');
-            if (QualityCheck.Quantization(QualityCheck.LoadedArtifact(lines)) is { } q) return q;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        return QualityCheck.Quantization(Profile.Model) ?? QualityCheck.Quantization(ServedModel);
-    }
-
     /// <summary>Copies Gufo's questions file to where gufo eval looks for it; Windows asks for administrator rights.</summary>
     [RelayCommand]
     private void QualityCopyData()
@@ -243,8 +180,7 @@ public sealed partial class ServerViewModel
         try
         {
             var run = QualityRuns.Import(file);
-            LoadQualityHistory();
-            QualityRun = QualityHistory.FirstOrDefault(r => r.Id == run.Id);
+            PickOnly(run.Id);
             QualityStatus = $"Imported: {run.Label}. Its Gufo version and server settings weren't recorded.";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -255,22 +191,22 @@ public sealed partial class ServerViewModel
 
     private bool CanImportQuality() => !QualityRunning;
 
-    private bool HasQualityRun() => QualityRun is not null && !QualityRunning;
+    private bool HasQualityRun() => BenchOne is { Kind: BenchmarkKind.Quality } && HasBenchOne && !QualityRunning;
 
     [RelayCommand(CanExecute = nameof(HasQualityRun))]
     private void QualityShowRaw()
     {
-        if (QualityRun is { } r && File.Exists(QualityRuns.RawPath(r.Id))) Shell.OpenFile(QualityRuns.RawPath(r.Id));
+        if (BenchOne is { } r && File.Exists(QualityRuns.RawPath(r.Id))) Shell.OpenFile(QualityRuns.RawPath(r.Id));
     }
 
     [RelayCommand(CanExecute = nameof(HasQualityRun))]
     private void QualityDelete()
     {
-        if (QualityRun is not { } r || !Shell.Confirm($"Delete this quality check from the history?\n\n{r.Label}", "Quality check")) return;
+        if (BenchOne is not { } r || !Shell.Confirm($"Delete this quality check from the history?\n\n{r.When} · {r.ModelWithQuant} · {r.ScoreText}", "Quality check")) return;
         try { QualityRuns.Delete(r.Id); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error("Couldn't delete it: " + e.Message); return; }
-        QualityRun = null;
-        LoadQualityHistory();
+        _picks.Remove(r.Id);
+        LoadBenchmarks();
     }
 
     [RelayCommand]

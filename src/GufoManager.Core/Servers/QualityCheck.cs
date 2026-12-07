@@ -15,13 +15,15 @@ public sealed record EvalCase(
 /// <summary>
 /// A saved quality check: Gufo's result for each question plus what Gufo Manager knew about the server when it ran
 /// (Gufo version, model, quantization, settings). The raw `gufo eval --output` JSON is kept next to it.
+/// <see cref="QualityStore.All"/> returns summaries without the questions (<see cref="Asked"/> says how many);
+/// <see cref="QualityStore.Load"/> reads one run with them. 0.28.0 added the speed figures and GPU memory.
 /// </summary>
 public sealed record QualityRun(
     string Id, DateTime Time, string? GufoVersion, string Model, string? Quantization, string Settings,
     int Questions, bool Greedy, int Passed, int Failed, int NotGraded, int ExecutionErrors, int LengthFinishes,
-    double? Seconds, bool Imported, IReadOnlyList<EvalCase> Cases)
+    double? Seconds, bool Imported, IReadOnlyList<EvalCase> Cases, QualitySpeed? Speed = null, int? GpuUsedMiB = null, int? Asked = null)
 {
-    [JsonIgnore] public int Total => Cases.Count;
+    [JsonIgnore] public int Total => Asked ?? Cases.Count;
     /// <summary>What lists and screen readers show for a run.</summary>
     public override string ToString() => Label;
     [JsonIgnore] public string Score => Total == 0 ? "no questions" : $"{Passed} of {Total} passed ({(double)Passed / Total:P0})";
@@ -343,7 +345,7 @@ public sealed class QualityStore
 
     /// <summary>Reads gufo's output file and saves it with what Gufo Manager knows about the run.</summary>
     public QualityRun Save(string gufoOutput, DateTime time, string? gufoVersion, string model, string? quantization,
-        string settings, int questions, bool greedy, double? seconds, bool imported, bool moveFile)
+        string settings, int questions, bool greedy, double? seconds, bool imported, bool moveFile, int? gpuUsedMiB = null)
     {
         var raw = File.ReadAllText(gufoOutput);
         var r = QualityCheck.ParseResult(raw);
@@ -351,10 +353,50 @@ public sealed class QualityStore
         var id = NewId(time, model);
         for (int n = 2; File.Exists(RunPath(id)); n++) id = NewId(time, model) + "-" + n;
         var run = new QualityRun(id, time, gufoVersion, model, quantization, settings, questions, greedy || r.Greedy,
-            r.Passed, r.Failed, r.NotGraded, r.Errors, r.LengthFinishes, seconds, imported, r.Cases);
+            r.Passed, r.Failed, r.NotGraded, r.Errors, r.LengthFinishes, seconds, imported, r.Cases,
+            QualitySpeed.FromResult(raw), gpuUsedMiB, r.Cases.Count);
         if (moveFile) File.Move(gufoOutput, RawPath(id)); else File.Copy(gufoOutput, RawPath(id));
         File.WriteAllText(RunPath(id), JsonSerializer.Serialize(run, Json));
         return run;
+    }
+
+    /// <summary>One run with its questions, or null when it can't be read.</summary>
+    public QualityRun? Load(string id)
+    {
+        try { return JsonSerializer.Deserialize<QualityRun>(File.ReadAllText(RunPath(id))); }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException) { return null; }
+    }
+
+    /// <summary>The server's answer to one question, from gufo eval's own output file; null when it isn't there.</summary>
+    public EvalAnswer? Answer(string id, string caseId)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(RawPath(id)));
+            if (!doc.RootElement.TryGetProperty("cases", out var cases) || cases.ValueKind != JsonValueKind.Array) return null;
+            foreach (var c in cases.EnumerateArray())
+            {
+                if (S(c, "case_id") != caseId) continue;
+                string verdict = "not graded"; string? extracted = null;
+                if (c.TryGetProperty("grade", out var g) && g.ValueKind == JsonValueKind.Object) { verdict = S(g, "verdict") ?? verdict; extracted = S(g, "extracted_answer"); }
+                string answer = "", reasoning = "";
+                if (c.TryGetProperty("response", out var resp) && resp.ValueKind == JsonValueKind.Object)
+                {
+                    answer = S(resp, "content") ?? "";
+                    reasoning = S(resp, "reasoning_content") ?? "";
+                }
+                string? finish = c.TryGetProperty("execution", out var ex) && ex.ValueKind == JsonValueKind.Object ? S(ex, "status") : null;
+                int? tokens = c.TryGetProperty("usage", out var u) && u.ValueKind == JsonValueKind.Object && u.TryGetProperty("completion_tokens", out var ct) && ct.ValueKind == JsonValueKind.Number ? ct.GetInt32() : null;
+                string question = "";
+                if (c.TryGetProperty("messages", out var ms) && ms.ValueKind == JsonValueKind.Array)
+                    foreach (var m in ms.EnumerateArray()) if (S(m, "role") == "user") question = S(m, "content") ?? "";
+                return new EvalAnswer(question, S(c, "expected_answer"), extracted, verdict, finish, tokens, answer, reasoning);
+            }
+            return null;
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return null; }
+
+        static string? S(JsonElement e, string key) => e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     }
 
     /// <summary>
@@ -370,14 +412,28 @@ public sealed class QualityStore
             r.Cases.Count, r.Greedy, seconds, imported: true, moveFile: false);
     }
 
-    /// <summary>Saved runs, newest first; files that don't read are skipped.</summary>
+    /// <summary>
+    /// Saved runs, newest first, as summaries: the questions are left out (<see cref="Load"/> reads them), so only
+    /// the summaries stay in memory. A run saved before 0.28.0 gets its speed figures from gufo eval's output once,
+    /// and its file is updated. Files that don't read are skipped.
+    /// </summary>
     public List<QualityRun> All()
     {
         var list = new List<QualityRun>();
         if (!Directory.Exists(Folder)) return list;
         foreach (var f in Directory.GetFiles(Folder, "*.run.json"))
         {
-            try { if (JsonSerializer.Deserialize<QualityRun>(File.ReadAllText(f)) is { } r) list.Add(r); }
+            try
+            {
+                if (JsonSerializer.Deserialize<QualityRun>(File.ReadAllText(f)) is not { } r) continue;
+                if (r.Asked is null)   // saved before 0.28.0
+                {
+                    var raw = RawPath(r.Id);
+                    r = r with { Asked = r.Cases.Count, Speed = r.Speed ?? (File.Exists(raw) ? QualitySpeed.FromResult(File.ReadAllText(raw)) : null) };
+                    File.WriteAllText(f, JsonSerializer.Serialize(r, Json));
+                }
+                list.Add(r with { Cases = Array.Empty<EvalCase>() });
+            }
             catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException) { }
         }
         return list.OrderByDescending(r => r.Time).ThenByDescending(r => r.Id, StringComparer.Ordinal).ToList();

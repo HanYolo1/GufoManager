@@ -336,74 +336,288 @@
             </Border>
         </DataTemplate>
 
-        <DataTemplate x:Key="ServerSpeedTemplate" DataType="{x:Type vm:ServerViewModel}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <!-- Benchmarks (0.28.0): speed measurements and quality checks of this server in one table; tick one to see it,
+             two to compare. History is read when the page opens; questions and answers when they're opened. -->
+        <DataTemplate x:Key="ServerBenchmarksTemplate" DataType="{x:Type vm:ServerViewModel}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="24,4,24,20">
-                <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                        <TextBlock Text="Speed" Style="{StaticResource Section}"/>
-                        <TextBlock Text="Speed is measured, and the test chat works, for text servers. Pick a text server on the Overview." Style="{StaticResource Hint}"
-                                   Visibility="{Binding IsText, Converter={StaticResource FalseToVisible}}"/>
-                                        <StackPanel Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
-                                            <TextBlock Text="{Binding SpeedText}" Style="{StaticResource Hint}" Margin="0,0,0,6"
-                                                       Visibility="{Binding SpeedText, Converter={StaticResource TextToVisible}}"/>
-                                            <WrapPanel>
-                                                <Button Content="Measure speed" Command="{Binding MeasureSpeedCommand}" Margin="0,0,8,0"
-                                                        ToolTip="Sends the same short coding prompt 4 times (about a minute) and saves tokens per second and draft acceptance"/>
-                                                <Button Content="Suggest settings from usage" Command="{Binding SuggestSettingsCommand}" Margin="0,0,8,0"
-                                                        ToolTip="Looks at the requests in this server's log (the largest one, how many ran at once) and suggests a context and sessions. Nothing is changed"/>
-                                                <Button Content="Open the history file" Command="{Binding OpenSpeedHistoryCommand}"
-                                                        ToolTip="Open the saved measurements (one per line)"/>
-                                            </WrapPanel>
+                <TextBlock Text="Benchmarks are for text servers. Pick a text server on the Overview." Style="{StaticResource Hint}"
+                           Visibility="{Binding IsText, Converter={StaticResource FalseToVisible}}"/>
 
-                                            <!-- The saved measurements of one model, oldest at the top -->
-                                            <DockPanel Margin="0,16,0,6" Visibility="{Binding HasSpeedBars, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="History for" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                <ComboBox ItemsSource="{Binding SpeedModels}" AutomationProperties.Name="History for" SelectedItem="{Binding SpeedModel}" MinWidth="220" HorizontalAlignment="Left"/>
-                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                    <Rectangle Width="10" Height="10" Fill="{Binding Source={x:Static core:SpeedUpKind.Mtp}, Converter={StaticResource SpeedKindBrush}}" Margin="12,0,4,0"/>
-                                                    <TextBlock Text="MTP" Style="{StaticResource Hint}"/>
-                                                    <Rectangle Width="10" Height="10" Fill="{Binding Source={x:Static core:SpeedUpKind.Draft}, Converter={StaticResource SpeedKindBrush}}" Margin="12,0,4,0"/>
-                                                    <TextBlock Text="draft model" Style="{StaticResource Hint}"/>
-                                                    <Rectangle Width="10" Height="10" Fill="{Binding Source={x:Static core:SpeedUpKind.Off}, Converter={StaticResource SpeedKindBrush}}" Margin="12,0,4,0"/>
-                                                    <TextBlock Text="speed-up off" Style="{StaticResource Hint}"/>
-                                                </StackPanel>
-                                            </DockPanel>
-                                            <ItemsControl ItemsSource="{Binding SpeedBars}" Focusable="False">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <StackPanel Margin="0,6,0,0">
-                                                            <Grid>
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="110"/>
-                                                                    <ColumnDefinition Width="*"/>
-                                                                    <ColumnDefinition Width="Auto"/>
-                                                                </Grid.ColumnDefinitions>
-                                                                <TextBlock Text="{Binding When}" VerticalAlignment="Center"/>
-                                                                <Border x:Name="Track" Grid.Column="1" Height="16" VerticalAlignment="Center">
-                                                                    <Border HorizontalAlignment="Left" CornerRadius="2"
-                                                                            Background="{Binding Kind, Converter={StaticResource SpeedKindBrush}}">
-                                                                        <Border.Width>
-                                                                            <MultiBinding Converter="{StaticResource FractionWidth}">
-                                                                                <Binding Path="Fraction"/>
-                                                                                <Binding Path="ActualWidth" ElementName="Track"/>
-                                                                            </MultiBinding>
-                                                                        </Border.Width>
-                                                                    </Border>
-                                                                </Border>
-                                                                <TextBlock Grid.Column="2" Text="{Binding Value}" FontWeight="SemiBold" Margin="10,0,0,0" MinWidth="110" VerticalAlignment="Center"/>
-                                                            </Grid>
-                                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" Margin="110,2,0,0" TextWrapping="Wrap"/>
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
+                <!-- Run a benchmark -->
+                <Border Style="{StaticResource Card}" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <WrapPanel Visibility="{Binding BenchIdle, Converter={StaticResource BoolToVis}}">
+                            <Button Content="Measure speed" Command="{Binding MeasureSpeedCommand}" Margin="0,0,8,6"
+                                    ToolTip="About a minute: the same short coding prompt 4 times; saves generation and prompt speed, time to first token and draft acceptance"/>
+                            <Button Content="Quality check..." Command="{Binding QualityRunCommand}" Margin="0,0,8,6"
+                                    ToolTip="Runs Gufo's gufo eval: Gufo's DS4 capability questions, graded. Asks first, with how long it takes"/>
+                            <ComboBox ItemsSource="{Binding QualityQuestionChoices}" SelectedItem="{Binding QualityQuestions}" ItemStringFormat="{}{0} questions"
+                                      AutomationProperties.Name="Number of questions" MinWidth="150" Margin="0,0,8,6" VerticalAlignment="Center"
+                                      ToolTip="The first 20 of Gufo's questions, or all 75"/>
+                            <CheckBox Content="Greedy" IsChecked="{Binding QualityGreedy}" VerticalAlignment="Center" Margin="0,0,8,6" MinWidth="0"
+                                      ToolTip="Sends temperature 0 so two runs differ only by what you changed. Off: the server's own temperature"/>
+                            <Button Content="More" Margin="0,0,0,6" ui:MenuButton.IsEnabled="True" ToolTip="Import a result, open the files, suggest settings">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Import a gufo eval result..." Command="{Binding PlacementTarget.DataContext.QualityImportCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  ToolTip="Adds a JSON file written by gufo eval --output, run by hand"/>
+                                        <MenuItem Header="Open the quality check results folder" Command="{Binding PlacementTarget.DataContext.QualityOpenFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                        <MenuItem Header="Open the speed history file" Command="{Binding PlacementTarget.DataContext.OpenSpeedHistoryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                        <MenuItem Header="Suggest settings from usage" Command="{Binding PlacementTarget.DataContext.SuggestSettingsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  ToolTip="Looks at the requests in this server's log and suggests a context and sessions. Nothing is changed"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Hint}" Visibility="{Binding BenchIdle, Converter={StaticResource BoolToVis}}">
+                            <Run Text="{Binding QualityEstimate, Mode=OneWay}"/> <Run Text="Gufo's DS4 questions, measured on this PC."/>
+                        </TextBlock>
+
+                        <!-- While a benchmark runs: it's the only heavy work, and it uses the server -->
+                        <DockPanel Visibility="{Binding BenchBusy, Converter={StaticResource BoolToVis}}">
+                            <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding QualityCancelCommand}" Margin="8,0,0,0"
+                                    Visibility="{Binding QualityRunning, Converter={StaticResource BoolToVis}}" ToolTip="Stops gufo eval; nothing is saved"/>
+                            <Border CornerRadius="6" Padding="10,6" BorderThickness="1" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                    BorderBrush="{DynamicResource SystemFillColorCautionBrush}" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+                                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                           Text="Using the server: apps get slower answers until this finishes."/>
+                            </Border>
+                        </DockPanel>
+                        <ProgressBar Minimum="0" Maximum="{Binding QualityTotal}" Value="{Binding QualityDone}" Height="6" Margin="0,10,0,0"
+                                     AutomationProperties.Name="Quality check progress" Visibility="{Binding QualityRunning, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock Text="{Binding SpeedText}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding SpeedText, Converter={StaticResource TextToVisible}}"/>
+                        <TextBlock Text="{Binding QualityStatus}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding QualityStatus, Converter={StaticResource TextToVisible}}"/>
+                        <Button Content="Copy the questions file there..." Command="{Binding QualityCopyDataCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                Visibility="{Binding QualityMissingData, Converter={StaticResource BoolToVis}}"
+                                ToolTip="Copies Gufo's own questions file to where gufo eval looks for it. Windows asks for administrator rights"/>
                     </StackPanel>
                 </Border>
 
-                <!-- A quick chat to check the server answers -->
+                <!-- Saved runs -->
                 <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <WrapPanel Margin="0,0,0,4">
+                            <TextBlock Text="Runs" Style="{StaticResource Section}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <ComboBox ItemsSource="{Binding BenchModels}" SelectedItem="{Binding BenchModel}" AutomationProperties.Name="Show runs of" MinWidth="220"
+                                      Margin="0,0,12,4" Visibility="{Binding HasBenchRuns, Converter={StaticResource BoolToVis}}"/>
+                            <TextBlock Text="Tick a run to see it, two to compare." Style="{StaticResource Hint}" VerticalAlignment="Center"
+                                       Visibility="{Binding HasBenchRuns, Converter={StaticResource BoolToVis}}"/>
+                        </WrapPanel>
+                        <TextBlock Text="No runs yet. Measure speed or run a quality check above." Style="{StaticResource Hint}"
+                                   Visibility="{Binding HasBenchRuns, Converter={StaticResource FalseToVisible}}"/>
+                        <StackPanel Visibility="{Binding HasBenchRuns, Converter={StaticResource BoolToVis}}">
+                            <Grid Margin="0,4,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="32"/><ColumnDefinition Width="104"/><ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="64"/><ColumnDefinition Width="96"/><ColumnDefinition Width="64"/><ColumnDefinition Width="60"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="1" Text="When" Style="{StaticResource Hint}"/>
+                                <TextBlock Grid.Column="2" Text="Model" Style="{StaticResource Hint}"/>
+                                <TextBlock Grid.Column="3" Text="Gufo" Style="{StaticResource Hint}"/>
+                                <TextBlock Grid.Column="4" Text="Speed" Style="{StaticResource Hint}" ToolTip="Generation speed, tokens per second"/>
+                                <TextBlock Grid.Column="5" Text="Quality" Style="{StaticResource Hint}" ToolTip="Questions passed"/>
+                                <TextBlock Grid.Column="6" Text="Cut off" Style="{StaticResource Hint}" ToolTip="Answers cut off at Gufo's token limit"/>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding BenchRows}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" ToolTip="{Binding Run.Detail}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="32"/><ColumnDefinition Width="104"/><ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="64"/><ColumnDefinition Width="96"/><ColumnDefinition Width="64"/><ColumnDefinition Width="60"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox IsChecked="{Binding Picked}" AutomationProperties.Name="{Binding PickName}" MinWidth="0" Padding="0" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Run.When}" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Run.ModelWithQuant}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding Run.GufoText}" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="4" Text="{Binding Run.SpeedText}" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="5" Text="{Binding Run.ScoreText}" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="6" Text="{Binding Run.CutOffText}" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <!-- One run picked -->
+                        <StackPanel Margin="0,12,0,0" Visibility="{Binding HasBenchOne, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding BenchOne.Detail}" TextWrapping="Wrap"/>
+                            <WrapPanel Margin="0,8,0,0" Visibility="{Binding BenchOneIsQuality, Converter={StaticResource BoolToVis}}">
+                                <Button Content="Open gufo eval's output" Command="{Binding QualityShowRawCommand}" Margin="0,0,8,0"
+                                        ToolTip="The run's raw JSON: every question, answer, reasoning and timing"/>
+                                <Button Content="Delete this run..." Command="{Binding QualityDeleteCommand}"/>
+                            </WrapPanel>
+                        </StackPanel>
+
+                        <!-- Two runs compared -->
+                        <StackPanel Margin="0,12,0,0" Visibility="{Binding HasBenchTwo, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding BenchComparison.Verdict}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <Border CornerRadius="6" Padding="10,6" Margin="0,6,0,0" BorderThickness="1" HorizontalAlignment="Left"
+                                    BorderBrush="{DynamicResource SystemFillColorCautionBrush}" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                                    Visibility="{Binding BenchComparison.Warning, Converter={StaticResource TextToVisible}}">
+                                <TextBlock Text="{Binding BenchComparison.Warning}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Border>
+                            <Grid Margin="0,8,0,2">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="1" Text="{Binding BenchNameA}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,0,8,0"/>
+                                <TextBlock Grid.Column="2" Text="{Binding BenchNameB}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding BenchComparison.Metrics}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,3">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Hint}" Margin="0,0,8,0"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding A}" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding B}" TextWrapping="Wrap"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <!-- Questions: the picked run's failures, or what two runs graded differently; answers on a click -->
+                        <Expander Header="{Binding BenchQuestionsHeader}" Margin="0,10,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.Name="Questions" Visibility="{Binding HasBenchQuestions, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Margin="0,4,0,0" Grid.IsSharedSizeScope="True">
+                                <Grid Margin="0,0,0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="QA"/><ColumnDefinition Width="Auto" SharedSizeGroup="QB"/><ColumnDefinition Width="Auto" SharedSizeGroup="QBtn"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="#" Style="{StaticResource Hint}"/>
+                                    <TextBlock Grid.Column="1" Text="Question" Style="{StaticResource Hint}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding BenchNameA}" Style="{StaticResource Hint}" TextWrapping="NoWrap" MinWidth="64" MaxWidth="160" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding BenchNameB}" Style="{StaticResource Hint}" TextWrapping="NoWrap" MinWidth="64" MaxWidth="160" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"
+                                               Visibility="{Binding HasBenchTwo, Converter={StaticResource BoolToVis}}"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding BenchQuestions}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,3">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="32"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="QA"/><ColumnDefinition Width="Auto" SharedSizeGroup="QB"/><ColumnDefinition Width="Auto" SharedSizeGroup="QBtn"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Number}" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                                                    <StackPanel Grid.Column="1" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Question}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Question}"/>
+                                                        <TextBlock Text="{Binding Source}" Style="{StaticResource Hint}"/>
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="2" Text="{Binding AText}" VerticalAlignment="Center" MinWidth="64" Margin="0,0,8,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding A}" Value="passed">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Grid.Column="3" Text="{Binding BText}" VerticalAlignment="Center" MinWidth="64" Margin="0,0,8,0"
+                                                               Visibility="{Binding B, Converter={StaticResource TextToVisible}}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding B}" Value="passed">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <Button Grid.Column="4" Content="Answers" VerticalAlignment="Center"
+                                                            AutomationProperties.Name="{Binding Number, StringFormat='Answers to question {0}'}"
+                                                            Command="{Binding DataContext.OpenQuestionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- The opened question: each run's answer, read from gufo eval's output -->
+                                <Border Style="{StaticResource Card}" Margin="0,8,0,0" Visibility="{Binding HasBenchAnswer, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Close" Command="{Binding OpenQuestionCommand}"/>
+                                            <TextBlock Text="{Binding BenchQuestionTitle}" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <TextBox Text="{Binding BenchAnswerA.Question, Mode=OneWay}" AutomationProperties.Name="Question" IsReadOnly="True" TextWrapping="Wrap"
+                                                 BorderThickness="0" Background="Transparent" Padding="0" MaxHeight="160" VerticalScrollBarVisibility="Auto" Margin="0,4,0,8"/>
+                                        <UniformGrid Rows="1">
+                                            <StackPanel Margin="0,0,12,0">
+                                                <TextBlock Text="{Binding BenchNameA}" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding BenchAnswerA.Summary}" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                                                <Expander Header="Thinking" Visibility="{Binding BenchAnswerA.HasReasoning, Converter={StaticResource BoolToVis}}">
+                                                    <TextBox Text="{Binding BenchAnswerA.Reasoning, Mode=OneWay}" AutomationProperties.Name="Thinking" IsReadOnly="True" TextWrapping="Wrap"
+                                                             BorderThickness="0" Background="Transparent" MaxHeight="260" VerticalScrollBarVisibility="Auto" Opacity="0.75"/>
+                                                </Expander>
+                                                <TextBox Text="{Binding BenchAnswerA.Answer, Mode=OneWay}" AutomationProperties.Name="Answer" IsReadOnly="True" TextWrapping="Wrap"
+                                                         BorderThickness="0" Background="Transparent" Padding="0" MaxHeight="260" VerticalScrollBarVisibility="Auto"/>
+                                            </StackPanel>
+                                            <StackPanel Visibility="{Binding HasBenchTwo, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding BenchNameB}" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding BenchAnswerB.Summary}" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                                                <Expander Header="Thinking" Visibility="{Binding BenchAnswerB.HasReasoning, Converter={StaticResource BoolToVis}}">
+                                                    <TextBox Text="{Binding BenchAnswerB.Reasoning, Mode=OneWay}" AutomationProperties.Name="Thinking" IsReadOnly="True" TextWrapping="Wrap"
+                                                             BorderThickness="0" Background="Transparent" MaxHeight="260" VerticalScrollBarVisibility="Auto" Opacity="0.75"/>
+                                                </Expander>
+                                                <TextBox Text="{Binding BenchAnswerB.Answer, Mode=OneWay}" AutomationProperties.Name="Answer" IsReadOnly="True" TextWrapping="Wrap"
+                                                         BorderThickness="0" Background="Transparent" Padding="0" MaxHeight="260" VerticalScrollBarVisibility="Auto"/>
+                                            </StackPanel>
+                                        </UniformGrid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Expander>
+
+                        <!-- Trend: speed (and score) of the picked model over time; built only while open -->
+                        <Expander Header="{Binding BenchTrendHeader}" IsExpanded="{Binding BenchTrendOpen}" Margin="0,6,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.Name="Trend" Visibility="{Binding HasBenchPick, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl ItemsSource="{Binding BenchTrend}" Focusable="False" Margin="0,4,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,4,0,0" ToolTip="{Binding Detail}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="104"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding When}" VerticalAlignment="Center"/>
+                                            <Border x:Name="Track" Grid.Column="1" Height="14" VerticalAlignment="Center">
+                                                <Border HorizontalAlignment="Left" CornerRadius="2" Background="{Binding Kind, Converter={StaticResource SpeedKindBrush}}">
+                                                    <Border.Width>
+                                                        <MultiBinding Converter="{StaticResource FractionWidth}">
+                                                            <Binding Path="Fraction"/>
+                                                            <Binding Path="ActualWidth" ElementName="Track"/>
+                                                        </MultiBinding>
+                                                    </Border.Width>
+                                                </Border>
+                                            </Border>
+                                            <TextBlock Grid.Column="2" Text="{Binding Value}" FontWeight="SemiBold" Margin="10,0,0,0" MinWidth="150" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Expander>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            </ScrollViewer>
+        </DataTemplate>
+
+        <!-- Test chat: a quick chat to check the server answers -->
+        <DataTemplate x:Key="ServerChatTemplate" DataType="{x:Type vm:ServerViewModel}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="24,4,24,20">
+                <TextBlock Text="The test chat is for text servers. Pick a text server on the Overview." Style="{StaticResource Hint}"
+                           Visibility="{Binding IsText, Converter={StaticResource FalseToVisible}}"/>
+                <Border Style="{StaticResource Card}" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="New chat" Command="{Binding NewChatCommand}"/>
@@ -443,178 +657,6 @@
                                     ToolTip="Sends the message to this server and the one picked at the same time, as a one-off question, and shows both answers with tokens/s and time"/>
                             <ComboBox ItemsSource="{Binding CompareTargets}" SelectedItem="{Binding CompareWith}" AutomationProperties.Name="Compare with" MinWidth="220" HorizontalAlignment="Left"/>
                         </DockPanel>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-            </ScrollViewer>
-        </DataTemplate>
-
-        <!-- Quality check (0.27.0): Gufo's own gufo eval against this text server, its saved results and a comparison -->
-        <DataTemplate x:Key="ServerQualityTemplate" DataType="{x:Type vm:ServerViewModel}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="24,4,24,20">
-                <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                        <WrapPanel>
-                            <TextBlock Text="Quality check (gufo eval)" Style="{StaticResource Section}" Margin="0,0,10,0"/>
-                            <Border CornerRadius="10" Padding="9,2" VerticalAlignment="Center" BorderThickness="1" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" Margin="0,0,0,6">
-                                <TextBlock Text="Gufo's DS4 capability questions · measured on this PC" FontSize="12" Foreground="{DynamicResource AccentFillColorDefaultBrush}"/>
-                            </Border>
-                        </WrapPanel>
-                        <TextBlock Text="The quality check works for text servers. Pick a text server on the Overview." Style="{StaticResource Hint}"
-                                   Visibility="{Binding IsText, Converter={StaticResource FalseToVisible}}"/>
-                        <StackPanel Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
-                            <TextBlock TextWrapping="Wrap" Margin="0,0,0,6"
-                                       Text="Runs Gufo's own gufo eval: it asks the running server Gufo's pinned DS4 capability questions (hard science, maths and reasoning questions from antirez/ds4), one at a time, and grades the answers. Use it to compare quantizations, settings or Gufo versions on this PC. It's a measurement here, not one of Gufo's quality reports, which stay on the Models page."/>
-                            <Border CornerRadius="6" Padding="10,7" Margin="0,2,0,10" BorderThickness="1"
-                                    BorderBrush="{DynamicResource SystemFillColorCautionBrush}" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
-                                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                           Text="A run keeps this server busy: apps using it get slower answers until it finishes or you cancel it. One check runs at a time."/>
-                            </Border>
-                            <WrapPanel>
-                                <ComboBox ItemsSource="{Binding QualityQuestionChoices}" SelectedItem="{Binding QualityQuestions}" ItemStringFormat="{}{0} questions"
-                                          AutomationProperties.Name="Number of questions" MinWidth="150" Margin="0,0,12,0" VerticalAlignment="Center"
-                                          IsEnabled="{Binding QualityIdle}"
-                                          ToolTip="The first 20 of Gufo's questions, or all 75"/>
-                                <CheckBox Content="Greedy (temperature 0)" IsChecked="{Binding QualityGreedy}" VerticalAlignment="Center" Margin="0,0,12,0"
-                                          IsEnabled="{Binding QualityIdle}"
-                                          ToolTip="Sends temperature 0 so two runs differ only by what you changed. Off: the server's own temperature"/>
-                            </WrapPanel>
-                            <TextBlock Text="{Binding QualityEstimate}" Style="{StaticResource Hint}" Margin="0,6,0,8"/>
-                            <WrapPanel>
-                                <Button Content="Run quality check..." Style="{StaticResource Primary}" Command="{Binding QualityRunCommand}" Margin="0,0,8,0"
-                                        ToolTip="Asks first, with how long it takes. The server must be running"/>
-                                <Button Content="Cancel" Command="{Binding QualityCancelCommand}" Margin="0,0,8,0"
-                                        Visibility="{Binding QualityRunning, Converter={StaticResource BoolToVis}}" ToolTip="Stops gufo eval; nothing is saved"/>
-                                <Button Content="Import a result file..." Command="{Binding QualityImportCommand}" Margin="0,0,8,0"
-                                        ToolTip="Adds a JSON file written by gufo eval --output, run by hand, to the history"/>
-                                <Button Content="Open the results folder" Command="{Binding QualityOpenFolderCommand}"
-                                        ToolTip="Each run is saved as Gufo Manager's summary (.run.json) and gufo eval's own output (.gufo.json)"/>
-                            </WrapPanel>
-                            <ProgressBar Minimum="0" Maximum="{Binding QualityTotal}" Value="{Binding QualityDone}" Height="6" Margin="0,10,0,0"
-                                         AutomationProperties.Name="Quality check progress" Visibility="{Binding QualityRunning, Converter={StaticResource BoolToVis}}"/>
-                            <TextBlock Text="{Binding QualityStatus}" TextWrapping="Wrap" Margin="0,8,0,0"
-                                       Visibility="{Binding QualityStatus, Converter={StaticResource TextToVisible}}"/>
-                            <Button Content="Copy the questions file there..." Command="{Binding QualityCopyDataCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
-                                    Visibility="{Binding QualityMissingData, Converter={StaticResource BoolToVis}}"
-                                    ToolTip="Copies Gufo's own questions file to where gufo eval looks for it. Windows asks for administrator rights"/>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <!-- Saved runs: one picked, or two side by side -->
-                <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                    <StackPanel>
-                        <TextBlock Text="Results" Style="{StaticResource Section}"/>
-                        <TextBlock Text="No quality checks yet. Run one above, or import a gufo eval result file." Style="{StaticResource Hint}"
-                                   Visibility="{Binding HasQualityHistory, Converter={StaticResource FalseToVisible}}"/>
-                        <StackPanel Visibility="{Binding HasQualityHistory, Converter={StaticResource BoolToVis}}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="Run" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <ComboBox Grid.Column="1" ItemsSource="{Binding QualityHistory}" SelectedItem="{Binding QualityRun}" DisplayMemberPath="Label"
-                                          AutomationProperties.Name="Run" HorizontalAlignment="Stretch"/>
-                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding QualityRun.Detail}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,3,0,8"/>
-                                <TextBlock Grid.Row="2" Text="Compare with" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <DockPanel Grid.Row="2" Grid.Column="1">
-                                    <Button DockPanel.Dock="Right" Content="No comparison" Command="{Binding QualityClearCompareCommand}" Margin="8,0,0,0"
-                                            Visibility="{Binding HasQualityCompare, Converter={StaticResource BoolToVis}}"/>
-                                    <ComboBox ItemsSource="{Binding QualityHistory}" SelectedItem="{Binding QualityCompare}" DisplayMemberPath="Label"
-                                              AutomationProperties.Name="Compare with" HorizontalAlignment="Stretch"
-                                              ToolTip="Another saved run, shown beside the first question by question"/>
-                                </DockPanel>
-                                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding QualityCompare.Detail}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,3,0,0"
-                                           Visibility="{Binding HasQualityCompare, Converter={StaticResource BoolToVis}}"/>
-                            </Grid>
-                            <TextBlock Text="{Binding QualityCompareSummary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0"
-                                       Visibility="{Binding QualityCompareSummary, Converter={StaticResource TextToVisible}}"/>
-                            <WrapPanel Margin="0,10,0,6">
-                                <CheckBox Content="Only questions that differ (or failed, for one run)" IsChecked="{Binding QualityOnlyDifferences}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                <Button Content="Open gufo eval's output" Command="{Binding QualityShowRawCommand}" Margin="0,0,8,0"
-                                        ToolTip="The picked run's raw JSON: every question, answer, reasoning and timing"/>
-                                <Button Content="Delete this run..." Command="{Binding QualityDeleteCommand}"/>
-                            </WrapPanel>
-                            <Grid Margin="2,6,2,2">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="36"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="90"/>
-                                    <ColumnDefinition Width="90"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="#" Style="{StaticResource Hint}"/>
-                                <TextBlock Grid.Column="1" Text="Question" Style="{StaticResource Hint}"/>
-                                <TextBlock Grid.Column="2" Text="Run" Style="{StaticResource Hint}"/>
-                                <TextBlock Grid.Column="3" Text="Compared" Style="{StaticResource Hint}"
-                                           Visibility="{Binding HasQualityCompare, Converter={StaticResource BoolToVis}}"/>
-                            </Grid>
-                            <ItemsControl ItemsSource="{Binding QualityRows}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="2,4">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="36"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="90"/>
-                                                    <ColumnDefinition Width="90"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Number}" Style="{StaticResource Hint}" VerticalAlignment="Top"/>
-                                                <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                                                    <TextBlock Text="{Binding Question}" TextWrapping="Wrap" ToolTip="{Binding CaseId}"/>
-                                                    <TextBlock Text="{Binding Source}" Style="{StaticResource Hint}"/>
-                                                </StackPanel>
-                                                <TextBlock Grid.Column="2" Text="{Binding AText}" VerticalAlignment="Top">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding A}" Value="{x:Null}">
-                                                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding A}" Value="passed">
-                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding Differs}" Value="True">
-                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                                <TextBlock Grid.Column="3" Text="{Binding BText}" VerticalAlignment="Top"
-                                                           Visibility="{Binding DataContext.HasQualityCompare, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding B}" Value="{x:Null}">
-                                                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding B}" Value="passed">
-                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding Differs}" Value="True">
-                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>
@@ -679,7 +721,7 @@
             <!-- ============================================================ SERVER -->
             <TabItem Header="Server" Tag="&#xE7F4;">
                 <DockPanel>
-                    <!-- Sub-pages, and which server Settings / Log / Speed are about -->
+                    <!-- Sub-pages, and which server Settings / Log / Benchmarks / Test chat are about -->
                     <DockPanel DockPanel.Dock="Top" Margin="24,14,24,8">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Content="Overview" Style="{StaticResource Segment}" GroupName="ServerPage"
@@ -688,10 +730,10 @@
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Settings}"/>
                             <RadioButton Content="Log" Style="{StaticResource Segment}" GroupName="ServerPage"
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Log}"/>
-                            <RadioButton Content="Speed and chat" Style="{StaticResource Segment}" GroupName="ServerPage"
-                                         IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Speed}"/>
-                            <RadioButton Content="Quality check" Style="{StaticResource Segment}" GroupName="ServerPage"
-                                         IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Quality}"/>
+                            <RadioButton Content="Benchmarks" Style="{StaticResource Segment}" GroupName="ServerPage"
+                                         IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Benchmarks}"/>
+                            <RadioButton Content="Test chat" Style="{StaticResource Segment}" GroupName="ServerPage"
+                                         IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Chat}"/>
                         </StackPanel>
                         <TextBlock Text="{Binding SelectedTitle, StringFormat='for {0}'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0"
                                    TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
@@ -1004,10 +1046,10 @@
                                           Visibility="{Binding ServerPage, Converter={StaticResource EnumToVisible}, ConverterParameter=Settings}"/>
                             <ItemsControl ItemsSource="{Binding SelectedServerItems}" ItemTemplate="{StaticResource ServerLogTemplate}" Style="{StaticResource OneServer}"
                                           Visibility="{Binding ServerPage, Converter={StaticResource EnumToVisible}, ConverterParameter=Log}"/>
-                            <ItemsControl ItemsSource="{Binding SelectedServerItems}" ItemTemplate="{StaticResource ServerSpeedTemplate}" Style="{StaticResource OneServer}"
-                                          Visibility="{Binding ServerPage, Converter={StaticResource EnumToVisible}, ConverterParameter=Speed}"/>
-                            <ItemsControl ItemsSource="{Binding SelectedServerItems}" ItemTemplate="{StaticResource ServerQualityTemplate}" Style="{StaticResource OneServer}"
-                                          Visibility="{Binding ServerPage, Converter={StaticResource EnumToVisible}, ConverterParameter=Quality}"/>
+                            <ItemsControl ItemsSource="{Binding SelectedServerItems}" ItemTemplate="{StaticResource ServerBenchmarksTemplate}" Style="{StaticResource OneServer}"
+                                          Visibility="{Binding ServerPage, Converter={StaticResource EnumToVisible}, ConverterParameter=Benchmarks}"/>
+                            <ItemsControl ItemsSource="{Binding SelectedServerItems}" ItemTemplate="{StaticResource ServerChatTemplate}" Style="{StaticResource OneServer}"
+                                          Visibility="{Binding ServerPage, Converter={StaticResource EnumToVisible}, ConverterParameter=Chat}"/>
                         </Grid>
 
                         <!-- A server started elsewhere: nothing to set here until it's managed -->
