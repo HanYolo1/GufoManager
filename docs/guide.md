@@ -32,7 +32,7 @@ Then:
 
 ## Servers
 
-![The Server page: the text server and a speech server running, an embeddings server stopped, task profiles and the GPU memory bar](screenshots/overview.png)
+![The Server page: the text server, a speech-to-text and an embeddings server (all stopped), the Voice profile, and the Starter profiles and Stop all buttons](screenshots/overview.png)
 
 The **Server** page has a card for each server: the text (LLM) server first, then the others (speech to text,
 text to speech, embeddings, reranker, image, video). Each card says what the server is doing: "Loading",
@@ -103,7 +103,7 @@ yours afterwards: it isn't changed when the suggestions change.
 
 ## Models
 
-![The Models page: installed models, the servers that use them, and links to Gufo's quality reports](screenshots/models.png)
+![The Models page, Get models: Gufo's catalog with each model's type, size and quality report, and a Download button](screenshots/models.png)
 
 - **Installed** lists your models with the servers that use them, and whether newer files are available or files
   are damaged. Each has Update, Download again or Add an optional part; its "..." menu has Check files, Open
@@ -121,7 +121,7 @@ yours afterwards: it isn't changed when the suggestions change.
 
 ## Connect apps
 
-![Connect apps: settings for agent tools that support MCP](screenshots/connect-apps.png)
+![Connect apps: the connection details and ready-made settings for VS Code, Continue, Hermes and other tools](screenshots/connect-apps.png)
 
 Each server's base URL (`http://127.0.0.1:<port>/v1`), model name and API key, with ready-to-paste settings for
 VS Code, Continue, Hermes and other OpenAI-compatible tools. Open an app's row for the steps.
