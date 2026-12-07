@@ -2,6 +2,7 @@ using GufoManager.Core.Gufo;
 using GufoManager.Core.Servers;
 using GufoManager.Core.Settings;
 using GufoManager.Core.Updates;
+using GufoManager.Core.Util;
 
 namespace GufoManager.App.Services;
 
@@ -30,6 +31,7 @@ public sealed class AppHost
     public UsageBook UsageBook { get; }
     /// <summary>Speed measurements (speed-history.jsonl in the app's data folder).</summary>
     public SpeedTest Speed { get; }
+    public ActivityLog Activity { get; }
 
     /// <summary>
     /// Asked before a server is started by hand (Start, Undo); false cancels. Set by the main view model to
@@ -80,6 +82,8 @@ public sealed class AppHost
         Checks = new ModelCheckHistory(Path.Combine(Store.Machine.AppData, "checks.json"));
         UsageBook = new UsageBook(Path.Combine(Store.Machine.AppData, "usage.json"));
         Speed = new SpeedTest(Path.Combine(Store.Machine.AppData, "speed-history.jsonl"));
+        Activity = new ActivityLog(Path.Combine(Store.Machine.AppData, "activity.jsonl"));
+        Apps.FirstSeenToday += (program, port) => Activity.Record($"{program} connected to port {port}");
         StartWatcher.Started += (p, parent, grand) => Origins.Seen(p, parent, grand, DateTime.Now);
         StartWatcher.Start();
     }
@@ -115,6 +119,7 @@ public sealed class AppHost
     /// <summary>A notification, if Settings allow it; <paramref name="problem"/> ones (a server stopping by itself...) show unless those are turned off too.</summary>
     public void RaiseNotify(string title, string text, bool problem = false)
     {
+        Activity.Record(title + ": " + text, problem);
         if (NotifyPolicy.Shows(Settings, problem)) Notify?.Invoke(title, text);
     }
 

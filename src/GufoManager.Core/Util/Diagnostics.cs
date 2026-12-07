@@ -14,7 +14,8 @@ public sealed record DiagnosticsInput(
     string DiskText,
     string? GufoDiagnose,
     IReadOnlyList<string> ServerLogTail,
-    IReadOnlyList<string> AppErrorTail);
+    IReadOnlyList<string> AppErrorTail,
+    IReadOnlyList<string>? Activity = null);
 
 /// <summary>
 /// A text report for asking for help: versions, the server's state and command line, settings
@@ -44,6 +45,11 @@ public static partial class Diagnostics
         Section($"Gufo Manager errors.log (last {d.AppErrorTail.Count} lines)");
         if (d.AppErrorTail.Count == 0) sb.Append("(empty)\r\n");
         foreach (var l in d.AppErrorTail) sb.Append(l).Append("\r\n");
+        if (d.Activity is { Count: > 0 } activity)
+        {
+            Section($"Activity (last {activity.Count}, newest first)");
+            foreach (var l in activity) sb.Append(l).Append("\r\n");
+        }
         return Redact(sb.ToString(), userProfile, userName);
     }
 

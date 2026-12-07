@@ -386,10 +386,13 @@ public sealed partial class MainViewModel : ObservableObject
         TextServer.AddPartRequested += (id, role) => Models.AddPartById(id, role);
         TextServer.CheckModelRequested += id => Models.CheckModel(id);
         Models.CatalogChanged += () => TextServer.CatalogChanged();
+        Updates.GufoInstalled += previous => _ = CheckSpeedAfterUpdateAsync(previous);
         Updates.GufoChanged += async () => { await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
         Settings.Saved += async () => { await Updates.LoadInstalledAsync(); await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
 
         Settings.McpChanged += StartMcp;
+        // Entries can come from the poll's threads; the Help page updates while it shows.
+        host.Activity.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { if (SelectedTab == Pages.Help) RefreshActivity(); });
         host.ConfirmStart = ConfirmStart;
         Models.GpuRoom = () => _memory is { } m ? (m.Total, m.Free) : _host.Settings.GpuTotalBytes > 0 ? (_host.Settings.GpuTotalBytes, Math.Max(0, _host.Settings.GpuTotalBytes - (GpuMemory.AdapterUsed() ?? 0))) : null;
 
@@ -414,7 +417,16 @@ public sealed partial class MainViewModel : ObservableObject
         if (value == Pages.Models && !Models.Jobs.IsBusy) _ = Models.RefreshAsync();
         if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); }
         if (value == Pages.Usage) Usage.Refresh();
-        if (value == Pages.Help) Settings.RefreshEnvironment();
+        if (value == Pages.Help) { Settings.RefreshEnvironment(); RefreshActivity(); }
+    }
+
+    /// <summary>The Help page's activity timeline (the latest 200 entries, newest first).</summary>
+    [ObservableProperty] private string _activityText = "";
+
+    private void RefreshActivity()
+    {
+        var lines = _host.Activity.Recent(200).Select(e => e.Line).ToList();
+        ActivityText = lines.Count == 0 ? "Nothing yet." : string.Join("\n", lines);
     }
 
     private readonly DateTime _startedAt = DateTime.Now;
@@ -610,7 +622,8 @@ public sealed partial class MainViewModel : ObservableObject
                 Disk("Gufo", s.GufoDir) + "\r\n" + Disk("Models", s.ModelsDir),
                 diagnose,
                 Tail(TextServer.LogFile, 60),
-                Tail(App.ErrorLogPath, 30));
+                Tail(App.ErrorLogPath, 30),
+                _host.Activity.Recent(40).Select(e => e.Line).ToList());
             var text = Core.Util.Diagnostics.Build(input,
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.UserName);
             Shell.Copy(text);

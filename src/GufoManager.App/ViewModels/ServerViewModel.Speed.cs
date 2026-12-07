@@ -70,20 +70,35 @@ public sealed partial class ServerViewModel
     {
         if (!Shell.Confirm("Measure generation speed?\n\nGufo Manager sends the same short coding prompt 4 times (about 20 seconds). " +
             "Apps using the server meanwhile get slower answers. The result is saved to the speed history.", "Measure speed")) return;
+        await MeasureAsync("Measuring: ");
+    }
+
+    /// <summary>
+    /// The speed check after a Gufo update: the same measurement without asking (the setting "Check the text server's
+    /// speed after a Gufo update" is the consent). Null when the server can't be measured now or the run failed.
+    /// </summary>
+    public Task<SpeedResult?> MeasureAfterUpdateAsync() =>
+        CanMeasure() ? MeasureAsync("Speed check after the Gufo update: ") : Task.FromResult<SpeedResult?>(null);
+
+    private async Task<SpeedResult?> MeasureAsync(string label)
+    {
         Measuring = true;
         MeasureSpeedCommand.NotifyCanExecuteChanged();
         try
         {
             var version = (await _host.Cli.GetVersionAsync())?.Version;
-            var progress = new Progress<string>(s => SpeedText = "Measuring: " + s);
+            var progress = new Progress<string>(s => SpeedText = label + s);
             _host.Usage.OwnBusy(Profile.Port);
-            try { await _speedTest.RunAsync(BaseUrl, ServedModel, RunningDraftName(), version, ServedContext ?? Profile.Context, Profile.Sessions, progress); }
+            SpeedResult result;
+            try { result = await _speedTest.RunAsync(BaseUrl, ServedModel, RunningDraftName(), version, ServedContext ?? Profile.Context, Profile.Sessions, progress); }
             finally { _host.Usage.OwnDone(Profile.Port); }
             ShowLastSpeed();
+            return result;
         }
         catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
         {
             SpeedText = "Couldn't measure: " + e.Message;
+            return null;
         }
         finally { Measuring = false; MeasureSpeedCommand.NotifyCanExecuteChanged(); }
     }

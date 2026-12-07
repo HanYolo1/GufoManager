@@ -1384,6 +1384,21 @@
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
+                            <Border Padding="12,8" Margin="0,0,0,12" CornerRadius="6" BorderThickness="1"
+                                    BorderBrush="{DynamicResource SystemFillColorCautionBrush}" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                                    Visibility="{Binding HasSpeedDrop, Converter={StaticResource BoolToVis}}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="{Binding SpeedDropBackup.Version}" ContentStringFormat="Roll back to Gufo {0}..." AutomationProperties.Name="Roll back Gufo" Command="{Binding RollBackAfterSlowdownCommand}" Margin="8,0,8,0"
+                                                ToolTip="Asks first. Running servers are stopped and started again; the current version is kept as a backup"/>
+                                        <Button Content="Keep this version" Command="{Binding DismissSpeedDropCommand}"/>
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Slower after the Gufo update" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding SpeedDropText}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button Content="{Binding UpdateButtonText}" Style="{StaticResource Primary}" Command="{Binding UpdateCommand}" Margin="0,0,8,0"
@@ -1719,6 +1734,10 @@
                                                       ToolTip="Once a day. It only tells you; nothing is downloaded or installed until you choose to">
                                                 <TextBlock Text="Check for Gufo Manager updates" TextWrapping="Wrap"/>
                                             </CheckBox>
+                                            <CheckBox IsChecked="{Binding CheckSpeedAfterGufoUpdate}" Margin="0,1"
+                                                      ToolTip="Only when the text server was measured before. The speed test takes about 20 seconds; a clear slowdown is shown on the Updates page with an offer to roll back">
+                                                <TextBlock Text="Check the text server's speed after a Gufo update" TextWrapping="Wrap"/>
+                                            </CheckBox>
                                         </StackPanel>
                                         <StackPanel>
                                             <TextBlock Text="Previous versions to keep" Style="{StaticResource Label}"/>
@@ -1784,6 +1803,15 @@
                                 <TextBlock Text="{Binding EnvironmentText}" TextWrapping="Wrap" FontSize="12.5"/>
                                 <Button Content="Fix environment variables..." Command="{Binding FixEnvironmentCommand}" HorizontalAlignment="Left" Margin="0,10,0,0"
                                         Visibility="{Binding EnvironmentNeedsFix, Converter={StaticResource BoolToVis}}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <TextBlock Text="Activity" Style="{StaticResource Section}"/>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Text="Starts, stops, crashes, updates, profile switches, restores and apps connecting, newest first. Copy diagnostics includes the latest 40."/>
+                                <TextBox Text="{Binding ActivityText, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="12"
+                                         MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Activity"/>
                             </StackPanel>
                         </Border>
 

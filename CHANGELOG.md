@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.20.0: speed check after Gufo updates, and an activity timeline
+
+- After a new Gufo is installed, Gufo Manager waits for the text server to answer again and, if it was measured
+  before on another Gufo version, runs the speed test once. When it's clearly slower (below 85% of the last
+  measurement of the same model, speed-up, context, sessions and power source), the Updates page says so with
+  "Roll back to Gufo X..." (it asks first, as always) and "Keep this version", and a notification appears.
+  Settings > Updates: "Check the text server's speed after a Gufo update" (on).
+- Activity timeline on the Help page: starts, stops, crashes, updates, profile switches, Stop all, restored
+  backups and apps connecting (once a day per app and port), newest first. "Copy diagnostics" adds the latest 40.
+  Kept in activity.jsonl (the latest 1000 entries); restoring a settings backup doesn't rewrite it.
+
 ## 0.19.0: lighter in the tray, stricter code
 
 - Hidden in the tray with nothing going on (no task or download, no server starting, no app connected), Gufo

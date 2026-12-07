@@ -37,13 +37,6 @@ planned and what's done. Changes per version are in [CHANGELOG.md](CHANGELOG.md)
 
 In this order; small items grouped into one release. Each was checked against the code first.
 
-### 0.20.0: protect the setup
-
-- Speed check per text server after each Gufo update (the fixed speed test); warn on a clear slowdown against the
-  last measurement and offer the rollback.
-- Activity timeline: starts, stops, crashes, updates, profile switches, restores and connected apps, on the Help
-  page and in "Copy diagnostics".
-
 ### 0.21.0: models and disk space
 
 - Model updates from Gufo's catalog: "update available" when the catalog pins newer files than the ones
@@ -135,6 +128,8 @@ In this order; small items grouped into one release. Each was checked against th
 - UI smoke tests in CI (0.18.0): every page opened in a test copy against a stand-in gufo.exe.
 - Code health (0.19.0): recommended analyzers with warnings as errors, no unused code, smaller view models;
   polls every 6 s instead of 2 while hidden in the tray and quiet.
+- Protect the setup (0.20.0): speed check of the text server after each Gufo update with the offer to roll back;
+  activity timeline on the Help page and in "Copy diagnostics".
 
 ### Connecting apps
 

@@ -103,6 +103,7 @@ public sealed partial class MainViewModel
         }
         bool stopOutside = outside.Count > 0 && Shell.ConfirmRisky(ProfileSwitch.StopOutsidePreview(outsideNames), "Stop servers started elsewhere");
 
+        _host.Activity.Record($"Stop all: {plan.Stop.Count} server(s) Gufo Manager runs" + (stopOutside ? $", {outside.Count} started elsewhere" : ""));
         _switching = true;
         try
         {
@@ -128,6 +129,7 @@ public sealed partial class MainViewModel
     /// <summary>Stops and starts what a switch plan says (already agreed to); returns the servers that didn't start.</summary>
     private async Task<List<string>> RunSwitchAsync(TaskProfile profile, SwitchPlan plan)
     {
+        _host.Activity.Record($"Switched to the profile {profile.Name}");
         _switching = true;
         var errors = new List<string>();
         try

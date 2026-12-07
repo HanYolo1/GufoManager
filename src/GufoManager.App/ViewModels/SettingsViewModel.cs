@@ -22,6 +22,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _stopServersOnExit;
     [ObservableProperty] private bool _checkForUpdatesOnStart;
     [ObservableProperty] private bool _checkForAppUpdates;
+    [ObservableProperty] private bool _checkSpeedAfterGufoUpdate;
     [ObservableProperty] private bool _includePrereleases;
     [ObservableProperty] private int _keepBackups;
     [ObservableProperty] private string _releaseRepo = "";
@@ -63,7 +64,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         CacheDir = GufoManager.Core.Servers.ServerManager.DiskCacheDirFor(new GufoManager.Core.Servers.ServerProfile(), s);
         StartWithWindows = Autostart.IsEnabled();
         CloseToTray = s.CloseToTray; StopServersOnExit = s.StopServersOnExit;
-        CheckForUpdatesOnStart = s.CheckForUpdatesOnStart; IncludePrereleases = s.IncludePrereleases; CheckForAppUpdates = s.CheckForAppUpdates;
+        CheckForUpdatesOnStart = s.CheckForUpdatesOnStart; IncludePrereleases = s.IncludePrereleases; CheckForAppUpdates = s.CheckForAppUpdates; CheckSpeedAfterGufoUpdate = s.CheckSpeedAfterGufoUpdate;
         KeepBackups = s.KeepBackups; ReleaseRepo = s.ReleaseRepo;
         GpuWarnPercent = s.GpuWarnPercent; KeepAwakeIndex = (int)s.KeepAwake;
         ShowNotifications = s.ShowNotifications; NotifyProblems = !s.HideProblemNotices;
@@ -100,6 +101,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             "Gufo Manager restarts and puts back these files: " + string.Join(", ", b.Files) + ". " +
             "Your current settings and records are copied into a new backup first, so this can be undone the same way.\n\n" +
             "Running servers keep running; changes on this page that aren't saved are lost.", "Restore a backup")) return;
+        _host.Activity.Record($"Restored the settings backup from {b.Label}");
         try { await ((App)System.Windows.Application.Current).RestartToRestoreAsync(b.Folder); }
         catch (Exception e) { Shell.Error("Couldn't restart Gufo Manager to restore the backup: " + ErrorHints.Explain(e)); }
     }
@@ -141,7 +143,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (s.CacheDir is not null || !EnvironmentSetup.SamePath(cache, GufoManager.Core.Servers.ServerManager.DiskCacheDirFor(new GufoManager.Core.Servers.ServerProfile(), s)))
             s.CacheDir = cache;
         s.CloseToTray = CloseToTray; s.StopServersOnExit = StopServersOnExit;
-        s.CheckForUpdatesOnStart = CheckForUpdatesOnStart; s.IncludePrereleases = IncludePrereleases; s.CheckForAppUpdates = CheckForAppUpdates;
+        s.CheckForUpdatesOnStart = CheckForUpdatesOnStart; s.IncludePrereleases = IncludePrereleases; s.CheckForAppUpdates = CheckForAppUpdates; s.CheckSpeedAfterGufoUpdate = CheckSpeedAfterGufoUpdate;
         s.KeepBackups = Math.Clamp(KeepBackups, 0, 10); s.ReleaseRepo = ReleaseRepo.Trim();
         s.GpuWarnPercent = GpuWarnPercent = MemoryPlan.ClampWarn(GpuWarnPercent);
         s.KeepAwake = Enum.IsDefined((KeepAwakeMode)KeepAwakeIndex) ? (KeepAwakeMode)KeepAwakeIndex : KeepAwakeMode.Off;

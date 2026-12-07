@@ -49,6 +49,28 @@ public sealed partial class UpdatesViewModel : ObservableObject
     /// <summary>Raised after Gufo changed (update or rollback), so other tabs refresh.</summary>
     public event Action? GufoChanged;
 
+    /// <summary>Raised after a new Gufo was installed, with the backup of the version it replaced (for the speed check).</summary>
+    public event Action<BackupInfo>? GufoInstalled;
+
+    // ---- A clear slowdown found by the speed check after an update, with the offer to go back
+    [ObservableProperty] private string _speedDropText = "";
+    [ObservableProperty] private BackupInfo? _speedDropBackup;
+    public bool HasSpeedDrop => SpeedDropText.Length > 0;
+    private BackupInfo? _pendingInstalled;
+    partial void OnSpeedDropTextChanged(string value) => OnPropertyChanged(nameof(HasSpeedDrop));
+
+    public void ShowSpeedDrop(string text, BackupInfo previous) { SpeedDropBackup = previous; SpeedDropText = text; }
+
+    [RelayCommand(CanExecute = nameof(NotBusy))]
+    private async Task RollBackAfterSlowdown()
+    {
+        if (SpeedDropBackup is not { } b) return;
+        await RollbackAsync(b);
+        if ((await _host.Cli.GetVersionAsync())?.Version == b.Version) SpeedDropText = "";   // gone back
+    }
+
+    [RelayCommand] private void DismissSpeedDrop() => SpeedDropText = "";
+
     public string GufoDir => _host.Settings.GufoDir;
     public string BackupRoot => _host.Settings.BackupRoot;
 
@@ -437,9 +459,10 @@ public sealed partial class UpdatesViewModel : ObservableObject
         });
         try
         {
-            await work(progress, _cts.Token);
+            var previous = await work(progress, _cts.Token);
             AppendLog($"{DateTime.Now:HH:mm:ss}  Done.\n");
             _host.RaiseNotify("Gufo updated", StepText);
+            if (previous is not null) { SpeedDropText = ""; _pendingInstalled = previous; }
         }
         catch (OperationCanceledException)
         {
@@ -467,6 +490,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             }
             UpdateCard();
             GufoChanged?.Invoke();
+            if (_pendingInstalled is { } installed) { _pendingInstalled = null; GufoInstalled?.Invoke(installed); }
             await CheckOptionsAsync(notify: true);
         }
     }
