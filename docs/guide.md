@@ -58,6 +58,32 @@ its context the last request filled ("Last request: 41k of 128k context (32%)"),
   once, and suggests a context and number of sessions. It's labelled "measured on this machine" and changes
   nothing; Gufo's own recommendations still apply.
 
+### Quality check
+
+The **Quality check** sub-page (text servers) runs Gufo's own `gufo eval` against the running server: Gufo's
+pinned DS4 capability questions (hard science, maths and reasoning questions from
+[antirez/ds4](https://github.com/antirez/ds4)), asked one at a time and graded by Gufo. Use it to see whether a
+change (another quantization, other settings, a new Gufo) changed the answers on your PC. It's labelled
+"Gufo's DS4 capability questions · measured on this PC" and kept apart from Gufo's quality reports, which stay
+on the Models page.
+
+- Pick **20 questions** (the first 20) or **75** (all). **Greedy** (temperature 0) is on by default, so two runs
+  differ only by what you changed. Before a run, Gufo Manager shows how long it should take: from the same
+  model's earlier runs, otherwise about 50 seconds a question (Qwen4 35B-A3B Q4 took 64 minutes for all 75).
+- A run keeps the server busy, so apps using it get slower answers; the question before the run says so. One
+  check runs at a time; the progress bar counts questions as Gufo grades them, and **Cancel** stops it without
+  saving anything.
+- Each run is saved with the date, Gufo version, model, quantization, the server's context, sessions and
+  speed-up, the score and each question's result, next to gufo eval's own JSON ("Open gufo eval's output").
+- **Results**: pick a run to see every question, or a second run under **Compare with** to see them side by
+  side, with how many both passed, both failed or only one passed. "Only questions that differ" hides the rest.
+- **Import a result file...** adds a `gufo eval --output` file you ran by hand; its Gufo version and server
+  settings show as "not recorded".
+- If Gufo says "cannot open evaluation data": Gufo 0.40.0 on Windows looks for its questions at
+  `C:\Program Files (x86)\gufo\share\gufo\eval\antirez-ds4.json`, while it installs them in the Gufo folder
+  (`share\gufo\eval`). **Copy the questions file there...** copies it after asking; Windows asks for
+  administrator rights.
+
 **GPU memory.** The bar on the Server page shows each server's share, other programs and what's free, with a
 line at your warning level (90% unless you change it). Starting a server that would pass it asks first, with
 the model's expected size (what it used last time on this PC, else its file size).

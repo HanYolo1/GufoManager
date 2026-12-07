@@ -31,6 +31,8 @@ public sealed class AppHost
     public UsageBook UsageBook { get; }
     /// <summary>Speed measurements (speed-history.jsonl in the app's data folder).</summary>
     public SpeedTest Speed { get; }
+    /// <summary>Saved quality checks (gufo eval results) in quality-checks in the app's data folder.</summary>
+    public QualityStore Quality { get; }
     public ActivityLog Activity { get; }
 
     /// <summary>
@@ -82,6 +84,8 @@ public sealed class AppHost
         Checks = new ModelCheckHistory(Path.Combine(Store.Machine.AppData, "checks.json"));
         UsageBook = new UsageBook(Path.Combine(Store.Machine.AppData, "usage.json"));
         Speed = new SpeedTest(Path.Combine(Store.Machine.AppData, "speed-history.jsonl"));
+        Quality = new QualityStore(Path.Combine(Store.Machine.AppData, "quality-checks"));
+        Quality.CleanTemp();
         Activity = new ActivityLog(Path.Combine(Store.Machine.AppData, "activity.jsonl"));
         Apps.FirstSeenToday += (program, port) => Activity.Record($"{program} connected to port {port}");
         StartWatcher.Started += (p, parent, grand) => Origins.Seen(p, parent, grand, DateTime.Now);

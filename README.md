@@ -108,6 +108,9 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - **Ctrl+K** finds any page, server, profile, setting or action.
 - Server logs coloured by level, with search, time ranges and export.
 - Compare two text servers with one message, side by side.
+- **Quality check**: runs Gufo's `gufo eval` (its DS4 capability questions) against a text server, keeps each
+  result with the Gufo version, quantization and settings, and compares two runs question by question. Measured
+  on your PC, apart from Gufo's quality reports.
 - "Suggest settings from usage" reads a server's log and suggests a context and number of sessions.
 - **Free up disk space...** lists old Gufo versions, downloads, unfinished files and caches that can go.
 

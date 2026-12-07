@@ -141,6 +141,34 @@ public class SmokeTests(AppUnderTest app)
         Assert.True(((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected);
     }
 
+    /// <summary>The Server page's sub-pages, and a control on each (0.27.0 added Quality check).</summary>
+    public static TheoryData<string, string> ServerPages => new()
+    {
+        { "Speed and chat", "Measure speed" },
+        { "Quality check", "Run quality check..." },
+        { "Overview", "Stop all..." },
+    };
+
+    [Theory, MemberData(nameof(ServerPages))]
+    public void EveryServerSubPageOpens(string subPage, string control)
+    {
+        var tab = AppUnderTest.Find(app.Window, "Server", ControlType.TabItem)!;
+        ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        Thread.Sleep(400);
+        var segment = AppUnderTest.Find(app.Window, subPage, ControlType.RadioButton);
+        Assert.True(segment is not null, $"no \"{subPage}\" on the Server page");
+        ((SelectionItemPattern)segment.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        AutomationElement? found = null;
+        for (int i = 0; i < 20 && found is null; i++)
+        {
+            Thread.Sleep(250);
+            found = AppUnderTest.Find(app.Window, control);
+            if (found is not null && found.Current.IsOffscreen && i < 19) found = null;
+        }
+        Assert.False(app.Process.HasExited, "Gufo Manager closed while opening " + subPage + ". " + app.ErrorLog());
+        Assert.True(found is not null, $"\"{control}\" not found on {subPage}. {app.ErrorLog()}");
+    }
+
     [Fact]
     public void ButtonsOnScreenHaveNames()
     {

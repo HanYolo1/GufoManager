@@ -16,9 +16,30 @@ if (file is not null && File.Exists(Path.Combine(dir, file)))
     Console.Out.Write(File.ReadAllText(Path.Combine(dir, file)));
     return 0;
 }
+if (args is ["eval", ..])
+{
+    // gufo eval: prints the recorded progress lines and writes the recorded --output JSON (a real 3-question run).
+    // FAKE_GUFO_EVAL=missing-data answers like Gufo 0.40.0 when it can't find its questions file.
+    if (Environment.GetEnvironmentVariable("FAKE_GUFO_EVAL") == "missing-data")
+    {
+        Console.Error.WriteLine("eval: cannot open evaluation data");
+        return 1;
+    }
+    var outIndex = Array.IndexOf(args, "--output");
+    foreach (var line in File.ReadAllLines(Path.Combine(dir, "eval-output.txt")))
+    {
+        if (line.StartsWith("eval: wrote", StringComparison.Ordinal) && outIndex < 0) continue;
+        Console.Out.WriteLine(line);
+        Console.Out.Flush();
+        Thread.Sleep(300);
+    }
+    if (outIndex >= 0 && outIndex + 1 < args.Length) File.Copy(Path.Combine(dir, "eval-result.json"), args[outIndex + 1], overwrite: true);
+    return 0;
+}
 if (args.Length > 0 && args[0] == "serve")
 {
     Console.Error.WriteLine("fake gufo: serving is not supported in tests");
     return 1;
 }
 return 0;   // diagnose, verify...: nothing to report
+

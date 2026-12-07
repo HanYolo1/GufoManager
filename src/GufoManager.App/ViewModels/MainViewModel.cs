@@ -10,7 +10,7 @@ using GufoManager.Core.Util;
 namespace GufoManager.App.ViewModels;
 
 /// <summary>The Server page's sub-pages.</summary>
-public enum ServerPage { Overview, Settings, Log, Speed }
+public enum ServerPage { Overview, Settings, Log, Speed, Quality }
 
 /// <summary>The sidebar pages, in their order in MainWindow.xaml.</summary>
 public static class Pages
@@ -83,12 +83,14 @@ public sealed partial class MainViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(OutsidePanelVisible));
         if (value == ServerPage.Speed) SelectedServer.LoadSpeedChart();
+        if (value == ServerPage.Quality) SelectedServer.LoadQualityHistory();
     }
     partial void OnSelectedServerChanged(ServerViewModel value)
     {
         OnPropertyChanged(nameof(SelectedTitle)); MarkSelection();
         if (value != TextServer) value.RefreshLog();
         if (ServerPage == ServerPage.Speed) value.LoadSpeedChart();
+        if (ServerPage == ServerPage.Quality) value.LoadQualityHistory();
     }
     partial void OnSelectedOutsideChanged(OtherServerRow? value)
     {

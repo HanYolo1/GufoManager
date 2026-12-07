@@ -39,6 +39,8 @@ public class CommandSearchCoverageTests
         ["Save"] = InPage, ["Browse"] = InPage, ["BrowseGufo"] = InPage, ["BrowseModels"] = InPage, ["BrowseGguf"] = InPage,
         ["BrowseHf"] = InPage, ["BrowseCache"] = InPage, ["BrowseLogs"] = InPage, ["RefreshModels"] = InPage,
         ["ResetContext"] = InPage, ["ResetSessions"] = InPage, ["ResetSpeedUp"] = InPage, ["ResetToGufoDefaults"] = InPage,
+        ["QualityCancel"] = InPage, ["QualityCopyData"] = InPage, ["QualityShowRaw"] = Row, ["QualityDelete"] = Row,
+        ["QualityClearCompare"] = InPage,
         ["DownloadMtpFile"] = InPage, ["CheckModelFiles"] = InPage, ["OpenModelQuality"] = InPage,
         ["ResetToDefaults"] = "resets every setting: kept to its own button on the Settings page on purpose",
         ["FixEnvironment"] = "changes the user's environment variables: kept to its own button on the Help page on purpose",
