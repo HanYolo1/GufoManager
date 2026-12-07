@@ -119,6 +119,25 @@ yours afterwards: it isn't changed when the suggestions change.
   prompt caches of stopped servers. Nothing is ticked; each line says what deleting it means. Installed models
   are never in the list.
 
+### Experimental models
+
+**Experimental** lists models that are **not in Gufo's catalog and not provided, supported or quality-checked
+by Gufo**. Gufo Manager tested each one to load with the Gufo version shown on it; a newer Gufo may not load it.
+The first is Qwen4 35B-A3B at 8-bit (Q8_0), the same model as Gufo's Q4 at higher precision. In Gufo Manager's
+test with Gufo 0.40.0 it ran at the same speed as the Q4 and needed 44 GB of GPU memory instead of 31 GB, and
+six test prompts showed no quality difference.
+
+- **Download** fetches the files from Hugging Face at a pinned revision into a folder inside your GGUF folder
+  (Settings), not Gufo's models folder. Each file is checked against its published SHA-256 before it gets its
+  real name. A stopped download resumes where it left off.
+- **Add a server** adds a new server of its own on a spare port, with the model's tested settings. Your other
+  servers stay as they are; an experimental model never replaces a model from Gufo's catalog.
+- The server and its model are labelled "experimental" on the Server page. Gufo's quality reports don't cover
+  experimental models.
+- The "..." menu has Check its files (SHA-256 again), Open its folder and Remove.
+
+How models are tested before they're added to this list: [experimental-models.md](experimental-models.md).
+
 ## Connect apps
 
 ![Connect apps: an app connected to the text server now, the connection details, and ready-made settings for VS Code, Continue, Hermes and other tools](screenshots/connect-apps.png)

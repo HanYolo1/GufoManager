@@ -1,0 +1,31 @@
+{
+  "about": "Models that are NOT in Gufo's catalog but were tested to load with a Gufo version. Shown on the Models page, Experimental view. How to test and add an entry: docs/experimental-models.md.",
+  "models": [
+    {
+      "id": "qwen4-35b-a3b-q8_0",
+      "name": "Qwen4 35B-A3B Q8_0",
+      "description": "Qwen4 35B-A3B at 8-bit (Q8_0), the same model as Gufo's qwen4-35b-a3b-q4 at higher precision.",
+      "kind": "Llm",
+      "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+      "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+      "folder": "Qwen4-35B-A3B-Q8_0",
+      "files": [
+        {
+          "path": "Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+          "bytes": 38232743776,
+          "sha256": "f39d36937454185d1b29cd90efba3a00ab83ff99e21dccd63df153948a8909f8"
+        },
+        {
+          "path": "Q8_0/Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf",
+          "bytes": 21760487616,
+          "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+        }
+      ],
+      "context": 32768,
+      "mtp": true,
+      "testedWith": "0.40.0",
+      "tested": "7 Dec 2026: loads with Gufo's Qwen4 support; MTP from the main weights works (60-74% of drafts accepted); 44.3 GB of GPU memory at 32k context and 1 session (Gufo's Q4: 30.8 GB); about 69 tokens/s, the same as Gufo's Q4. Six coding, reasoning and instruction prompts: no visible quality difference from the Q4.",
+      "notes": "The UD-Q8_K_XL file from the same repository does not load: its expert weights are BF16, which Gufo 0.40.0 rejects."
+    }
+  ]
+}

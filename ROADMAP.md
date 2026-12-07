@@ -98,6 +98,9 @@ In this order; small items grouped into one release. Each was checked against th
 - New users (0.24.0): starter profiles (Chat, Coding, Voice, Search/RAG, Art) with suggested models, and a
   "Get started" step on first run.
 - Documentation (0.25.0): the guide (docs/guide.md), the Gufo compatibility routine and its fixture recorder.
+- Experimental models (0.26.0): an Experimental view on the Models page for models not in Gufo's catalog, tested
+  to load with Gufo. Each has its own server and is clearly labelled as not provided by Gufo, and its downloads
+  are checked against their SHA-256. The list is in a data file; the first entry is Qwen4 35B-A3B Q8_0.
 
 ### Connecting apps
 
