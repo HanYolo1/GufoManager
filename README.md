@@ -146,6 +146,7 @@ their row frees their GPU memory when nothing has used them for a while.
   updates, settings); covered by `tests/GufoManager.Tests`.
 - `src/GufoManager.App`: the WPF app (Fluent theme, follows Windows' light or dark mode).
 - [ROADMAP.md](ROADMAP.md): how it works, what's done and what's planned.
+- [SECURITY.md](SECURITY.md): how to report a security problem privately.
 - [CHANGELOG.md](CHANGELOG.md): changes by version.
 
 ## License
