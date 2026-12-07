@@ -1,0 +1,177 @@
+using System.IO;
+using System.Diagnostics;
+using System.Text.Json;
+using System.Windows.Automation;
+
+namespace GufoManager.UiTests;
+
+/// <summary>
+/// Starts the built Gufo Manager once as a test copy (GUFOMANAGER_TEST_ROOT in a temp folder, the fake gufo.exe,
+/// a text server on an unused port, no update checks, no MCP) and closes it with --quit afterwards.
+/// Nothing is clicked that changes anything: the tests only open pages and look.
+/// </summary>
+public sealed class AppUnderTest : IDisposable
+{
+    public string Root { get; } = Directory.CreateTempSubdirectory("gm-ui").FullName;
+    public string Exe { get; }
+    public Process Process { get; }
+    public AutomationElement Window { get; }
+
+    public AppUnderTest()
+    {
+        var repo = RepoRoot();
+        var config = AppContext.BaseDirectory.Contains($"{Path.DirectorySeparatorChar}Debug{Path.DirectorySeparatorChar}") ? "Debug" : "Release";
+        // GUFOMANAGER_UI_EXE: a copy in a short folder (WPF's pen support can't load from paths over 260 characters).
+        Exe = Environment.GetEnvironmentVariable("GUFOMANAGER_UI_EXE") is { Length: > 0 } e ? e
+            : Path.Combine(repo, "src", "GufoManager.App", "bin", config, "net10.0-windows", "win-x64", "GufoManager.exe");
+        var fakeDir = Path.Combine(repo, "tests", "FakeGufo", "bin", config, "net10.0");
+        if (!File.Exists(Exe)) throw new FileNotFoundException("Build the app first", Exe);
+        if (!File.Exists(Path.Combine(fakeDir, "gufo.exe"))) throw new FileNotFoundException("Build tests/FakeGufo first", fakeDir);
+
+        var local = Path.Combine(Root, "Local", "GufoManager");
+        var settings = new Dictionary<string, object?>
+        {
+            ["GufoDir"] = fakeDir,
+            ["ModelsDir"] = Path.Combine(Root, "models"),
+            ["HfHome"] = Path.Combine(Root, "hf"),
+            ["LogDir"] = Path.Combine(local, "logs"),
+            ["CheckForUpdatesOnStart"] = false,
+            ["CheckForAppUpdates"] = false,
+            ["ShowNotifications"] = false,
+            ["HideProblemNotices"] = true,
+            ["McpEnabled"] = false,
+            ["Servers"] = new[] { new Dictionary<string, object?> { ["Id"] = "text", ["Name"] = "Test text", ["Kind"] = "Llm", ["Model"] = "qwen27-q8", ["Port"] = 39281 } },
+        };
+        File.WriteAllText(Path.Combine(Root, "settings.json"), JsonSerializer.Serialize(settings));
+
+        var psi = new ProcessStartInfo(Exe) { UseShellExecute = false };
+        psi.Environment["GUFOMANAGER_TEST_ROOT"] = Root;
+        Process = Process.Start(psi)!;
+        Window = WaitForWindow(TimeSpan.FromSeconds(90));
+    }
+
+    private AutomationElement WaitForWindow(TimeSpan timeout)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed < timeout)
+        {
+            if (Process.HasExited) throw new InvalidOperationException($"Gufo Manager exited at start (code {Process.ExitCode}). {ErrorLog()}");
+            Process.Refresh();
+            if (Process.MainWindowHandle != IntPtr.Zero)
+            {
+                var w = AutomationElement.FromHandle(Process.MainWindowHandle);
+                // The main window, not a dialog in front of it.
+                if (w.Current.Name == "Gufo Manager" && Find(w, "Server", ControlType.TabItem) is not null) return w;
+            }
+            Thread.Sleep(500);
+        }
+        throw new TimeoutException("Gufo Manager's window didn't appear. " + ErrorLog());
+    }
+
+    public string ErrorLog()
+    {
+        var path = Path.Combine(Root, "Local", "GufoManager", "errors.log");
+        return File.Exists(path) ? "errors.log:\n" + File.ReadAllText(path) : "";
+    }
+
+    public static AutomationElement? Find(AutomationElement root, string name, ControlType? type = null)
+    {
+        Condition c = new PropertyCondition(AutomationElement.NameProperty, name);
+        if (type is not null) c = new AndCondition(c, new PropertyCondition(AutomationElement.ControlTypeProperty, type));
+        return root.FindFirst(TreeScope.Descendants, c);
+    }
+
+    public static string RepoRoot()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "GufoManager.sln"))) return d.FullName;
+        throw new DirectoryNotFoundException("GufoManager.sln not found");
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            if (!Process.HasExited)
+            {
+                var psi = new ProcessStartInfo(Exe, "--quit") { UseShellExecute = false };
+                psi.Environment["GUFOMANAGER_TEST_ROOT"] = Root;
+                Process.Start(psi)?.WaitForExit(30_000);
+                if (!Process.WaitForExit(30_000)) Process.Kill(entireProcessTree: true);
+            }
+        }
+        catch (Exception) { }
+        try { Directory.Delete(Root, true); } catch (Exception) { }
+    }
+}
+
+[CollectionDefinition("app")]
+public sealed class AppCollection : ICollectionFixture<AppUnderTest> { }
+
+[Collection("app")]
+public class SmokeTests(AppUnderTest app)
+{
+    /// <summary>Each page, and a control that's always on it.</summary>
+    public static TheoryData<string, string> Pages => new()
+    {
+        { "Server", "Stop all..." },
+        { "Models", "Get models" },
+        { "Connect apps", "About connected apps" },
+        { "Usage", "Clear..." },
+        { "Updates", "Check now" },
+        { "Settings", "Save settings" },
+        { "Help", "Copy diagnostics" },
+    };
+
+    [Theory, MemberData(nameof(Pages))]
+    public void EveryPageOpens(string page, string control)
+    {
+        var tab = AppUnderTest.Find(app.Window, page, ControlType.TabItem);
+        Assert.NotNull(tab);
+        ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        AutomationElement? found = null;
+        for (int i = 0; i < 20 && found is null; i++)
+        {
+            Thread.Sleep(250);
+            found = AppUnderTest.Find(app.Window, control);
+            if (found is not null && found.Current.IsOffscreen && i < 19) found = null;   // still the old page
+        }
+        Assert.False(app.Process.HasExited, "Gufo Manager closed while opening " + page + ". " + app.ErrorLog());
+        Assert.True(found is not null, $"\"{control}\" not found on the {page} page. {app.ErrorLog()}");
+        Assert.True(((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected);
+    }
+
+    [Fact]
+    public void ButtonsOnScreenHaveNames()
+    {
+        var unnamed = new List<string>();
+        foreach (var (page, _) in Pages.Select(r => ((string)r[0], (string)r[1])))
+        {
+            var tab = AppUnderTest.Find(app.Window, page, ControlType.TabItem)!;
+            ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+            Thread.Sleep(600);
+            var buttons = app.Window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+            foreach (AutomationElement b in buttons)
+                if (!b.Current.IsOffscreen && string.IsNullOrWhiteSpace(b.Current.Name) &&
+                    b.Current.AutomationId is not ("PageUp" or "PageDown" or "LineUp" or "LineDown" or "PageLeft" or "PageRight" or "LineLeft" or "LineRight"))   // scroll bar parts
+                    unnamed.Add($"{page}: button {b.Current.AutomationId} at {b.Current.BoundingRectangle}");
+        }
+        Assert.True(unnamed.Count == 0, "Buttons without a name:\n" + string.Join("\n", unnamed));
+    }
+
+    [Fact]
+    public void NoErrorsLogged()
+    {
+        // Open every page first, so a page that throws while loading shows up here.
+        foreach (var row in Pages)
+        {
+            var tab = AppUnderTest.Find(app.Window, (string)row[0], ControlType.TabItem)!;
+            ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+            Thread.Sleep(400);
+        }
+        Assert.False(app.Process.HasExited);
+        var log = app.ErrorLog();
+        Assert.DoesNotContain("Unhandled", log, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Exception", log, StringComparison.Ordinal);
+    }
+}
