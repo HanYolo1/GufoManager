@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.18.0: Stop all, and the app tested page by page
+
+- "Stop all..." on the Server page (beside the profiles) and "Stop all servers..." in the tray menu. One question
+  lists every server Gufo Manager runs that will stop, marks the ones answering a request or used by an app, and
+  says what stopping cuts off. Servers other apps started are left out of it; if any run, a second question asks
+  about them (with the same warning as stopping one of them alone), so "No" keeps them running.
+- UI smoke tests: CI starts the built app as a test copy against a stand-in gufo.exe (it answers from Gufo 0.40.0's
+  recorded output and never serves a model), opens every page through UI Automation, checks each page's main
+  control is there, every visible button has a name, and nothing lands in errors.log.
+- CI uses the Node 24 versions of its GitHub Actions (still pinned to commit hashes).
+
 ## 0.17.0: Gufo Manager updates itself
 
 - Gufo Manager checks GitHub once a day for a newer version of itself (at start, and once a day while it runs).
