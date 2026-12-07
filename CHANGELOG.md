@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.26.0: experimental models
+
+- The Models page has a third view, **Experimental**, for models that are **not in Gufo's catalog and not
+  provided, supported or quality-checked by Gufo**. A banner says so, and every entry carries the label
+  "Experimental: not in Gufo's catalog, not covered by Gufo's quality reports" and the Gufo version Gufo Manager
+  tested it with.
+- The first entry is Qwen4 35B-A3B Q8_0 (60 GB, from unsloth/Qwen4-35B-A3B-GGUF at the revision Gufo pins for
+  its Q4). Tested with Gufo 0.40.0, at 32k context and 1 session:
+  - it loads with Gufo's Qwen4 support, and MTP from the main weights works;
+  - it uses 44.3 GB of GPU memory, against 30.8 GB for Gufo's Q4;
+  - it runs at about 69 tokens/s, the same as the Q4;
+  - six coding, reasoning and instruction prompts showed no quality difference from the Q4.
+
+  The UD-Q8_K_XL file from the same repository doesn't load: Gufo 0.40.0 rejects its BF16 expert weights.
+- Gufo Manager downloads an experimental model itself, from Hugging Face at a pinned revision, into a folder
+  inside your GGUF folder. Each file is checked against its published SHA-256 before it gets its real name, and a
+  stopped download resumes. "Check its files" checks them again; Remove deletes them after asking.
+- "Add a server" adds a new server of its own on a spare port, with the tested settings. It never changes a
+  server that runs a model from Gufo's catalog. Server cards and the model list name the model "(experimental)",
+  and its Settings page says it isn't provided or supported by Gufo.
+- Ctrl+K: "Experimental models".
+- The list is a small data file, documented in [docs/experimental-models.md](docs/experimental-models.md) with
+  how to test a model before adding it. The Gufo compatibility routine now tests these models again with each
+  new Gufo.
+
 ## 0.25.0: documentation
 
 - A guide, [docs/guide.md](docs/guide.md), linked from the README: getting started, servers, task and starter

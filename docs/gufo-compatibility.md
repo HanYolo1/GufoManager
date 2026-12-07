@@ -56,6 +56,10 @@ Start a test copy (`GUFOMANAGER_TEST_ROOT` set to an empty folder) pointed at th
 page reads its version and notes, "Check server options" finds nothing unknown, each kind of server starts, the
 log page colours and filters its lines, "Measure speed" works, and the Models page lists the catalog.
 
+Then test each experimental model again with the new Gufo, as in [experimental-models.md](experimental-models.md).
+Update its `testedWith`, or remove the entry if it no longer loads. If Gufo's catalog now has the same model,
+remove the experimental entry too.
+
 ## 5. Record it
 
 - README: update "Tested with Gufo ..." under Requirements.

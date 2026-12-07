@@ -135,13 +135,8 @@ public sealed partial class ModelsViewModel : ObservableObject
     /// <summary>The "Get models" view: models not installed, after the search and type filter.</summary>
     public ObservableCollection<ModelRowViewModel> CatalogRows { get; } = new();
 
-    /// <summary>Which view of the page shows: true for Installed, false for Get models.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowCatalog))]
-    private bool _showInstalled = true;
-    public bool ShowCatalog { get => !ShowInstalled; set => ShowInstalled = !value; }
+    /// <summary>Whether the view was picked (by the user, or by the first refresh); see <see cref="Split"/>.</summary>
     private bool _viewChosen;
-    partial void OnShowInstalledChanged(bool value) => _viewChosen = true;
     [ObservableProperty] private string _search = "";
     partial void OnSearchChanged(string value) => FilterCatalog();
     public ObservableCollection<string> Kinds { get; } = new() { ModelBrowse.AllKinds };
@@ -286,9 +281,10 @@ public sealed partial class ModelsViewModel : ObservableObject
         }.Where(s => s.Length > 0));
         if (!_viewChosen && Rows.Count > 0 && InstalledRows.Count == 0 && ShowInstalled)
         {
-            ShowInstalled = false;
+            View = ModelsView.Catalog;
             _viewChosen = false;
         }
+        RefreshExperimental();
     }
 
     /// <summary>The Get models view: models not installed that match the search box and type.</summary>

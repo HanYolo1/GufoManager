@@ -887,6 +887,8 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <RadioButton Content="{Binding InstalledTitle}" Style="{StaticResource Segment}" GroupName="ModelsView" IsChecked="{Binding ShowInstalled}"/>
                             <RadioButton Content="Get models" Style="{StaticResource Segment}" GroupName="ModelsView" IsChecked="{Binding ShowCatalog}"/>
+                            <RadioButton Content="Experimental" Style="{StaticResource Segment}" GroupName="ModelsView" IsChecked="{Binding ShowExperimental}"
+                                         ToolTip="Models that aren't in Gufo's catalog, tested by Gufo Manager to load with Gufo. Not provided or supported by Gufo."/>
                         </StackPanel>
                     </DockPanel>
 
@@ -1048,6 +1050,82 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
                                        Visibility="{Binding SelectionText, Converter={StaticResource TextToVisible}}"/>
                         </Grid>
+                    </DockPanel>
+
+                    <!-- ===== Experimental (0.26.0): not in Gufo's catalog; downloaded and checked by Gufo Manager -->
+                    <DockPanel Grid.Row="1" Visibility="{Binding ShowExperimental, Converter={StaticResource BoolToVis}}">
+                        <Border DockPanel.Dock="Top" CornerRadius="6" Padding="12,9" Margin="0,0,0,10" BorderThickness="1"
+                                BorderBrush="{DynamicResource SystemFillColorCautionBrush}" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+                            <StackPanel>
+                                <TextBlock Text="Not provided by Gufo" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                <TextBlock Text="{Binding ExperimentalIntro}" TextWrapping="Wrap" Margin="0,3,0,0" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </StackPanel>
+                        </Border>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <ItemsControl ItemsSource="{Binding ExperimentalRows}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="4,6,4,8">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <WrapPanel>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding Model.Id}"/>
+                                                        <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" VerticalAlignment="Center" BorderThickness="1"
+                                                                BorderBrush="{DynamicResource SystemFillColorCautionBrush}">
+                                                            <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{DynamicResource SystemFillColorCautionBrush}" TextWrapping="Wrap"/>
+                                                        </Border>
+                                                        <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" Background="{DynamicResource UsedByBackground}" VerticalAlignment="Center"
+                                                                Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}">
+                                                            <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                        </Border>
+                                                    </WrapPanel>
+                                                    <TextBlock Text="{Binding Description}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                                    <TextBlock Margin="0,2,0,0" FontSize="12.5" TextWrapping="Wrap">
+                                                        <Run Text="{Binding Source, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                        <Run Text=" · "/>
+                                                        <Hyperlink Command="{Binding DataContext.Models.OpenExperimentalSourceCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                                   ToolTip="{Binding Model.PageUrl}" AutomationProperties.Name="Open its files on Hugging Face">Files on Hugging Face</Hyperlink>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Tested}" Style="{StaticResource Hint}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Notes}" Style="{StaticResource Hint}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"
+                                                               Visibility="{Binding HasNotes, Converter={StaticResource BoolToVis}}"/>
+                                                    <TextBlock Text="{Binding StateText}" FontSize="12.5" Margin="0,3,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                               Visibility="{Binding StateText, Converter={StaticResource TextToVisible}}"/>
+                                                    <TextBlock Text="{Binding Result}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap" Style="{StaticResource Hint}"
+                                                               Visibility="{Binding Result, Converter={StaticResource TextToVisible}}"/>
+                                                </StackPanel>
+                                                <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0,0,0">
+                                                    <Button Content="{Binding DownloadText}" Margin="0,0,6,0" Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding DataContext.Models.DownloadExperimentalCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                            ToolTip="Gufo Manager downloads it from Hugging Face and checks each file against its published SHA-256"/>
+                                                    <Button Content="Stop" Margin="0,0,6,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding DataContext.Models.StopExperimentalCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                            AutomationProperties.Name="{Binding SpokenName, StringFormat='Stop downloading or checking {0}'}"/>
+                                                    <Button Content="Add a server" Margin="0,0,6,0" Visibility="{Binding CanAddServer, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding DataContext.Models.AddExperimentalServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                            ToolTip="A new server of its own on a spare port; your other servers stay as they are"/>
+                                                    <Button Content="..." ui:MenuButton.IsEnabled="True" Padding="12,0" AutomationProperties.Name="{Binding SpokenName, StringFormat='More for {0}'}"
+                                                            Tag="{Binding DataContext.Models, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                        <Button.ContextMenu>
+                                                            <ContextMenu>
+                                                                <MenuItem Header="Check its files" Command="{Binding PlacementTarget.Tag.CheckExperimentalCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                                <MenuItem Header="Open its folder" Command="{Binding PlacementTarget.Tag.OpenExperimentalFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                                <Separator/>
+                                                                <MenuItem Header="Remove..." Command="{Binding PlacementTarget.Tag.RemoveExperimentalCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                            </ContextMenu>
+                                                        </Button.ContextMenu>
+                                                    </Button>
+                                                </WrapPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
                     </DockPanel>
 
                     <!-- Progress of the running task, and disk use -->

@@ -36,6 +36,7 @@ public sealed partial class MainViewModel
         Act("Measure the text server's speed...", "Server page", () => { SelectedTab = Pages.Server; if (TextServer.MeasureSpeedCommand.CanExecute(null)) TextServer.MeasureSpeedCommand.Execute(null); });
         Act("Check for Gufo updates", "Updates page", () => { SelectedTab = Pages.Updates; _ = Updates.CheckForUpdatesAsync(quiet: false); });
         Act("Free up disk space...", "Models page", () => FreeUpSpaceCommand.Execute(null));
+        Act("Experimental models", "Models page, not from Gufo's catalog", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; });
         Act("Check all installed models", "Models page", () => { SelectedTab = Pages.Models; Models.CheckAllCommand.Execute(null); });
         Act("Check this PC", "Help page", () => { SelectedTab = Pages.Help; CheckHardwareCommand.Execute(null); });
         Act("Copy diagnostics", "Help page", () => { SelectedTab = Pages.Help; CopyDiagnosticsCommand.Execute(null); });

@@ -299,12 +299,14 @@ public sealed partial class ServerViewModel : ObservableObject
 
     /// <summary>A GGUF file picked by hand rather than a model Gufo installed: Gufo's quality reports don't cover it.</summary>
     public bool ModelIsHandPicked => ServerArgs.IsGgufPath(Model);
-    public string HandPickedText => $"A GGUF file you picked: {QualityReports.NotChecked}.";
+    public string HandPickedText => Core.Models.ExperimentalModels.ForFileName(Model) is { } x
+        ? $"Experimental model, not in Gufo's catalog and not provided or supported by Gufo: tested by Gufo Manager to load with Gufo {x.TestedWith}, and {QualityReports.NotChecked}."
+        : $"A GGUF file you picked: {QualityReports.NotChecked}.";
     /// <summary>Gufo's quality report for the chosen model, when Gufo publishes one.</summary>
     public string? ModelQualityUrl => ModelIsHandPicked ? null : QualityReports.Url(_host.Servers.Catalog?.Find(Model));
     public bool HasModelQuality => ModelQualityUrl is not null;
     [RelayCommand] private void OpenModelQuality() { if (ModelQualityUrl is { } u) Shell.OpenUrl(u); }
-    private void NotifyQuality() { OnPropertyChanged(nameof(ModelIsHandPicked)); OnPropertyChanged(nameof(ModelQualityUrl)); OnPropertyChanged(nameof(HasModelQuality)); }
+    private void NotifyQuality() { OnPropertyChanged(nameof(ModelIsHandPicked)); OnPropertyChanged(nameof(HandPickedText)); OnPropertyChanged(nameof(ModelQualityUrl)); OnPropertyChanged(nameof(HasModelQuality)); }
 
     partial void OnModelChanged(string value)
     {
@@ -578,7 +580,9 @@ public sealed partial class ServerViewModel : ObservableObject
     }
 
     private static ModelChoice GgufChoice(string path) =>
-        new(path, Path.GetFileNameWithoutExtension(path), "GGUF file  ·  " + Path.GetDirectoryName(path));
+        Core.Models.ExperimentalModels.ForFileName(path) is { } x
+            ? new(path, x.Name + " (experimental)", "Not from Gufo's catalog  ·  " + Path.GetDirectoryName(path))
+            : new(path, Path.GetFileNameWithoutExtension(path), "GGUF file  ·  " + Path.GetDirectoryName(path));
 
     private bool NotBusy() => !Busy;
     private bool CanRestart() => !Busy && IsManagedRunning;

@@ -69,6 +69,9 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - Installed models with the servers that use them, Update, Download again and optional parts. Files are checked
   (`gufo model verify`) after a download and once a month.
 - Each model links to Gufo's quality report.
+- **Experimental** models, not provided by Gufo: models outside Gufo's catalog that Gufo Manager tested to load with
+  Gufo (first: Qwen4 35B-A3B Q8_0). They're clearly labelled, downloaded with a SHA-256 check, and run on a
+  server of their own.
 
 ### Updates, for Gufo and the app itself
 

@@ -195,6 +195,33 @@ public sealed partial class MainViewModel : ObservableObject
             Shell.Info($"Port {usual}, the usual one for {kind.DisplayName().ToLowerInvariant()}, is held by {who}, so the new server got port {p.Port}.");
     }
 
+    /// <summary>
+    /// A new server for a downloaded experimental model (Models page, Experimental view): always a server of its
+    /// own on a spare port, never a change to a server that runs a model from Gufo's catalog. Its Settings page opens.
+    /// </summary>
+    public void AddExperimentalServer(Core.Models.ExperimentalModel m)
+    {
+        var s = _host.Settings;
+        var taken = s.Servers.Select(p => p.Port).Concat(OtherServers.Ports).Append(ServerPorts.Default(m.Kind)).ToList();
+        var p = new ServerProfile
+        {
+            Id = ServerProfile.NewId(m.Kind, s.Servers),
+            Name = m.Name + " (experimental)",
+            Kind = m.Kind,
+            Model = m.ModelPath(s.GgufDir),
+            Port = ServerPorts.Suggest(m.Kind, taken, ServerManager.PortInUse),
+            Mtp = m.Mtp ? true : null,
+        };
+        if (m.Context > 0) p.Context = m.Context;
+        s.Servers.Add(p);
+        _host.Save();
+        _host.Activity.Record($"Added the server {p.Name} on port {p.Port} for an experimental model");
+        SelectedTab = Pages.Server;
+        SelectedOutside = null;
+        SelectedServer = ExtraServer(p);
+        ServerPage = ServerPage.Settings;
+    }
+
     [RelayCommand] private void CopyUrl(object? card)
     {
         if (card is OtherServerRow r) Shell.Copy(r.BaseUrl);
@@ -404,6 +431,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         Settings.McpChanged += StartMcp;
         Models.FreeUpSpace = FreeUpSpaceCommand;
+        Models.AddServerFor = AddExperimentalServer;
         // Entries can come from the poll's threads; the Help page updates while it shows.
         host.Activity.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { if (SelectedTab == Pages.Help) RefreshActivity(); });
         host.ConfirmStart = ConfirmStart;

@@ -21,6 +21,8 @@ public class CommandSearchCoverageTests
         ["AddServer"] = "takes the kind of server, picked from the Add a server menu",
         ["OpenQualityReport"] = Row, ["Repair"] = Row, ["UpdateModel"] = Row, ["DownloadModel"] = Row, ["AddPart"] = Row,
         ["RemoveModel"] = Row, ["CheckFiles"] = Row, ["OpenModelFolder"] = Row,
+        ["DownloadExperimental"] = Row, ["StopExperimental"] = Row, ["CheckExperimental"] = Row, ["AddExperimentalServer"] = Row,
+        ["RemoveExperimental"] = Row, ["OpenExperimentalFolder"] = Row, ["OpenExperimentalSource"] = Row,
         ["ViewLog"] = Row, ["Stop"] = Row, ["Start"] = Row, ["Undo"] = Row, ["Manage"] = Row, ["Forget"] = Row,
         ["Rollback"] = "takes the kept version, picked from Previous versions",
 

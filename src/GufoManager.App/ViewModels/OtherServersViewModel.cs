@@ -47,13 +47,17 @@ public sealed partial class OtherServerRow : ObservableObject
     public string KindTitle => Kind.DisplayName();
     public string Detail => string.Join("  ·  ", new[]
     {
-        Model,
+        ModelDisplay,
         IsManaged ? (IsRunning ? "running" : IdleNote ?? "stopped") : StartedBy,
         GpuText,
     }.Where(x => x.Length > 0));
 
+    /// <summary>The model for people: a GGUF file by its name, an experimental one by its name and "(experimental)".</summary>
+    public string ModelDisplay => Core.Models.ExperimentalModels.ForFileName(Model) is { } x ? x.Name + " (experimental)"
+        : Core.Servers.ServerArgs.IsGgufPath(Model) ? Path.GetFileNameWithoutExtension(Model.Trim()) : Model;
+
     /// <summary>Card, first line: "qwen3-asr  ·  port 8081  ·  6.4 GB".</summary>
-    public string CardLine1 => string.Join("  ·  ", new[] { Model, $"port {Port}", GpuText.Replace(" GPU memory", "") }.Where(x => x.Length > 0));
+    public string CardLine1 => string.Join("  ·  ", new[] { ModelDisplay, $"port {Port}", GpuText.Replace(" GPU memory", "") }.Where(x => x.Length > 0));
 
     /// <summary>Card, second line: who uses it, else why it's stopped, else who started it; and whether it answers.</summary>
     public string CardLine2
