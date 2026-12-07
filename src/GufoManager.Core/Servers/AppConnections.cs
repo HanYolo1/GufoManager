@@ -12,6 +12,9 @@ public sealed class AppConnections
 {
     private readonly Dictionary<(string Program, int Port), AppSeen> _seen = new();
 
+    /// <summary>A program connected to a port for the first time today (for the activity timeline).</summary>
+    public event Action<string, int>? FirstSeenToday;
+
     /// <summary>Records one sample: what is connected to each port now. <paramref name="name"/> turns a pid into a program name.</summary>
     public void Record(IReadOnlyDictionary<int, ServerUse> uses, Func<int, string> name, DateTime now)
     {
@@ -27,6 +30,7 @@ public sealed class AppConnections
         }
         foreach (var (key, count) in current)
         {
+            if (!_seen.ContainsKey(key)) FirstSeenToday?.Invoke(key.Item1, key.Item2);
             var since = _seen.TryGetValue(key, out var was) && was.Now ? was.Since : now;
             _seen[key] = new AppSeen(key.Item1, key.Item2, count, since, now, true);
         }

@@ -1805,6 +1805,15 @@
                                         Visibility="{Binding EnvironmentNeedsFix, Converter={StaticResource BoolToVis}}"/>
                             </StackPanel>
                         </Border>
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <TextBlock Text="Activity" Style="{StaticResource Section}"/>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Text="Starts, stops, crashes, updates, profile switches, restores and apps connecting, newest first. Copy diagnostics includes the latest 40."/>
+                                <TextBox Text="{Binding ActivityText, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="12"
+                                         MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Activity"/>
+                            </StackPanel>
+                        </Border>
 
                         <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                             <StackPanel>

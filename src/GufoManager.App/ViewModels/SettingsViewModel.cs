@@ -101,6 +101,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             "Gufo Manager restarts and puts back these files: " + string.Join(", ", b.Files) + ". " +
             "Your current settings and records are copied into a new backup first, so this can be undone the same way.\n\n" +
             "Running servers keep running; changes on this page that aren't saved are lost.", "Restore a backup")) return;
+        _host.Activity.Record($"Restored the settings backup from {b.Label}");
         try { await ((App)System.Windows.Application.Current).RestartToRestoreAsync(b.Folder); }
         catch (Exception e) { Shell.Error("Couldn't restart Gufo Manager to restore the backup: " + ErrorHints.Explain(e)); }
     }

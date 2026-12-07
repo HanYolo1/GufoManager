@@ -610,7 +610,7 @@ public sealed partial class ServerViewModel : ObservableObject
             _crashGuard.Reset();
             var err = await Task.Run(() => _host.Servers.Start(Profile));
             if (err is not null) Shell.Info(err);
-            else ShowStarting("Loading the model...");
+            else { _host.Activity.Record($"Started {Name}: {Profile.Model} on port {Profile.Port}"); ShowStarting("Loading the model..."); }
         }
         finally { Busy = false; RefreshCommands(); }
     }
@@ -625,6 +625,7 @@ public sealed partial class ServerViewModel : ObservableObject
             await _host.Servers.StopAsync(Profile);
             State = ServerState.Stopped;
             ShowStopped();
+            _host.Activity.Record($"Stopped {Name}");
             _undoUntil = DateTime.Now + UndoFor;
             CanUndo = true;
         }
