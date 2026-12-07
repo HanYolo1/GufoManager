@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.16.0: contrast themes, keyboard and screen readers
+
+- Windows contrast themes: while one is on, Gufo Manager's own colours (the accent, the dark header, status dots,
+  chart bars, the GPU memory warning line) give way to the theme's, and switch back when it's turned off. Status
+  dots always have words beside them; in a contrast theme the dots take the text colour and the words carry the
+  status. Chart bars and the GPU memory bar alternate the theme's colours, and their labels say which is which.
+- Keyboard: one clear outline shows which control has focus, on the app's own controls too (the ⓘ, "changed ·
+  reset", the page list on the left, the header's Copy, log lines). Esc closes an explanation opened from an ⓘ,
+  and closes the setup and uninstall windows (the same as "Later" and keeping your data).
+- Screen readers: every button, checkbox, section and input now has a name. Before, the header's Copy, the
+  sections that fold (Advanced, Folders, Updates, and the VS Code and Hermes rows on Connect apps), the two choices
+  on the setup window, two lists and a few text boxes were read without one.
+- Tests: the app's XAML is scanned, and a button, section or input that Windows would read without a name fails
+  the build's tests.
+
 ## 0.15.0: a safety net for upgrades
 
 - The first time a new version of Gufo Manager starts, it copies its settings (settings.json) and its records

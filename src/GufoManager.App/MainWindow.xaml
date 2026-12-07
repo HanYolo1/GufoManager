@@ -13,20 +13,21 @@
     <Window.Resources>
         <!-- A quiet button for the dark header. -->
         <Style x:Key="HeaderButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource HeaderText}"/>
+            <Setter Property="Foreground" Value="{DynamicResource HeaderText}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AppFocus}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="#14FFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="4" Padding="10,2" MinHeight="40">
+                        <Border x:Name="Bd" Background="{DynamicResource HeaderButtonBackground}" BorderBrush="{DynamicResource HeaderButtonBorder}" BorderThickness="1" CornerRadius="4" Padding="10,2" MinHeight="40">
                             <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="12"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#26FFFFFF"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HeaderButtonHover}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#0AFFFFFF"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HeaderButtonPressed}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -36,6 +37,7 @@
 
         <!-- Lists without selection highlight (the log). -->
         <Style x:Key="PlainItem" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AppFocus}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
@@ -213,7 +215,7 @@
                             </ui:ResponsiveColumns>
 
                             <!-- ===== Rarely used: folded until opened (and remembered) -->
-                            <Expander IsExpanded="False" ui:Remember.Section="server.advanced" Margin="0,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <Expander IsExpanded="False" AutomationProperties.Name="Advanced" ui:Remember.Section="server.advanced" Margin="0,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                                 <Expander.Header>
                                     <WrapPanel>
                                         <TextBlock Text="Advanced" FontWeight="SemiBold" Margin="0,0,12,0"/>
@@ -299,7 +301,7 @@
                                     </WrapPanel>
                                 </DockPanel>
                                 <Grid>
-                                <ListBox ItemsSource="{Binding LogLines}" ItemTemplate="{StaticResource LogLineTemplate}" ItemContainerStyle="{StaticResource PlainItem}"
+                                <ListBox ItemsSource="{Binding LogLines}" AutomationProperties.Name="Server log" ItemTemplate="{StaticResource LogLineTemplate}" ItemContainerStyle="{StaticResource PlainItem}"
                                          ui:FollowEnd.Enabled="True" Background="Transparent" BorderThickness="0" Padding="0"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"/>
@@ -343,7 +345,7 @@
                                             <!-- The saved measurements of one model, oldest at the top -->
                                             <DockPanel Margin="0,16,0,6" Visibility="{Binding HasSpeedBars, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="History for" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                <ComboBox ItemsSource="{Binding SpeedModels}" SelectedItem="{Binding SpeedModel}" MinWidth="220" HorizontalAlignment="Left"/>
+                                                <ComboBox ItemsSource="{Binding SpeedModels}" AutomationProperties.Name="History for" SelectedItem="{Binding SpeedModel}" MinWidth="220" HorizontalAlignment="Left"/>
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                                     <Rectangle Width="10" Height="10" Fill="{Binding Source={x:Static core:SpeedUpKind.Mtp}, Converter={StaticResource SpeedKindBrush}}" Margin="12,0,4,0"/>
                                                     <TextBlock Text="MTP" Style="{StaticResource Hint}"/>
@@ -401,9 +403,9 @@
                                     <StackPanel Margin="0,0,0,10">
                                         <TextBlock Text="{Binding Who}" FontWeight="SemiBold"/>
                                         <Expander Header="Thinking" Margin="0,2,0,0" Visibility="{Binding HasReasoning, Converter={StaticResource BoolToVis}}">
-                                            <TextBox Text="{Binding Reasoning, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Opacity="0.75"/>
+                                            <TextBox Text="{Binding Reasoning, Mode=OneWay}" AutomationProperties.Name="Thinking" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Opacity="0.75"/>
                                         </Expander>
-                                        <TextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Padding="0" MinHeight="0"/>
+                                        <TextBox Text="{Binding Text, Mode=OneWay}" AutomationProperties.Name="{Binding Who}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Padding="0" MinHeight="0"/>
                                         <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" Visibility="{Binding HasDetail, Converter={StaticResource BoolToVis}}"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -415,7 +417,7 @@
                             <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopChatCommand}" Margin="8,0,0,0"
                                     Visibility="{Binding ChatBusy, Converter={StaticResource BoolToVis}}"/>
                             <Button DockPanel.Dock="Right" Content="Send" Style="{StaticResource Primary}" Command="{Binding SendChatCommand}" Margin="8,0,0,0" IsDefault="False"/>
-                            <TextBox Text="{Binding ChatInput, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="False" ToolTip="Enter sends">
+                            <TextBox Text="{Binding ChatInput, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Message to the server" AcceptsReturn="False" ToolTip="Enter sends">
                                 <TextBox.InputBindings>
                                     <KeyBinding Key="Return" Command="{Binding SendChatCommand}"/>
                                 </TextBox.InputBindings>
@@ -437,30 +439,30 @@
         </Grid.RowDefinitions>
 
         <!-- Status line under every page: servers, GPU memory, Gufo version -->
-        <Border Grid.Row="3" Padding="20,6" BorderBrush="#2A2F38" BorderThickness="0,1,0,0" Background="{StaticResource HeaderBackground}">
+        <Border Grid.Row="3" Padding="20,6" BorderBrush="{DynamicResource HeaderLine}" BorderThickness="0,1,0,0" Background="{DynamicResource HeaderBackground}">
             <StackPanel Orientation="Horizontal">
                 <Ellipse Style="{StaticResource Dot}" Fill="{Binding StatusTone, Converter={StaticResource ToneToBrush}}"/>
-                <TextBlock Text="{Binding StatusLine}" Foreground="{StaticResource HeaderSubtext}" FontSize="12.5" VerticalAlignment="Center"
+                <TextBlock Text="{Binding StatusLine}" Foreground="{DynamicResource HeaderSubtext}" FontSize="12.5" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding StatusLine}"/>
             </StackPanel>
         </Border>
 
         <!-- Header: the text server at a glance, and what apps need to reach it -->
-        <Border Background="{StaticResource HeaderBackground}" Padding="20,12,20,12" DataContext="{Binding TextServer}"
-                BorderBrush="#2A2F38" BorderThickness="0,0,0,1">
+        <Border Background="{DynamicResource HeaderBackground}" Padding="20,12,20,12" DataContext="{Binding TextServer}"
+                BorderBrush="{DynamicResource HeaderLine}" BorderThickness="0,0,0,1">
             <StackPanel>
                 <WrapPanel>
                     <Ellipse Style="{StaticResource Dot}" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
-                    <TextBlock Text="{Binding StateLabel}" Foreground="{StaticResource HeaderText}" FontSize="15" FontWeight="SemiBold"/>
-                    <TextBlock Text="  ·  " Foreground="{StaticResource HeaderSubtext}" FontSize="15" x:Name="Sep"/>
-                    <TextBlock Text="{Binding ModelName}" Foreground="{StaticResource HeaderText}" FontSize="15"/>
+                    <TextBlock Text="{Binding StateLabel}" Foreground="{DynamicResource HeaderText}" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock Text="  ·  " Foreground="{DynamicResource HeaderSubtext}" FontSize="15" x:Name="Sep"/>
+                    <TextBlock Text="{Binding ModelName}" Foreground="{DynamicResource HeaderText}" FontSize="15"/>
                 </WrapPanel>
                 <WrapPanel Margin="18,5,0,0">
-                    <TextBlock Text="{Binding ConnectLine}" Foreground="{StaticResource HeaderSubtext}" FontFamily="{StaticResource Mono}" FontSize="12.5" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding GpuText, StringFormat='  ·  {0}'}" Foreground="{StaticResource HeaderSubtext}" FontFamily="{StaticResource Mono}" FontSize="12.5" VerticalAlignment="Center"
+                    <TextBlock Text="{Binding ConnectLine}" Foreground="{DynamicResource HeaderSubtext}" FontFamily="{StaticResource Mono}" FontSize="12.5" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding GpuText, StringFormat='  ·  {0}'}" Foreground="{DynamicResource HeaderSubtext}" FontFamily="{StaticResource Mono}" FontSize="12.5" VerticalAlignment="Center"
                                Visibility="{Binding GpuText, Converter={StaticResource TextToVisible}}"
                                ToolTip="GPU memory in use on the whole GPU, and its total, as Gufo reported when the model loaded"/>
-                    <Button Style="{StaticResource HeaderButton}" Command="{Binding CopyBaseUrlCommand}" Margin="12,0,0,0" ToolTip="Copy the base URL">
+                    <Button Style="{StaticResource HeaderButton}" Command="{Binding CopyBaseUrlCommand}" AutomationProperties.Name="Copy the base URL" Margin="12,0,0,0" ToolTip="Copy the base URL">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource Icons}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
                             <TextBlock Text="Copy"/>
@@ -643,7 +645,7 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
-                                            <Border HorizontalAlignment="Left" BorderThickness="0,0,2,0" BorderBrush="#E5484D" Margin="0,-3">
+                                            <Border HorizontalAlignment="Left" BorderThickness="0,0,2,0" BorderBrush="{DynamicResource WarnLine}" Margin="0,-3">
                                                 <Border.Width>
                                                     <MultiBinding Converter="{StaticResource FractionWidth}">
                                                         <Binding Path="MemoryWarnFraction"/>
@@ -852,7 +854,7 @@
                                                     <StackPanel VerticalAlignment="Center">
                                                         <WrapPanel>
                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding Id}"/>
-                                                            <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" Background="#2E3FB950" VerticalAlignment="Center"
+                                                            <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" Background="{DynamicResource UsedByBackground}" VerticalAlignment="Center"
                                                                     Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}">
                                                                 <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
                                                             </Border>
@@ -1014,7 +1016,7 @@
                                 <TextBlock Text="Output" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center"/>
                                 <TextBlock Text="{Binding Jobs.StatusText}" Style="{StaticResource Hint}" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             </DockPanel>
-                            <TextBox x:Name="JobOutput" Style="{StaticResource Console}" Text="{Binding Jobs.Output, Mode=OneWay}"/>
+                            <TextBox x:Name="JobOutput" AutomationProperties.Name="Output" Style="{StaticResource Console}" Text="{Binding Jobs.Output, Mode=OneWay}"/>
                         </DockPanel>
                     </Border>
                 </Grid>
@@ -1143,7 +1145,7 @@
                                 <!-- VS Code -->
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
-                                    <Expander IsExpanded="False" ui:Remember.Section="connect.vscode" Margin="0,2">
+                                    <Expander IsExpanded="False" AutomationProperties.Name="VS Code (Copilot chat and agent mode)" ui:Remember.Section="connect.vscode" Margin="0,2">
                                         <Expander.Header>
                                             <StackPanel Orientation="Horizontal"><TextBlock Text="VS Code (Copilot chat and agent mode)"/><TextBlock Text="  ·  connected now" Foreground="{DynamicResource SystemFillColorSuccessBrush}"
                                                 Visibility="{Binding DataContext.Apps.VsCodeConnected, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/></StackPanel>
@@ -1178,7 +1180,7 @@
                                 <!-- Hermes -->
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
-                                    <Expander IsExpanded="False" ui:Remember.Section="connect.hermes" Margin="0,2">
+                                    <Expander IsExpanded="False" AutomationProperties.Name="Hermes (Nous Research agent)" ui:Remember.Section="connect.hermes" Margin="0,2">
                                         <Expander.Header>
                                             <StackPanel Orientation="Horizontal"><TextBlock Text="Hermes (Nous Research agent)"/><TextBlock Text="  ·  connected now" Foreground="{DynamicResource SystemFillColorSuccessBrush}"
                                                 Visibility="{Binding DataContext.Apps.HermesConnected, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/></StackPanel>
@@ -1287,7 +1289,7 @@
                             <StackPanel>
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                        <ComboBox ItemsSource="{Binding Periods}" SelectedIndex="{Binding PeriodIndex}" MinWidth="150" Margin="0,0,8,0"/>
+                                        <ComboBox ItemsSource="{Binding Periods}" AutomationProperties.Name="Period" SelectedIndex="{Binding PeriodIndex}" MinWidth="150" Margin="0,0,8,0"/>
                                         <Button Content="Clear..." Command="{Binding ClearCommand}" IsEnabled="{Binding HasLines}"/>
                                     </StackPanel>
                                     <TextBlock Text="Use by app" Style="{StaticResource Section}" VerticalAlignment="Center"/>
@@ -1439,7 +1441,7 @@
                                 Visibility="{Binding ShowLog, Converter={StaticResource BoolToVis}}">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top" Text="What happened" Style="{StaticResource Section}"/>
-                                <TextBox x:Name="UpdateLog" Style="{StaticResource Console}" Text="{Binding LogText, Mode=OneWay}" BorderThickness="0" Background="Transparent"/>
+                                <TextBox x:Name="UpdateLog" AutomationProperties.Name="What happened" Style="{StaticResource Console}" Text="{Binding LogText, Mode=OneWay}" BorderThickness="0" Background="Transparent"/>
                             </DockPanel>
                         </Border>
                         <Border Style="{StaticResource Card}" Padding="16,12,6,8">
@@ -1603,7 +1605,7 @@
 
                         <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="14,4,14,6">
                             <StackPanel>
-                                <Expander IsExpanded="False" ui:Remember.Section="settings.folders" HorizontalContentAlignment="Stretch">
+                                <Expander IsExpanded="False" AutomationProperties.Name="Folders" ui:Remember.Section="settings.folders" HorizontalContentAlignment="Stretch">
                                     <Expander.Header>
                                         <WrapPanel>
                                             <TextBlock Text="Folders" FontWeight="SemiBold" Margin="0,0,12,0" VerticalAlignment="Center"/>
@@ -1680,7 +1682,7 @@
                                     </ui:ResponsiveColumns>
                                 </Expander>
                                 <Separator Margin="0,1"/>
-                                <Expander IsExpanded="False" ui:Remember.Section="settings.updates" HorizontalContentAlignment="Stretch">
+                                <Expander IsExpanded="False" AutomationProperties.Name="Updates" ui:Remember.Section="settings.updates" HorizontalContentAlignment="Stretch">
                                     <Expander.Header>
                                         <WrapPanel>
                                             <TextBlock Text="Updates" FontWeight="SemiBold" Margin="0,0,12,0" VerticalAlignment="Center"/>
