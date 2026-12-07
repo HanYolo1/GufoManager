@@ -17,6 +17,29 @@ public sealed partial class MainViewModel
     private bool BigTextFits() => _memory is not { Total: > 0 } m || m.Total >= BigTextGpuBytes;
 
     /// <summary>
+    /// The first-run step after finding Gufo and checking the PC: pick a use, which creates its starter profile
+    /// (after the usual preview), then Connect apps shows how to point an app at it. Skipping leaves everything as is.
+    /// </summary>
+    public void PickFirstUse()
+    {
+        var starters = Starters;
+        var choices = starters.Select(s => (s.Name, s.Use + ": " + string.Join(", ", s.Parts.Select(p => p.Model)))).ToList();
+        var i = Shell.AskChoice("Get started",
+            "What will you use Gufo for first? Gufo Manager sets up the servers for it and downloads the models " +
+            "(you see everything before anything is added). The models are Gufo Manager's suggestion; more uses can be added later " +
+            "from \"Starter profiles...\" on the Server page.", choices, "Set it up...", "Skip");
+        if (i is not { } picked) return;
+        int before = _host.Settings.Profiles.Count;
+        AddStarter(starters[picked]);
+        if (_host.Settings.Profiles.Count > before)
+        {
+            SelectedTab = Pages.Connect;
+            Shell.Info("Once the downloads are done, switch to the profile on the Server page and send a message in its test chat to check it answers. " +
+                       "This page, Connect apps, shows the address to give your apps.");
+        }
+    }
+
+    /// <summary>
     /// Shows what the starter would add, download and reuse; on Yes it adds the servers (stopped), the profile, and
     /// queues the downloads on the Models page. Nothing starts until the user switches to the profile.
     /// </summary>

@@ -265,6 +265,7 @@ public partial class App : Application
         if (_host.Store.IsNew && !background)
         {
             _vm.ShowSummary("Welcome to Gufo Manager. Here's what it found", await _vm.SummaryAsync());
+            if (File.Exists(_host.Settings.GufoExe)) _vm.PickFirstUse();
             _host.Save();
         }
         if (_host.Settings.CheckForUpdatesOnStart) await _vm.Updates.CheckForUpdatesAsync(quiet: true);

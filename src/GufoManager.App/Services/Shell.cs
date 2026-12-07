@@ -44,6 +44,40 @@ public static class Shell
             : MessageBox.Show(text, title, buttons, image);
 
     /// <summary>Asks for one line of text (a name); null when cancelled or left empty.</summary>
+    /// <summary>One choice out of a few (radio buttons, the first one picked); the index, or null when cancelled.</summary>
+    public static int? AskChoice(string title, string prompt, IReadOnlyList<(string Label, string Detail)> choices, string okText = "OK", string cancelText = "Cancel")
+    {
+        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new System.Windows.Controls.TextBlock { Text = prompt, TextWrapping = TextWrapping.Wrap, MaxWidth = 460, Margin = new Thickness(0, 0, 0, 10) });
+        var radios = new List<System.Windows.Controls.RadioButton>();
+        foreach (var (label, detail) in choices)
+        {
+            var text = new System.Windows.Controls.StackPanel();
+            text.Children.Add(new System.Windows.Controls.TextBlock { Text = label, FontWeight = FontWeights.SemiBold });
+            if (detail.Length > 0) text.Children.Add(new System.Windows.Controls.TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Opacity = 0.75 });
+            var r = new System.Windows.Controls.RadioButton { Content = text, GroupName = "choice", Margin = new Thickness(0, 0, 0, 8), IsChecked = radios.Count == 0 };
+            System.Windows.Automation.AutomationProperties.SetName(r, label);
+            radios.Add(r);
+            panel.Children.Add(r);
+        }
+        var ok = new System.Windows.Controls.Button { Content = okText, IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 8, 8, 0) };
+        var cancel = new System.Windows.Controls.Button { Content = cancelText, IsCancel = true, MinWidth = 90, Margin = new Thickness(0, 8, 0, 0) };
+        var buttons = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(ok); buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+        var win = new Window
+        {
+            Title = title, Content = panel, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = Application.Current?.MainWindow is { IsVisible: true } ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
+            ShowInTaskbar = false,
+        };
+        if (Application.Current?.MainWindow is { IsVisible: true } owner && owner != win) win.Owner = owner;
+        ok.Click += (_, _) => win.DialogResult = true;
+        if (win.ShowDialog() != true) return null;
+        var picked = radios.FindIndex(r => r.IsChecked == true);
+        return picked >= 0 ? picked : null;
+    }
+
     public static string? AskText(string title, string prompt, string initial = "")
     {
         var box = new System.Windows.Controls.TextBox { Text = initial, MinWidth = 320, Margin = new Thickness(0, 8, 0, 16) };
