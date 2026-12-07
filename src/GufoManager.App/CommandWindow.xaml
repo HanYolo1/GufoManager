@@ -1,0 +1,23 @@
+<Window x:Class="GufoManager.App.CommandWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Go to or do" Width="560" Height="420" ResizeMode="NoResize" WindowStyle="ToolWindow"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="12">
+        <TextBox x:Name="Query" DockPanel.Dock="Top" FontSize="15" Padding="6,4" Margin="0,0,0,8"
+                 AutomationProperties.Name="Type to find a page, server, action or setting"
+                 TextChanged="Query_TextChanged" PreviewKeyDown="Query_PreviewKeyDown"/>
+        <TextBlock DockPanel.Dock="Bottom" Opacity="0.7" FontSize="12" Margin="0,8,0,0"
+                   Text="Enter runs the selected line · arrows move · Esc closes"/>
+        <ListBox x:Name="Results" MouseDoubleClick="Results_MouseDoubleClick" AutomationProperties.Name="Matching commands">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel Margin="2,3">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Hint}" Opacity="0.65" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</Window>

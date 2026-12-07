@@ -157,10 +157,19 @@ public sealed partial class ServerViewModel : ObservableObject
     [ObservableProperty] private string _activityText = "";
 
     /// <summary>Updates the activity line from the log read last (the poll calls it while the Server page shows).</summary>
-    public void UpdateActivity(DateTime now) =>
-        ActivityText = State == ServerState.Running
-            ? GufoLog.Activity(GufoLog.OpenRequests(_allLines), GufoLog.LastFinished(_allLines), now)
-            : "";
+    public void UpdateActivity(DateTime now)
+    {
+        bool running = State == ServerState.Running;
+        var last = running ? GufoLog.LastFinished(_allLines) : null;
+        ActivityText = running ? GufoLog.Activity(GufoLog.OpenRequests(_allLines), last, now) : "";
+        var meter = IsText ? ContextMeter.Describe(last, ServedContext) : null;
+        ContextMeterText = meter?.Text ?? "";
+        ContextNearLimit = meter?.NearLimit == true;
+    }
+
+    /// <summary>"Last request: 41k of 128k context (32%)" on a text server's card, with a warning near the limit.</summary>
+    [ObservableProperty] private string _contextMeterText = "";
+    [ObservableProperty] private bool _contextNearLimit;
 
     // ---- "Stopped · Undo": after a Stop, starting it again is one click for a few seconds
     public static readonly TimeSpan UndoFor = TimeSpan.FromSeconds(10);
@@ -354,6 +363,24 @@ public sealed partial class ServerViewModel : ObservableObject
     partial void OnServedContextChanged(int? value) => OnPropertyChanged(nameof(ConnectLine));
     partial void OnLogFilterChanged(LogFilter value) => ApplyLogFilter(reset: true);
     partial void OnHideStatusChecksChanged(bool value) => ApplyLogFilter(reset: true);
+
+    // ---- Log search: text or a request id ("r21"), a time range, and export of the lines shown
+    [ObservableProperty] private string _logSearch = "";
+    /// <summary>0 everything, 1 the last 15 minutes, 2 the last hour, 3 today.</summary>
+    [ObservableProperty] private int _logRangeIndex;
+    partial void OnLogSearchChanged(string value) => ApplyLogFilter(reset: true);
+    partial void OnLogRangeIndexChanged(int value) => ApplyLogFilter(reset: true);
+    private DateTime? LogSince(DateTime now) => LogRangeIndex switch { 1 => now.AddMinutes(-15), 2 => now.AddHours(-1), 3 => now.Date, _ => null };
+
+    [RelayCommand]
+    private void ExportLogLines()
+    {
+        if (LogLines.Count == 0) { Shell.Info("No lines are shown."); return; }
+        var path = Shell.PickSaveFile("Export the shown log lines", "Text files (*.txt)|*.txt", $"{Name}-log-{DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture)}.txt", null);
+        if (path is null) return;
+        try { File.WriteAllLines(path, LogLines.Select(l => l.Text)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error("Couldn't save the lines: " + e.Message); }
+    }
 
     /// <summary>Shows the profile again after it was changed elsewhere (Settings → Reset to defaults).</summary>
     public void ReloadFromProfile() { LoadFromProfile(); UpdatePendingRestart(); }
@@ -837,7 +864,8 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>Shows the lines the filter lets through; adds only the new ones when the log just grew.</summary>
     private void ApplyLogFilter(bool reset)
     {
-        var shown = _allLines.Where(l => GufoLog.Shows(l, LogFilter, HideStatusChecks)).TakeLast(MaxLogLines).ToList();
+        var since = LogSince(DateTime.Now);
+        var shown = _allLines.Where(l => GufoLog.Shows(l, LogFilter, HideStatusChecks) && GufoLog.Matches(l, LogSearch, since)).TakeLast(MaxLogLines).ToList();
         int n = LogLines.Count;
         bool grew = !reset && n > 0 && shown.Count >= n && shown[0] == LogLines[0] && shown[n - 1] == LogLines[n - 1];
         if (grew)

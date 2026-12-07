@@ -16,6 +16,14 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // Ctrl+K: find a page, server, action or setting by typing.
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.K || System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control) return;
+            e.Handled = true;
+            OpenCommandSearch();
+        };
+        DataContextChanged += (_, _) => { if (Vm is { } vm) vm.ShowCommandSearch = OpenCommandSearch; };
         // Layout check: GUFOMANAGER_UI_SCALE=1.25 draws everything 25% larger in the same window,
         // a stricter test than Windows' Text size at 125% (which enlarges text only). Below 1 it draws smaller,
         // so a small screen can show the layout a larger one would get (0.5 in a 1280-wide window = 2560 wide).
@@ -96,6 +104,14 @@ public partial class MainWindow : Window
         [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
         [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool GetMonitorInfo(IntPtr m, ref MonitorInfo i);
         [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int cy, uint flags);
+    }
+
+    private void OpenCommandSearch()
+    {
+        if (Vm is not { } vm) return;
+        var w = new CommandWindow(vm.PaletteCommands(() => { })) { Owner = this };
+        w.ShowDialog();
+        w.Chosen?.Run();
     }
 
     private void SaveBounds()

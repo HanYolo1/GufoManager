@@ -288,6 +288,18 @@
                                             <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}"/>
                                         </Button>
                                     </StackPanel>
+                                    <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                                        <TextBox Text="{Binding LogSearch, UpdateSourceTrigger=PropertyChanged, Delay=300}" Width="240" Margin="0,0,8,4"
+                                                 AutomationProperties.Name="Search the log" ToolTip="Text to find (any case), or a request id such as r21 for that request's lines"/>
+                                        <ComboBox SelectedIndex="{Binding LogRangeIndex}" Width="150" Margin="0,0,8,4" AutomationProperties.Name="Time range">
+                                            <ComboBoxItem Content="Any time"/>
+                                            <ComboBoxItem Content="Last 15 minutes"/>
+                                            <ComboBoxItem Content="Last hour"/>
+                                            <ComboBoxItem Content="Today"/>
+                                        </ComboBox>
+                                        <Button Content="Export shown lines..." Command="{Binding ExportLogLinesCommand}" Margin="0,0,8,4"
+                                                ToolTip="Saves the lines shown now (with the search and filters) to a text file"/>
+                                    </WrapPanel>
                                     <WrapPanel>
                                         <TextBlock Text="Log" Style="{StaticResource Section}" Margin="0,0,16,0" VerticalAlignment="Center"/>
                                         <RadioButton Content="All" Style="{StaticResource Segment}" GroupName="{Binding Name}"
@@ -608,6 +620,20 @@
                                             <TextBlock Text="{Binding ActivityText}" Margin="18,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                                                        Visibility="{Binding ActivityText, Converter={StaticResource TextToVisible}}"
                                                        ToolTip="From Gufo's log: it logs each request when it arrives and when it ends (with its tokens and speed)"/>
+                                            <TextBlock Text="{Binding ContextMeterText}" Margin="18,2,0,0" TextWrapping="Wrap"
+                                                       Visibility="{Binding ContextMeterText, Converter={StaticResource TextToVisible}}"
+                                                       ToolTip="The last request's prompt and answer against the server's context, from Gufo's log">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ContextNearLimit}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                                                <Setter Property="Opacity" Value="1"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                             <TextBlock Text="{Binding UsedByText}" Style="{StaticResource Hint}" Margin="18,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                                                        Visibility="{Binding HasUsedBy, Converter={StaticResource BoolToVis}}"/>
                                             <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource Hint}" Margin="18,2,0,0" TextWrapping="Wrap"
@@ -1793,6 +1819,8 @@
                                             ToolTip="Versions, the server's state, disk space, settings, gufo diagnose and the ends of the logs, for a bug report">
                                         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy diagnostics"/></StackPanel>
                                     </Button>
+                                    <Button Content="Find a command (Ctrl+K)..." Command="{Binding DataContext.OpenCommandSearchCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"
+                                            ToolTip="Type to find a page, a server to start or stop, an action (Stop all among them) or a setting"/>
                                     <Button Content="Setup summary..." Command="{Binding DataContext.ShowSummaryCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"
                                             ToolTip="What Gufo Manager found: Gufo, GPU memory, models, servers running and where things are (also shown after the first start)"/>
                                 </WrapPanel>

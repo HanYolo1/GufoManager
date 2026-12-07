@@ -37,12 +37,6 @@ planned and what's done. Changes per version are in [CHANGELOG.md](CHANGELOG.md)
 
 In this order; small items grouped into one release. Each was checked against the code first.
 
-### 0.22.0: finding things
-
-- Context meter on the text server's card ("41k of 128k") with a warning near the limit.
-- Log search: text, errors only, request id, time range; export of just the shown lines.
-- Ctrl+K command search: pages, servers, actions (Stop all among them) and settings.
-
 ### 0.23.0: everyday helpers
 
 - Side-by-side compare in the test chat: one prompt to two running text servers, with tokens/s and time.
@@ -124,6 +118,7 @@ In this order; small items grouped into one release. Each was checked against th
   activity timeline on the Help page and in "Copy diagnostics".
 - Disk space (0.21.0): "Free up disk space..." on the Models page (old Gufo versions, release downloads,
   unfinished downloads, Hugging Face cache, prompt caches; nothing deleted unless ticked).
+- Finding things (0.22.0): Ctrl+K command search, context meter on text server cards, log search and export.
 
 ### Connecting apps
 
