@@ -1607,6 +1607,16 @@
                                     <CheckBox IsChecked="{Binding StartWithWindows}" Margin="0,1">
                                         <TextBlock Text="Start when I sign in to Windows (in the notification area)" TextWrapping="Wrap"/>
                                     </CheckBox>
+                                    <StackPanel Margin="26,2,0,4" IsEnabled="{Binding StartWithWindows}">
+                                        <WrapPanel Margin="0,1">
+                                            <TextBlock Text="Then wait" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBox Width="64" Text="{Binding LoginStartDelaySeconds, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Seconds to wait before starting servers after signing in"/>
+                                            <TextBlock Text="seconds before starting the servers that start automatically (0 to 600)" VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="Wrap"/>
+                                        </WrapPanel>
+                                        <CheckBox IsChecked="{Binding LoginStartOnlyOnPower}" Margin="0,4,0,1">
+                                            <TextBlock Text="Only when plugged in: on battery they start once the PC is plugged in" TextWrapping="Wrap"/>
+                                        </CheckBox>
+                                    </StackPanel>
                                     <CheckBox IsChecked="{Binding CloseToTray}" Margin="0,1">
                                         <TextBlock Text="Closing the window keeps it running in the notification area" TextWrapping="Wrap"/>
                                     </CheckBox>

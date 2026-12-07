@@ -45,6 +45,10 @@ public sealed class AppSettings
     public List<TaskProfile> Profiles { get; set; } = new();
 
     public bool StartWithWindows { get; set; }
+    /// <summary>Started with Windows: seconds to wait before starting servers (0 to 600).</summary>
+    public int LoginStartDelaySeconds { get; set; } = GufoManager.Core.Util.LoginStart.DefaultDelaySeconds;
+    /// <summary>Started with Windows on battery: servers wait until the PC is plugged in.</summary>
+    public bool LoginStartOnlyOnPower { get; set; }
     /// <summary>The main window's last position and size (null: centred, sized to the screen).</summary>
     public GufoManager.Core.Util.WindowBounds? Window { get; set; }
 

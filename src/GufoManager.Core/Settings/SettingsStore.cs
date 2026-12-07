@@ -129,6 +129,7 @@ public sealed class SettingsStore
         s.GufoDir = d.GufoDir; s.ModelsDir = d.ModelsDir; s.GgufDir = d.GgufDir; s.HfHome = d.HfHome; s.LogDir = d.LogDir;
         s.CacheDir = d.CacheDir;
         s.StartWithWindows = d.StartWithWindows; s.CloseToTray = d.CloseToTray; s.StopServersOnExit = d.StopServersOnExit;
+        s.LoginStartDelaySeconds = d.LoginStartDelaySeconds; s.LoginStartOnlyOnPower = d.LoginStartOnlyOnPower;
         s.CheckForUpdatesOnStart = d.CheckForUpdatesOnStart; s.IncludePrereleases = d.IncludePrereleases;
         s.KeepBackups = d.KeepBackups; s.ReleaseRepo = d.ReleaseRepo;
         s.GpuWarnPercent = d.GpuWarnPercent; s.KeepAwake = d.KeepAwake;
