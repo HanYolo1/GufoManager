@@ -170,3 +170,12 @@ In this order; small items grouped into one release. Each was checked against th
 - A single-port proxy (per-app counts match connections instead) and a custom agent harness.
 - A Hugging Face sign-in indicator: none of the models in Gufo 0.40.0's catalog is gated. Revisit if one becomes
   gated.
+- The Strix Halo NPU (XDNA 2), researched 7 Dec 2026, nothing built:
+  - Gufo 0.40.0 already runs three servers on the NPU with `--npu`: speech-to-text (qwen3-asr), text-to-speech
+    (qwen3-tts) and embeddings (embeddinggemma-2). The chat and image servers have no `--npu` option. Today `--npu` can be
+    typed into a server's extra options; a "Run on the NPU" switch for those three cards would be a feature for
+    the user to decide on.
+  - An NPU activity readout in the status line: Windows lists the NPU as a compute accelerator, and its use may be
+    readable like the GPU's (GPU Engine counters). Check that before planning it.
+  - Running NPU runtimes other than Gufo (Ryzen AI SDK, ONNX and the like) is out of scope: Gufo Manager manages
+    Gufo.
