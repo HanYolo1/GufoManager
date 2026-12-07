@@ -21,8 +21,9 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-- **v0.13.2 (branch release-0.13.2):** "Add to Hermes..." finds Hermes's config where Hermes keeps it on Windows and adds to an existing mcp_servers section.
-- **v0.14.0 (branch density-pass):** less scrolling: settings in columns that fill the width, explanations behind an ⓘ, rarely used sections folded and remembered, one row per app on Connect apps.
+- **v0.13.2 (merged, PR #19; released as v0.13.2):** "Add to Hermes..." finds Hermes's config where Hermes keeps it on Windows and adds to an existing mcp_servers section.
+- **v0.14.0 (merged, PR #20; released as v0.14.0):** less scrolling: settings in columns that fill the width, explanations behind an ⓘ, rarely used sections folded and remembered, one row per app on Connect apps.
+- **v0.15.0 (in progress, branch release-0.15.0):** a safety net for upgrades: settings and records backed up on the first start of a new version (last 5 kept), "Restore a backup..." in Settings, and settings.json from v0.2, v0.6, v0.9 and v0.13 tested to load with nothing lost.
 - **v0.13.1 (merged, PR #17; tagged v0.13.1):** contract tests against recorded Gufo 0.40.0 output; --sessions only for text and video servers.
 - **v0.13.0 (merged, PR #16; tagged v0.13.0):** MCP server for agent tools: local HTTP and stdio, read tools on by default, control tools off until turned on.
 - **v0.12.0 (merged, PR #15; tagged v0.12.0):** per-harness setup: "all roles" settings for Hermes and Continue.
@@ -353,6 +354,56 @@ One step per patch release (0.9.1, 0.9.2, ...), not one v0.10.
 - [x] 0.9.3: Connect apps lists the apps connected now (server, since when, requests today) and the ones seen
   earlier today; the setup guides say which apps are connected.
 
+### Before sharing (planned 7 Dec 2026, one release each, in this order)
+
+Checked against the code first. Already done, so not planned again: Gufo Manager's own crash log
+(errors.log in %LOCALAPPDATA%\GufoManager gets unhandled exceptions and runs that didn't close normally, and
+"Copy diagnostics" includes its last lines, redacted like the rest); following Windows' dark or light mode
+(ThemeMode="System").
+
+- **0.15.0: a safety net for upgrades.** (done: see v0.15.0 above)
+  - Settings backup: on the first start of a new version, copy settings.json, servers-seen.json and usage.json
+    into `%LOCALAPPDATA%\GufoManager\backups\<old version>-<date>\` before anything is rewritten. Keep the last 5.
+    Settings > "Restore a backup..." lists them (version, date, what it holds) and restores one after asking,
+    saving the current settings first.
+  - Settings migration tests: settings.json fixtures in the formats of v0.2, v0.6, v0.9 and v0.13. Each loads
+    with nothing lost: folders, servers (with the Qwen4 overrides: MTP on, 128k, 2 sessions), task profiles,
+    window and usage.
+- **0.16.0: theme and accessibility.**
+  - High contrast: the hard-coded colours (dark header, accent, status dots, chart bars) give way to the system's
+    high-contrast colours when Windows' contrast theme is on, and status is never shown by colour alone.
+  - Keyboard: every control reachable with Tab and arrow keys in a sensible order, a visible focus outline
+    everywhere (the ⓘ, "changed · reset", list rows, expanders), Esc closes dialogs and menus.
+  - Screen readers: names on every control, the ⓘ buttons included (they have them since 0.14.0), plus a test
+    that fails when a button without text has no AutomationProperties.Name. Checked with Narrator.
+- **Pre-public hardening (repo files only, one PR, no app release; must be merged before the repo goes public).**
+  A read-only scan of the files and all commits found no email, Windows user name, PC name or real tokens; the
+  history stays as it is (the user's choice).
+  - ROADMAP.md becomes features only (planned and done, no machine details or session notes). The working notes
+    ("Resume here", per-machine test notes) move out of the repo to a local notes file the user keeps. README
+    and CHANGELOG checked for the same.
+  - SECURITY.md: report privately through GitHub's "Report a vulnerability"; in scope: the MCP endpoint, the
+    installer, self-update, and the configs Gufo Manager writes for other apps.
+  - GitHub Actions pinned to full commit hashes (version in a comment) in ci.yml and release.yml, including
+    softprops/action-gh-release; permissions kept as tight as now or tighter.
+  - .github/dependabot.yml: github-actions and nuget, weekly.
+  - Go-public checklist for the user, after the visibility change: branch protection on main (require CI, block
+    force-push); secret scanning, push protection, private vulnerability reporting and CodeQL turned on.
+- **0.17.0: self-update for Gufo Manager.** At start (at most once a day) check GitHub Releases for a newer
+  version; offer "Download and install": download setup.exe and its .sha256, check the sum, then run it (it
+  upgrades in place; the 0.15.0 backup is taken first). Never installs without asking. Setting: "Check for
+  Gufo Manager updates" (on by default). It needs the repo to be public (the user
+  agreed on 7 Dec 2026); the user changes the visibility themselves (Settings > General > Danger Zone > Change
+  visibility) after a pre-flight check: history scan clean, README says "unofficial, community-made", LICENSE
+  present, no secrets in the Actions settings. If a check fails (offline, rate limit), it stays quiet.
+- **0.18.0: documentation and the Gufo compatibility routine.**
+  - docs/guide.md, linked from the README: servers, task profiles, Models, Connect apps, MCP and updates, with
+    screenshots from the demo test copy (no personal paths).
+  - docs/gufo-compatibility.md: the steps for each new Gufo release (record its output as fixtures, run the
+    contract tests, update "Tested with" in the README), and `tools/record-gufo-fixtures.ps1`, which records
+    the fixtures read-only (--version, help texts, `gufo model list --json`, no server started).
+  - README: "Tested with Gufo 0.39–0.40".
+
 ### Sharing with the Gufo maintainers (after Release 1 and a few days of use)
 
 Gufo is MIT-licensed. Gufo Manager stays a separate community tool, not part of Gufo's code.
@@ -387,6 +438,16 @@ Before sharing
 - Nice to have:
   - The Gufo versions it was tested with (0.39–0.40).
   - A bug-report issue template asking for the "Copy diagnostics" output.
+
+- Code signing (the user's decision; nothing is signed and no account is made until they choose). Without it,
+  SmartScreen warns "unknown publisher" until downloads build a reputation. Options, rough prices (check before
+  buying):
+  - Azure Trusted Signing (Artifact Signing): about 10 USD a month (Basic), identity checked by Microsoft;
+    signs in the GitHub release workflow. Open to individuals only in some countries.
+  - SignPath Foundation: free for open-source projects that qualify (public repo, OSI licence such as MIT);
+    signs in CI with the foundation's certificate.
+  - An OV code-signing certificate from a commercial CA: roughly 200–400 USD a year, key on a hardware token or
+    cloud HSM. EV costs more and no longer skips the SmartScreen warning by itself.
 
 How to offer it
 1. A Discussion or issue on gufo-org/gufo ("Show and tell: a Windows manager app for Gufo")
@@ -520,3 +581,7 @@ The user's choice on 6 Dec 2026: this "middle path" instead of building their ow
 - Network exposure with an API key, unless Gufo adds key support.
 - A custom Gufo-aware agent harness. Revisit only if Hermes keeps hitting limits the discovery list, the MCP
   server and per-harness setup can't fix (for example, controlling the prompt cache).
+- Translations: English only, unless users ask.
+- A Hugging Face sign-in indicator (checked 7 Dec 2026): Gufo downloads through Hugging Face and sends HF_TOKEN
+  or the `hf auth login` token for gated models, but none of the 15 repositories in Gufo 0.40.0's catalog is
+  gated, so the catalog needs no sign-in. Revisit if a catalog model becomes gated.

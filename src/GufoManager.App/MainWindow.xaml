@@ -1684,9 +1684,10 @@
                                     <Expander.Header>
                                         <WrapPanel>
                                             <TextBlock Text="Updates" FontWeight="SemiBold" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="checking for Gufo releases, versions kept"/>
+                                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="checking for Gufo releases, versions kept, settings backups"/>
                                         </WrapPanel>
                                     </Expander.Header>
+                                    <StackPanel>
                                     <ui:ResponsiveColumns MinColumnWidth="300" MaxColumns="3" ColumnGap="20" RowGap="8" Margin="0,2,0,4">
                                         <StackPanel>
                                             <CheckBox IsChecked="{Binding CheckForUpdatesOnStart}" Margin="0,1">
@@ -1706,6 +1707,18 @@
                                             <TextBox MinWidth="240" HorizontalAlignment="Left" Text="{Binding ReleaseRepo}" FontFamily="{StaticResource Mono}" FontSize="12.5" AutomationProperties.Name="Release repository"/>
                                         </StackPanel>
                                     </ui:ResponsiveColumns>
+                                    <StackPanel Margin="0,6,0,4">
+                                        <TextBlock Text="Backups of Gufo Manager's settings" Style="{StaticResource Label}"/>
+                                        <WrapPanel>
+                                            <ComboBox MinWidth="320" MaxWidth="560" Margin="0,0,8,4" ItemsSource="{Binding SettingsBackups}" SelectedItem="{Binding SelectedBackup}"
+                                                      DisplayMemberPath="Label" AutomationProperties.Name="Settings backups"/>
+                                            <Button Content="Restore a backup..." Command="{Binding RestoreBackupCommand}" Margin="0,0,8,4"
+                                                    ToolTip="Restart Gufo Manager with the chosen backup's settings and records; the current ones are backed up first"/>
+                                            <Button Content="Open folder" Command="{Binding OpenBackupsFolderCommand}" Margin="0,0,8,4"/>
+                                        </WrapPanel>
+                                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="{Binding BackupsHint}"/>
+                                    </StackPanel>
+                                    </StackPanel>
                                 </Expander>
                             </StackPanel>
                         </Border>

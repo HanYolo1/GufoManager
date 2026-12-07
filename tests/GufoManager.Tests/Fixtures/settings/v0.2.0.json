@@ -1,0 +1,41 @@
+{
+  "GufoDir": "C:\\Gufo",
+  "ModelsDir": "D:\\models",
+  "GgufDir": "D:\\gguf",
+  "HfHome": "D:\\hf",
+  "LogDir": "C:\\Users\\someone\\AppData\\Local\\GufoManager\\logs",
+  "CacheDir": null,
+  "HardwareProblem": null,
+  "HardwareCheckedFor": "C:\\Gufo\\gufo.exe|2026-10-01T12:00:00",
+  "Servers": [
+    {
+      "Id": "text",
+      "Name": "Qwen4",
+      "Kind": "Llm",
+      "Model": "unsloth/Qwen4-30B-GGUF:Q4_K_M",
+      "Host": "",
+      "Port": 8080,
+      "Context": 131072,
+      "Sessions": 2,
+      "Mtp": true,
+      "UseSeparateMtpFile": false,
+      "StallTimeout": true,
+      "StallTimeoutSeconds": 180,
+      "DiskCache": true,
+      "DiskCacheDir": "",
+      "DiskCacheGb": 16,
+      "ExtraArgs": "--flash-attn on",
+      "StartAutomatically": true,
+      "RestartOnCrash": true,
+      "StopWhenIdleMinutes": 0
+    }
+  ],
+  "StartWithWindows": true,
+  "Window": { "Left": 120, "Top": 80, "Width": 1400, "Height": 900, "Maximized": false },
+  "CloseToTray": true,
+  "StopServersOnExit": false,
+  "CheckForUpdatesOnStart": true,
+  "IncludePrereleases": false,
+  "KeepBackups": 3,
+  "ReleaseRepo": "gufo-org/gufo"
+}
