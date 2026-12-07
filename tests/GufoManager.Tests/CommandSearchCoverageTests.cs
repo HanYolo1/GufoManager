@@ -1,0 +1,117 @@
+using System.Text.RegularExpressions;
+
+namespace GufoManager.Tests;
+
+/// <summary>
+/// 0.25.0: every command of the app's view models has a Ctrl+K entry (MainViewModel.Commands.cs), or is listed
+/// here with the reason it hasn't. A new [RelayCommand] fails this test until it is added to one or the other,
+/// so the command search doesn't fall behind the buttons again.
+/// </summary>
+public class CommandSearchCoverageTests
+{
+    private const string Row = "acts on a row, card or item the user picks first";
+    private const string InPage = "a step inside what the page shows (a form, a chat, a banner, a running job)";
+
+    /// <summary>Commands without a Ctrl+K entry of their own, and why.</summary>
+    private static readonly Dictionary<string, string> NotInSearch = new()
+    {
+        // Rows, cards and items.
+        ["UpdateProfile"] = Row, ["RenameProfile"] = Row, ["DeleteProfile"] = Row,
+        ["SelectServer"] = Row, ["OpenSettingsFor"] = Row, ["OpenLogFor"] = Row, ["CopyUrl"] = Row, ["CopyFor"] = Row,
+        ["AddServer"] = "takes the kind of server, picked from the Add a server menu",
+        ["OpenQualityReport"] = Row, ["Repair"] = Row, ["UpdateModel"] = Row, ["DownloadModel"] = Row, ["AddPart"] = Row,
+        ["RemoveModel"] = Row, ["CheckFiles"] = Row, ["OpenModelFolder"] = Row,
+        ["ViewLog"] = Row, ["Stop"] = Row, ["Start"] = Row, ["Undo"] = Row, ["Manage"] = Row, ["Forget"] = Row,
+        ["Rollback"] = "takes the kept version, picked from Previous versions",
+
+        // Covered by another entry.
+        ["Toggle"] = "the Start/Stop <server> entries built from the tray's server list",
+        ["Check"] = "\"Check for Gufo updates\" runs the same check",
+        ["Diagnose"] = "\"Check this PC\" runs gufo diagnose",
+        ["OpenCommandSearch"] = "opens the command search itself",
+
+        // Steps inside a page.
+        ["SendChat"] = InPage, ["StopChat"] = InPage, ["NewChat"] = InPage, ["CompareChat"] = InPage,
+        ["HideOutput"] = InPage, ["Cancel"] = InPage, ["CancelSchedule"] = InPage, ["DismissSpeedDrop"] = InPage,
+        ["RollBackAfterSlowdown"] = InPage, ["UndoStop"] = InPage, ["ExportLogLines"] = InPage,
+        ["Save"] = InPage, ["Browse"] = InPage, ["BrowseGufo"] = InPage, ["BrowseModels"] = InPage, ["BrowseGguf"] = InPage,
+        ["BrowseHf"] = InPage, ["BrowseCache"] = InPage, ["BrowseLogs"] = InPage, ["RefreshModels"] = InPage,
+        ["ResetContext"] = InPage, ["ResetSessions"] = InPage, ["ResetSpeedUp"] = InPage, ["ResetToGufoDefaults"] = InPage,
+        ["DownloadMtpFile"] = InPage, ["CheckModelFiles"] = InPage, ["OpenModelQuality"] = InPage,
+        ["ResetToDefaults"] = "resets every setting: kept to its own button on the Settings page on purpose",
+        ["FixEnvironment"] = "changes the user's environment variables: kept to its own button on the Help page on purpose",
+    };
+
+    private static string ViewModelsDir()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+        {
+            var vm = Path.Combine(d.FullName, "src", "GufoManager.App", "ViewModels");
+            if (Directory.Exists(vm)) return vm;
+        }
+        throw new DirectoryNotFoundException("src/GufoManager.App/ViewModels not found above the test output");
+    }
+
+    /// <summary>The names the toolkit gives the commands: the method's name without "Async", as in SaveProfile.</summary>
+    internal static SortedSet<string> CommandNames(string source)
+    {
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (Match m in Regex.Matches(source,
+                     @"\[(?:CommunityToolkit\.Mvvm\.Input\.)?RelayCommand(?:\([^\]]*\))?\]\s*(?:\[[^\]]*\]\s*)*(?:(?:private|public|internal|protected|static|async|partial)\s+)+[\w<>?,.\[\] ]+?\s+(\w+)\s*\("))
+        {
+            var name = m.Groups[1].Value;
+            if (name.EndsWith("Async", StringComparison.Ordinal)) name = name[..^5];
+            names.Add(name);
+        }
+        return names;
+    }
+
+    private static SortedSet<string> AllCommands()
+    {
+        var all = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var file in Directory.GetFiles(ViewModelsDir(), "*.cs"))
+            all.UnionWith(CommandNames(File.ReadAllText(file)));
+        return all;
+    }
+
+    [Fact]
+    public void FindsTheCommandsOfASource()
+    {
+        var names = CommandNames("""
+            [RelayCommand] private void Diagnose() => x;
+            [RelayCommand(CanExecute = nameof(CanUpdate))]
+            private async Task UpdateAsync() { }
+            [CommunityToolkit.Mvvm.Input.RelayCommand] private void OpenCommandSearch() { }
+            private void NotACommand() { }
+            """);
+        Assert.Equal(new[] { "Diagnose", "OpenCommandSearch", "Update" }, names);
+    }
+
+    [Fact]
+    public void EveryCommandHasACtrlKEntryOrAReason()
+    {
+        var palette = File.ReadAllText(Path.Combine(ViewModelsDir(), "MainViewModel.Commands.cs"));
+        var all = AllCommands();
+        Assert.True(all.Count > 80, $"only {all.Count} commands found; has the scan stopped matching?");
+        var missing = all.Where(n => !NotInSearch.ContainsKey(n) && !Regex.IsMatch(palette, $@"\b{n}Command\b")).ToList();
+        Assert.True(missing.Count == 0,
+            "These commands have no Ctrl+K entry in MainViewModel.Commands.cs. Add one, or add them to NotInSearch with the reason: " +
+            string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void TheReasonsNameOnlyCommandsThatExist()
+    {
+        var all = AllCommands();
+        var stale = NotInSearch.Keys.Where(n => !all.Contains(n)).ToList();
+        Assert.True(stale.Count == 0, "NotInSearch names commands that no longer exist: " + string.Join(", ", stale));
+    }
+
+    [Fact]
+    public void ACommandWithAnEntryIsNotAlsoExcused()
+    {
+        var palette = File.ReadAllText(Path.Combine(ViewModelsDir(), "MainViewModel.Commands.cs"));
+        var both = NotInSearch.Keys.Where(n => Regex.IsMatch(palette, $@"\b{n}Command\b")).ToList();
+        Assert.True(both.Count == 0, "These have a Ctrl+K entry, so take them out of NotInSearch: " + string.Join(", ", both));
+    }
+}

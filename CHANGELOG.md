@@ -12,7 +12,13 @@
 - Fixed: "What changed for you" missed notes about your model when Gufo names its family ("qwen4-35b-a3b: ...")
   rather than the installed id ("qwen4-35b-a3b-q4"). It now matches the id without its quantisation part too.
   The count reads "1 change mentions..." for one.
-- Ctrl+K finds the starter profiles and "Suggest settings from usage".
+- Ctrl+K finds every command that works without picking a row first: besides the starter profiles and "Suggest
+  settings from usage", it now has saving a profile, restarting the text server and opening its log, the Connect
+  apps copy buttons, updating all models, the Gufo update actions, export and import of settings, restoring a
+  backup and opening the app's folders. A test lists every command of the app against the Ctrl+K entries, so a
+  new one fails the tests until it has an entry or a stated reason not to.
+- `reinstall.ps1` moved to `scripts/reinstall.ps1`, and says it's for developers building from source; users
+  install and update with the setup.
 
 ## 0.24.0: new users
 

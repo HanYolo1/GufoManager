@@ -106,11 +106,12 @@ dotnet test tests\GufoManager.Tests
 dotnet publish src\GufoManager.App -c Release -o "$env:LOCALAPPDATA\Programs\GufoManager"
 ```
 
-To update an installed copy after pulling changes, run from your own terminal (not from an app
-that redirects AppData, such as a Claude session):
+For developers: to update an installed copy after pulling changes, run this from the repository
+folder in your own terminal (not from an app that redirects AppData, such as a Claude session).
+Users install and update with the setup from the releases instead.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\reinstall.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\reinstall.ps1
 ```
 
 It builds first (a failed build changes nothing), closes Gufo Manager (`GufoManager.exe --quit`;

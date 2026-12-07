@@ -187,9 +187,10 @@ settings are backed up first. It never installs anything without asking.
 ## Finding things
 
 Press **Ctrl+K** anywhere (or "Find a command (Ctrl+K)..." on the Help page) and type a few letters: a page, a
-server to start, stop or show, a profile to switch to, an action (Stop all, measure speed, check for updates,
-free up disk space, check this PC, copy diagnostics) or a group of settings. Enter runs it; actions still ask
-first as they always do.
+server to start, stop or show, a profile to switch to, a starter profile, a group of settings, or any action
+that doesn't need a row picked first: Stop all, measure speed, suggest settings, restart the text server, copy
+an address or an MCP setting, update all models, update Gufo, export or import settings, free up disk space,
+check this PC, copy diagnostics and more. Enter runs it; actions still ask first as they always do.
 
 ## Troubleshooting
 
