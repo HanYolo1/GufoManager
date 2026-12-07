@@ -29,6 +29,8 @@ public sealed class TrayIcon : IDisposable
 
     public event Action? OpenRequested;
     public event Action? CheckUpdatesRequested;
+    /// <summary>"Stop all servers..." in the menu (shown while a server is listed).</summary>
+    public event Action? StopAllRequested;
     public event Action? QuitRequested;
 
     /// <summary>The servers to list, asked for each time the menu opens.</summary>
@@ -87,6 +89,12 @@ public sealed class TrayIcon : IDisposable
                 menu.DropDownItems.Add(new ToolStripMenuItem(p.Name, null, (_, _) => p.Switch()) { Checked = p.IsActive });
             _menu.Items.Insert(at++, menu);
             _serverItems.Add(menu);
+        }
+        if (servers.Count > 0)
+        {
+            var stopAll = new ToolStripMenuItem("Stop all servers...", null, (_, _) => StopAllRequested?.Invoke());
+            _menu.Items.Insert(at++, stopAll);
+            _serverItems.Add(stopAll);
         }
         if (servers.Count > 0)
         {
