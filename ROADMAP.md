@@ -37,12 +37,6 @@ planned and what's done. Changes per version are in [CHANGELOG.md](CHANGELOG.md)
 
 In this order; small items grouped into one release. Each was checked against the code first.
 
-### 0.19.0: code health and efficiency
-
-- Stricter compiler warnings, split the largest files (MainViewModel, ServerViewModel), remove dead code; no
-  change in behaviour.
-- Measure idle CPU and memory while in the tray, then poll less while the window is hidden.
-
 ### 0.20.0: protect the setup
 
 - Speed check per text server after each Gufo update (the fixed speed test); warn on a clear slowdown against the
@@ -139,6 +133,8 @@ In this order; small items grouped into one release. Each was checked against th
 - Gufo Manager updates itself (0.17.0): a daily check of its GitHub releases, notify only; "Download and install" checks
   the setup against its published SHA-256 before running it, and Gufo Manager starts again afterwards.
 - UI smoke tests in CI (0.18.0): every page opened in a test copy against a stand-in gufo.exe.
+- Code health (0.19.0): recommended analyzers with warnings as errors, no unused code, smaller view models;
+  polls every 6 s instead of 2 while hidden in the tray and quiet.
 
 ### Connecting apps
 

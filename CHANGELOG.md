@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.19.0: lighter in the tray, stricter code
+
+- Hidden in the tray with nothing going on (no task or download, no server starting, no app connected), Gufo
+  Manager looks at its servers every 6 seconds instead of every 2; opening the window goes back to 2 at once. The
+  job output timer only runs while a job runs. Measured on a test copy hidden in the tray: 0.78% of one CPU core
+  before, 0.35% after.
+- Numbers passed to Gufo, read from Windows and written to servers.json no longer depend on the Windows region
+  settings (servers.json's timestamp was invalid where the time separator isn't ":"); numbers and dates on
+  screen follow them explicitly.
+- Code health: .NET's recommended analyzers on the app's code, any warning fails the build; unused code
+  removed and kept out; the two largest view models split into smaller files; test packages updated (Test SDK
+  18, xunit runner 4, coverlet 10).
+- ROADMAP: what Gufo already runs on the NPU (speech to text, speech, embeddings with --npu).
+
 ## 0.18.0: Stop all, and the app tested page by page
 
 - "Stop all..." on the Server page (beside the profiles) and "Stop all servers..." in the tray menu. One question
