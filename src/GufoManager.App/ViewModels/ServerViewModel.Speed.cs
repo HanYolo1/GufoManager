@@ -132,4 +132,29 @@ public sealed partial class ServerViewModel
 
     /// <summary>Fills the chart when the Speed page opens.</summary>
     public void LoadSpeedChart() => ShowLastSpeed();
+
+    // ---- Settings advice from real usage ---------------------------------------------------
+    /// <summary>
+    /// Suggestions from this server's log (the largest request, requests at once), labelled as measured on this
+    /// machine. Nothing is changed: the user edits the settings if they agree.
+    /// </summary>
+    [RelayCommand]
+    private async Task SuggestSettingsAsync()
+    {
+        var file = LogFile;
+        var (measure, load) = await Task.Run(() =>
+        {
+            var lines = FileTail.Read(file, 8 * 1024 * 1024).Split('\n')
+                .Select(l => { l = l.TrimEnd('\r'); var i = l.LastIndexOf('\r'); return GufoLog.Parse(i >= 0 ? l[(i + 1)..] : l); })
+                .ToList();
+            return (SettingsAdvice.Measure(lines), GufoLog.LastLoad(lines));
+        });
+        var context = ServedContext ?? load?.Context ?? Profile.Context;
+        var sessions = load?.Sessions ?? Profile.Sessions;
+        var advice = SettingsAdvice.Advise(measure, context, sessions);
+        Shell.Info($"Suggestions for {Profile.Name}, measured on this machine from Gufo's log" +
+                   (measure.Since is null ? "" : $" (since {measure.Since})") + ":\n\n" +
+                   string.Join("\n\n", advice.Select(a => "\u2022 " + a)) +
+                   "\n\nNothing has been changed. Gufo's own recommendations for the model still apply; change the settings yourself if these fit how you use it.");
+    }
 }

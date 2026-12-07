@@ -350,6 +350,8 @@
                                             <WrapPanel>
                                                 <Button Content="Measure speed" Command="{Binding MeasureSpeedCommand}" Margin="0,0,8,0"
                                                         ToolTip="Sends the same short coding prompt 4 times (about a minute) and saves tokens per second and draft acceptance"/>
+                                                <Button Content="Suggest settings from usage" Command="{Binding SuggestSettingsCommand}" Margin="0,0,8,0"
+                                                        ToolTip="Looks at the requests in this server's log (the largest one, how many ran at once) and suggests a context and sessions. Nothing is changed"/>
                                                 <Button Content="Open the history file" Command="{Binding OpenSpeedHistoryCommand}"
                                                         ToolTip="Open the saved measurements (one per line)"/>
                                             </WrapPanel>
