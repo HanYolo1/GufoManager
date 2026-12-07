@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.1: checked against Gufo 0.40.0
+
+- Fixed: speech to text, text to speech, embeddings, reranker, image and decision servers no longer get
+  --sessions, which Gufo 0.40.0 refuses for them ("unexpected argument"). Only text and video servers take it.
+- Contract tests run against output recorded from a real Gufo 0.40.0 (--version, the serve help for every
+  kind, model list --json and text server log lines, with personal paths removed). A change in Gufo's options,
+  model list or log format now fails a test instead of breaking the app.
+
 ## 0.13.0: an MCP server for agent tools
 
 - Gufo Manager answers agent tools over MCP at http://127.0.0.1:41180/mcp (this PC only; on by default; port
