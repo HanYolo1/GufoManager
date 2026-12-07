@@ -101,6 +101,8 @@ In this order; small items grouped into one release. Each was checked against th
 - Experimental models (0.26.0): an Experimental view on the Models page for models not in Gufo's catalog, tested
   to load with Gufo. Each has its own server and is clearly labelled as not provided by Gufo, and its downloads
   are checked against their SHA-256. The list is in a data file; the first entry is Qwen4 35B-A3B Q8_0.
+- Quality check (0.27.0): Gufo's `gufo eval` (DS4 capability questions) against a text server, from the Server
+  page, with saved results and a question-by-question comparison of two runs; labelled as measured on this PC.
 
 ### Connecting apps
 

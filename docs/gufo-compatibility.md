@@ -14,7 +14,8 @@ Check Gufo's release notes for changes to:
 - the model catalog (`gufo model list --json`: new fields, renamed ids, components);
 - log lines Gufo Manager reads (`event=load_completed`, `request=... event=completed`, `prompt_tokens`,
   `generated_tokens`, `decode_tps`);
-- `gufo diagnose`, `gufo model install/verify/update`, the release ZIP's layout.
+- `gufo diagnose`, `gufo model install/verify/update`, the release ZIP's layout;
+- `gufo eval`: its options, its progress lines (`[3/20] Source/id: passed (stop)`), the `--output` schema (`gufo.eval-result.v1`) and where it looks for its questions file.
 
 Breaking changes go first. Gufo Manager already lists the ones that mention options a user's servers pass.
 
@@ -31,7 +32,13 @@ server, downloads a model or changes Gufo's files. It writes `tests\GufoManager.
 with your user folder and user name replaced.
 
 For the log format, start a text server once with the new Gufo (from Gufo Manager is fine), send one message in
-the test chat, and record its log too:
+the test chat, and record its log too. For `gufo eval`, record a 3-question run against that server as `eval-result.json` and its output as `eval-output.txt` (replace the output path in the last line with `<output>`):
+
+```powershell
+gufo eval --base-url http://127.0.0.1:8080/v1 --questions 3 --greedy --output eval-result.json
+```
+
+And the log:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\record-gufo-fixtures.ps1 -Gufo C:\path\to\gufo.exe -TextLog <the text server's log file>
@@ -54,7 +61,7 @@ committing it: no personal paths, names, tokens or machine ids should be left.
 
 Start a test copy (`GUFOMANAGER_TEST_ROOT` set to an empty folder) pointed at the new Gufo and check: the Updates
 page reads its version and notes, "Check server options" finds nothing unknown, each kind of server starts, the
-log page colours and filters its lines, "Measure speed" works, and the Models page lists the catalog.
+log page colours and filters its lines, "Measure speed" works, a 20-question Quality check runs, and the Models page lists the catalog.
 
 Then test each experimental model again with the new Gufo, as in [experimental-models.md](experimental-models.md).
 Update its `testedWith`, or remove the entry if it no longer loads. If Gufo's catalog now has the same model,

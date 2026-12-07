@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.27.0: quality check
+
+- The Server page has a fifth sub-page, **Quality check**, for text servers. It runs Gufo's own `gufo eval`:
+  Gufo's pinned DS4 capability questions (from antirez/ds4), asked one at a time and graded by Gufo. It's
+  labelled "Gufo's DS4 capability questions · measured on this PC" and kept apart from Gufo's quality reports.
+  - 20 or 75 questions; greedy (temperature 0) is on by default. The time it should take is shown first: from
+    the model's earlier runs, otherwise about 50 seconds a question.
+  - It asks first and says the server stays busy for the whole run. One check runs at a time; progress counts
+    questions as Gufo grades them, and Cancel stops it without saving.
+  - Each run is saved with the date, Gufo version, model, quantization, server settings, score, each question's
+    result and gufo eval's own JSON. Pick one run to see every question, or two to see them side by side.
+  - "Import a result file..." adds a `gufo eval --output` file run by hand.
+  - When Gufo can't find its questions file ("cannot open evaluation data"), the page says where Gufo 0.40.0
+    looks for it on Windows (`C:\Program Files (x86)\gufo\share\gufo\eval`) and offers to copy it there from the
+    Gufo folder, which needs administrator rights.
+- Ctrl+K: "Quality check (gufo eval)", "Run a quality check on the text server...", "Import a gufo eval
+  result..." and "Open the quality check results folder".
+- Tests: a contract test against a real 3-question `gufo eval` result of Gufo 0.40.0, `eval` in the stand-in
+  Gufo for the UI tests, and a UI test that opens each Server sub-page. The Gufo compatibility routine now
+  records `gufo eval` too.
+
 ## 0.26.0: experimental models
 
 - The Models page has a third view, **Experimental**, for models that are **not in Gufo's catalog and not

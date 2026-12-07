@@ -34,6 +34,12 @@ public sealed partial class MainViewModel
             Act($"Starter profile: {starter.Name}...", "Shows what it adds first", () => { SelectedTab = Pages.Server; AddStarterCommand.Execute(starter); });
         Act("Suggest settings from usage", "Text server, from its log", () => { SelectedTab = Pages.Server; TextServer.SuggestSettingsCommand.Execute(null); });
         Act("Measure the text server's speed...", "Server page", () => { SelectedTab = Pages.Server; if (TextServer.MeasureSpeedCommand.CanExecute(null)) TextServer.MeasureSpeedCommand.Execute(null); });
+        void Quality(string title, string hint, System.Windows.Input.ICommand command) =>
+            list.Add(new(title, hint, () => { SelectedTab = Pages.Server; SelectServer(TextServer); ServerPage = ServerPage.Quality; if (command.CanExecute(null)) command.Execute(null); }));
+        list.Add(new("Quality check (gufo eval)", "Server page, Gufo's DS4 capability questions", () => { SelectedTab = Pages.Server; SelectServer(TextServer); ServerPage = ServerPage.Quality; }));
+        Quality("Run a quality check on the text server...", "Server page, asks first", TextServer.QualityRunCommand);
+        Quality("Import a gufo eval result...", "Server page, Quality check", TextServer.QualityImportCommand);
+        Quality("Open the quality check results folder", "Server page, Quality check", TextServer.QualityOpenFolderCommand);
         Act("Check for Gufo updates", "Updates page", () => { SelectedTab = Pages.Updates; _ = Updates.CheckForUpdatesAsync(quiet: false); });
         Act("Free up disk space...", "Models page", () => FreeUpSpaceCommand.Execute(null));
         Act("Experimental models", "Models page, not from Gufo's catalog", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; });
