@@ -114,6 +114,8 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - "Suggest settings from usage" reads a server's log and suggests a context and number of sessions.
 - **Free up disk space...** lists old Gufo versions, downloads, unfinished files and caches that can go.
 
+![The Benchmarks sub-page at the Z13 size: five speed and quality runs in one table, with a Q8_0 and a UD-Q4_K_XL quality check of Qwen4 35B-A3B ticked; the verdict line "Q8_0 vs UD-Q4_K_XL: +1 question (3 gained, 2 lost), same speed, +9.6 GiB"; the metrics table (score 60/75 and 59/75, answers cut off, time and tokens per question, generation and prompt speed, time to first token, draft tokens accepted, GPU memory 43.3 and 33.7 GiB, total time, Gufo version and settings); the five questions graded differently, in green and red; and question 43 open, passed by Q8_0 and cut off at the token limit by UD-Q4_K_XL](docs/screenshots/benchmarks.png)
+
 ## Requirements
 
 - Windows 11 (x64).
