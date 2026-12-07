@@ -84,6 +84,14 @@ public sealed class AppSettings
     /// <summary>An update to install later ("tonight"), once its time has come and no server is busy.</summary>
     public GufoManager.Core.Updates.ScheduledUpdate? ScheduledUpdate { get; set; }
 
+    /// <summary>The MCP endpoint for agent tools (http://127.0.0.1:McpPort/mcp, this PC only). On by default; its tools only read.</summary>
+    public bool McpEnabled { get; set; } = true;
+
+    public int McpPort { get; set; } = GufoManager.Core.Mcp.McpSettings.DefaultPort;
+
+    /// <summary>Let agents start and stop servers and switch task profiles through MCP (off until the user turns it on).</summary>
+    public bool McpControl { get; set; }
+
     public string GufoExe => Path.Combine(GufoDir, "gufo.exe");
 
     /// <summary>Previous versions are kept next to the Gufo folder, e.g. C:\Gufo.backups.</summary>

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.13.0: an MCP server for agent tools
+
+- Gufo Manager answers agent tools over MCP at http://127.0.0.1:41180/mcp (this PC only; on by default; port
+  in Settings). Requests from web pages and other hosts are turned away.
+- Read tools: list_servers (what servers.json holds), memory_use (GPU memory now and the warning level),
+  list_profiles.
+- Control tools: start_server, stop_server and switch_profile, off until turned on in Settings. Even then
+  Gufo Manager refuses servers started elsewhere, busy servers, and starts or switches that would pass the GPU
+  memory warning, and shows a notification when an agent does one.
+- "GufoManager.exe --mcp" is the same server over stdio, for tools that start their MCP servers as programs. It
+  passes requests to the running Gufo Manager, or answers from the last servers.json (read-only) when it
+  isn't running.
+- Connect apps, "Gufo Manager for agents (MCP)": copy settings for Claude Code, VS Code (Copilot), Hermes
+  and Continue, by local address or as a program; "Add to VS Code..." and "Add to Hermes..." write the
+  setting after asking, keep a copy of the file first, and leave other settings alone (Hermes only when its
+  config has no mcp_servers section yet).
+- Speaks MCP 2024-11-05 to 2025-11-25, and answers 2026-07-28 clients' requests too.
+
 ## 0.12.0: per-harness setup
 
 - Connect apps has "Copy for Hermes, all roles" and "Copy for Continue, all roles", from the servers running

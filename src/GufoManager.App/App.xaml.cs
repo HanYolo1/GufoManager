@@ -48,6 +48,34 @@ public partial class App : Application
             Shell.Info("Some of Gufo Manager's files couldn't be removed (they may be in use):\n\n" + string.Join("\n", failed.Take(10)));
     }
 
+    /// <summary>
+    /// Runs the stdio MCP server until the agent tool closes stdin: messages go to the running Gufo Manager's endpoint, or are
+    /// answered from servers.json when it isn't running. Reads settings.json without changing it. Returns the exit code.
+    /// </summary>
+    private static int RunMcpBridge()
+    {
+        try
+        {
+            var store = new SettingsStore();
+            var servers = Path.Combine(Path.GetDirectoryName(store.FilePath)!, ServerDirectory.FileName);
+            var fallback = new GufoManager.Core.Mcp.McpServer(new GufoManager.Core.Mcp.DirectoryFileTools(servers),
+                MainViewModel.AppVersion.Replace("Gufo Manager ", ""), MainViewModel.McpInstructions);
+            using var http = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(3), UseProxy = false })
+                { Timeout = TimeSpan.FromMinutes(5) };
+            var utf8 = new System.Text.UTF8Encoding(false);
+            using var input = new StreamReader(Console.OpenStandardInput(), utf8);
+            using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { NewLine = "\n" };
+            var bridge = new GufoManager.Core.Mcp.McpBridge(GufoManager.Core.Mcp.McpBridge.EndpointFrom(store.FilePath), fallback, http);
+            Task.Run(() => bridge.RunAsync(input, output)).GetAwaiter().GetResult();
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            try { using var err = new StreamWriter(Console.OpenStandardError()); err.WriteLine("Gufo Manager MCP: " + ex.Message); } catch (IOException) { }
+            return 1;
+        }
+    }
+
     private Mutex? _mutex;
     private EventWaitHandle? _showEvent;
     private EventWaitHandle? _quitEvent;
@@ -112,6 +140,8 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // "GufoManager.exe --mcp": the MCP server on stdin/stdout for agent tools. No window, no single-instance check.
+        if (e.Args.Contains(GufoManager.Core.Mcp.McpConnection.StdioFlag, StringComparer.OrdinalIgnoreCase)) { Shutdown(RunMcpBridge()); return; }
 #pragma warning disable WPF0001 // ThemeMode is marked experimental
         // For checking the look: GUFOMANAGER_THEME=Light or Dark overrides following Windows.
         if (Environment.GetEnvironmentVariable("GUFOMANAGER_THEME") is "Light" or "Dark")
@@ -320,6 +350,7 @@ public partial class App : Application
         if (_quitting) return;
         _quitting = true;
         _vm?.StopPolling();
+        _vm?.StopMcp();
         if (stopServers && _host?.Settings.StopServersOnExit == true)
             foreach (var p in _host.Settings.Servers) await _host.Servers.StopAsync(p);
         _vm?.WriteServerDirectory(managerRunning: false);

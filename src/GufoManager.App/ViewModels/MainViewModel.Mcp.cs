@@ -1,0 +1,311 @@
+using System.Net.Sockets;
+using System.Text.Json.Nodes;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GufoManager.App.Services;
+using GufoManager.Core.Mcp;
+using GufoManager.Core.Servers;
+using GufoManager.Core.Util;
+
+namespace GufoManager.App.ViewModels;
+
+/// <summary>
+/// 0.13.0: Gufo Manager's MCP server. Agents read what runs (list_servers, memory_use, list_profiles); with the
+/// user's OK in Settings they can also start and stop servers and switch task profiles, within the same limits as
+/// a profile switch: never a server started elsewhere, never one that's busy, never past the GPU memory warning.
+/// </summary>
+public sealed partial class MainViewModel
+{
+    public const string McpInstructions =
+        "Gufo Manager runs local Gufo AI servers on this PC, each with an OpenAI-style API on 127.0.0.1. Call list_servers " +
+        "to find a running server's baseUrl and model, then send requests to that server yourself: Gufo Manager never " +
+        "routes requests or picks a model.";
+
+    private McpHttpHost? _mcpHost;
+    private McpServer? _mcp;
+    [ObservableProperty] private string _mcpStatus = "";
+    [ObservableProperty] private bool _mcpOn;
+
+    /// <summary>Connect apps: settings use the local HTTP endpoint (true) or start Gufo Manager as a program (stdio).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(McpUseStdio))] private bool _mcpUseHttp = true;
+    public bool McpUseStdio { get => !McpUseHttp; set => McpUseHttp = !value; }
+
+    public string McpUrl => McpHttpHost.Url(_host.Settings.McpPort);
+
+    /// <summary>(Re)starts the endpoint as Settings say; on the UI thread.</summary>
+    public void StartMcp()
+    {
+        StopMcp();
+        var s = _host.Settings;
+        _mcp ??= new McpServer(new LiveMcpTools(this, Dispatcher.CurrentDispatcher), AppVersion.Replace("Gufo Manager ", ""), McpInstructions);
+        var control = s.McpControl ? "Starting, stopping and profile switches are on." : "Starting, stopping and profile switches are off (turn them on in Settings).";
+        if (!s.McpEnabled)
+        {
+            McpOn = false;
+            McpStatus = "Off (Settings). Agent tools that start Gufo Manager as a program still get the last saved server list.";
+            return;
+        }
+        var server = _mcp;
+        var host = new McpHttpHost(s.McpPort, (text, ct) => server.HandleTextAsync(text, ct));
+        try
+        {
+            host.Start();
+            _mcpHost = host;
+            McpOn = true;
+            McpStatus = $"On at {McpUrl} (this PC only). {control}";
+        }
+        catch (SocketException)
+        {
+            host.Dispose();
+            McpOn = false;
+            McpStatus = $"Couldn't use port {s.McpPort}: another program has it. Pick another port in Settings.";
+        }
+        OnPropertyChanged(nameof(McpUrl));
+    }
+
+    public void StopMcp()
+    {
+        _mcpHost?.Dispose();
+        _mcpHost = null;
+    }
+
+    /// <summary>Tool calls from the endpoint's threads, run on the UI thread where the servers' state lives.</summary>
+    private sealed class LiveMcpTools(MainViewModel vm, Dispatcher ui) : IMcpTools
+    {
+        public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct) =>
+            ui.InvokeAsync(() => vm.McpCallAsync(name, arguments)).Task.Unwrap();
+    }
+
+    private static McpToolResult Json(JsonNode node) => new(node.ToJsonString(McpJson.Indented));
+
+    private async Task<McpToolResult> McpCallAsync(string name, JsonObject args)
+    {
+        switch (name)
+        {
+            case "list_servers": return new McpToolResult(BuildServerDirectory(managerRunning: true));
+            case "memory_use": return McpMemory();
+            case "list_profiles": return McpProfiles();
+        }
+        if (!_host.Settings.McpControl) return McpToolResult.Error(McpServer.ControlOff);
+        if (_switching) return McpToolResult.Error("A profile switch is running in Gufo Manager. Try again once it's done.");
+        return name switch
+        {
+            "start_server" => McpServer.Arg(args, "id") is { } id ? await McpStartAsync(id) : McpToolResult.Error("Give the server's id (from list_servers)."),
+            "stop_server" => McpServer.Arg(args, "id") is { } id ? await McpStopAsync(id) : McpToolResult.Error("Give the server's id (from list_servers)."),
+            "switch_profile" => McpServer.Arg(args, "profile") is { } p ? await McpSwitchAsync(p) : McpToolResult.Error("Give the profile's name or id (from list_profiles)."),
+            _ => McpToolResult.Error($"Unknown tool: {name}"),
+        };
+    }
+
+    private void FreshMemory()
+    {
+        if (_memory is null || DateTime.Now - _memoryAt > TimeSpan.FromSeconds(15))
+            ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
+    }
+
+    private McpToolResult McpMemory()
+    {
+        FreshMemory();
+        if (_memory is not { } m)
+            return new McpToolResult("GPU memory isn't known yet: Gufo Manager learns the GPU's size once the text server has loaded a model.");
+        var servers = new JsonArray();
+        foreach (var u in m.Servers) servers.Add(new JsonObject { ["name"] = u.Name, ["bytes"] = u.Bytes });
+        return Json(new JsonObject
+        {
+            ["summary"] = m.Summary,
+            ["totalBytes"] = m.Total,
+            ["usedBytes"] = Math.Max(m.Used, m.ServersBytes),
+            ["freeBytes"] = m.Free,
+            ["percentUsed"] = Math.Round(m.Percent, 1),
+            ["warnPercent"] = m.WarnPercent,
+            ["overWarning"] = m.OverWarning,
+            ["servers"] = servers,
+            ["otherProgramsBytes"] = m.Other,
+        });
+    }
+
+    private McpToolResult McpProfiles()
+    {
+        var now = ServersNow(details: false);
+        var profiles = _host.Settings.Profiles;
+        var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now));
+        var list = new JsonArray();
+        foreach (var p in profiles)
+        {
+            var servers = new JsonArray();
+            foreach (var id in p.Servers)
+                if (now.FirstOrDefault(x => x.Id == id) is { } x) servers.Add(new JsonObject { ["id"] = x.Id, ["name"] = x.Name });
+            list.Add(new JsonObject { ["id"] = p.Id, ["name"] = p.Name, ["servers"] = servers, ["active"] = p == active });
+        }
+        return Json(new JsonObject
+        {
+            ["activeProfile"] = active?.Name,
+            ["profiles"] = list,
+            ["controlToolsOn"] = _host.Settings.McpControl,
+        });
+    }
+
+    /// <summary>Why a start would go past the GPU memory warning, or null when it wouldn't (or nothing is known).</summary>
+    private string? McpMemoryRefusal(ServerProfile p, string what)
+    {
+        if (_host.Settings.GpuTotalBytes <= 0) return null;
+        FreshMemory();
+        if (_memory is not { } plan) return null;
+        var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, Models.FileBytes(p.Model));
+        return plan.StartWarning(what, estimate)?.Replace("Start anyway?",
+            "Gufo Manager doesn't do that through MCP; the user can start it in Gufo Manager if they want to.");
+    }
+
+    private void McpNotify(string what) => _host.RaiseNotify("Gufo Manager", $"An agent (through MCP) {what}.");
+
+    private static string NotFound(string id) =>
+        $"No Gufo Manager server has the id \"{id}\". list_servers gives the ids; servers started outside Gufo Manager have none, " +
+        "and Gufo Manager can't start or stop them.";
+
+    private async Task<McpToolResult> McpStartAsync(string id)
+    {
+        var t = TextServer;
+        if (id == t.Profile.Id)
+        {
+            var what = $"the text server ({t.ModelName})";
+            if (t.State == ServerState.External)
+                return McpToolResult.Error($"A server started outside Gufo Manager is on the text server's port {t.Profile.Port}; Gufo Manager leaves it alone.");
+            if (t.IsManagedRunning) return new McpToolResult($"The text server ({t.ModelName}) is already {(t.State == ServerState.Starting ? "starting" : "running")}.");
+            if (t.Busy) return McpToolResult.Error("The text server is in the middle of starting or stopping. Try again shortly.");
+            if (t.ValidationText.Length > 0) return McpToolResult.Error($"The text server's settings need fixing in Gufo Manager first: {t.ValidationText}");
+            if (t.FailedLastCheck) return McpToolResult.Error($"{t.ModelName}'s files failed their last check, so Gufo Manager won't start it through MCP. The user can repair it on the Models page.");
+            if (McpMemoryRefusal(t.Profile, what) is { } refusal) return McpToolResult.Error(refusal);
+            await t.StartForSwitchAsync();
+            McpNotify($"started {what}");
+            return new McpToolResult($"Starting {what} on port {t.Profile.Port}. It's ready when list_servers shows it running.");
+        }
+        if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id) is not { Profile: { } p } row) return McpToolResult.Error(NotFound(id));
+        var name = $"the {p.Kind.DisplayName()} server ({p.Model}, port {row.Port})";
+        if (row.IsRunning) return new McpToolResult($"{Cap(name)} is already running.");
+        if (McpMemoryRefusal(p, name) is { } r2) return McpToolResult.Error(r2);
+        if (await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err) return McpToolResult.Error($"{Cap(name)} didn't start: {err}");
+        McpNotify($"started {name}");
+        await PollAsync();
+        return new McpToolResult($"Starting {name}. It's ready when list_servers shows it running.");
+    }
+
+    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
+    private async Task<McpToolResult> McpStopAsync(string id)
+    {
+        if (id == TextServer.Profile.Id && TextServer.State == ServerState.External)
+            return McpToolResult.Error("The server on the text server's port was started outside Gufo Manager; Gufo Manager leaves it alone.");
+        var s = ServersNow().FirstOrDefault(x => x.Id == id);
+        if (s is null) return McpToolResult.Error(NotFound(id));
+        if (!s.Running) return new McpToolResult($"{s.Name} isn't running.");
+        if (s.Busy is not null) return McpToolResult.Error($"{s.Name} is busy ({s.Busy}), so Gufo Manager didn't stop it.");
+        if (id == TextServer.Profile.Id)
+        {
+            if (TextServer.Busy) return McpToolResult.Error("The text server is in the middle of starting or stopping. Try again shortly.");
+            await TextServer.StopForSwitchAsync();
+        }
+        else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id) is { } row) await OtherServers.StopForSwitchAsync(row);
+        McpNotify($"stopped {s.Name}");
+        await PollAsync();
+        return new McpToolResult($"Stopped {s.Name}.");
+    }
+
+    private async Task<McpToolResult> McpSwitchAsync(string which)
+    {
+        var profiles = _host.Settings.Profiles;
+        var profile = profiles.FirstOrDefault(p => p.Id == which) ?? profiles.FirstOrDefault(p => p.Name.Equals(which, StringComparison.OrdinalIgnoreCase));
+        if (profile is null)
+            return McpToolResult.Error(profiles.Count == 0 ? "The user has no task profiles." :
+                $"No task profile called \"{which}\". The profiles: {string.Join(", ", profiles.Select(p => p.Name))}.");
+        FreshMemory();
+        var plan = ProfileSwitch.Plan(profile, ServersNow());
+        if (plan.NothingToDo) return new McpToolResult($"What runs now is already \"{profile.Name}\".");
+        if (plan.CutsSomethingOff)
+            return McpToolResult.Error($"Switching to \"{profile.Name}\" would stop busy servers ({string.Join("; ", plan.Stop.Where(x => x.Busy is not null).Select(x => $"{x.Name}: {x.Busy}"))}), so Gufo Manager didn't switch.");
+        if (_memory is { Total: > 0 } m && ProfileSwitch.UsedAfter(plan, Math.Max(m.Used, m.ServersBytes)) * 100.0 / m.Total >= m.WarnPercent)
+            return McpToolResult.Error($"Switching to \"{profile.Name}\" would take GPU memory past the user's {m.WarnPercent}% warning, so Gufo Manager didn't switch. The user can switch in Gufo Manager if they want to.");
+        var errors = await RunSwitchAsync(profile, plan);
+        McpNotify($"switched to the \"{profile.Name}\" profile");
+        await PollAsync();
+        var parts = new List<string>();
+        if (plan.Stop.Count > 0) parts.Add("stopped " + string.Join(", ", plan.Stop.Select(x => x.Name)));
+        if (plan.Start.Count > 0) parts.Add("started " + string.Join(", ", plan.Start.Select(x => x.Name)));
+        var text = $"Switched to \"{profile.Name}\": {string.Join("; ", parts)}.";
+        return errors.Count == 0 ? new McpToolResult(text + " Servers that are starting are ready when list_servers shows them running.")
+                                 : McpToolResult.Error(text + " These didn't start: " + string.Join("; ", errors));
+    }
+
+    // ---- Connect apps: MCP settings for each harness
+    private McpConnection McpConnectionNow => new(McpUseHttp, McpUrl, AppHost.ExePath);
+
+    /// <summary>False (with a note) when the settings would point at an endpoint that's turned off.</summary>
+    private bool McpHttpUsable()
+    {
+        if (!McpUseHttp || _host.Settings.McpEnabled) return true;
+        TextServer.CopiedText = "The MCP endpoint is turned off in Settings: turn it on, or choose \"Start Gufo Manager as a program\".";
+        return false;
+    }
+
+    private void CopyMcp(string app, string text)
+    {
+        if (!McpHttpUsable()) return;
+        Shell.Copy(text);
+        TextServer.CopiedText = $"Copied MCP settings for {app}, connecting " + (McpUseHttp ? $"at {McpUrl}." : "by starting Gufo Manager as a program.");
+    }
+
+    [RelayCommand] private void CopyMcpClaudeCode() => CopyMcp("Claude Code (a command to run in a terminal)", McpClientConfig.ClaudeCode(McpConnectionNow));
+    [RelayCommand] private void CopyMcpVsCode() => CopyMcp("VS Code (Copilot)", McpClientConfig.Copilot(McpConnectionNow));
+    [RelayCommand] private void CopyMcpHermes() => CopyMcp("Hermes", McpClientConfig.Hermes(McpConnectionNow));
+    [RelayCommand] private void CopyMcpContinue() => CopyMcp("Continue", McpClientConfig.Continue(McpConnectionNow));
+
+    [RelayCommand]
+    private void WriteMcpVsCode()
+    {
+        if (!McpHttpUsable()) return;
+        var path = McpClientConfig.CopilotConfigPath;
+        try
+        {
+            var existing = File.Exists(path) ? File.ReadAllText(path) : null;
+            string merged;
+            try { merged = McpClientConfig.MergeCopilot(existing, McpConnectionNow); }
+            catch (InvalidDataException e) { Shell.Error($"Gufo Manager left {path} alone: {e.Message}.\n\nUse \"Copy for VS Code\" and add the entry by hand."); return; }
+            if (!Shell.Confirm($"Add Gufo Manager's MCP server to VS Code's Copilot settings?\n\n{path}\n\n" +
+                    (existing is null ? "The file doesn't exist yet, so Gufo Manager creates it." : "Other servers and settings in it are kept, and a copy of the file is saved beside it first.") +
+                    "\n\nVS Code picks it up when its MCP servers restart.", "Add to VS Code")) return;
+            var backup = McpClientConfig.Backup(path, DateTime.Now);
+            McpClientConfig.Write(path, merged);
+            TextServer.CopiedText = $"Added to {path}" + (backup is null ? "." : $" (the old file is kept as {Path.GetFileName(backup)}).");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error($"Couldn't change {path}: {ErrorHints.Explain(e)}"); }
+    }
+
+    [RelayCommand]
+    private void WriteMcpHermes()
+    {
+        if (!McpHttpUsable()) return;
+        var path = McpClientConfig.HermesConfigPath;
+        try
+        {
+            if (!File.Exists(path))
+            {
+                Shell.Info($"Hermes's settings weren't found at {path} (Hermes may run in WSL or another folder). Use \"Copy for Hermes\" and add them to its config.yaml by hand.");
+                return;
+            }
+            var existing = File.ReadAllText(path);
+            if (McpClientConfig.AppendHermes(existing, McpConnectionNow) is not { } updated)
+            {
+                Shell.Copy(McpClientConfig.Hermes(McpConnectionNow));
+                Shell.Info($"{path} already has an mcp_servers section, so Gufo Manager didn't change it: merging into it could break the file.\n\n" +
+                           "Gufo Manager's entry is on the clipboard; add the gufo-manager part under mcp_servers by hand.");
+                return;
+            }
+            if (!Shell.Confirm($"Add Gufo Manager's MCP server to Hermes's settings?\n\n{path}\n\nAn mcp_servers section is added at the end; nothing else changes, and a copy of the file is saved beside it first. " +
+                    "Hermes picks it up when it restarts.", "Add to Hermes")) return;
+            var backup = McpClientConfig.Backup(path, DateTime.Now);
+            McpClientConfig.Write(path, updated);
+            TextServer.CopiedText = $"Added to {path}" + (backup is null ? "." : $" (the old file is kept as {Path.GetFileName(backup)}).");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error($"Couldn't change {path}: {ErrorHints.Explain(e)}"); }
+    }
+}

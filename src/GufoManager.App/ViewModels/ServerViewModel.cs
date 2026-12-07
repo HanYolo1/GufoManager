@@ -741,6 +741,9 @@ public sealed partial class ServerViewModel : ObservableObject
     }
 
     /// <summary>Asks before starting a model whose last file check failed.</summary>
+    /// <summary>The model's files failed their last check (a start would ask first).</summary>
+    public bool FailedLastCheck => _host.Checks.Get(Profile.Model) is { Ok: false };
+
     private bool OkToRunModel()
     {
         if (_host.Checks.Get(Profile.Model) is not { Ok: false } c) return true;

@@ -38,6 +38,9 @@ Unofficial and community-made; not part of Gufo.
   model and whether it runs, and choose for themselves. "Copy for Hermes, all roles" and "Copy for Continue, all
   roles" give a model per role (main, side tasks, embeddings, reranker, speech to text) from the servers
   running now or a task profile.
+  Agent tools that support MCP (Claude Code, VS Code, Hermes, Continue) can connect to Gufo Manager itself:
+  at http://127.0.0.1:41180/mcp, or by starting "GufoManager.exe --mcp". They can list servers, GPU memory
+  and task profiles; starting, stopping and switching profiles is off until you turn it on in Settings.
 - **Usage**: how many requests and tokens each program used, per server, over a day to 90 days.
 - **Settings**: folders, starting with Windows, closing to the notification area, notifications, GPU
   memory warning and keeping the PC awake.
