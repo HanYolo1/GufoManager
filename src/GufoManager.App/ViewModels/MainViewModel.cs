@@ -32,6 +32,20 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly AppHost _host;
     private readonly DispatcherTimer _timer;
     private bool _polling;
+    private bool _anyConnected;
+
+    /// <summary>The window is open and not minimized (set by the window). Hidden and quiet, the poll slows down.</summary>
+    public bool WindowShown
+    {
+        get => _windowShown;
+        set
+        {
+            if (_windowShown == value) return;
+            _windowShown = value;
+            if (value && _timer.IsEnabled) { _timer.Interval = PollPace.Busy; _ = PollAsync(); }
+        }
+    }
+    private bool _windowShown;
 
     public ServerViewModel TextServer { get; private set; }
     public ModelsViewModel Models { get; }
@@ -749,6 +763,9 @@ public sealed partial class MainViewModel : ObservableObject
             UpdateStatusLine();
             await Models.PollDownloadsAsync(procs);
             MaybeRunMonthlyCheck(procs);
+            var pace = PollPace.Next(WindowShown, Models.Jobs.IsBusy || _anyConnected || TextServer.State == ServerState.Starting ||
+                procs.Any(p => Core.Models.DownloadMonitor.ParseInstallTarget(p.CommandLine) is not null));
+            if (_timer.Interval != pace) _timer.Interval = pace;   // setting it restarts the wait
             await MaybeRunScheduledUpdateAsync(DateTime.Now);
             StatusUpdated?.Invoke();
         }
@@ -776,6 +793,7 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var port in ports)
             _host.Users.Record(port, uses[port] = ServerUsers.Find(tcp, port, Environment.ProcessId), _host.ProgramName, now);
         _host.Apps.Record(uses, _host.ProgramName, now);
+        _anyConnected = uses.Values.Any(u => u.Any);
         if (SelectedTab == Pages.Connect) Apps.Refresh();
         await CountUsageAsync(uses, now);
     }

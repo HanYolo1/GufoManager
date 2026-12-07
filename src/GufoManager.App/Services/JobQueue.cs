@@ -9,6 +9,7 @@ public sealed record GufoJob(string Label, IReadOnlyList<string> Args, string? M
 public sealed partial class JobQueue : ObservableObject
 {
     private readonly GufoCli _cli;
+    private readonly System.Windows.Threading.DispatcherTimer _flush;
     private readonly Queue<GufoJob> _queue = new();
     // Output arrives on background threads; it is queued without locks and drained on the UI
     // thread (blocking the UI thread, even briefly on a lock, must never happen in this app).
@@ -28,10 +29,9 @@ public sealed partial class JobQueue : ObservableObject
     {
         _cli = cli;
         _ui = System.Windows.Application.Current.Dispatcher;
-        // Output can arrive very fast (progress bars); refresh the text box a few times a second.
-        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
-        t.Tick += (_, _) => FlushOutput();
-        t.Start();
+        // Output can arrive very fast (progress bars); refresh the text box a few times a second while a job runs.
+        _flush = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        _flush.Tick += (_, _) => FlushOutput();
     }
 
     public bool IsBusy => Current is not null;
@@ -65,6 +65,7 @@ public sealed partial class JobQueue : ObservableObject
             _buffer.Clear();
             _buffer.AppendLine("> gufo " + string.Join(' ', job.Args));
             Output = _buffer.Text;
+            _flush.Start();
             int code;
             try
             {
@@ -76,6 +77,7 @@ public sealed partial class JobQueue : ObservableObject
                 _incoming.Enqueue("\n" + e.Message + "\n");
                 code = -1;
             }
+            _flush.Stop();
             _incoming.Enqueue(code == 0 ? "\n[finished]\n" : $"\n[failed: exit code {code}]\n");
             FlushOutput();
             LastOutput = _buffer.Text;
