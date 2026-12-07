@@ -106,7 +106,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             UpdateAvailable = check.UpdateAvailable;
             if (check.Latest is null) { LatestText = "No Windows release found."; return; }
             var r = check.Latest;
-            var date = r.Published?.ToLocalTime().ToString("d MMM yyyy") ?? "";
+            var date = r.Published?.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture) ?? "";
             LatestText = check.UpdateAvailable
                 ? $"Gufo {r.VersionText} is available (released {date})."
                 : $"You have the latest version ({r.VersionText}, released {date}).";

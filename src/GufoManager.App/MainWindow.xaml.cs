@@ -35,7 +35,8 @@ public partial class MainWindow : Window
         Closed += (_, _) => Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= displays;
         SizeChanged += (_, _) => Services.Narrow.SetIsOn(this, ActualWidth / _uiScale < NarrowBelow);
         Closing += (_, _) => SaveBounds();
-        IsVisibleChanged += (_, _) => { if (!IsVisible) SaveBounds(); };
+        IsVisibleChanged += (_, _) => { if (!IsVisible) SaveBounds(); if (Vm is { } vm) vm.WindowShown = IsVisible && WindowState != WindowState.Minimized; };
+        StateChanged += (_, _) => { if (Vm is { } vm) vm.WindowShown = IsVisible && WindowState != WindowState.Minimized; };
         // Also a moment after moving or resizing, so the place survives the app being ended abruptly.
         var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         settle.Tick += (_, _) => { settle.Stop(); SaveBounds(); };

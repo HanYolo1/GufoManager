@@ -35,13 +35,13 @@ public sealed partial class UsageViewModel : ObservableObject
         var totals = _host.UsageBook.Totals(From);
         Lines.Clear();
         foreach (var t in totals)
-            Lines.Add(new UsageLine(t.Client, t.Server, t.Requests.ToString("N0"), Tokens(t.PromptTokens), Tokens(t.GeneratedTokens), TipFor(t.Client)));
+            Lines.Add(new UsageLine(t.Client, t.Server, t.Requests.ToString("N0", CultureInfo.CurrentCulture), Tokens(t.PromptTokens), Tokens(t.GeneratedTokens), TipFor(t.Client)));
         TotalText = totals.Count == 0 ? "" :
             $"In all: {totals.Sum(t => t.Requests):N0} requests, {Tokens(totals.Sum(t => t.PromptTokens))} prompt tokens, {Tokens(totals.Sum(t => t.GeneratedTokens))} generated.";
         OnPropertyChanged(nameof(HasLines));
     }
 
-    private static string Tokens(long n) => n >= 10_000_000 ? $"{n / 1e6:N0}M" : n >= 100_000 ? $"{n / 1e3:N0}k" : n.ToString("N0");
+    private static string Tokens(long n) => n >= 10_000_000 ? $"{n / 1e6:N0}M" : n >= 100_000 ? $"{n / 1e3:N0}k" : n.ToString("N0", CultureInfo.CurrentCulture);
 
     private static string TipFor(string client) => client switch
     {

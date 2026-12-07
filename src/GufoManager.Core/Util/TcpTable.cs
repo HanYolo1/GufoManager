@@ -28,7 +28,7 @@ public static class TcpTable
     private static void ReadFamily(int af, List<TcpRow> rows)
     {
         int size = 0;
-        GetExtendedTcpTable(IntPtr.Zero, ref size, false, af, TcpTableOwnerPidAll, 0);
+        _ = GetExtendedTcpTable(IntPtr.Zero, ref size, false, af, TcpTableOwnerPidAll, 0);
         for (int attempt = 0; attempt < 3 && size > 0; attempt++)
         {
             var buf = Marshal.AllocHGlobal(size);

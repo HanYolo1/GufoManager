@@ -15,7 +15,7 @@ public static partial class GpuMemory
             using var q = new ManagementObjectSearcher(
                 "SELECT Name, DedicatedUsage, SharedUsage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory");
             foreach (ManagementObject o in q.Get())
-                using (o) rows.Add((o["Name"] as string ?? "", Convert.ToInt64(o["DedicatedUsage"] ?? 0L), Convert.ToInt64(o["SharedUsage"] ?? 0L)));
+                using (o) rows.Add((o["Name"] as string ?? "", Convert.ToInt64(o["DedicatedUsage"] ?? 0L, CultureInfo.InvariantCulture), Convert.ToInt64(o["SharedUsage"] ?? 0L, CultureInfo.InvariantCulture)));
         }
         catch (ManagementException) { }
         catch (System.Runtime.InteropServices.COMException) { }
@@ -31,7 +31,7 @@ public static partial class GpuMemory
         {
             var m = PidRegex().Match(name);
             if (!m.Success) continue;
-            var pid = int.Parse(m.Groups[1].Value);
+            var pid = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             d[pid] = d.GetValueOrDefault(pid) + ded + sh;
         }
         return d;
@@ -49,7 +49,7 @@ public static partial class GpuMemory
             using var q = new ManagementObjectSearcher(
                 "SELECT Name, DedicatedUsage, SharedUsage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory");
             foreach (ManagementObject o in q.Get())
-                using (o) rows.Add((o["Name"] as string ?? "", Convert.ToInt64(o["DedicatedUsage"] ?? 0L), Convert.ToInt64(o["SharedUsage"] ?? 0L)));
+                using (o) rows.Add((o["Name"] as string ?? "", Convert.ToInt64(o["DedicatedUsage"] ?? 0L, CultureInfo.InvariantCulture), Convert.ToInt64(o["SharedUsage"] ?? 0L, CultureInfo.InvariantCulture)));
         }
         catch (ManagementException) { }
         catch (System.Runtime.InteropServices.COMException) { }

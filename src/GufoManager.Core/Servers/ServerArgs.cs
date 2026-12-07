@@ -93,7 +93,7 @@ public static partial class ServerArgs
         bool Typed(string option) => extra.Any(x => x.Equals(option, StringComparison.OrdinalIgnoreCase)
                                                     || x.StartsWith(option + "=", StringComparison.OrdinalIgnoreCase));
 
-        var a = new List<string> { "serve", "--port", p.Port.ToString() };
+        var a = new List<string> { "serve", "--port", p.Port.ToString(CultureInfo.InvariantCulture) };
         if (!string.IsNullOrWhiteSpace(p.Host)) { a.Add("--host"); a.Add(p.Host.Trim()); }
         a.Add(p.Kind.Subcommand());
         a.Add("--model");
@@ -102,22 +102,22 @@ public static partial class ServerArgs
         {
             // The caller passes a draft only when one is wanted (the user's choice, or Gufo's recommended setup).
             if (p.Mtp != false && draft is not null && !Typed("--speculative")) { a.AddRange(new[] { "--speculative", draft.Mode, draft.Option, draft.File }); }
-            if (p.Sessions > 0) { a.Add("--sessions"); a.Add(p.Sessions.ToString()); }
-            if (p.Context > 0) { a.Add("--context"); a.Add(p.Context.ToString()); }
+            if (p.Sessions > 0) { a.Add("--sessions"); a.Add(p.Sessions.ToString(CultureInfo.InvariantCulture)); }
+            if (p.Context > 0) { a.Add("--context"); a.Add(p.Context.ToString(CultureInfo.InvariantCulture)); }
             if (p.StallTimeout && !Typed("--stall-timeout-ms"))
             {
                 a.Add("--stall-timeout-ms");
-                a.Add(((long)Math.Max(MinStallSeconds, p.StallTimeoutSeconds) * 1000).ToString());
+                a.Add(((long)Math.Max(MinStallSeconds, p.StallTimeoutSeconds) * 1000).ToString(CultureInfo.InvariantCulture));
             }
             if (p.DiskCache && !string.IsNullOrWhiteSpace(diskCacheDir) && !Typed("--cache-disk"))
             {
                 a.Add("--cache-disk"); a.Add(diskCacheDir.Trim());
-                if (!Typed("--cache-disk-bytes")) { a.Add("--cache-disk-bytes"); a.Add(((long)Math.Max(1, p.DiskCacheGb) << 30).ToString()); }
+                if (!Typed("--cache-disk-bytes")) { a.Add("--cache-disk-bytes"); a.Add(((long)Math.Max(1, p.DiskCacheGb) << 30).ToString(CultureInfo.InvariantCulture)); }
             }
         }
         else if (p.Sessions > 0 && TakesSessions(p.Kind))
         {
-            a.Add("--sessions"); a.Add(p.Sessions.ToString());
+            a.Add("--sessions"); a.Add(p.Sessions.ToString(CultureInfo.InvariantCulture));
         }
         a.AddRange(extra);
         return a;
@@ -203,7 +203,7 @@ public static partial class ServerArgs
         if (!ServeRegex().IsMatch(commandLine)) return null;
         int port = 8080;
         var pm = PortRegex().Match(commandLine);
-        if (pm.Success) port = int.Parse(pm.Groups[1].Value);
+        if (pm.Success) port = int.Parse(pm.Groups[1].Value, CultureInfo.InvariantCulture);
         var kind = KindAfterServe(Split(commandLine)) ?? ServerKind.Llm;
         string? model = null;
         var mm = ModelRegex().Match(commandLine);

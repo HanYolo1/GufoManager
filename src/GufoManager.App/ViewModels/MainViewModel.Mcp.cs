@@ -309,7 +309,7 @@ public sealed partial class MainViewModel
                            "Gufo Manager's entry is on the clipboard; add the gufo-manager part under mcp_servers by hand.");
                 return;
             }
-            bool hadSection = existing.Split('\n').Any(l => l.StartsWith("mcp_servers"));
+            bool hadSection = existing.Split('\n').Any(l => l.StartsWith("mcp_servers", StringComparison.Ordinal));
             if (!Shell.Confirm($"Add Gufo Manager's MCP server to Hermes's settings?\n\n{path}\n\n" +
                     (hadSection ? "A gufo-manager entry is added to its mcp_servers section" : "An mcp_servers section is added at the end") +
                     "; nothing else changes, and a copy of the file is saved beside it first. Hermes picks it up when it restarts.", "Add to Hermes")) return;

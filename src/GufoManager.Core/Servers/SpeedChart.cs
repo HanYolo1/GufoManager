@@ -34,10 +34,10 @@ public static class SpeedChart
             var parts = new List<string>();
             if (r.GufoVersion is { Length: > 0 } v) parts.Add($"Gufo {v}");
             parts.Add(r.MtpSource);
-            parts.Add($"{(r.Context >= 1024 && r.Context % 1024 == 0 ? $"{r.Context / 1024}k" : r.Context.ToString("N0"))} context, {r.Sessions} session{(r.Sessions == 1 ? "" : "s")}");
+            parts.Add($"{(r.Context >= 1024 && r.Context % 1024 == 0 ? $"{r.Context / 1024}k" : r.Context.ToString("N0", CultureInfo.CurrentCulture))} context, {r.Sessions} session{(r.Sessions == 1 ? "" : "s")}");
             if (r.Power is { Length: > 0 } p) parts.Add(p);
             if (r.AcceptedShare is { } a) parts.Add($"{a:P0} of draft tokens accepted");
-            return new SpeedBar(r.Time.ToString("d MMM HH:mm"), string.Join("  ·  ", parts), r.TokensPerSecond,
+            return new SpeedBar(r.Time.ToString("d MMM HH:mm", CultureInfo.CurrentCulture), string.Join("  ·  ", parts), r.TokensPerSecond,
                 max <= 0 ? 0 : r.TokensPerSecond / max, KindOf(r.MtpSource), $"{r.TokensPerSecond:N1} tokens/s");
         }).ToList();
     }

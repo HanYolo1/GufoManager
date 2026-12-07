@@ -1,0 +1,97 @@
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GufoManager.App.Services;
+using GufoManager.Core.Gufo;
+using GufoManager.Core.Servers;
+using GufoManager.Core.Settings;
+using GufoManager.Core.Util;
+
+namespace GufoManager.App.ViewModels;
+/// <summary>The GPU memory planner on the Server page, and the check before a start.</summary>
+public sealed partial class MainViewModel
+{
+    // ---- GPU memory planner (Server page) and the check before a start
+    /// <summary>The bar's coloured parts: one per Gufo server using GPU memory, then other programs.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<MemorySegment> MemorySegments { get; } = new();
+    [ObservableProperty] private bool _hasMemory;
+    /// <summary>"GPU memory 42.5 of 115.7 GB (37%)".</summary>
+    [ObservableProperty] private string _memoryText = "";
+    /// <summary>The free part and the warning ("73.2 GB free  ·  warning at 90%"), or why there's no bar.</summary>
+    [ObservableProperty] private string _memoryNote = "";
+    [ObservableProperty] private double _memoryWarnFraction = 0.9;
+    [ObservableProperty] private bool _memoryOverWarning;
+    private MemoryPlan? _memory;
+    private DateTime _memoryAt;
+
+    private static readonly System.Windows.Media.Brush[] ServerFills = new[] { "#3B82F6", "#8B5CF6", "#14B8A6", "#F59E0B", "#EC4899", "#22C55E" }
+        .Select(c => { var b = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(c)); b.Freeze(); return (System.Windows.Media.Brush)b; }).ToArray();
+    private static readonly System.Windows.Media.Brush OtherFill = Frozen("#9CA3AF");
+    private static System.Windows.Media.Brush Frozen(string c) { var b = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(c)); b.Freeze(); return b; }
+
+    private void ApplyMemory(long? used, Dictionary<int, long> byPid)
+    {
+        _lastGpu = byPid;
+        _memoryAt = DateTime.Now;
+        var s = _host.Settings;
+        var servers = new List<(MemoryUse Use, ServerProfile? Profile, bool Running)>();
+        if (TextServer.Pid is { } tp && byPid.TryGetValue(tp, out var tb))
+            servers.Add((new MemoryUse("Text server", tb), TextServer.Profile, TextServer.State == ServerState.Running));
+        foreach (var r in OtherServers.Rows.ToList())
+            if (r.Pid is { } pid && byPid.TryGetValue(pid, out var b))
+                servers.Add((new MemoryUse($"{r.KindTitle} ({r.Port})", b), r.Profile, r.IsRunning));
+        RecordMeasured(servers.Where(x => x.Profile is not null && x.Running).Select(x => (x.Profile!, x.Use.Bytes)));
+
+        if (used is null || s.GpuTotalBytes <= 0)
+        {
+            _memory = null; HasMemory = false; MemorySegments.Clear();
+            MemoryNote = used is null ? "" : "The GPU memory bar appears once the text server has loaded a model (Gufo's log says how much the GPU has).";
+            return;
+        }
+        var plan = _memory = new MemoryPlan(s.GpuTotalBytes, used.Value, servers.Select(x => x.Use), s.GpuWarnPercent);
+        MemorySegments.Clear();
+        int i = 0;
+        foreach (var u in plan.Servers)
+            MemorySegments.Add(new MemorySegment($"{u.Name}  {MemoryPlan.Gb(u.Bytes)}", plan.Fraction(u.Bytes), GufoManager.App.Services.Accessible.Series(ServerFills[i % ServerFills.Length], i++)));
+        if (plan.Other >= 100_000_000)
+            MemorySegments.Add(new MemorySegment($"Other programs  {MemoryPlan.Gb(plan.Other)}", plan.Fraction(plan.Other), GufoManager.App.Services.Accessible.IsOn ? System.Windows.SystemColors.GrayTextBrush : OtherFill));
+        MemoryText = plan.Summary;
+        MemoryWarnFraction = plan.WarnFraction;
+        MemoryOverWarning = plan.OverWarning;
+        MemoryNote = $"{MemoryPlan.Gb(plan.Free)} free  ·  " + (plan.OverWarning
+            ? $"past your {plan.WarnPercent}% warning: starting another server may fail or slow Windows down"
+            : $"Gufo Manager asks before a start would pass {plan.WarnPercent}% (Settings)");
+        HasMemory = true;
+    }
+
+    /// <summary>
+    /// Remembers what each model used when it last ran here, for the check before a start. Kept apart from
+    /// Gufo's own numbers; saved only when it moves by more than 5%.
+    /// </summary>
+    private void RecordMeasured(IEnumerable<(ServerProfile Profile, long Bytes)> running)
+    {
+        var m = _host.Settings.MeasuredGpuBytes;
+        bool changed = false;
+        foreach (var (p, bytes) in running)
+        {
+            var key = p.Model.Trim();
+            if (key.Length == 0 || bytes < 50_000_000) continue;
+            if (m.TryGetValue(key, out var old) && Math.Abs(old - bytes) <= old * 0.05) continue;
+            m[key] = bytes; changed = true;
+        }
+        if (changed) _host.Save();
+    }
+
+    /// <summary>Before a start by hand: asks when it would take GPU memory past the warning.</summary>
+    private bool ConfirmStart(ServerProfile p)
+    {
+        if (_host.Settings.GpuTotalBytes <= 0) return true;
+        if (_memory is null || DateTime.Now - _memoryAt > TimeSpan.FromSeconds(15))
+            ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
+        if (_memory is not { } plan) return true;
+        var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, Models.FileBytes(p.Model));
+        var what = p == TextServer.Profile ? $"the text server ({TextServer.ModelName})" : $"the {p.Kind.DisplayName()} server ({p.Model})";
+        var question = plan.StartWarning(what, estimate);
+        return question is null || Shell.ConfirmRisky(question, "Start server: GPU memory");
+    }
+}

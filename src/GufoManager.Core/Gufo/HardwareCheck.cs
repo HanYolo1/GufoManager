@@ -27,7 +27,7 @@ public static class HardwareCheck
         var lines = section.Replace("\r\n", "\n").Split('\n');
         for (int i = 0; i < lines.Length; i++)
         {
-            if (lines[i].StartsWith("---")) break;
+            if (lines[i].StartsWith("---", StringComparison.Ordinal)) break;
             var m = Item.Match(lines[i]);
             if (!m.Success || !IsUnsupported(m.Groups["st"].Value)) continue;
             string? detected = null, required = null;

@@ -1,0 +1,12 @@
+<Project>
+  <!-- The app's own code: .NET's recommended analyzers, and any warning fails the build. Rules that are only about
+       style are turned down in src/.editorconfig. -->
+  <PropertyGroup>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.Globalization" />
+  </ItemGroup>
+</Project>

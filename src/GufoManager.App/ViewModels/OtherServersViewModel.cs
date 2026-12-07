@@ -87,7 +87,7 @@ public sealed partial class OtherServerRow : ObservableObject
         ? $"{Sentence(StartedBy)}.\ngufo {o.Arguments}"
         : "Managed by Gufo Manager: it starts, stops and restarts it.";
 
-    private static string Sentence(string s) => s.Length == 0 ? s : char.ToUpper(s[0]) + s[1..];
+    private static string Sentence(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
     partial void OnModelChanged(string value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(CardLine1)); }
     partial void OnPidChanged(int? value)
@@ -293,7 +293,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         }
         if (r.Outside is not { } o) return;
         if (!Shell.Confirm($"Stop the {r.Kind.DisplayName()} server on port {r.Port} ({r.Model})?\n\n" +
-                           $"{char.ToUpper(r.StartedBy[0])}{r.StartedBy[1..]}." + (_host.Users.Warning(r.Port) is { } w ? " " + w : "") + "\n\n" +
+                           $"{char.ToUpperInvariant(r.StartedBy[0])}{r.StartedBy[1..]}." + (_host.Users.Warning(r.Port) is { } w ? " " + w : "") + "\n\n" +
                            "Another app started it (for example an agent) and may be using it. Gufo Manager can't start it again " +
                            "unless you choose \"Manage this server\" first.", "Stop a server started elsewhere")) return;
         await GufoProcesses.KillAndWaitAsync(new[] { o.Pid }, new[] { o.ParentPid });
