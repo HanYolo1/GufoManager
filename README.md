@@ -12,6 +12,28 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 
 ![The Server page: the text server, a speech-to-text and an embeddings server (all stopped), the Voice profile, and the Starter profiles and Stop all buttons](docs/screenshots/overview.png)
 
+## Why Gufo Manager
+
+- **No command line for everyday use.** Starting servers, installing and checking models, and updating Gufo are
+  buttons, not `gufo` commands with flags; rare options still have an "Extra options" box.
+- **Gufo's recommended setup by default.** New servers use Gufo's defaults; anything you change is marked
+  "changed · reset", and one click goes back.
+- **Careful updates.** Gufo downloads are checked against their SHA-256 and tried in a staging folder before
+  they're swapped in. The previous version is kept for rollback, and the speed is measured again afterwards.
+  You can stay on a version or install overnight.
+- **GPU memory looked after.** A start that would pass your memory warning asks first, and a profile switch
+  stops servers before it starts new ones. Servers other than the text server can be set to stop when unused
+  (off unless you choose a time).
+- **One place for every server**, including ones agents like Hermes start: Gufo Manager can take them over and
+  restart them if they stop unexpectedly.
+- **Ready for agents.** OpenAI-compatible settings to copy, `servers.json`, and an MCP server for Claude Code,
+  VS Code, Hermes and Continue.
+- **Local and private.** No telemetry. Gufo Manager itself only contacts GitHub, to check for and download Gufo
+  and Gufo Manager releases; Gufo downloads the models you ask for. The MCP server listens on 127.0.0.1 only,
+  and "Copy diagnostics" removes your user name and tokens.
+- **Safe to try.** Settings are backed up the first time each new version starts and can be restored, a test
+  copy can run in its own folder, and uninstalling never removes Gufo or your models.
+
 ## Quick start
 
 1. **Install.** Download `GufoManager-vX-setup.exe` from the
