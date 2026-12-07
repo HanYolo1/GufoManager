@@ -116,11 +116,22 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (!_extraServers.TryGetValue(p, out var vm))
         {
-            vm = new ServerViewModel(_host, p) { OtherPorts = () => _host.Settings.Servers.Where(x => x != p).Select(x => x.Port).Concat(OtherServers.Ports).Where(x => x != p.Port).ToList() };
+            vm = new ServerViewModel(_host, p) { CompareSources = RunningTextServers, OtherPorts = () => _host.Settings.Servers.Where(x => x != p).Select(x => x.Port).Concat(OtherServers.Ports).Where(x => x != p.Port).ToList() };
             vm.FillModelChoices();
             _extraServers[p] = vm;
         }
         return vm;
+    }
+
+    /// <summary>Every running text server, managed or started elsewhere, for the test chat's "Compare with".</summary>
+    private List<CompareTarget> RunningTextServers()
+    {
+        var list = new List<CompareTarget>();
+        if (TextServer.IsText && TextServer.State == ServerState.Running)
+            list.Add(new CompareTarget(TextServer.Profile.Name, TextServer.BaseUrl, TextServer.ServedModel, TextServer.Profile.Port));
+        list.AddRange(OtherServers.Rows.Where(r => r.Kind == ServerKind.Llm && r.IsRunning)
+            .Select(r => new CompareTarget(r.Profile?.Name ?? $"Port {r.Port}", r.BaseUrl, r.Model, r.Port)));
+        return list;
     }
 
     /// <summary>Keeps the selection marks right after the rows are rebuilt; falls back to the text server when the pick is gone.</summary>
@@ -374,6 +385,7 @@ public sealed partial class MainViewModel : ObservableObject
         TextServer = new ServerViewModel(host, host.Settings.Servers[0]);
         OtherServers = new OtherServersViewModel(host, () => TextServer.Profile);
         TextServer.OtherPorts = () => OtherServers.Ports;
+        TextServer.CompareSources = RunningTextServers;
         _selectedServer = TextServer;
         TextServer.IsSelected = true;
         Models = new ModelsViewModel(host);
@@ -481,6 +493,7 @@ public sealed partial class MainViewModel : ObservableObject
                 await OtherServers.CheckHealthAsync(now);
                 OtherServers.UpdateActivity(now);
                 TextServer.UpdateActivity(now);
+                SelectedServer.RefreshCompareTargets();
             }
             TextServer.ExpireUndo(now);
             UpdateKeepAwake(now);

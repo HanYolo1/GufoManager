@@ -437,6 +437,12 @@
                                 </TextBox.InputBindings>
                             </TextBox>
                         </DockPanel>
+                        <DockPanel Margin="0,8,0,0" Visibility="{Binding CanCompare, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Compare with" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <Button DockPanel.Dock="Right" Content="Compare" Command="{Binding CompareChatCommand}" Margin="8,0,0,0"
+                                    ToolTip="Sends the message to this server and the one picked at the same time, as a one-off question, and shows both answers with tokens/s and time"/>
+                            <ComboBox ItemsSource="{Binding CompareTargets}" SelectedItem="{Binding CompareWith}" AutomationProperties.Name="Compare with" MinWidth="220" HorizontalAlignment="Left"/>
+                        </DockPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>
