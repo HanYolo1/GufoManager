@@ -173,6 +173,8 @@ public sealed partial class OtherServersViewModel : ObservableObject
         }
     }
     private string _key = "";
+    /// <summary>Rebuilds the rows on the next update (after servers were added from elsewhere).</summary>
+    public void Rebuild() => _key = "";
 
     private readonly Dictionary<int, DateTime> _checkedAt = new();
 

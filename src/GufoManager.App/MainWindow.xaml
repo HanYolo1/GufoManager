@@ -569,6 +569,22 @@
                                     </ItemsControl>
                                     <Button Content="Save as a profile..." Command="{Binding SaveProfileCommand}" Margin="0,0,8,4" VerticalAlignment="Center"
                                             ToolTip="Remember which servers run now as a profile (Coding, Voice...), to switch back in one click. Right-click a profile to update, rename or delete it."/>
+                                    <Button x:Name="StarterButton" Content="Starter profiles..." Margin="0,0,8,4" VerticalAlignment="Center"
+                                            ui:MenuButton.IsEnabled="True"
+                                            ToolTip="Ready-made profiles (Chat, Coding, Voice, Search/RAG, Art) with Gufo Manager's suggested models: shows the servers, downloads and disk space before adding anything">
+                                        <Button.ContextMenu>
+                                            <ContextMenu ItemsSource="{Binding Starters}">
+                                                <ContextMenu.ItemContainerStyle>
+                                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                        <Setter Property="Header" Value="{Binding Name}"/>
+                                                        <Setter Property="ToolTip" Value="{Binding Use}"/>
+                                                        <Setter Property="Command" Value="{Binding DataContext.AddStarterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                                        <Setter Property="CommandParameter" Value="{Binding}"/>
+                                                    </Style>
+                                                </ContextMenu.ItemContainerStyle>
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
                                     <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,8,4" VerticalAlignment="Center"
                                             ToolTip="Stop every server Gufo Manager runs, after one question that lists them; servers other apps started are asked about separately"/>
                                     <TextBlock Text="{Binding SwitchText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="4,0,0,4"

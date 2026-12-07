@@ -37,14 +37,6 @@ planned and what's done. Changes per version are in [CHANGELOG.md](CHANGELOG.md)
 
 In this order; small items grouped into one release. Each was checked against the code first.
 
-### 0.24.0: new users
-
-- First-run wizard: find or install Gufo, hardware check, pick a use, download the recommended model and create
-  its servers, connect one app with a test message.
-- Starter profiles (Chat, Coding, Voice, Search/RAG, Art) from Gufo's catalog, or a short mapping labelled as
-  Gufo Manager's suggestion. Before creating one: downloads, disk space, GPU memory fit and ports. Existing
-  servers are reused; the profile is the user's own copy afterwards, never overwritten by catalog changes.
-
 ### 0.25.0: documentation
 
 - docs/guide.md, linked from the README: servers, task profiles, Models, Connect apps, MCP and updates, with
@@ -112,6 +104,8 @@ In this order; small items grouped into one release. Each was checked against th
 - Finding things (0.22.0): Ctrl+K command search, context meter on text server cards, log search and export.
 - Everyday helpers (0.23.0): compare two text servers in the test chat, "what changed for you" in Gufo's release
   notes, settings advice from usage, and a delay and plugged-in check for servers started at login.
+- New users (0.24.0): starter profiles (Chat, Coding, Voice, Search/RAG, Art) with suggested models, and a
+  "Get started" step on first run.
 
 ### Connecting apps
 

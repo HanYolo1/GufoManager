@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.24.0: new users
+
+- Starter profiles ("Starter profiles..." on the Server page): Chat, Coding, Voice, Search/RAG and Art, with
+  Gufo Manager's suggested models (Qwen4 35B-A3B for text, or Qwen3.8 27B Q4 on GPUs under 24 GB; Qwen3-ASR and
+  Qwen3-TTS for voice; EmbeddingGemma 2 and Qwen3-Reranker for search; Qwen-Image 2.1 Turbo for art). Before
+  anything is added it shows the servers it reuses and adds (with their ports), the downloads and the free disk
+  space; the servers are added stopped and the downloads queue on the Models page. The profile is yours
+  afterwards: it isn't changed when the suggestions change.
+- First run: after finding or installing Gufo and the check of the PC, "Get started" asks what you'll use Gufo
+  for first and sets up that starter profile (or Skip), then shows where to connect your apps.
+
 ## 0.23.0: everyday helpers
 
 - Compare in the test chat: with another text server running, "Compare with" sends the message to both at once
