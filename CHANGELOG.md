@@ -10,6 +10,9 @@
   them. The files it replaces are backed up first ("before a restore"), so a restore can be undone the same way.
   Running servers keep running. "Open folder" shows the backups.
 - settings.json is now marked with the version that last saved it.
+- Fixed: a test copy (GUFOMANAGER_TEST_ROOT) wrote its errors.log and running marker into the real
+  %LOCALAPPDATA%GufoManager, so ending one could add "didn't close normally" notes to the real log. They now
+  stay in the test folder.
 - Tests: settings.json as v0.2, v0.6, v0.9 and v0.13 wrote it loads with nothing lost (folders, servers with
   their own context, sessions and speed-up, task profiles, the window, options, usage), survives a save, and is
   backed up on the first start.

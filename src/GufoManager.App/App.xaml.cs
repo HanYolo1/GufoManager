@@ -306,8 +306,10 @@ public partial class App : Application
         if (problem is not null && _host.Settings.HardwareCheckedFor != before) Shell.Error(problem);
     }
 
+    /// <summary>errors.log (and running.marker beside it); a test copy (GUFOMANAGER_TEST_ROOT) keeps its own in its test folder.</summary>
     public static string ErrorLogPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GufoManager", "errors.log");
+        SettingsStore.TestRoot is { } root ? Path.Combine(root, "Local") : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "GufoManager", "errors.log");
 
     private static string WriteErrorLog(Exception e) => WriteErrorLog(e.ToString());
 
