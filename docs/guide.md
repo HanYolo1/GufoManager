@@ -32,7 +32,7 @@ Then:
 
 ## Servers
 
-![The Server page: the text server, a speech-to-text and an embeddings server (all stopped), the Voice profile, and the Starter profiles and Stop all buttons](screenshots/overview.png)
+![The Server page in use: the text server running, with its last answer, how much of its context the last request filled and the app using it; a speech-to-text server running and an embeddings server stopped; the GPU memory bar; and the task profiles, with Voice ticked](screenshots/overview.png)
 
 The **Server** page has a card for each server: the text (LLM) server first, then the others (speech to text,
 text to speech, embeddings, reranker, image, video). Each card says what the server is doing: "Loading",
@@ -103,7 +103,7 @@ yours afterwards: it isn't changed when the suggestions change.
 
 ## Models
 
-![The Models page, Get models: Gufo's catalog with each model's type, size and quality report, and a Download button](screenshots/models.png)
+![The Models page, Installed: four models with their type, size and quality report, and the servers that use them](screenshots/models.png)
 
 - **Installed** lists your models with the servers that use them, and whether newer files are available or files
   are damaged. Each has Update, Download again or Add an optional part; its "..." menu has Check files, Open
@@ -121,7 +121,7 @@ yours afterwards: it isn't changed when the suggestions change.
 
 ## Connect apps
 
-![Connect apps: the connection details and ready-made settings for VS Code, Continue, Hermes and other tools](screenshots/connect-apps.png)
+![Connect apps: an app connected to the text server now, the connection details, and ready-made settings for VS Code, Continue, Hermes and other tools](screenshots/connect-apps.png)
 
 Each server's base URL (`http://127.0.0.1:<port>/v1`), model name and API key, with ready-to-paste settings for
 VS Code, Continue, Hermes and other OpenAI-compatible tools. Open an app's row for the steps.
@@ -182,7 +182,7 @@ settings are backed up first. It never installs anything without asking.
   this PC's ids removed), the setup summary, export and import of settings, the terminal environment, and the
   **Activity** list: what happened lately (starts, stops, profile switches, notifications, updates).
 
-![The Settings page](screenshots/settings.png)
+![The Settings page: startup and closing, GPU memory and sleep, and agent tools (MCP)](screenshots/settings.png)
 
 ## Finding things
 
