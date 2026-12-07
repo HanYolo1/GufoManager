@@ -37,14 +37,6 @@ planned and what's done. Changes per version are in [CHANGELOG.md](CHANGELOG.md)
 
 In this order; small items grouped into one release. Each was checked against the code first.
 
-### 0.21.0: models and disk space
-
-- Model updates from Gufo's catalog: "update available" when the catalog pins newer files than the ones
-  installed (today: only when the installed files differ from the pins), a one-click update followed by a
-  verify; never touches a model a running server uses without asking.
-- Disk clean-up helper: old Gufo backups, leftover update downloads, Hugging Face cache entries no installed model
-  uses, the prompt cache. Sizes shown, nothing deleted unless ticked, models in use never offered.
-
 ### 0.22.0: finding things
 
 - Context meter on the text server's card ("41k of 128k") with a warning near the limit.
@@ -130,6 +122,8 @@ In this order; small items grouped into one release. Each was checked against th
   polls every 6 s instead of 2 while hidden in the tray and quiet.
 - Protect the setup (0.20.0): speed check of the text server after each Gufo update with the offer to roll back;
   activity timeline on the Help page and in "Copy diagnostics".
+- Disk space (0.21.0): "Free up disk space..." on the Models page (old Gufo versions, release downloads,
+  unfinished downloads, Hugging Face cache, prompt caches; nothing deleted unless ticked).
 
 ### Connecting apps
 

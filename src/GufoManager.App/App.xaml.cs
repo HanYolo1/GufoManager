@@ -253,6 +253,7 @@ public partial class App : Application
         else if (_host.RestoreError is { } why)
             Shell.Error($"Couldn't restore the backup ({why}). Gufo Manager started with the settings it had.");
         _vm.ShowSummary = (heading, sections) => new SummaryWindow(heading, sections) { Owner = _window }.ShowDialog();
+        _vm.ShowCleanup = items => { var w = new CleanupWindow(items) { Owner = _window }; return w.ShowDialog() == true ? w.Chosen : Array.Empty<Core.Util.CleanupItem>(); };
         await _vm.StartAsync();
         if (!background && !File.Exists(_host.Settings.GufoExe)) await SetUpGufoAsync();
         await CheckHardwareAsync();

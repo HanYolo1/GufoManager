@@ -827,6 +827,8 @@
                                     <ContextMenu>
                                         <MenuItem Header="Read Gufo's model list again" Command="{Binding RefreshCommand}"/>
                                         <MenuItem Header="Open models folder" Command="{Binding OpenFolderCommand}" ToolTip="{Binding ModelsDir}"/>
+                                        <MenuItem Header="Free up disk space..." Command="{Binding FreeUpSpace}"
+                                                  ToolTip="Old Gufo versions, downloaded release files, unfinished downloads, the Hugging Face cache and prompt caches: sizes shown, nothing deleted unless ticked"/>
                                         <MenuItem Header="Diagnose (gufo diagnose)" Command="{Binding DiagnoseCommand}"/>
                                     </ContextMenu>
                                 </Button.ContextMenu>

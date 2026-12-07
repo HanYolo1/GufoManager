@@ -301,6 +301,9 @@ public sealed partial class ModelsViewModel : ObservableObject
         OnPropertyChanged(nameof(CatalogEmptyText));
     }
 
+    /// <summary>"Free up disk space..." (set by the main view model, which knows the servers and updates).</summary>
+    public System.Windows.Input.ICommand? FreeUpSpace { get; set; }
+
     [RelayCommand] private void HideOutput() => OutputVisible = false;
     [RelayCommand] private void OpenQualityReport(ModelRowViewModel? row) { if (row?.QualityUrl is { } u) Shell.OpenUrl(u); }
 
