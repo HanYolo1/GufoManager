@@ -10,7 +10,7 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 **[Download the latest release](https://github.com/HanYolo1/GufoManager/releases/latest)** ·
 **[Read the guide](docs/guide.md)** · Tested with Gufo 0.40.0
 
-![The Server page: the text server, a speech-to-text and an embeddings server (all stopped), the Voice profile, and the Starter profiles and Stop all buttons](docs/screenshots/overview.png)
+![The Server page in use: the text server running, with its last answer, how much of its context the last request filled and the app using it; a speech-to-text server running and an embeddings server stopped; the GPU memory bar; and the task profiles, with Voice ticked](docs/screenshots/overview.png)
 
 ## Why Gufo Manager
 
