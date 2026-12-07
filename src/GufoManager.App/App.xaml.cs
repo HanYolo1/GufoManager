@@ -264,6 +264,11 @@ public partial class App : Application
             _host.Save();
         }
         if (_host.Settings.CheckForUpdatesOnStart) await _vm.Updates.CheckForUpdatesAsync(quiet: true);
+        // Gufo Manager's own updates: now, then every hour it asks whether today's check is still due (once a day).
+        await _vm.Updates.CheckAppUpdateAsync();
+        var appCheck = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+        appCheck.Tick += async (_, _) => await _vm.Updates.CheckAppUpdateAsync();
+        appCheck.Start();
     }
 
     /// <summary>No gufo.exe where Settings says: offer to install Gufo or to find an existing gufo.exe.</summary>

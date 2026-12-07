@@ -58,6 +58,12 @@ public static class ReleaseDownloader
     {
         var asset = r.Zip ?? throw new InvalidOperationException($"Release {r.Tag} has no Windows build.");
         var expected = await ExpectedSha256Async(r, ct).ConfigureAwait(false);
+        return await DownloadAssetAsync(asset, expected, cacheDir, progress, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Downloads one release file into <paramref name="cacheDir"/> (resuming a partial download) and returns its path once its SHA-256 is <paramref name="expected"/>.</summary>
+    public static async Task<string> DownloadAssetAsync(ReleaseAsset asset, string expected, string cacheDir, IProgress<DownloadProgress>? progress, CancellationToken ct)
+    {
         Directory.CreateDirectory(cacheDir);
         var dest = Path.Combine(cacheDir, asset.Name);
 

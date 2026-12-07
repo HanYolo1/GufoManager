@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.0: Gufo Manager updates itself
+
+- Gufo Manager checks GitHub once a day for a newer version of itself (at start, and once a day while it runs).
+  When there is one, the Updates page says so at the top, and a notification says it once per version. It never
+  downloads or installs anything by itself. Settings > Updates: "Check for Gufo Manager updates" (on by default).
+  Offline, or GitHub limiting requests: it stays quiet and tries again another day.
+- "Download and install" downloads the setup program and checks it against the release's published SHA-256 (the
+  .sha256 file is required, and GitHub's own checksum, when it gives one, must agree). Only then it runs the setup,
+  without the wizard: Gufo Manager closes, upgrades and starts again. Servers keep running, and the settings are
+  backed up first (since 0.15.0). Older downloaded setup programs are removed.
+- "What's new" opens the release page.
+
 ## 0.16.0: contrast themes, keyboard and screen readers
 
 - Windows contrast themes: while one is on, Gufo Manager's own colours (the accent, the dark header, status dots,

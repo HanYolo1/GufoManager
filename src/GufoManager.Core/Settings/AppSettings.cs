@@ -60,6 +60,15 @@ public sealed class AppSettings
     public bool CheckForUpdatesOnStart { get; set; } = true;
     public bool IncludePrereleases { get; set; }
 
+    /// <summary>Check GitHub once a day for a newer Gufo Manager and say so (never installs without asking).</summary>
+    public bool CheckForAppUpdates { get; set; } = true;
+
+    /// <summary>When Gufo Manager last looked for a newer version of itself.</summary>
+    public DateTimeOffset? AppUpdateCheckedAt { get; set; }
+
+    /// <summary>The newer Gufo Manager version last announced, so each one is announced once.</summary>
+    public string? AppUpdateAnnounced { get; set; }
+
     /// <summary>How many previous Gufo versions to keep for rollback.</summary>
     public int KeepBackups { get; set; } = 2;
 
