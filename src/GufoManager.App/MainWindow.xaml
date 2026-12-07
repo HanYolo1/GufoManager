@@ -174,7 +174,7 @@
                                                           ToolTip="--speculative with the model's draft part (MTP, DFlash2 or DSpark). Gufo default: on when Gufo downloads the model's draft part by default (DFlash2 for Qwen3.8 27B), off when it's only an option (MTP for Qwen4)."/>
                                                 <TextBlock Text="{Binding SpeedUpDefaultText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0"/>
                                             </WrapPanel>
-                                            <TextBlock Text="Faster replies, same output, a little more GPU memory." Style="{StaticResource Hint}" Margin="0,4,0,0"/>
+                                            <TextBlock Text="Faster replies; uses a little more GPU memory." Style="{StaticResource Hint}" Margin="0,4,0,0"/>
                                             <!-- Which draft file is used, and a draft part Gufo offers that isn't installed -->
                                             <WrapPanel Margin="0,6,0,0">
                                                 <TextBlock Text="{Binding MtpText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,0"

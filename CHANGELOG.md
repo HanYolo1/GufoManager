@@ -9,6 +9,9 @@
   the entries there, and says so when a gufo-manager entry is already in it. It still leaves the file alone when
   the section is written on one line or indented with tabs, and puts the setting on the clipboard instead.
 - "Copy for Hermes" and the "all roles" settings name the right folder for Windows.
+- The text server's speed-up line no longer reads like a warning: "You turned this on (Gufo's default: off)" when
+  your choice differs from Gufo's, a plain line when it doesn't. Its hint no longer claims the output stays the
+  same, which Gufo's documentation doesn't say.
 
 ## 0.13.1: checked against Gufo 0.40.0
 

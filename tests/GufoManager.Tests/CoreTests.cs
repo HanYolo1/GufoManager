@@ -948,3 +948,14 @@ public class SpeedTestTests : IDisposable
         Assert.Equal("96.3 tokens/s, 66% of draft tokens accepted (separate MTP file)", h[0].Describe());
     }
 }
+public class DefaultNoteTests
+{
+    [Fact]
+    public void A_choice_away_from_Gufos_default_reads_as_the_users_own()
+    {
+        Assert.Equal("Gufo's default for this model: off", Display.DefaultNote(null, false));
+        Assert.Equal("Same as Gufo's default for this model (on)", Display.DefaultNote(true, true));
+        Assert.Equal("You turned this on (Gufo's default: off)", Display.DefaultNote(true, false));
+        Assert.Equal("You turned this off (Gufo's default: on)", Display.DefaultNote(false, true));
+    }
+}
