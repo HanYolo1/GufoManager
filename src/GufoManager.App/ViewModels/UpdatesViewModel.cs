@@ -41,6 +41,25 @@ public sealed partial class UpdatesViewModel : ObservableObject
     [ObservableProperty] private string _statusShort = "";
     [ObservableProperty] private string _notesTitle = "Release notes";
     [ObservableProperty] private List<NoteLine> _notes = new();
+    private List<NoteLine> _allNotes = new();
+    private List<NoteLine> _forYou = new();
+    /// <summary>Off: only the lines that mention the user's servers (when there are any); on: the full notes.</summary>
+    [ObservableProperty] private bool _showAllNotes;
+    [ObservableProperty] private string _forYouText = "";
+    [ObservableProperty] private bool _hasForYou;
+    partial void OnShowAllNotesChanged(bool value) => ShowNotes();
+
+    private void ShowNotes()
+    {
+        if (ShowAllNotes || _forYou.Count == 0) { Notes = _allNotes; return; }
+        Notes = new List<NoteLine> { new("What changed for you", true, false) }.Concat(_forYou).ToList();
+    }
+
+    private UsedSetup CurrentSetup()
+    {
+        var servers = _host.Settings.Servers.Where(p => !string.IsNullOrWhiteSpace(p.Model)).ToList();
+        return new UsedSetup(UsedOptions(), servers.Select(p => p.Model!).Distinct().ToList(), servers.Select(p => p.Kind).Distinct().ToList());
+    }
     /// <summary>"What happened" is shown from the start of an update or rollback until the next check.</summary>
     [ObservableProperty] private bool _showLog;
     private string? _installedVersion;
@@ -134,7 +153,13 @@ public sealed partial class UpdatesViewModel : ObservableObject
                 : $"You have the latest version ({r.VersionText}, released {date}).";
             UpdateButtonText = GufoMissing ? $"Install Gufo {r.VersionText}" : $"Update to {r.VersionText}";
             NotesText = GitHubReleases.NotesAsText(r.Notes);
-            Notes = GitHubReleases.NoteLines(r.Notes);
+            _allNotes = GitHubReleases.NoteLines(r.Notes);
+            _forYou = ReleaseRelevance.ForYou(_allNotes, await Task.Run(CurrentSetup));
+            HasForYou = _forYou.Count > 0;
+            ForYouText = HasForYou
+                ? $"{_forYou.Count} of the changes mention your servers' options, models or kinds of server."
+                : "None of the changes mention your servers' options, models or kinds of server.";
+            ShowNotes();
             NotesTitle = $"What's new in {r.VersionText}" + (date.Length > 0 ? $"  ·  released {date}" : "");
             var breaking = r.BreakingChanges;
             // Only worth a warning when it is about a release you don't have yet.

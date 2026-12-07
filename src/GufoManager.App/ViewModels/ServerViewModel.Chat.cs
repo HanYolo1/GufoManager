@@ -65,6 +65,85 @@ public sealed partial class ServerViewModel
         ChatLines.Clear();
         ChatStatus = "";
     }
+
+    // ---- Side-by-side compare: one prompt to this server and another running text server --------
+    /// <summary>Set by the main window: the running text servers (this one included; it is left out here).</summary>
+    public Func<IReadOnlyList<CompareTarget>>? CompareSources { get; set; }
+    [ObservableProperty] private List<CompareTarget> _compareTargets = new();
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CompareChatCommand))] private CompareTarget? _compareWith;
+    public bool CanCompare => CompareTargets.Count > 0;
+    partial void OnCompareTargetsChanged(List<CompareTarget> value) => OnPropertyChanged(nameof(CanCompare));
+    partial void OnChatInputChanged(string value) => CompareChatCommand.NotifyCanExecuteChanged();
+    partial void OnChatBusyChanged(bool value) => CompareChatCommand.NotifyCanExecuteChanged();
+
+    /// <summary>The other running text servers; called on the poll, so the list changes only when they do.</summary>
+    public void RefreshCompareTargets()
+    {
+        var now = (CompareSources?.Invoke() ?? Array.Empty<CompareTarget>()).Where(t => t.Port != Profile.Port).ToList();
+        if (now.SequenceEqual(CompareTargets)) return;
+        CompareTargets = now;
+        CompareWith = now.FirstOrDefault(t => t.Port == CompareWith?.Port) ?? now.FirstOrDefault();
+        CompareChatCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanCompareChat() => CanSendChat() && CompareWith is not null;
+
+    /// <summary>
+    /// Sends the message to both servers at the same time, as a one-off question (not part of the chat so far), and
+    /// shows both answers with their tokens, time and tokens/s.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanCompareChat))]
+    private async Task CompareChatAsync()
+    {
+        if (CompareWith is not { } other) return;
+        var self = new CompareTarget(Profile.Name, BaseUrl, ServedModel.Length > 0 ? ServedModel : "", Profile.Port);
+        var text = ChatInput.Trim();
+        ChatInput = "";
+        ChatLines.Add(new ChatLine("You, to both", text, "A one-off question: neither server sees the chat so far"));
+        ChatBusy = true;
+        ChatStatus = $"Waiting for {self.Name} and {other.Name}...";
+        _chatCancel = new CancellationTokenSource();
+        var ct = _chatCancel.Token;
+        _host.Usage.OwnBusy(self.Port);
+        _host.Usage.OwnBusy(other.Port);
+        try
+        {
+            var answers = await Task.WhenAll(AskOnceAsync(self, text, ct), AskOnceAsync(other, text, ct));
+            foreach (var a in answers) ChatLines.Add(a);
+            ChatStatus = "";
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { ChatStatus = "Stopped. (The servers may finish their answers anyway.)"; }
+        finally
+        {
+            _host.Usage.OwnDone(self.Port);
+            _host.Usage.OwnDone(other.Port);
+            ChatBusy = false;
+            _chatCancel.Dispose();
+            _chatCancel = null;
+        }
+    }
+
+    private static async Task<ChatLine> AskOnceAsync(CompareTarget t, string text, CancellationToken ct)
+    {
+        try
+        {
+            // Asked each time: a card shows a model name, the server wants the id it serves.
+            var model = await TestChat.ServedModelAsync(t.BaseUrl, ct) ?? t.Model;
+            var reply = await new TestChat().SendAsync(t.BaseUrl, model, text, ct: ct);
+            return new ChatLine($"{t.Name} ({ShortModel(model)})", reply.Text.Length > 0 ? reply.Text : "(an empty answer)", reply.Describe(), reply.Reasoning);
+        }
+        catch (Exception e) when (e is System.Net.Http.HttpRequestException or System.Text.Json.JsonException
+                                  || (e is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            return new ChatLine(t.Name, "No answer: " + ErrorHints.Explain(e), "");
+        }
+    }
+}
+
+/// <summary>A running text server the test chat can compare with: its name, address, model and port.</summary>
+public sealed record CompareTarget(string Name, string BaseUrl, string Model, int Port)
+{
+    public override string ToString() => Model.Length > 0 ? $"{Name} ({Path.GetFileNameWithoutExtension(Model)})" : Name;
 }
 
 /// <summary>One message in the test chat: who, the text, and a grey line (tokens and time) under a reply.</summary>

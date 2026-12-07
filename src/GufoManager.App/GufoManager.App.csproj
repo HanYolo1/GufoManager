@@ -12,7 +12,7 @@
     <RootNamespace>GufoManager.App</RootNamespace>
     <ApplicationIcon>Assets\gufo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.22.0</Version>
+    <Version>0.23.0</Version>
     <Product>Gufo Manager</Product>
     <!-- The Fluent theme (ThemeMode) is still marked experimental. -->
     <!-- WFO0003 wants DPI set through Windows Forms' API; this is a WPF app (Windows Forms only for the tray icon),

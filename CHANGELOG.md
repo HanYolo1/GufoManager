@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.23.0: everyday helpers
+
+- Compare in the test chat: with another text server running, "Compare with" sends the message to both at once
+  (as a one-off question) and shows both answers with tokens, time and tokens/s.
+- What changed for you: the Updates page shows first the lines of Gufo's release notes that mention an option
+  your servers pass, one of their models or a kind of server you run; "Show all notes" shows the rest.
+- "Suggest settings from usage" on a text server's Speed page: from Gufo's log, the largest request and the most
+  requests at once, with a suggested context and sessions, labelled as measured on this machine. Nothing is
+  changed for you.
+- Smarter start at login: when Gufo Manager starts with Windows, the servers that start automatically wait 60
+  seconds (0 to 600, in Settings), so signing in isn't slowed down; with "Only when plugged in", on battery they
+  start once the PC is plugged in. Starting them by hand is never held back.
+
 ## 0.22.0: finding things
 
 - Ctrl+K (or "Find a command (Ctrl+K)..." on the Help page): type to find a page, a server to start, stop or

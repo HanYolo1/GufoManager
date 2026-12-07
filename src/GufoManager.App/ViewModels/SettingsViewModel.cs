@@ -18,6 +18,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _logDir = "";
     [ObservableProperty] private string _cacheDir = "";
     [ObservableProperty] private bool _startWithWindows;
+    [ObservableProperty] private int _loginStartDelaySeconds = LoginStart.DefaultDelaySeconds;
+    [ObservableProperty] private bool _loginStartOnlyOnPower;
     [ObservableProperty] private bool _closeToTray;
     [ObservableProperty] private bool _stopServersOnExit;
     [ObservableProperty] private bool _checkForUpdatesOnStart;
@@ -64,6 +66,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         CacheDir = GufoManager.Core.Servers.ServerManager.DiskCacheDirFor(new GufoManager.Core.Servers.ServerProfile(), s);
         StartWithWindows = Autostart.IsEnabled();
         CloseToTray = s.CloseToTray; StopServersOnExit = s.StopServersOnExit;
+        LoginStartDelaySeconds = s.LoginStartDelaySeconds; LoginStartOnlyOnPower = s.LoginStartOnlyOnPower;
         CheckForUpdatesOnStart = s.CheckForUpdatesOnStart; IncludePrereleases = s.IncludePrereleases; CheckForAppUpdates = s.CheckForAppUpdates; CheckSpeedAfterGufoUpdate = s.CheckSpeedAfterGufoUpdate;
         KeepBackups = s.KeepBackups; ReleaseRepo = s.ReleaseRepo;
         GpuWarnPercent = s.GpuWarnPercent; KeepAwakeIndex = (int)s.KeepAwake;
@@ -143,6 +146,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (s.CacheDir is not null || !EnvironmentSetup.SamePath(cache, GufoManager.Core.Servers.ServerManager.DiskCacheDirFor(new GufoManager.Core.Servers.ServerProfile(), s)))
             s.CacheDir = cache;
         s.CloseToTray = CloseToTray; s.StopServersOnExit = StopServersOnExit;
+        s.LoginStartDelaySeconds = Math.Clamp(LoginStartDelaySeconds, 0, LoginStart.MaxDelaySeconds); s.LoginStartOnlyOnPower = LoginStartOnlyOnPower;
         s.CheckForUpdatesOnStart = CheckForUpdatesOnStart; s.IncludePrereleases = IncludePrereleases; s.CheckForAppUpdates = CheckForAppUpdates; s.CheckSpeedAfterGufoUpdate = CheckSpeedAfterGufoUpdate;
         s.KeepBackups = Math.Clamp(KeepBackups, 0, 10); s.ReleaseRepo = ReleaseRepo.Trim();
         s.GpuWarnPercent = GpuWarnPercent = MemoryPlan.ClampWarn(GpuWarnPercent);

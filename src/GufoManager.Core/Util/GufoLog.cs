@@ -76,6 +76,28 @@ public static partial class GufoLog
         return open.Values.ToList();
     }
 
+
+    /// <summary>The most requests in progress at the same time anywhere in the lines (counted again after each start).</summary>
+    public static int MostOpen(IReadOnlyList<GufoLogLine> lines)
+    {
+        var open = new HashSet<string>(StringComparer.Ordinal);
+        int most = 0;
+        foreach (var l in lines)
+        {
+            if (l.IsStartMarker) { open.Clear(); continue; }
+            if (!l.IsRequest || l.IsHealthCheck) continue;
+            var m = RequestRegex().Match(l.Text);
+            if (!m.Success) continue;
+            if (m.Groups[2].Value == "received")
+            {
+                if (l.Text.Contains("path=/v1/models", StringComparison.Ordinal)) continue;
+                open.Add(m.Groups[1].Value);
+                most = Math.Max(most, open.Count);
+            }
+            else open.Remove(m.Groups[1].Value);
+        }
+        return most;
+    }
     /// <summary>The same, read from the end of a log file (empty if there's no log).</summary>
     public static IReadOnlyList<OpenRequest> OpenRequestsIn(string logFile) =>
         File.Exists(logFile)

@@ -257,7 +257,9 @@ public partial class App : Application
         await _vm.StartAsync();
         if (!background && !File.Exists(_host.Settings.GufoExe)) await SetUpGufoAsync();
         await CheckHardwareAsync();
-        await StartAutomaticServersAsync();
+        // Started with Windows: the servers wait (a delay, and mains power if asked) without holding up the rest.
+        if (background) _ = StartAutomaticServersAtLoginAsync();
+        else await StartAutomaticServersAsync();
         // The first start here: say what was found (Help, "Setup summary...", shows it again). Saving the
         // settings now means it's shown once.
         if (_host.Store.IsNew && !background)
@@ -343,6 +345,28 @@ public partial class App : Application
             if (ServerManager.FindProcess(p, procs) is not null) continue;
             var err = await Task.Run(() => _host.Servers.Start(p));
             if (err is not null) _host.RaiseNotify("Couldn't start a Gufo server", $"{p.Name}: {err}", problem: true);
+        }
+    }
+
+    /// <summary>The automatic servers after a start with Windows: after the delay, and on battery (if asked) once plugged in.</summary>
+    private async Task StartAutomaticServersAtLoginAsync()
+    {
+        var s = _host!.Settings;
+        if (!s.Servers.Any(p => p.StartAutomatically)) return;
+        try
+        {
+            await Task.Delay(LoginStart.Delay(atLogin: true, s.LoginStartDelaySeconds));
+            if (LoginStart.WaitForPower(true, s.LoginStartOnlyOnPower, LoginStart.OnMainsPower()))
+            {
+                _host.RaiseNotify("Servers wait for power", "The PC is on battery, so the servers that start automatically will start once it's plugged in.");
+                while (LoginStart.WaitForPower(true, _host.Settings.LoginStartOnlyOnPower, LoginStart.OnMainsPower()))
+                    await Task.Delay(LoginStart.PowerCheckEvery);
+            }
+            await StartAutomaticServersAsync();
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            _host.RaiseNotify("Couldn't start a Gufo server", e.Message, problem: true);
         }
     }
 

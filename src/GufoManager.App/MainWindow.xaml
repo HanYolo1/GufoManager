@@ -350,6 +350,8 @@
                                             <WrapPanel>
                                                 <Button Content="Measure speed" Command="{Binding MeasureSpeedCommand}" Margin="0,0,8,0"
                                                         ToolTip="Sends the same short coding prompt 4 times (about a minute) and saves tokens per second and draft acceptance"/>
+                                                <Button Content="Suggest settings from usage" Command="{Binding SuggestSettingsCommand}" Margin="0,0,8,0"
+                                                        ToolTip="Looks at the requests in this server's log (the largest one, how many ran at once) and suggests a context and sessions. Nothing is changed"/>
                                                 <Button Content="Open the history file" Command="{Binding OpenSpeedHistoryCommand}"
                                                         ToolTip="Open the saved measurements (one per line)"/>
                                             </WrapPanel>
@@ -434,6 +436,12 @@
                                     <KeyBinding Key="Return" Command="{Binding SendChatCommand}"/>
                                 </TextBox.InputBindings>
                             </TextBox>
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0" Visibility="{Binding CanCompare, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Compare with" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <Button DockPanel.Dock="Right" Content="Compare" Command="{Binding CompareChatCommand}" Margin="8,0,0,0"
+                                    ToolTip="Sends the message to this server and the one picked at the same time, as a one-off question, and shows both answers with tokens/s and time"/>
+                            <ComboBox ItemsSource="{Binding CompareTargets}" SelectedItem="{Binding CompareWith}" AutomationProperties.Name="Compare with" MinWidth="220" HorizontalAlignment="Left"/>
                         </DockPanel>
                     </StackPanel>
                 </Border>
@@ -1509,6 +1517,11 @@
                         <Border Style="{StaticResource Card}" Padding="16,12,6,8">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top" Text="{Binding NotesTitle}" Style="{StaticResource Section}"/>
+                                <DockPanel DockPanel.Dock="Top" Margin="0,0,10,6">
+                                    <CheckBox DockPanel.Dock="Right" Content="Show all notes" IsChecked="{Binding ShowAllNotes}" VerticalAlignment="Center"
+                                              Visibility="{Binding HasForYou, Converter={StaticResource BoolToVis}}"/>
+                                    <TextBlock Text="{Binding ForYouText}" Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                </DockPanel>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
                                     <ItemsControl ItemsSource="{Binding Notes}">
                                         <ItemsControl.ItemTemplate>
@@ -1594,6 +1607,16 @@
                                     <CheckBox IsChecked="{Binding StartWithWindows}" Margin="0,1">
                                         <TextBlock Text="Start when I sign in to Windows (in the notification area)" TextWrapping="Wrap"/>
                                     </CheckBox>
+                                    <StackPanel Margin="26,2,0,4" IsEnabled="{Binding StartWithWindows}">
+                                        <WrapPanel Margin="0,1">
+                                            <TextBlock Text="Then wait" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBox Width="64" Text="{Binding LoginStartDelaySeconds, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Seconds to wait before starting servers after signing in"/>
+                                            <TextBlock Text="seconds before starting the servers that start automatically (0 to 600)" VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="Wrap"/>
+                                        </WrapPanel>
+                                        <CheckBox IsChecked="{Binding LoginStartOnlyOnPower}" Margin="0,4,0,1">
+                                            <TextBlock Text="Only when plugged in: on battery they start once the PC is plugged in" TextWrapping="Wrap"/>
+                                        </CheckBox>
+                                    </StackPanel>
                                     <CheckBox IsChecked="{Binding CloseToTray}" Margin="0,1">
                                         <TextBlock Text="Closing the window keeps it running in the notification area" TextWrapping="Wrap"/>
                                     </CheckBox>

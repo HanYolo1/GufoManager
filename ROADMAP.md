@@ -37,15 +37,6 @@ planned and what's done. Changes per version are in [CHANGELOG.md](CHANGELOG.md)
 
 In this order; small items grouped into one release. Each was checked against the code first.
 
-### 0.23.0: everyday helpers
-
-- Side-by-side compare in the test chat: one prompt to two running text servers, with tokens/s and time.
-- "What changed for me" at the top of Gufo's release notes (changes touching the user's servers, options and
-  models), the full notes behind a link.
-- Settings advice from real usage (for example sessions or context actually used), labelled "measured on this
-  machine", never applied automatically, apart from Gufo's recommendations.
-- Smarter start at login (a delay and/or only when plugged in; to be decided).
-
 ### 0.24.0: new users
 
 - First-run wizard: find or install Gufo, hardware check, pick a use, download the recommended model and create
@@ -119,6 +110,8 @@ In this order; small items grouped into one release. Each was checked against th
 - Disk space (0.21.0): "Free up disk space..." on the Models page (old Gufo versions, release downloads,
   unfinished downloads, Hugging Face cache, prompt caches; nothing deleted unless ticked).
 - Finding things (0.22.0): Ctrl+K command search, context meter on text server cards, log search and export.
+- Everyday helpers (0.23.0): compare two text servers in the test chat, "what changed for you" in Gufo's release
+  notes, settings advice from usage, and a delay and plugged-in check for servers started at login.
 
 ### Connecting apps
 
