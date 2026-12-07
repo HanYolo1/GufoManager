@@ -30,6 +30,9 @@ public sealed partial class MainViewModel
 
         void Act(string title, string hint, Action run) => list.Add(new(title, hint, run));
         Act("Stop all servers...", "Asks first", () => StopAllCommand.Execute(null));
+        foreach (var starter in Starters)
+            Act($"Starter profile: {starter.Name}...", "Shows what it adds first", () => { SelectedTab = Pages.Server; AddStarterCommand.Execute(starter); });
+        Act("Suggest settings from usage", "Text server, from its log", () => { SelectedTab = Pages.Server; TextServer.SuggestSettingsCommand.Execute(null); });
         Act("Measure the text server's speed...", "Server page", () => { SelectedTab = Pages.Server; if (TextServer.MeasureSpeedCommand.CanExecute(null)) TextServer.MeasureSpeedCommand.Execute(null); });
         Act("Check for Gufo updates", "Updates page", () => { SelectedTab = Pages.Updates; _ = Updates.CheckForUpdatesAsync(quiet: false); });
         Act("Free up disk space...", "Models page", () => FreeUpSpaceCommand.Execute(null));
@@ -37,6 +40,50 @@ public sealed partial class MainViewModel
         Act("Check this PC", "Help page", () => { SelectedTab = Pages.Help; CheckHardwareCommand.Execute(null); });
         Act("Copy diagnostics", "Help page", () => { SelectedTab = Pages.Help; CopyDiagnosticsCommand.Execute(null); });
         Act("Setup summary...", "Help page", () => ShowSummaryCommand.Execute(null));
+
+        // The rest of the app's buttons that work without picking a row first. CommandSearchCoverageTests checks
+        // every command of the view models is here or named there with the reason it isn't.
+        void Cmd(string title, string hint, int page, System.Windows.Input.ICommand command) =>
+            list.Add(new(title, hint, () => { SelectedTab = page; if (command.CanExecute(null)) command.Execute(null); }));
+        Cmd("Save what runs now as a profile...", "Server page", Pages.Server, SaveProfileCommand);
+        Cmd("Restart the text server", "Server page", Pages.Server, TextServer.RestartCommand);
+        Cmd("Open the text server's log", "Server page", Pages.Server, TextServer.OpenLogCommand);
+        Cmd("Open the log folder", "Server page", Pages.Server, TextServer.OpenLogFolderCommand);
+        Cmd("Speed history of the text server", "Server page", Pages.Server, TextServer.OpenSpeedHistoryCommand);
+        Cmd("Copy the text server's address", "Connect apps", Pages.Connect, TextServer.CopyBaseUrlCommand);
+        Cmd("Copy the text server's model name", "Connect apps", Pages.Connect, TextServer.CopyModelNameCommand);
+        Cmd("Copy the text server's API key", "Connect apps", Pages.Connect, TextServer.CopyApiKeyCommand);
+        Cmd("Copy for Hermes, all roles", "Connect apps", Pages.Connect, CopyHermesRolesCommand);
+        Cmd("Copy for Continue, all roles", "Connect apps", Pages.Connect, CopyContinueRolesCommand);
+        Cmd("Open servers.json", "Connect apps", Pages.Connect, OpenServerDirectoryCommand);
+        Cmd("Copy the path of servers.json", "Connect apps", Pages.Connect, CopyServerDirectoryPathCommand);
+        Cmd("Copy the MCP setting for Claude Code", "Connect apps, agent tools", Pages.Connect, CopyMcpClaudeCodeCommand);
+        Cmd("Copy the MCP setting for VS Code", "Connect apps, agent tools", Pages.Connect, CopyMcpVsCodeCommand);
+        Cmd("Copy the MCP setting for Hermes", "Connect apps, agent tools", Pages.Connect, CopyMcpHermesCommand);
+        Cmd("Copy the MCP setting for Continue", "Connect apps, agent tools", Pages.Connect, CopyMcpContinueCommand);
+        Cmd("Add Gufo Manager to VS Code...", "Connect apps, asks first", Pages.Connect, WriteMcpVsCodeCommand);
+        Cmd("Add Gufo Manager to Hermes...", "Connect apps, asks first", Pages.Connect, WriteMcpHermesCommand);
+        Cmd("Clear usage counts...", "Usage page, asks first", Pages.Usage, Usage.ClearCommand);
+        Cmd("Update all models", "Models page", Pages.Models, Models.UpdateAllCommand);
+        Cmd("Refresh the model list", "Models page", Pages.Models, Models.RefreshCommand);
+        Cmd("Open the models folder", "Models page", Pages.Models, Models.OpenFolderCommand);
+        Cmd("Open the downloads folder", "Models page", Pages.Models, Models.OpenDownloadsCommand);
+        Cmd("Update Gufo now", "Updates page", Pages.Updates, Updates.UpdateCommand);
+        if (Updates.CanScheduleTonight) Cmd("Install the Gufo update tonight...", "Updates page", Pages.Updates, Updates.ScheduleTonightCommand);
+        if (Updates.CanPin) Cmd(Updates.PinButtonText, "Updates page", Pages.Updates, Updates.PinCommand);
+        Cmd("Check server options", "Updates page, against the installed Gufo", Pages.Updates, Updates.CheckOptionsCommand);
+        Cmd("Install Gufo from a ZIP...", "Updates page", Pages.Updates, Updates.InstallFromZipCommand);
+        Cmd("Update Gufo's extensions", "Updates page", Pages.Updates, Updates.UpdateExtensionsCommand);
+        Cmd("Open the Gufo folder", "Updates page", Pages.Updates, Updates.OpenGufoFolderCommand);
+        Cmd("Open the folder of kept Gufo versions", "Updates page", Pages.Updates, Updates.OpenBackupsCommand);
+        Cmd("Open Gufo's release page", "Updates page", Pages.Updates, Updates.OpenReleasePageCommand);
+        if (Updates.AppUpdateAvailable) Cmd("Install the Gufo Manager update...", "Updates page", Pages.Updates, Updates.InstallAppUpdateCommand);
+        Cmd("Open Gufo Manager's release page", "Updates page", Pages.Updates, Updates.OpenAppReleasePageCommand);
+        Cmd("Export settings...", "Help page", Pages.Help, Settings.ExportCommand);
+        Cmd("Import settings...", "Help page", Pages.Help, Settings.ImportCommand);
+        Cmd("Restore a settings backup...", "Settings page", Pages.Settings, Settings.RestoreBackupCommand);
+        Cmd("Open the settings backups folder", "Settings page", Pages.Settings, Settings.OpenBackupsFolderCommand);
+        Cmd("Open the settings folder", "Settings page", Pages.Settings, Settings.OpenSettingsFileCommand);
 
         foreach (var (title, hint) in new[]
         {

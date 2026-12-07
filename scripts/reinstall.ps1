@@ -1,20 +1,22 @@
 <#
 .SYNOPSIS
-  Rebuilds Gufo Manager from this folder and reinstalls it. Gufo servers keep running.
+  For developers building from source: rebuilds Gufo Manager from this repository and reinstalls it.
+  Gufo servers keep running. To install or update Gufo Manager as a user, use the setup
+  (GufoManager-<version>-setup.exe) from the GitHub releases, or the Updates page, instead.
 
 .DESCRIPTION
   1. Builds into a temporary folder first, so a failed build leaves the installed app as it was.
   2. Closes the running Gufo Manager (GufoManager.exe --quit; older versions are ended after 15 s).
   3. Copies the new build into the install folder and starts it again.
   Run it from your own terminal, not from an app that redirects AppData (such as a Claude session):
-    powershell -ExecutionPolicy Bypass -File .\reinstall.ps1
+    powershell -ExecutionPolicy Bypass -File .\scripts\reinstall.ps1   (from the repository folder)
 #>
 param(
     [string]$Destination = (Join-Path $env:LOCALAPPDATA 'Programs\GufoManager'),
     [switch]$NoStart
 )
 $ErrorActionPreference = 'Stop'
-$repo = $PSScriptRoot
+$repo = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $Destination 'GufoManager.exe'
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'The .NET 10 SDK is needed to build Gufo Manager: https://dot.net' }

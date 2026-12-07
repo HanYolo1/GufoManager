@@ -165,7 +165,7 @@ public partial class App : Application
         }
 
         // One Gufo Manager at a time: a second start just brings the first one's window up.
-        // "GufoManager.exe --quit" (used by the installer and reinstall.ps1) closes the running one and waits until
+        // "GufoManager.exe --quit" (used by the installer and scripts/reinstall.ps1) closes the running one and waits until
         // it has closed (up to 20 s), so its files can be replaced; servers keep running.
         bool quit = e.Args.Contains(QuitFlag, StringComparer.OrdinalIgnoreCase);
         int at = Array.FindIndex(e.Args, a => a.Equals(RestoreFlag, StringComparison.OrdinalIgnoreCase));

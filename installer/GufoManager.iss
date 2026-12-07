@@ -1,6 +1,6 @@
 ; Gufo Manager's setup program (Inno Setup 6). Built by the Release workflow:
 ;   iscc /DAppVersion=0.9.0 /DPublishDir=..\publish /DOutputDir=..\out installer\GufoManager.iss
-; Installs for the current user only (no admin prompt) into the folder reinstall.ps1 and older ZIP installs used,
+; Installs for the current user only (no admin prompt) into the folder scripts/reinstall.ps1 and older ZIP installs used,
 ; so an existing copy is upgraded in place. Settings, logs and models are never in the program folder.
 
 #ifndef AppVersion
