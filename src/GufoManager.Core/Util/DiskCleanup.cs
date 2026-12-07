@@ -1,0 +1,83 @@
+using GufoManager.Core.Updates;
+
+namespace GufoManager.Core.Util;
+
+/// <summary>Something the disk clean-up can delete: a file or a folder, its size, and what it is.</summary>
+public sealed record CleanupItem(string Group, string Label, string Path, long Bytes, string Note = "");
+
+/// <summary>
+/// The disk clean-up helper's list. Only things Gufo Manager or Gufo can do without: old Gufo backups, downloaded
+/// release files, Gufo's unfinished model downloads (only while no download runs), Hugging Face cache entries, and
+/// prompt caches of servers that aren't running. Installed models are never in it. Nothing is deleted here.
+/// </summary>
+public static class DiskCleanup
+{
+    public const string Backups = "Old Gufo versions";
+    public const string Downloads = "Downloaded release files";
+    public const string Unfinished = "Unfinished model downloads";
+    public const string HfCache = "Hugging Face cache";
+    public const string PromptCache = "Prompt caches";
+
+    public static IEnumerable<CleanupItem> GufoBackups(IEnumerable<BackupInfo> backups) =>
+        backups.Select(b => new CleanupItem(Backups, $"Gufo {b.Version} (saved {b.Created.ToString("d MMM yyyy", CultureInfo.CurrentCulture)})",
+            b.Path, Size(b.Path), "Rolling back to this version won't be possible any more"));
+
+    /// <summary>Gufo releases and Gufo Manager setups downloaded for updates, except <paramref name="keep"/> (one being installed).</summary>
+    public static IEnumerable<CleanupItem> DownloadedReleases(string dir, string? keep = null) =>
+        Entries(dir).Where(p => keep is null || !SamePath(p, keep))
+            .Select(p => new CleanupItem(Downloads, System.IO.Path.GetFileName(p), p, Size(p), "Downloaded again if needed"));
+
+    /// <summary>The partial files in Gufo's models\downloads folder. Offered only while no model download runs.</summary>
+    public static IEnumerable<CleanupItem> UnfinishedDownloads(string modelsDir, bool downloadRunning) =>
+        downloadRunning ? Enumerable.Empty<CleanupItem>()
+            : Entries(System.IO.Path.Combine(modelsDir, "downloads"))
+                .Select(p => new CleanupItem(Unfinished, System.IO.Path.GetFileName(p), p, Size(p), "A download started again starts from the beginning"));
+
+    /// <summary>Models in the Hugging Face cache (hub\models--owner--name). Gufo keeps its own copies in the models folder.</summary>
+    public static IEnumerable<CleanupItem> HuggingFaceCache(string hfHome) =>
+        Entries(System.IO.Path.Combine(hfHome, "hub"))
+            .Where(p => System.IO.Path.GetFileName(p).StartsWith("models--", StringComparison.Ordinal) && Directory.Exists(p))
+            .Select(p => new CleanupItem(HfCache, System.IO.Path.GetFileName(p)["models--".Length..].Replace("--", "/", StringComparison.Ordinal), p, Size(p),
+                "Shared with other apps that use Hugging Face; they download it again when needed"));
+
+    /// <summary>Prompt-cache folders; a folder a running server uses is left out.</summary>
+    public static IEnumerable<CleanupItem> PromptCaches(IEnumerable<(string Dir, bool InUse)> dirs) =>
+        dirs.GroupBy(d => System.IO.Path.GetFullPath(d.Dir).TrimEnd('\\'), StringComparer.OrdinalIgnoreCase)
+            .Where(g => !g.Any(d => d.InUse) && Directory.Exists(g.Key))
+            .Select(g => new CleanupItem(PromptCache, g.Key, g.Key, Size(g.Key), "Rebuilt as the server answers again"))
+            .Where(i => i.Bytes > 0);
+
+    /// <summary>Deletes one item; returns an error message, or null when it's gone.</summary>
+    public static string? Delete(CleanupItem item)
+    {
+        try
+        {
+            if (Directory.Exists(item.Path)) Directory.Delete(item.Path, recursive: true);
+            else if (File.Exists(item.Path)) File.Delete(item.Path);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"{item.Label}: {e.Message}"; }
+    }
+
+    public static long Size(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) return new FileInfo(path).Length;
+            if (!Directory.Exists(path)) return 0;
+            var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            return new DirectoryInfo(path).EnumerateFiles("*", opts).Sum(f => f.Length);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
+    }
+
+    private static IEnumerable<string> Entries(string dir)
+    {
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return Enumerable.Empty<string>();
+        try { return Directory.EnumerateFileSystemEntries(dir).ToList(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Enumerable.Empty<string>(); }
+    }
+
+    private static bool SamePath(string a, string b) =>
+        string.Equals(System.IO.Path.GetFullPath(a).TrimEnd('\\'), System.IO.Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+}

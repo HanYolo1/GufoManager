@@ -391,6 +391,7 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.Saved += async () => { await Updates.LoadInstalledAsync(); await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
 
         Settings.McpChanged += StartMcp;
+        Models.FreeUpSpace = FreeUpSpaceCommand;
         // Entries can come from the poll's threads; the Help page updates while it shows.
         host.Activity.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { if (SelectedTab == Pages.Help) RefreshActivity(); });
         host.ConfirmStart = ConfirmStart;

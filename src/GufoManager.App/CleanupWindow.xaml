@@ -1,0 +1,38 @@
+<Window x:Class="GufoManager.App.CleanupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Free up disk space" Width="660" SizeToContent="Height" ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="Free up disk space" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock TextWrapping="Wrap" Opacity="0.85" Margin="0,4,0,0"
+                       Text="Tick what to delete. Installed models and anything a running server uses are never listed. Deleting can't be undone."/>
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="DeleteButton" Content="Delete ticked..." Click="Delete_Click" MinWidth="120" Margin="0,0,8,0" IsEnabled="False"/>
+                <Button Content="Close" IsCancel="True" Click="Close_Click" MinWidth="96"/>
+            </StackPanel>
+            <TextBlock x:Name="Total" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="Rows" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,0,10">
+                            <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" Margin="0,6,0,4"
+                                       Visibility="{Binding Heading, Converter={StaticResource TextToVisible}}"/>
+                            <CheckBox IsChecked="{Binding IsChecked}" AutomationProperties.Name="{Binding Item.Label}">
+                                <StackPanel>
+                                    <TextBlock TextWrapping="Wrap"><Run Text="{Binding Item.Label, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding SizeText, Mode=OneWay}" FontWeight="SemiBold"/></TextBlock>
+                                    <TextBlock Text="{Binding Item.Note}" TextWrapping="Wrap" Opacity="0.7" FontSize="12"/>
+                                </StackPanel>
+                            </CheckBox>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

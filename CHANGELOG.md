@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.0: free up disk space
+
+- "Free up disk space..." (Models page, the "..." menu) lists what can go, with sizes, nothing ticked: old Gufo
+  versions kept for rollback, downloaded Gufo and Gufo Manager release files, Gufo's unfinished model downloads
+  (only while no download runs), the Hugging Face cache (shared with other apps, which download again when
+  needed), and prompt caches of servers that aren't running. Installed models are never listed. "Delete
+  ticked..." asks once more, listing what goes; it's deleted for good and noted in the activity timeline.
+- Model updates were already there (the Update button and "Update all" move a model to the files Gufo pins, the
+  files are checked afterwards, and a server using the model is only stopped after asking); the ROADMAP item is
+  closed with this release.
+
 ## 0.20.0: speed check after Gufo updates, and an activity timeline
 
 - After a new Gufo is installed, Gufo Manager waits for the text server to answer again and, if it was measured
