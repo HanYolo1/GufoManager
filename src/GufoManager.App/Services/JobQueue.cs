@@ -15,7 +15,6 @@ public sealed partial class JobQueue : ObservableObject
     // thread (blocking the UI thread, even briefly on a lock, must never happen in this app).
     private readonly ConsoleBuffer _buffer = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<string> _incoming = new();
-    private readonly System.Windows.Threading.Dispatcher _ui;
 
     [ObservableProperty] private GufoJob? _current;
     [ObservableProperty] private string _output = "Downloads run one at a time and resume if interrupted; Gufo checks every file.";
@@ -28,7 +27,6 @@ public sealed partial class JobQueue : ObservableObject
     public JobQueue(GufoCli cli)
     {
         _cli = cli;
-        _ui = System.Windows.Application.Current.Dispatcher;
         // Output can arrive very fast (progress bars); refresh the text box a few times a second while a job runs.
         _flush = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _flush.Tick += (_, _) => FlushOutput();

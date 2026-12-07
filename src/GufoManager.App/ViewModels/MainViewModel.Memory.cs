@@ -29,12 +29,6 @@ public sealed partial class MainViewModel
     private static readonly System.Windows.Media.Brush OtherFill = Frozen("#9CA3AF");
     private static System.Windows.Media.Brush Frozen(string c) { var b = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(c)); b.Freeze(); return b; }
 
-    private async Task RefreshMemoryAsync()
-    {
-        var (used, byPid) = await Task.Run(() => (GpuMemory.AdapterUsed(), GpuMemory.ByProcess()));
-        ApplyMemory(used, byPid);
-    }
-
     private void ApplyMemory(long? used, Dictionary<int, long> byPid)
     {
         _lastGpu = byPid;
