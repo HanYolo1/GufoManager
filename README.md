@@ -6,7 +6,7 @@ A Windows app for running [Gufo](https://github.com/gufo-org/gufo) on your own P
 its servers, download and check models, install Gufo updates safely, and connect your apps to it.
 Unofficial and community-made; not part of Gufo.
 
-![The Server page: the text server waits for a request to finish before restarting; a newly added embeddings server and a running speech server](docs/screenshots/overview.png)
+![The Server page: the text server and a speech server running, an embeddings server stopped, task profiles and the GPU memory bar](docs/screenshots/overview.png)
 
 ## What it does
 
@@ -26,7 +26,7 @@ Unofficial and community-made; not part of Gufo.
   (`gufo model verify`) after downloads and monthly. Each model links to Gufo's quality report, and a GGUF
   file you pick yourself or options you type are marked "not checked by Gufo's quality reports".
 
-  ![The Models page](docs/screenshots/models.png)
+  ![The Models page: installed models, the servers that use them, and links to Gufo's quality reports](docs/screenshots/models.png)
 - **Updates**: checks Gufo's GitHub releases, verifies the download's SHA-256, tests the new version
   in a staging folder, then swaps it in and restarts the servers. Previous versions are kept for
   rollback. Checks free disk space first. You can stay on a version, have an update install tonight once
@@ -41,9 +41,13 @@ Unofficial and community-made; not part of Gufo.
   Agent tools that support MCP (Claude Code, VS Code, Hermes, Continue) can connect to Gufo Manager itself:
   at http://127.0.0.1:41180/mcp, or by starting "GufoManager.exe --mcp". They can list servers, GPU memory
   and task profiles; starting, stopping and switching profiles is off until you turn it on in Settings.
+
+  ![Connect apps: settings for agent tools that support MCP](docs/screenshots/connect-apps.png)
 - **Usage**: how many requests and tokens each program used, per server, over a day to 90 days.
 - **Settings**: folders, starting with Windows, closing to the notification area, notifications, GPU
   memory warning and keeping the PC awake.
+
+  ![The Settings page](docs/screenshots/settings.png)
 - **Help**: "Check this PC", "Copy diagnostics" for bug reports (your user name and tokens are
   removed), the setup summary, export / import of settings, and the terminal environment.
 - A notification-area icon whose dot shows the text server's state (green running, amber loading,
