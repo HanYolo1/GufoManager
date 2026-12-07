@@ -196,7 +196,7 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>"GPU 38.8 / 115.7 GB" for the header, while the server runs.</summary>
     [ObservableProperty] private string _gpuText = "";
     /// <summary>The Reliability section's folded summary ("restart on crash on, hang timeout off").</summary>
-    [ObservableProperty] private string _reliabilitySummary = "";
+    [ObservableProperty] private string _advancedSummary = "";
     private LoadSummary? _lastLoad;
 
     /// <summary>What the running server loaded with, from Gufo's log; nothing while it's stopped or loading.</summary>
@@ -246,12 +246,14 @@ public sealed partial class ServerViewModel : ObservableObject
         ContextChanged = Profile.Context > 0;
         SessionsChanged = Profile.Sessions > 0;
         SpeedUpChanged = Profile.Mtp is not null;
-        ReliabilitySummary = string.Join(", ", new[]
-        {
-            Profile.StartAutomatically ? "starts with Gufo Manager" : null,
-            Profile.RestartOnCrash ? "restarts after a crash" : "no restart after a crash",
-            IsText ? (Profile.StallTimeout ? $"stops if it hangs {Profile.StallTimeoutSeconds} s" : "no hang timeout") : null,
-        }.Where(x => x is not null));
+        AdvancedSummary = IsText
+            ? string.Join(", ", new[]
+            {
+                Profile.StallTimeout ? $"stops if it hangs {Profile.StallTimeoutSeconds} s" : "no hang timeout",
+                Profile.DiskCache ? "prompt cache on disk" : null,
+                string.IsNullOrWhiteSpace(Profile.ExtraArgs) ? null : "extra options",
+            }.Where(x => x is not null))
+            : string.IsNullOrWhiteSpace(Profile.ExtraArgs) ? "extra options" : "extra options set";
         bool rec;
         try { rec = _host.Servers.RecommendsDraft(Profile.Model); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { rec = false; }
@@ -454,21 +456,20 @@ public sealed partial class ServerViewModel : ObservableObject
         bool runningOld = inUse is not null && src.File is not null && !string.Equals(Path.GetFullPath(inUse), Path.GetFullPath(src.File), StringComparison.OrdinalIgnoreCase);
         // Running without a draft model, but one would be used now (e.g. started before DFlash2 support).
         bool runningWithout = IsManagedRunning && _runningCommandLine is not null && inUse is null && src.File is not null;
+        // Short status lines (the details are in the speed-up's ⓘ).
         MtpText = src.Kind switch
         {
-            MtpSourceKind.SeparateFile when runningOld => "MTP: the separate MTP file is installed; the server switches to it at its next restart.",
-            MtpSourceKind.SeparateFile => "MTP: using the separate MTP file.",
-            MtpSourceKind.MainWeights => "MTP: using the MTP part of the main weights.",
-            MtpSourceKind.HandPicked => "MTP: using the GGUF file itself.",
-            MtpSourceKind.DFlash2 => "Speed-up: using the DFlash2 draft model.",
-            MtpSourceKind.DSpark => "Speed-up: using the DSpark draft model.",
+            MtpSourceKind.SeparateFile when runningOld => "MTP: switches to the separate file at the next restart",
+            MtpSourceKind.SeparateFile => "MTP: the separate file",
+            MtpSourceKind.MainWeights => "MTP: from the main weights",
+            MtpSourceKind.HandPicked => "MTP: from the GGUF file itself",
+            MtpSourceKind.DFlash2 => "Draft model: DFlash2",
+            MtpSourceKind.DSpark => "Draft model: DSpark",
             _ => "",
         };
-        if (runningWithout && MtpText.Length > 0)
-            MtpText = MtpText.Replace("using", "the server uses").TrimEnd('.') + " from its next restart (it runs without one now).";
+        if (runningWithout && MtpText.Length > 0) MtpText += " (at the next restart; running without it now)";
         MtpChoiceVisible = src.SeparateInstalled;
-        if (src.Kind == MtpSourceKind.MainWeights && src.SeparateInstalled && !runningOld) MtpText = "MTP: using the MTP part of the main weights (the separate MTP file is installed but not used).";
-        if (src.Kind == MtpSourceKind.MainWeights && src.SeparateInstalled && runningOld) MtpText = "MTP: the server switches to the MTP part of the main weights at its next restart.";
+        if (src.Kind == MtpSourceKind.MainWeights && src.SeparateInstalled && runningOld) MtpText = "MTP: switches to the main weights at the next restart";
         bool downloading = _mtpDownloadRequested && src.Offered is not null;
         if (src.Offered is null) _mtpDownloadRequested = false;
         _offeredRole = src.Offered?.Role ?? "mtp";
@@ -477,10 +478,10 @@ public sealed partial class ServerViewModel : ObservableObject
         MtpOfferVisible = src.Offered is not null && !downloading;
         MtpOfferText = src.Offered is { } o
             ? (src.Kind == MtpSourceKind.None
-                ? $"Speed-up needs the {partName}, which isn't installed ({Format.Size(o.Bytes)})."
-                : $"Gufo also offers a separate MTP file ({Format.Size(o.Bytes)}).")
+                ? $"Needs the {partName} ({Format.Size(o.Bytes)}), not installed."
+                : $"A separate MTP file is offered ({Format.Size(o.Bytes)}).")
             : "";
-        if (downloading) MtpText = (MtpText + $" Downloading the {partName}; progress is on the Models page.").Trim();
+        if (downloading) MtpText = (MtpText + $" · downloading the {partName} (Models page)").Trim(' ', '·');
     }
 
     private void UpdatePendingRestart()

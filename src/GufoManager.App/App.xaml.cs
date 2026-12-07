@@ -200,6 +200,14 @@ public partial class App : Application
 
         _host = new AppHost();
         _vm = new MainViewModel(_host);
+        // Sections the user opened or closed (Server settings, Connect apps, Settings) stay that way.
+        Services.Remember.Get = key => _host.Settings.OpenSections.TryGetValue(key, out var open) ? open : null;
+        Services.Remember.Set = (key, open) =>
+        {
+            if (_host.Settings.OpenSections.TryGetValue(key, out var was) && was == open) return;
+            _host.Settings.OpenSections[key] = open;
+            _host.Save();
+        };
         var notWritable = WriteCheck.Describe(new[]
         {
             ("Settings folder", Path.GetDirectoryName(_host.Store.FilePath)!),

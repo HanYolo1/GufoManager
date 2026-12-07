@@ -48,6 +48,9 @@ public sealed class AppSettings
     /// <summary>The main window's last position and size (null: centred, sized to the screen).</summary>
     public GufoManager.Core.Util.WindowBounds? Window { get; set; }
 
+    /// <summary>Sections the user opened (true) or closed (false), by name; the others keep their default.</summary>
+    public Dictionary<string, bool> OpenSections { get; set; } = new();
+
     public bool CloseToTray { get; set; } = true;
     public bool StopServersOnExit { get; set; }
 
