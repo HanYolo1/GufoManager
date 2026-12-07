@@ -118,7 +118,9 @@ public class QualityCheckTests : IDisposable
         var loaded = all[1];
         Assert.Equal("0.40.0", loaded.GufoVersion);
         Assert.Equal("UD-Q4_K_XL", loaded.Quantization);
-        Assert.Equal(3, loaded.Cases.Count);
+        Assert.Equal(3, loaded.Total);
+        Assert.Empty(loaded.Cases);                        // the list keeps summaries; Load reads the questions
+        Assert.Equal(3, store.Load(older.Id)!.Cases.Count);
         Assert.Contains("Gufo 0.40.0", loaded.Detail, StringComparison.Ordinal);
         Assert.Contains("qwen4-35b-a3b-q4 (UD-Q4_K_XL)", loaded.Label, StringComparison.Ordinal);
 

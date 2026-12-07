@@ -162,6 +162,8 @@
         <Style x:Key="Info" TargetType="Button">
             <Setter Property="FocusVisualStyle" Value="{StaticResource AppFocus}"/>
             <Setter Property="ui:InfoTip.Enabled" Value="True"/>
+            <!-- Lets the small-window UI test tell the touch area, which overlaps its neighbours on purpose, from the icon. -->
+            <Setter Property="AutomationProperties.AutomationId" Value="InfoTip"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="MinHeight" Value="40"/>
             <Setter Property="MinWidth" Value="32"/>

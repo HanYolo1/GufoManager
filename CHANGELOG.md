@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.28.0: benchmarks
+
+- The Server page's sub-pages are now Overview, Settings, Log, **Benchmarks** and **Test chat**. Benchmarks holds
+  "Measure speed" and the quality check, with every run in one table, newest first.
+  - Tick one run to see it, two to compare. A comparison opens with a verdict line ("Q8_0 vs UD-Q4_K_XL: +1
+    question (3 gained, 2 lost), same speed, +9.6 GiB"), warns when the runs aren't like for like (settings,
+    Gufo version, speed vs quality, questions only one asked), and lists score, answers cut off, time and tokens
+    per question (median and middle half), generation and prompt speed, time to first token, draft tokens
+    accepted, GPU memory, total time, Gufo version and settings.
+  - "N questions graded differently" shows each run's verdict; **Answers** opens both answers side by side,
+    with the thinking folded away.
+  - A trend of the model's runs, built only while open. "More" holds import, the results folder, the speed
+    history file and "Suggest settings from usage".
+- Speed measurements now also record prompt speed, time to first token, quantization and GPU memory in use;
+  quality checks record their speed figures and GPU memory. Older results are read as before; a quality check
+  saved by 0.27.0 gets its speed figures from gufo eval's own output once.
+- Lighter: the table keeps only summaries in memory; a run's questions and answers are read from disk when
+  picked. Removed: the separate speed chart.
+- Ctrl+K: "Benchmarks: speed and quality checks" and "Test chat with the text server".
+- Tests: the comparison checked against two real 75-question runs, and a UI test that opens every page at
+  1280x752 and 1280x672 and fails on controls cut off at the right or on top of each other.
+
 ## 0.27.0: quality check
 
 - The Server page has a fifth sub-page, **Quality check**, for text servers. It runs Gufo's own `gufo eval`:

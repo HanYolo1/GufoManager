@@ -7,7 +7,7 @@ using GufoManager.Core.Servers;
 using GufoManager.Core.Util;
 
 namespace GufoManager.App.ViewModels;
-/// <summary>A server card's speed measurement and its chart of saved measurements.</summary>
+/// <summary>A server's speed measurement (Benchmarks sub-page) and settings advice from its log.</summary>
 public sealed partial class ServerViewModel
 {
     // ---- Speed measurement ------------------------------------------------------------
@@ -51,25 +51,13 @@ public sealed partial class ServerViewModel
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "MTP unknown"; }
     }
 
-    /// <summary>The last saved measurement for this model, and the one before it to compare.</summary>
-    private void ShowLastSpeed()
-    {
-        var all = _speedTest.History();
-        RefreshSpeedChart(all);
-        var h = all.Where(r => r.Model == ServedModel || r.Model == Profile.Model).ToList();
-        if (h.Count == 0) { SpeedText = ""; return; }
-        var last = h[^1];
-        SpeedText = $"Last measured {Format.When(last.Time)}: {last.Describe()}" +
-            (h.Count > 1 ? $". Before that: {h[^2].Describe()}" : "") + ".";
-    }
-
-    private bool CanMeasure() => !Busy && !Measuring && State == ServerState.Running && IsText && ServedModel.Length > 0;
+    private bool CanMeasure() => !Busy && !Measuring && !QualityRunning && State == ServerState.Running && IsText && ServedModel.Length > 0;
 
     [RelayCommand(CanExecute = nameof(CanMeasure))]
     private async Task MeasureSpeedAsync()
     {
         if (!Shell.Confirm("Measure generation speed?\n\nGufo Manager sends the same short coding prompt 4 times (about 20 seconds). " +
-            "Apps using the server meanwhile get slower answers. The result is saved to the speed history.", "Measure speed")) return;
+            "Apps using the server meanwhile get slower answers. The result is saved under Benchmarks.", "Measure speed")) return;
         await MeasureAsync("Measuring: ");
     }
 
@@ -84,15 +72,18 @@ public sealed partial class ServerViewModel
     {
         Measuring = true;
         MeasureSpeedCommand.NotifyCanExecuteChanged();
+        QualityRunCommand.NotifyCanExecuteChanged();
         try
         {
             var version = (await _host.Cli.GetVersionAsync())?.Version;
             var progress = new Progress<string>(s => SpeedText = label + s);
             _host.Usage.OwnBusy(Profile.Port);
             SpeedResult result;
-            try { result = await _speedTest.RunAsync(BaseUrl, ServedModel, RunningDraftName(), version, ServedContext ?? Profile.Context, Profile.Sessions, progress); }
+            var (quant, gpu) = LoadedModel();
+            try { result = await _speedTest.RunAsync(BaseUrl, ServedModel, RunningDraftName(), version, ServedContext ?? Profile.Context, Profile.Sessions, progress, quant, gpu); }
             finally { _host.Usage.OwnDone(Profile.Port); }
-            ShowLastSpeed();
+            SpeedText = $"Measured: {result.Describe()}. It's ticked in the table below.";
+            PickOnly(Benchmarks.SpeedId(result));
             return result;
         }
         catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
@@ -100,38 +91,10 @@ public sealed partial class ServerViewModel
             SpeedText = "Couldn't measure: " + e.Message;
             return null;
         }
-        finally { Measuring = false; MeasureSpeedCommand.NotifyCanExecuteChanged(); }
+        finally { Measuring = false; MeasureSpeedCommand.NotifyCanExecuteChanged(); QualityRunCommand.NotifyCanExecuteChanged(); }
     }
 
     [RelayCommand] private void OpenSpeedHistory() { if (File.Exists(_speedTest.HistoryPath)) Shell.OpenFile(_speedTest.HistoryPath); else Shell.Info("No measurements yet."); }
-
-    // ---- Speed chart: the saved measurements of one model as bars ------------------------
-    public ObservableCollection<string> SpeedModels { get; } = new();
-    public ObservableCollection<SpeedBar> SpeedBars { get; } = new();
-    [ObservableProperty] private string? _speedModel;
-    public bool HasSpeedBars => SpeedBars.Count > 0;
-    partial void OnSpeedModelChanged(string? value) => FillSpeedBars(_speedTest.History());
-
-    private void RefreshSpeedChart(IReadOnlyList<SpeedResult> all)
-    {
-        var models = SpeedChart.Models(all);
-        var keep = SpeedModel;
-        SpeedModels.Clear();
-        foreach (var m in models) SpeedModels.Add(m);
-        var pick = keep is not null && models.Contains(keep) ? keep
-            : models.FirstOrDefault(m => m == ServedModel) ?? models.FirstOrDefault(m => m == Profile.Model) ?? models.FirstOrDefault();
-        if (pick == SpeedModel) FillSpeedBars(all); else SpeedModel = pick;
-    }
-
-    private void FillSpeedBars(IReadOnlyList<SpeedResult> all)
-    {
-        SpeedBars.Clear();
-        if (SpeedModel is { } m) foreach (var b in SpeedChart.Bars(all, m)) SpeedBars.Add(b);
-        OnPropertyChanged(nameof(HasSpeedBars));
-    }
-
-    /// <summary>Fills the chart when the Speed page opens.</summary>
-    public void LoadSpeedChart() => ShowLastSpeed();
 
     // ---- Settings advice from real usage ---------------------------------------------------
     /// <summary>

@@ -50,35 +50,46 @@ its context the last request filled ("Last request: 41k of 128k context (32%)"),
 - **Log**: Gufo's log for that server, coloured by level. Search it (any case; a request id such as `r21`
   shows only that request), pick a time range (last 15 minutes, last hour, today), and "Export shown lines..."
   saves what you see.
-- **Speed** (text servers): "Measure speed" sends the same short prompt 4 times and keeps the result in a
-  chart, labelled with the Gufo version, speed-up, context, sessions and power mode. The test chat below asks
-  the server something. With a second text server running, **Compare with** sends one message to both at once
-  and shows both answers with their tokens, time and tokens per second.
-- **Suggest settings from usage** (Speed page) reads the server's log: the largest request and how many ran at
-  once, and suggests a context and number of sessions. It's labelled "measured on this machine" and changes
-  nothing; Gufo's own recommendations still apply.
+- **Test chat** (text servers) asks the server something. With a second text server running, **Compare with**
+  sends one message to both at once and shows both answers with their tokens, time and tokens per second.
 
-### Quality check
+### Benchmarks
 
-The **Quality check** sub-page (text servers) runs Gufo's own `gufo eval` against the running server: Gufo's
-pinned DS4 capability questions (hard science, maths and reasoning questions from
-[antirez/ds4](https://github.com/antirez/ds4)), asked one at a time and graded by Gufo. Use it to see whether a
-change (another quantization, other settings, a new Gufo) changed the answers on your PC. It's labelled
-"Gufo's DS4 capability questions · measured on this PC" and kept apart from Gufo's quality reports, which stay
-on the Models page.
+The **Benchmarks** sub-page (text servers) holds both of Gufo Manager's measurements of the running server, in
+one table, newest first:
 
-- Pick **20 questions** (the first 20) or **75** (all). **Greedy** (temperature 0) is on by default, so two runs
-  differ only by what you changed. Before a run, Gufo Manager shows how long it should take: from the same
-  model's earlier runs, otherwise about 50 seconds a question (Qwen4 35B-A3B Q4 took 64 minutes for all 75).
-- A run keeps the server busy, so apps using it get slower answers; the question before the run says so. One
-  check runs at a time; the progress bar counts questions as Gufo grades them, and **Cancel** stops it without
-  saving anything.
-- Each run is saved with the date, Gufo version, model, quantization, the server's context, sessions and
-  speed-up, the score and each question's result, next to gufo eval's own JSON ("Open gufo eval's output").
-- **Results**: pick a run to see every question, or a second run under **Compare with** to see them side by
-  side, with how many both passed, both failed or only one passed. "Only questions that differ" hides the rest.
-- **Import a result file...** adds a `gufo eval --output` file you ran by hand; its Gufo version and server
-  settings show as "not recorded".
+- **Measure speed** sends the same short prompt 4 times and records generation and prompt speed, time to first
+  token, draft tokens accepted and the GPU memory in use.
+- **Run quality check...** runs Gufo's own `gufo eval`: Gufo's pinned DS4 capability questions (hard science,
+  maths and reasoning questions from [antirez/ds4](https://github.com/antirez/ds4)), asked one at a time and
+  graded by Gufo. It's labelled "Gufo's DS4 capability questions · measured on this PC" and kept apart from
+  Gufo's quality reports, which stay on the Models page.
+  - Pick **20 questions** (the first 20) or **75** (all). **Greedy** (temperature 0) is on by default, so two
+    runs differ only by what you changed. Before a run, Gufo Manager shows how long it should take: from the
+    same model's earlier runs, otherwise about 50 seconds a question (Qwen4 35B-A3B Q4 took 64 minutes for all 75).
+  - A run keeps the server busy, so apps using it get slower answers; the question before the run says so.
+    One measurement runs at a time; the progress bar counts questions as Gufo grades them, and **Cancel** stops
+    it without saving anything.
+  - Each run is saved with the date, Gufo version, model, quantization, the server's settings, the score, each
+    question's result and speed, next to gufo eval's own JSON ("Open gufo eval's output").
+
+**Reading the results.** Tick one run in the table to see its numbers, or two to compare them (ticking a third
+unticks the oldest). A comparison starts with one line, for example "Q8_0 vs UD-Q4_K_XL: +1 question (3 gained,
+2 lost), same speed, +9.6 GiB", then a table: score, answers cut off at the token limit, time and tokens per
+question (median, with the middle half), generation and prompt speed, time to first token, draft tokens
+accepted, GPU memory, total time, Gufo version and settings. Speed within 3% shows as "same speed".
+
+- When the two runs aren't like for like (other settings, another Gufo, a speed run against a quality run, or
+  questions only one run asked), a line starting "Not like for like" says what differs.
+- **N questions graded differently** lists the questions the two runs graded differently, with each run's
+  verdict. **Answers** opens both runs' answers side by side, with the thinking folded away; they're read from
+  disk only then.
+- **Trend** shows the model's runs over time; it's built only while open.
+- **More**: "Import a gufo eval result..." adds a `gufo eval --output` file you ran by hand (its Gufo version and
+  settings show as "not recorded"); the results folder; the speed history file; and **Suggest settings from
+  usage**, which reads the server's log (the largest request and how many ran at once) and suggests a context
+  and number of sessions. It's labelled "measured on this machine" and changes nothing; Gufo's own
+  recommendations still apply.
 - If Gufo says "cannot open evaluation data": Gufo 0.40.0 on Windows looks for its questions at
   `C:\Program Files (x86)\gufo\share\gufo\eval\antirez-ds4.json`, while it installs them in the Gufo folder
   (`share\gufo\eval`). **Copy the questions file there...** copies it after asking; Windows asks for
