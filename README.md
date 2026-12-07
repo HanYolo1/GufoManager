@@ -32,6 +32,9 @@ Unofficial and community-made; not part of Gufo.
   rollback. Checks free disk space first. You can stay on a version, have an update install tonight once
   nothing is using the servers, and see which breaking changes mention options your servers use. Server
   options are checked against Gufo's `--help`.
+  Gufo Manager updates itself too (0.17.0 and later): once a day it checks its own releases, says when a
+  newer one is out, and on "Download and install" checks the setup against its published SHA-256 before
+  running it.
 - **Connect apps**: the base URL, model name and API key, with ready-to-paste settings for VS Code,
   Continue, Hermes and other OpenAI-compatible tools, and which programs are connected to your servers now
   or were earlier today. Agent tools can read servers.json (path on Connect apps) to see every server, its
@@ -116,6 +119,9 @@ entry in Installed apps, and upgrades an existing copy in place (it closes Gufo 
 servers keep running; settings are kept). Uninstalling from Installed apps asks whether to also
 remove Gufo Manager's settings, logs, usage counts and prompt cache (kept unless you tick the box);
 Gufo, its models and the Hugging Face cache are never removed.
+
+From 0.17.0 on, newer versions are offered in the app (Updates page; Settings > Updates turns the
+check off). Copies before 0.17.0 need one manual install of the new setup.
 
 The ZIP is still there for a portable copy: unzip it and run `GufoManager.exe`.
 Windows SmartScreen may warn about an "unknown publisher" because neither is code-signed: click
