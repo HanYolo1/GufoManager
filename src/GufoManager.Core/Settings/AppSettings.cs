@@ -63,6 +63,9 @@ public sealed class AppSettings
     /// <summary>Check GitHub once a day for a newer Gufo Manager and say so (never installs without asking).</summary>
     public bool CheckForAppUpdates { get; set; } = true;
 
+    /// <summary>After a Gufo update, measure the text server once and warn on a clear slowdown (only when it was measured before).</summary>
+    public bool CheckSpeedAfterGufoUpdate { get; set; } = true;
+
     /// <summary>When Gufo Manager last looked for a newer version of itself.</summary>
     public DateTimeOffset? AppUpdateCheckedAt { get; set; }
 
