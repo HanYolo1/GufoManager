@@ -1819,6 +1819,8 @@
                                             ToolTip="Versions, the server's state, disk space, settings, gufo diagnose and the ends of the logs, for a bug report">
                                         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy diagnostics"/></StackPanel>
                                     </Button>
+                                    <Button Content="Find a command (Ctrl+K)..." Command="{Binding DataContext.OpenCommandSearchCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"
+                                            ToolTip="Type to find a page, a server to start or stop, an action (Stop all among them) or a setting"/>
                                     <Button Content="Setup summary..." Command="{Binding DataContext.ShowSummaryCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"
                                             ToolTip="What Gufo Manager found: Gufo, GPU memory, models, servers running and where things are (also shown after the first start)"/>
                                 </WrapPanel>

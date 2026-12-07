@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.22.0: finding things
+
+- Ctrl+K (or "Find a command (Ctrl+K)..." on the Help page): type to find a page, a server to start, stop or
+  show, a profile to switch to, an action (Stop all, measure speed, check for updates, free up disk space, check
+  this PC, copy diagnostics...) or a group of settings; Enter runs it. Actions still ask as they always do.
+- Context meter on a text server's card: "Last request: 41k of 128k context (32%)", from Gufo's log (the last
+  request's prompt and answer), in the caution colour from 85% with a hint about what happens at the limit.
+- Log search: a search box (any case; a request id such as r21 shows that request's lines only), a time range
+  (last 15 minutes, last hour, today) and "Export shown lines..." with the search and filters applied.
+
 ## 0.21.0: free up disk space
 
 - "Free up disk space..." (Models page, the "..." menu) lists what can go, with sizes, nothing ticked: old Gufo
