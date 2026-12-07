@@ -732,6 +732,21 @@ public class AppHealthTests : IDisposable
     }
 
     [Fact]
+    public void OpenedSections_AreRememberedAcrossRuns()
+    {
+        var store = new SettingsStore(Path.Combine(_dir, "settings.json"));
+        var s = store.Load();
+        Assert.Empty(s.OpenSections); // every section starts as the page sets it
+        s.OpenSections["server.advanced"] = true;
+        s.OpenSections["connect.vscode"] = false;
+        store.Save(s);
+
+        var again = new SettingsStore(Path.Combine(_dir, "settings.json")).Load();
+        Assert.True(again.OpenSections["server.advanced"]);
+        Assert.False(again.OpenSections["connect.vscode"]);
+    }
+
+    [Fact]
     public void ResetAppOptions_KeepsServersAndWindow_AndBackupHasTheOldValues()
     {
         var store = new SettingsStore(Path.Combine(_dir, "settings.json"));
@@ -957,5 +972,28 @@ public class DefaultNoteTests
         Assert.Equal("Same as Gufo's default for this model (on)", Display.DefaultNote(true, true));
         Assert.Equal("You turned this on (Gufo's default: off)", Display.DefaultNote(true, false));
         Assert.Equal("You turned this off (Gufo's default: on)", Display.DefaultNote(false, true));
+    }
+}
+
+public class ColumnLayoutTests
+{
+    // Page widths in WPF units (pixels at 100%), after the navigation and margins.
+    [Theory]
+    [InlineData(1450, 4)] // the 4K TV at 225%: 4 columns (the most the server settings take)
+    [InlineData(1050, 3)] // the Z13 at 200% (1280 wide)
+    [InlineData(830, 3)]  // 1920x1080 at 200% (960 wide, narrow navigation)
+    [InlineData(700, 2)]
+    [InlineData(500, 1)]  // a small window: one column, nothing cut off
+    [InlineData(100, 1)]  // narrower than one column still gives one
+    public void Settings_tiles_fill_the_width(double width, int expected) =>
+        Assert.Equal(expected, ColumnLayout.Columns(width, 250, 24, 4, 6));
+
+    [Fact]
+    public void Never_more_columns_than_items_or_the_maximum()
+    {
+        Assert.Equal(2, ColumnLayout.Columns(3000, 250, 24, 4, 2));
+        Assert.Equal(3, ColumnLayout.Columns(3000, 360, 12, 3, 3));
+        Assert.Equal(1, ColumnLayout.Columns(3000, 250, 24, 4, 0));
+        Assert.Equal(4, ColumnLayout.Columns(double.PositiveInfinity, 250, 24, 4, 6));
     }
 }

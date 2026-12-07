@@ -46,8 +46,10 @@
         <ui:FractionWidth x:Key="FractionWidth"/>
         <ui:SpeedKindBrush x:Key="SpeedKindBrush"/>
 
-        <!-- Spacing: 8 between controls, 16 inside cards, 24 between sections. -->
-        <Thickness x:Key="CardPadding">16,14,16,16</Thickness>
+        <!-- Spacing: 8 between controls, 14 inside cards, 12 between cards. -->
+        <Thickness x:Key="CardPadding">14,10,14,12</Thickness>
+        <!-- Around a page's content. -->
+        <Thickness x:Key="PageMargin">20,12,20,16</Thickness>
 
         <Style x:Key="Console" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="FontFamily" Value="{StaticResource Mono}"/>
@@ -88,7 +90,7 @@
         <Style x:Key="Section" TargetType="TextBlock">
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
         <Style x:Key="Label" TargetType="TextBlock">
             <Setter Property="Margin" Value="0,0,0,4"/>
@@ -130,6 +132,43 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <!-- The "ⓘ" beside a label: set ToolTip to the explanation and AutomationProperties.Name to "About ...".
+             Shows on hover, keyboard focus, click and tap. Its touch area is 40 px; negative margins keep the row slim. -->
+        <Style x:Key="Info" TargetType="Button">
+            <Setter Property="ui:InfoTip.Enabled" Value="True"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="MinWidth" Value="32"/>
+            <Setter Property="Margin" Value="0,-12,0,-12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent">
+                            <Border x:Name="Ring" CornerRadius="9" Width="18" Height="18" BorderThickness="1" BorderBrush="Transparent" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock x:Name="G" Text="&#xE946;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="G" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A setting's tile in a ResponsiveColumns grid. -->
+        <Style x:Key="Tile" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
 
         <!-- A status pill: coloured dot and its label. -->

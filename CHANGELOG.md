@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.0: less scrolling
+
+- Server settings, Connect apps and Settings lay their settings out in columns that fill the width: up to four
+  on a large screen, fewer on a laptop, one in a narrow window or with large text, so nothing is cut off.
+- Explanations moved from under each setting into an ⓘ beside its label. It opens on hover, keyboard focus, click
+  or tap, and Narrator reads it. Short status lines ("Gufo's default for this model: on") stay in view.
+- Rarely used options are folded: on a server's Settings, the hang timeout, prompt cache on disk and extra options
+  are under "Advanced"; on Settings, Folders and Updates. Gufo Manager remembers which sections you open or close.
+- Connect apps: one row per app, with its copy buttons beside its name; open the row for the steps. The MCP
+  card has one "Copy for" row and one "Add to" row. Its tooltips name Hermes's folder on Windows.
+- Models: slimmer rows, with the size, the last check and the quality report on one line.
+- Tighter spacing in cards and page margins, shorter labels and MTP lines ("MTP: from the main weights").
+
 ## 0.13.2: Add to Hermes on Windows
 
 - Fixed: "Add to Hermes..." looked for Hermes's settings in ~\.hermes, but Hermes on Windows keeps them in
