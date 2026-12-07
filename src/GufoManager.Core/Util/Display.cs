@@ -16,6 +16,22 @@ public static class Display
         new ContextPreset("256k", 262144),
     };
 
+    /// <summary>
+    /// The line beside an on/off option that has a Gufo default: neutral when the user left it to Gufo or chose the
+    /// same, and "You turned this on (Gufo's default: off)" when they chose otherwise, so it reads as their choice
+    /// rather than a warning.
+    /// </summary>
+    public static string DefaultNote(bool? choice, bool gufoDefault)
+    {
+        string Word(bool b) => b ? "on" : "off";
+        return choice switch
+        {
+            null => $"Gufo's default for this model: {Word(gufoDefault)}",
+            { } c when c == gufoDefault => $"Same as Gufo's default for this model ({Word(c)})",
+            { } c => $"You turned this {Word(c)} (Gufo's default: {Word(gufoDefault)})",
+        };
+    }
+
     /// <summary>"128k" for 131072 (k = 1024, as the presets count), "1M" for 1048576, "model's own" for 0.</summary>
     public static string ContextShort(int tokens) =>
         tokens <= 0 ? "model's own"

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.13.2: Add to Hermes on Windows
+
+- Fixed: "Add to Hermes..." looked for Hermes's settings in ~\.hermes, but Hermes on Windows keeps them in
+  %LOCALAPPDATA%\hermes (or wherever HERMES_HOME points). It now looks there first, then in ~\.hermes, and names
+  both when it finds neither.
+- "Add to Hermes..." now adds Gufo Manager's entry to an mcp_servers section that already exists, indented like
+  the entries there, and says so when a gufo-manager entry is already in it. It still leaves the file alone when
+  the section is written on one line or indented with tabs, and puts the setting on the clipboard instead.
+- "Copy for Hermes" and the "all roles" settings name the right folder for Windows.
+- The text server's speed-up line no longer reads like a warning: "You turned this on (Gufo's default: off)" when
+  your choice differs from Gufo's, a plain line when it doesn't. Its hint no longer claims the output stays the
+  same, which Gufo's documentation doesn't say.
+
 ## 0.13.1: checked against Gufo 0.40.0
 
 - Fixed: speech to text, text to speech, embeddings, reranker, image and decision servers no longer get

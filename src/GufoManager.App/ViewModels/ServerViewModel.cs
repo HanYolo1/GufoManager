@@ -256,7 +256,7 @@ public sealed partial class ServerViewModel : ObservableObject
         try { rec = _host.Servers.RecommendsDraft(Profile.Model); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { rec = false; }
         SpeedUpDefaultText = MtpAvailable
-            ? $"Gufo default for this model: {(rec ? "on" : "off")}"
+            ? Core.Util.Display.DefaultNote(Profile.Mtp, rec)
             : "This model has no draft model";
     }
 

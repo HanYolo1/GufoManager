@@ -289,19 +289,30 @@ public sealed partial class MainViewModel
         {
             if (!File.Exists(path))
             {
-                Shell.Info($"Hermes's settings weren't found at {path} (Hermes may run in WSL or another folder). Use \"Copy for Hermes\" and add them to its config.yaml by hand.");
+                Shell.Info("Hermes's settings weren't found. Gufo Manager looked in:\n\n" + string.Join("\n", McpClientConfig.HermesConfigCandidates) +
+                           "\n\nHermes may run in WSL, or use another folder (HERMES_HOME). Use \"Copy for Hermes\" and add the setting to its config.yaml by hand.");
                 return;
             }
             var existing = File.ReadAllText(path);
-            if (McpClientConfig.AppendHermes(existing, McpConnectionNow) is not { } updated)
+            var (change, updated) = McpClientConfig.AddToHermes(existing, McpConnectionNow);
+            if (change == McpClientConfig.HermesChange.AlreadyThere)
             {
                 Shell.Copy(McpClientConfig.Hermes(McpConnectionNow));
-                Shell.Info($"{path} already has an mcp_servers section, so Gufo Manager didn't change it: merging into it could break the file.\n\n" +
+                Shell.Info($"Hermes already has a gufo-manager entry in {path}, so Gufo Manager left it as it is.\n\n" +
+                           $"Gufo Manager's MCP server is at {McpConnectionNow.Url} now; the setting is on the clipboard if you need to compare.");
+                return;
+            }
+            if (change == McpClientConfig.HermesChange.CantMerge || updated is null)
+            {
+                Shell.Copy(McpClientConfig.Hermes(McpConnectionNow));
+                Shell.Info($"{path} has an mcp_servers section Gufo Manager can't add to safely (written on one line, or indented with tabs), so it didn't change the file.\n\n" +
                            "Gufo Manager's entry is on the clipboard; add the gufo-manager part under mcp_servers by hand.");
                 return;
             }
-            if (!Shell.Confirm($"Add Gufo Manager's MCP server to Hermes's settings?\n\n{path}\n\nAn mcp_servers section is added at the end; nothing else changes, and a copy of the file is saved beside it first. " +
-                    "Hermes picks it up when it restarts.", "Add to Hermes")) return;
+            bool hadSection = existing.Split('\n').Any(l => l.StartsWith("mcp_servers"));
+            if (!Shell.Confirm($"Add Gufo Manager's MCP server to Hermes's settings?\n\n{path}\n\n" +
+                    (hadSection ? "A gufo-manager entry is added to its mcp_servers section" : "An mcp_servers section is added at the end") +
+                    "; nothing else changes, and a copy of the file is saved beside it first. Hermes picks it up when it restarts.", "Add to Hermes")) return;
             var backup = McpClientConfig.Backup(path, DateTime.Now);
             McpClientConfig.Write(path, updated);
             TextServer.CopiedText = $"Added to {path}" + (backup is null ? "." : $" (the old file is kept as {Path.GetFileName(backup)}).");

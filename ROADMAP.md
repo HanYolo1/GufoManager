@@ -21,7 +21,8 @@ A Windows app (WPF, .NET 10) to install, run, watch, update and configure
 - **v0.4 (merged, PR #4):** per-server tray menu, status
   line under every page, activity on cards (from Gufo's request log lines; Gufo logs no progress mid-request),
   "Stopped · Undo" instead of a confirmation when nothing is cut off.
-- **v0.13.1 (branch release-0.13.1):** contract tests against recorded Gufo 0.40.0 output; --sessions only for text and video servers.
+- **v0.13.2 (branch release-0.13.2):** "Add to Hermes..." finds Hermes's config where Hermes keeps it on Windows and adds to an existing mcp_servers section.
+- **v0.13.1 (merged, PR #17; tagged v0.13.1):** contract tests against recorded Gufo 0.40.0 output; --sessions only for text and video servers.
 - **v0.13.0 (merged, PR #16; tagged v0.13.0):** MCP server for agent tools: local HTTP and stdio, read tools on by default, control tools off until turned on.
 - **v0.12.0 (merged, PR #15; tagged v0.12.0):** per-harness setup: "all roles" settings for Hermes and Continue.
 - **v0.11.0 (merged, PR #14; released as v0.11.0):** quality wording: what Gufo's quality reports don't cover, and links to them.

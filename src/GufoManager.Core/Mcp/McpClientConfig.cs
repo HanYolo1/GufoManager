@@ -14,7 +14,8 @@ public sealed record McpConnection(bool Http, string Url, string ExePath)
 /// <summary>
 /// MCP settings for each harness, checked against their docs on 6 Dec 2026. Claude Code: `claude mcp add`
 /// (--transport http|stdio, --scope user). VS Code with Copilot: ~/.copilot/mcp-config.json (or $COPILOT_HOME),
-/// "mcpServers" with type "http" (url) or "stdio" (command, args). Hermes: ~/.hermes/config.yaml, "mcp_servers"
+/// "mcpServers" with type "http" (url) or "stdio" (command, args). Hermes: config.yaml in its folder
+/// (%LOCALAPPDATA%\hermes on Windows, ~/.hermes elsewhere, or $HERMES_HOME; 7 Dec 2026), "mcp_servers"
 /// with url, or command and args. Continue: an mcpServers block (type streamable-http with url, or stdio with
 /// command and args), as a file in a workspace's .continue/mcpServers folder or in config.yaml.
 /// </summary>
@@ -32,7 +33,31 @@ public static class McpClientConfig
             ? Path.Combine(ch, "mcp-config.json")
             : Path.Combine(Home, ".copilot", "mcp-config.json");
 
-    public static string HermesConfigPath => Path.Combine(Home, ".hermes", "config.yaml");
+    /// <summary>
+    /// Hermes's own folder, found the way Hermes finds it: HERMES_HOME when it's set, otherwise %LOCALAPPDATA%\hermes
+    /// on Windows (~/.hermes is its folder on Linux and macOS, and so inside WSL).
+    /// </summary>
+    public static string HermesHome(string? hermesHomeVariable, string? localAppData, string userHome)
+    {
+        if (hermesHomeVariable?.Trim() is { Length: > 0 } h)
+        {
+            h = Environment.ExpandEnvironmentVariables(h);
+            if (h == "~" || h.StartsWith("~/") || h.StartsWith("~\\")) h = userHome + h[1..];
+            return h;
+        }
+        var local = localAppData?.Trim() is { Length: > 0 } l ? l : Path.Combine(userHome, "AppData", "Local");
+        return Path.Combine(local, "hermes");
+    }
+
+    /// <summary>Where Hermes's config.yaml may be, most likely first: Hermes's folder, then ~/.hermes (where older Windows setups kept it).</summary>
+    public static IReadOnlyList<string> HermesConfigCandidates =>
+        (SettingsStore.TestRoot is null
+            ? new[] { HermesHome(Environment.GetEnvironmentVariable("HERMES_HOME"), Environment.GetEnvironmentVariable("LOCALAPPDATA"), Home), Path.Combine(Home, ".hermes") }
+            : new[] { HermesHome(null, null, Home), Path.Combine(Home, ".hermes") })
+        .Select(d => Path.Combine(d, "config.yaml")).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>The Hermes config.yaml that exists, or where Hermes would keep it when there's none yet.</summary>
+    public static string HermesConfigPath => HermesConfigCandidates.FirstOrDefault(File.Exists) ?? HermesConfigCandidates[0];
 
     private static string Arg(string s) => s.Contains(' ') || s.Contains('"') ? "\"" + s.Replace("\"", "\\\"") + "\"" : s;
 
@@ -74,20 +99,50 @@ public static class McpClientConfig
         ? new[] { "mcp_servers:", $"  {Key}:", $"    url: {Sq(c.Url)}" }
         : new[] { "mcp_servers:", $"  {Key}:", $"    command: {Sq(c.ExePath)}", $"    args: [{Sq(McpConnection.StdioFlag)}]" });
 
-    public static string Hermes(McpConnection c) => "# Gufo Manager's MCP server, for ~/.hermes/config.yaml\n" + HermesBlock(c);
+    public static string Hermes(McpConnection c) =>
+        "# Gufo Manager's MCP server, for Hermes's config.yaml (on Windows in %LOCALAPPDATA%\\hermes)\n" + HermesBlock(c);
 
-    private static readonly Regex HasMcpServers = new(@"^mcp_servers\s*:", RegexOptions.Multiline);
+    public enum HermesChange { Added, AlreadyThere, CantMerge }
+
+    private static readonly Regex McpServersLine = new(@"^mcp_servers\s*:\s*(#.*)?$");
+    private static readonly Regex AnyMcpServersKey = new(@"^mcp_servers\s*:", RegexOptions.Multiline);
 
     /// <summary>
-    /// The Hermes config with an mcp_servers block added at the end; null when it already has one (then the user adds
-    /// Gufo Manager's entry to it by hand: merging into someone's YAML could break it).
+    /// Gufo Manager's entry added to a Hermes config: a new mcp_servers section at the end when there's none, or the
+    /// entry as the first one in the existing section (indented like the entries already there). AlreadyThere when
+    /// the section has a gufo-manager entry; CantMerge (text null) when the section isn't a plain indented block,
+    /// such as "mcp_servers: {}" or tab indents, so the file is left alone. Nothing else in the file changes.
     /// </summary>
-    public static string? AppendHermes(string existing, McpConnection c)
+    public static (HermesChange Change, string? Text) AddToHermes(string existing, McpConnection c)
     {
-        if (HasMcpServers.IsMatch(existing)) return null;
         var nl = existing.Contains("\r\n") ? "\r\n" : "\n";
-        var start = existing.Length == 0 || existing.EndsWith('\n') ? "" : nl;
-        return existing + start + nl + "# Added by Gufo Manager: its MCP server." + nl + HermesBlock(c).Replace("\n", nl) + nl;
+        var block = HermesBlock(c).Split('\n');
+        if (!AnyMcpServersKey.IsMatch(existing))
+        {
+            var start = existing.Length == 0 || existing.EndsWith('\n') ? "" : nl;
+            return (HermesChange.Added, existing + start + nl + "# Added by Gufo Manager: its MCP server." + nl + string.Join(nl, block) + nl);
+        }
+
+        var lines = existing.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        int at = lines.FindIndex(l => McpServersLine.IsMatch(l));
+        if (at < 0 || lines.Count(l => AnyMcpServersKey.IsMatch(l)) > 1) return (HermesChange.CantMerge, null);
+
+        // The section: the lines after "mcp_servers:" up to the next line that starts at the left edge.
+        int end = at + 1;
+        while (end < lines.Count && (lines[end].Length == 0 || lines[end][0] is ' ' or '\t' or '#')) end++;
+        var body = lines.Skip(at + 1).Take(end - at - 1).Where(l => l.Trim().Length > 0 && !l.TrimStart().StartsWith('#')).ToList();
+        if (body.Any(l => l.StartsWith('\t') || l.TrimStart(' ').StartsWith('\t'))) return (HermesChange.CantMerge, null);
+
+        int indent = body.Count == 0 ? 2 : body.Min(l => l.Length - l.TrimStart(' ').Length);
+        if (indent == 0) return (HermesChange.CantMerge, null);
+        var pad = new string(' ', indent);
+        if (body.Any(l => l.Length - l.TrimStart(' ').Length == indent && Regex.IsMatch(l.Trim(), $@"^['""]?{Regex.Escape(Key)}['""]?\s*:")))
+            return (HermesChange.AlreadyThere, null);
+
+        // HermesBlock's entry lines are indented by 2 (name) and 4 (settings); indent them like this file's entries.
+        var entry = block.Skip(1).Select(l => l.StartsWith("    ") ? pad + pad + l[4..] : pad + l[2..]);
+        lines.InsertRange(at + 1, entry);
+        return (HermesChange.Added, string.Join(nl, lines));
     }
 
     public static string Continue(McpConnection c)
