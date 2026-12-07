@@ -123,7 +123,7 @@ public class GufoContractTests
     [Theory, MemberData(nameof(Versions))]
     public void Log_lines_parse(string version)
     {
-        var lines = Read(version, "text.log").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(GufoLog.Parse).ToList();
+        var lines = Read(version, "text-log.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(GufoLog.Parse).ToList();
         Assert.True(lines[0].IsStartMarker);
         Assert.Contains(lines, l => l.Level == LogLevel.Warn);
         Assert.All(lines.Skip(1), l => Assert.NotNull(l.Category));   // every Gufo line has its [category]
@@ -149,6 +149,6 @@ public class GufoContractTests
         // Gufo Manager's own status checks: GET /v1/models, hidden from activity and the log's request view.
         var check = GufoLog.Parse("2026-12-06 19:02:07 [INFO] [http] request=r1804 event=completed method=GET path=/v1/models status=200 duration_ms=0.2 outcome=completed rss_mib=0 host_available_mib=0");
         Assert.True(check.IsHealthCheck);
-        Assert.Contains("[http] request=", Read(version, "text.log"));
+        Assert.Contains("[http] request=", Read(version, "text-log.txt"));
     }
 }
