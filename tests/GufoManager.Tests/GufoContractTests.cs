@@ -1,0 +1,154 @@
+using GufoManager.Core.Gufo;
+using GufoManager.Core.Servers;
+using GufoManager.Core.Updates;
+using GufoManager.Core.Util;
+
+namespace GufoManager.Tests;
+
+/// <summary>
+/// 0.13.1: contract tests against output recorded from a real gufo.exe (Fixtures/gufo-VERSION: --version, --help,
+/// serve and serve KIND --help, model --help, model list --json, and log lines from a text server), with personal
+/// paths replaced. When Gufo changes its options, JSON or log format, these break, instead of the app. To add a
+/// version, record the same commands into a new folder (read-only: no server is started) and add it to Versions.
+/// </summary>
+public class GufoContractTests
+{
+    public static readonly TheoryData<string> Versions = new() { "0.40.0" };
+
+    private static string Dir(string version) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "gufo-" + version);
+    private static string Read(string version, string file) => File.ReadAllText(Path.Combine(Dir(version), file)).ReplaceLineEndings("\n");
+
+    private static readonly ServerKind[] Kinds = Enum.GetValues<ServerKind>();
+
+    [Theory, MemberData(nameof(Versions))]
+    public void The_version_line_parses(string version)
+    {
+        var v = GufoCli.ParseVersion(Read(version, "version.txt"));
+        Assert.NotNull(v);
+        Assert.Equal(version, v!.Version);
+        Assert.Equal(new Version(version), GufoCli.ParseVersionNumber(v.Version));
+    }
+
+    [Theory, MemberData(nameof(Versions))]
+    public void Every_server_kind_is_a_serve_subcommand(string version)
+    {
+        var serve = Read(version, "serve-help.txt");
+        foreach (var k in Kinds)
+        {
+            Assert.Matches(@"(?m)^\s+" + k.Subcommand() + @"\s", serve);
+            Assert.True(File.Exists(Path.Combine(Dir(version), $"serve-{k.Subcommand()}-help.txt")), $"no recorded help for serve {k.Subcommand()}");
+        }
+    }
+
+    /// <summary>A profile that sets every option the app's own fields can set.</summary>
+    private static ServerProfile Everything(ServerKind kind) => new()
+    {
+        Kind = kind, Port = 8080, Host = "127.0.0.1", Model = "some-model", Sessions = 2, Context = 65536,
+        StallTimeout = true, StallTimeoutSeconds = 120, DiskCache = true, DiskCacheGb = 8, Mtp = true,
+    };
+
+    [Theory, MemberData(nameof(Versions))]
+    public void Every_option_the_app_sends_is_one_gufo_lists(string version)
+    {
+        foreach (var kind in Kinds)
+        {
+            var listed = UpdatePolicy.HelpOptions(Read(version, $"serve-{kind.Subcommand()}-help.txt"));
+            Assert.True(UpdatePolicy.IsServeHelp(listed), $"serve {kind.Subcommand()} --help doesn't look like serve help");
+            var args = ServerArgs.Build(Everything(kind), ServerArgs.Draft.Mtp(@"C:\models\mtp.gguf"), @"C:\cache");
+            // serve's own --port and --host come before the subcommand; Gufo lists them in each subcommand's help too.
+            var unknown = UpdatePolicy.Unknown(UpdatePolicy.UsedOptions(args), listed);
+            Assert.True(unknown.Count == 0, $"serve {kind.Subcommand()} doesn't take {string.Join(", ", unknown)}");
+        }
+    }
+
+    [Theory, MemberData(nameof(Versions))]
+    public void Sessions_go_only_to_kinds_that_take_them(string version)
+    {
+        foreach (var kind in Kinds)
+        {
+            bool listed = UpdatePolicy.HelpOptions(Read(version, $"serve-{kind.Subcommand()}-help.txt")).Contains("--sessions");
+            Assert.Equal(listed, ServerArgs.TakesSessions(kind));
+        }
+    }
+
+    [Theory, MemberData(nameof(Versions))]
+    public void The_draft_model_options_exist(string version)
+    {
+        var listed = UpdatePolicy.HelpOptions(Read(version, "serve-llm-help.txt"));
+        foreach (var o in ServerArgs.DraftOptions) Assert.Contains(o, listed);
+        foreach (var o in new[] { "--speculative", "--context", "--sessions", "--stall-timeout-ms", "--cache-disk", "--cache-disk-bytes" })
+            Assert.Contains(o, listed);
+        // The speculative modes the app passes are the ones Gufo names.
+        var help = Read(version, "serve-llm-help.txt");
+        foreach (var mode in new[] { "mtp", "dflash2", "dspark" }) Assert.Contains(mode, help);
+    }
+
+    [Theory, MemberData(nameof(Versions))]
+    public void The_model_list_parses_and_every_model_is_known(string version)
+    {
+        var catalog = ModelCatalog.Parse(Read(version, "model-list.json"));
+        Assert.NotNull(catalog);
+        Assert.NotEmpty(catalog!.Models);
+        Assert.DoesNotContain(catalog.Models, m => string.IsNullOrEmpty(m.Id) || string.IsNullOrEmpty(m.Extension) || string.IsNullOrEmpty(m.Status));
+        foreach (var m in catalog.Models)
+        {
+            // A new extension needs a kind (Models page, which server runs it) and, if built in, a quality report folder.
+            Assert.True(ModelKinds.Describe(m.Extension) != m.Extension, $"{m.Id}: extension {m.Extension} has no kind in ModelKinds");
+            if (m.ExtensionStatus == "built-in" && ModelKinds.ServerKindOf(m.Extension) is not null)
+                Assert.True(QualityReports.Url(m) is not null, $"{m.Id}: built-in extension {m.Extension} has no quality report folder");
+            Assert.All(m.Components, c => Assert.False(string.IsNullOrEmpty(c.Role)));
+        }
+    }
+
+    [Theory, MemberData(nameof(Versions))]
+    public void Model_parts_use_options_their_server_takes(string version)
+    {
+        var catalog = ModelCatalog.Parse(Read(version, "model-list.json"))!;
+        foreach (var m in catalog.Models)
+        {
+            if (ModelKinds.ServerKindOf(m.Extension) is not { } kind) continue;
+            var listed = UpdatePolicy.HelpOptions(Read(version, $"serve-{kind.Subcommand()}-help.txt"));
+            foreach (var c in m.Components.Where(c => c.Option.StartsWith("--", StringComparison.Ordinal)))
+                Assert.True(listed.Contains(c.Option), $"{m.Id}: part {c.Role} uses {c.Option}, which serve {kind.Subcommand()} doesn't list");
+        }
+    }
+
+    [Theory, MemberData(nameof(Versions))]
+    public void The_model_list_holds_no_personal_paths(string version)
+    {
+        foreach (var f in Directory.GetFiles(Dir(version)))
+            Assert.DoesNotMatch(@"(?i)C:\\{1,2}Users\\{1,2}(?!user\\)[^\\""]+", File.ReadAllText(f));
+    }
+
+    [Theory, MemberData(nameof(Versions))]
+    public void Log_lines_parse(string version)
+    {
+        var lines = Read(version, "text-log.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(GufoLog.Parse).ToList();
+        Assert.True(lines[0].IsStartMarker);
+        Assert.Contains(lines, l => l.Level == LogLevel.Warn);
+        Assert.All(lines.Skip(1), l => Assert.NotNull(l.Category));   // every Gufo line has its [category]
+
+        var load = GufoLog.LastLoad(lines);
+        Assert.NotNull(load);
+        Assert.Equal((131072, 2, "mtp"), (load!.Context, load.Sessions, load.Speculative));
+        Assert.True(load.GpuUsedMiB > 0 && load.GpuTotalMiB > load.GpuUsedMiB);
+
+        var finished = GufoLog.Finished(lines);
+        Assert.Equal(2, finished.Count);   // the 404 doesn't count
+        Assert.All(finished, f => Assert.Equal("/v1/chat/completions", f.Path));
+        Assert.All(finished, f => Assert.True(f.GeneratedTokens > 0 && f.PromptTokens > 0 && f.DurationMs > 0));
+
+        var open = GufoLog.OpenRequests(lines);
+        Assert.Single(open);
+        Assert.Equal(("r51", "/v1/chat/completions"), (open[0].Id, open[0].Path));
+    }
+
+    [Theory, MemberData(nameof(Versions))]
+    public void Status_checks_are_recognised(string version)
+    {
+        // Gufo Manager's own status checks: GET /v1/models, hidden from activity and the log's request view.
+        var check = GufoLog.Parse("2026-12-06 19:02:07 [INFO] [http] request=r1804 event=completed method=GET path=/v1/models status=200 duration_ms=0.2 outcome=completed rss_mib=0 host_available_mib=0");
+        Assert.True(check.IsHealthCheck);
+        Assert.Contains("[http] request=", Read(version, "text-log.txt"));
+    }
+}

@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Recorded output of a real gufo.exe (contract tests): personal paths replaced. -->
+    <None Include="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\GufoManager.Core\GufoManager.Core.csproj" />
   </ItemGroup>
 

@@ -115,13 +115,19 @@ public static partial class ServerArgs
                 if (!Typed("--cache-disk-bytes")) { a.Add("--cache-disk-bytes"); a.Add(((long)Math.Max(1, p.DiskCacheGb) << 30).ToString()); }
             }
         }
-        else if (p.Sessions > 0)
+        else if (p.Sessions > 0 && TakesSessions(p.Kind))
         {
             a.Add("--sessions"); a.Add(p.Sessions.ToString());
         }
         a.AddRange(extra);
         return a;
     }
+
+    /// <summary>
+    /// Whether `gufo serve KIND` takes --sessions: in Gufo 0.40.0 only llm and video do (asr, tts, embedding, rerank,
+    /// image and decision stop with "unexpected argument '--sessions'", even before the subcommand).
+    /// </summary>
+    public static bool TakesSessions(ServerKind kind) => kind is ServerKind.Llm or ServerKind.Video;
 
     /// <summary>Gufo's smallest stall timeout, in seconds.</summary>
     public const int MinStallSeconds = 60;
