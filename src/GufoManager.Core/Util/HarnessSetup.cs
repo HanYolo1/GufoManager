@@ -26,7 +26,7 @@ public sealed record HarnessRoles(DirectoryServer? Main, DirectoryServer? Second
 
 /// <summary>
 /// Role-to-model settings for harnesses whose config supports several models, checked against their docs on
-/// 6 Dec 2026. Hermes (~/.hermes/config.yaml): model (main), auxiliary.&lt;task&gt; with its own base_url, api_key
+/// 6 Dec 2026. Hermes (config.yaml in %LOCALAPPDATA%\hermes on Windows, ~/.hermes elsewhere): model (main), auxiliary.&lt;task&gt; with its own base_url, api_key
 /// and model (side tasks), delegation (subagents), stt with STT_OPENAI_BASE_URL; it has no embeddings or
 /// reranker setting. Continue (config.yaml): models with roles chat / edit / apply / embed / rerank; its
 /// "openai" provider embeds at apiBase + "embeddings", its "cohere" provider reranks at apiBase + "rerank",
@@ -42,7 +42,7 @@ public static class HarnessSetup
 
     public static string Hermes(HarnessRoles r, string source)
     {
-        var l = new List<string> { $"# Gufo servers for Hermes ({source}). Merge into ~/.hermes/config.yaml." };
+        var l = new List<string> { $"# Gufo servers for Hermes ({source}). Merge into its config.yaml (on Windows in %LOCALAPPDATA%\\hermes)." };
         if (r.Main is { } m)
         {
             l.Add("model:");
@@ -70,7 +70,7 @@ public static class HarnessSetup
             l.Add("  provider: openai");
             l.Add("  openai:");
             l.Add($"    model: {Q(a.Model)}");
-            l.Add("# And in ~/.hermes/.env, for speech to text:");
+            l.Add("# And in the .env beside it, for speech to text:");
             l.Add($"#   STT_OPENAI_BASE_URL={a.BaseUrl}");
             l.Add($"#   VOICE_TOOLS_OPENAI_KEY={AppSnippets.ApiKey}");
         }

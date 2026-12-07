@@ -280,15 +280,59 @@ public class McpTests
     }
 
     [Fact]
-    public void Hermes_gets_a_section_only_when_it_has_none()
+    public void Hermes_gets_a_section_at_the_end_when_it_has_none()
     {
         var yaml = "model:\r\n  provider: custom\r\n";
-        var added = McpClientConfig.AppendHermes(yaml, Stdio)!;
+        var (change, added) = McpClientConfig.AddToHermes(yaml, Stdio);
+        Assert.Equal(McpClientConfig.HermesChange.Added, change);
         Assert.StartsWith(yaml, added);
         Assert.Contains("mcp_servers:\r\n  gufo-manager:\r\n    command: 'C:\\Users\\me\\AppData\\Local\\Programs\\GufoManager\\GufoManager.exe'\r\n    args: ['--mcp']\r\n", added);
-        Assert.Null(McpClientConfig.AppendHermes(added, Http));
-        Assert.Null(McpClientConfig.AppendHermes("mcp_servers:\n  github:\n    command: npx\n", Http));
-        Assert.EndsWith("mcp_servers:\n  gufo-manager:\n    url: 'http://127.0.0.1:41180/mcp'\n", McpClientConfig.AppendHermes("# mcp_servers: not yet", Http));
+        Assert.Equal(McpClientConfig.HermesChange.AlreadyThere, McpClientConfig.AddToHermes(added!, Http).Change);
+        Assert.EndsWith("mcp_servers:\n  gufo-manager:\n    url: 'http://127.0.0.1:41180/mcp'\n", McpClientConfig.AddToHermes("# mcp_servers: not yet", Http).Text);
+    }
+
+    [Fact]
+    public void Hermes_gets_an_entry_in_its_existing_section()
+    {
+        // The shape of a real Hermes config: other servers in the section, more settings after it.
+        var yaml = "model:\n  default: qwen\nmcp_servers:\n  unsloth-studio:\n    url: http://127.0.0.1:8888/mcp/\n    enabled: false\ncomputer_use:\n  backend: cua\n";
+        var (change, text) = McpClientConfig.AddToHermes(yaml, Http);
+        Assert.Equal(McpClientConfig.HermesChange.Added, change);
+        Assert.Equal("model:\n  default: qwen\nmcp_servers:\n  gufo-manager:\n    url: 'http://127.0.0.1:41180/mcp'\n  unsloth-studio:\n    url: http://127.0.0.1:8888/mcp/\n    enabled: false\ncomputer_use:\n  backend: cua\n", text);
+
+        // Entries indented by 4 get Gufo Manager's entry indented by 4 too; CRLF files stay CRLF.
+        var wide = McpClientConfig.AddToHermes("mcp_servers:   # tools\r\n    github:\r\n        command: npx\r\n", Stdio).Text!;
+        Assert.StartsWith("mcp_servers:   # tools\r\n    gufo-manager:\r\n        command: 'C:\\Users\\me", wide);
+        Assert.Contains("\r\n        args: ['--mcp']\r\n    github:\r\n        command: npx\r\n", wide);
+
+        // An empty section gets the entry under it.
+        Assert.Equal("mcp_servers:\n  gufo-manager:\n    url: 'http://127.0.0.1:41180/mcp'\nother: 1\n", McpClientConfig.AddToHermes("mcp_servers:\nother: 1\n", Http).Text);
+    }
+
+    [Fact]
+    public void Hermes_is_left_alone_when_the_entry_is_there_or_the_section_is_unusual()
+    {
+        Assert.Equal(McpClientConfig.HermesChange.AlreadyThere,
+            McpClientConfig.AddToHermes("mcp_servers:\n  other:\n    url: x\n  gufo-manager:\n    url: http://127.0.0.1:41180/mcp\n    enabled: true\n", Http).Change);
+        Assert.Equal(McpClientConfig.HermesChange.AlreadyThere, McpClientConfig.AddToHermes("mcp_servers:\n  \"gufo-manager\":\n    url: x\n", Http).Change);
+        // A gufo-manager setting deeper down isn't the entry.
+        Assert.Equal(McpClientConfig.HermesChange.Added, McpClientConfig.AddToHermes("mcp_servers:\n  other:\n    gufo-manager: no\n", Http).Change);
+
+        foreach (var odd in new[] { "mcp_servers: {}\n", "mcp_servers:\n\tgithub:\n\t\tcommand: npx\n", "mcp_servers:\n  a: 1\nmcp_servers:\n  b: 2\n" })
+        {
+            var (change, text) = McpClientConfig.AddToHermes(odd, Http);
+            Assert.Equal(McpClientConfig.HermesChange.CantMerge, change);
+            Assert.Null(text);
+        }
+    }
+
+    [Fact]
+    public void Hermes_folder_is_found_like_hermes_finds_it()
+    {
+        Assert.Equal(@"D:\hermes-data", McpClientConfig.HermesHome(@" D:\hermes-data ", @"C:\Users\me\AppData\Local", @"C:\Users\me"));
+        Assert.Equal(@"C:\Users\me\.hermes-work", McpClientConfig.HermesHome(@"~\.hermes-work", null, @"C:\Users\me"));
+        Assert.Equal(@"C:\Users\me\AppData\Local\hermes", McpClientConfig.HermesHome(null, @"C:\Users\me\AppData\Local", @"C:\Users\me"));
+        Assert.Equal(@"C:\Users\me\AppData\Local\hermes", McpClientConfig.HermesHome("", "", @"C:\Users\me"));
     }
 
     [Fact]
