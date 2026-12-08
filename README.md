@@ -29,8 +29,9 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 - **Ready for agents.** OpenAI-compatible settings to copy, `servers.json`, and an MCP server for Claude Code,
   VS Code, Hermes and Continue.
 - **Local and private.** No telemetry. Gufo Manager itself only contacts GitHub, to check for and download Gufo
-  and Gufo Manager releases; Gufo downloads the models you ask for. The MCP server listens on 127.0.0.1 only,
-  and "Copy diagnostics" removes your user name and tokens.
+  and Gufo Manager releases, and Hugging Face for an experimental model you install; Gufo downloads the models
+  you ask for. The MCP server listens on 127.0.0.1 only, and "Copy diagnostics" removes your user name and
+  tokens.
 - **Safe to try.** Settings are backed up the first time each new version starts and can be restored, a test
   copy can run in its own folder, and uninstalling never removes Gufo or your models.
 
@@ -184,4 +185,6 @@ setup instead.
 - [CHANGELOG.md](CHANGELOG.md): changes by version.
 - [ROADMAP.md](ROADMAP.md): how it works, what's done and what's planned.
 - [SECURITY.md](SECURITY.md): how to report a security problem privately.
+- [Code signing policy](CODE_SIGNING.md): what will be signed, how releases are built, who approves signing,
+  and the privacy policy.
 - [LICENSE](LICENSE): MIT.
