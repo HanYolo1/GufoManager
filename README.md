@@ -17,15 +17,15 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 - **No command line for everyday use.** Starting servers, installing and checking models, and updating Gufo are
   buttons, not `gufo` commands with flags; rare options still have an "Extra options" box.
 - **Gufo's recommended setup by default.** New servers use Gufo's defaults; anything you change is marked
-  "changed · reset", and one click goes back.
+  "changed · reset", and one click resets it.
 - **Careful updates.** Gufo downloads are checked against their SHA-256 and tried in a staging folder before
   they're swapped in. The previous version is kept for rollback, and the speed is measured again afterwards.
   You can stay on a version or install overnight.
-- **GPU memory looked after.** A start that would pass your memory warning asks first, and a profile switch
-  stops servers before it starts new ones. Servers other than the text server can be set to stop when unused
-  (off unless you choose a time).
-- **One place for every server**, including ones agents like Hermes start: Gufo Manager can take them over and
-  restart them if they stop unexpectedly.
+- **GPU memory kept in check.** Starting a server that would go past your memory warning asks first, and a
+  profile switch stops servers before it starts new ones. Servers other than the text server can stop
+  automatically when unused (off until you choose a time).
+- **One place for every server**, including ones started by agents such as Hermes: Gufo Manager can take them
+  over and restart them if they stop unexpectedly.
 - **Ready for agents.** OpenAI-compatible settings to copy, `servers.json`, and an MCP server for Claude Code,
   VS Code, Hermes and Continue.
 - **Local and private.** No telemetry. Gufo Manager itself only contacts GitHub, to check for and download Gufo
@@ -59,9 +59,10 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   speed. The text server shows how much of its context the last request filled.
 - New servers use Gufo's recommended setup; anything you change is marked "changed · reset".
 - Task profiles (named sets of servers such as Coding or Voice) switch in one click, after a preview of what
-  stops, what starts and the GPU memory afterwards. Starter profiles set one up for a use, with suggested models.
-- **Stop all...** stops every server Gufo Manager runs after one question. A GPU memory bar shows each server's
-  share, and a start that would pass your warning level asks first.
+  stops, what starts and the GPU memory afterwards. Starter profiles create one for a common use, with suggested
+  models.
+- **Stop all...** stops every server Gufo Manager runs, after one confirmation. A GPU memory bar shows each
+  server's share, and starting a server that would go past your warning level asks first.
 - Servers that other apps started are listed with who started them, and Gufo Manager can take them over.
 
 ### Models
@@ -71,16 +72,16 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - Installed models with the servers that use them, Update, Download again and optional parts. Files are checked
   (`gufo model verify`) after a download and once a month.
 - Each model links to Gufo's quality report, where Gufo publishes one.
-- **Experimental** models, not provided by Gufo: models outside Gufo's catalog that Gufo Manager tested to load with
-  Gufo (first: Qwen4 35B-A3B Q8_0). They're clearly labelled, downloaded with a SHA-256 check, and run on a
+- **Experimental** models, not provided by Gufo: models outside Gufo's catalog that have been tested to load in
+  Gufo (the first is Qwen4 35B-A3B Q8_0). They're clearly labelled, downloaded with a SHA-256 check, and run on a
   server of their own. In our own test, Q8_0 showed no measurable quality gain over Gufo's Q4 (60 vs 59 of 75
   `gufo eval` questions, same speed) and used about 9.6 GiB more GPU memory.
 
 ### Updates, for Gufo and the app itself
 
 - Gufo updates are checked against their SHA-256, tried in a staging folder, then swapped in. The previous
-  version is kept for rollback, and you can stay on a version or install tonight.
-- "What changed for you" shows first the release-note lines that mention your servers' options, models or kinds
+  version is kept for rollback, and you can stay on a version or schedule the install for tonight.
+- "What changed for you" lists first the release-note lines that mention your servers' options, models or kinds
   of server. After an update, the text server's speed is measured again, with a rollback offer if it got slower.
 - Gufo Manager (0.17.0 and later) checks its own releases once a day and upgrades in place, after checking the
   setup's SHA-256. It never installs anything without asking.
@@ -97,22 +98,22 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 ### Safety and backups
 
 - Settings and records are backed up on the first start of each new version (the last 5 are kept); Settings >
-  Updates > "Restore a backup..." goes back to one.
+  Updates > "Restore a backup..." restores one.
 - Gufo Manager keeps its own error log (`errors.log`), which also notes when a previous run didn't close
   normally. "Copy diagnostics" includes it, with your user name and tokens removed.
 - The Activity list (Help page) shows what happened lately: starts, stops, crashes, profile switches, updates
   and restores.
 - Downloads and updates are verified (SHA-256, `gufo model verify`), and server options are checked against the
   installed Gufo's `--help`.
-- Windows contrast themes, keyboard focus and screen readers are supported: every control has a name.
+- Windows contrast themes, keyboard navigation and screen readers are supported: every control has a name.
 
 ### Runs in the background
 
 - An icon in the notification area shows the text server's state; its menu starts and stops each server,
   switches task profiles and has Stop all, without opening the window.
-- Windows notifications: a server ready or stopped by itself, an update out, a download finished. One switch in
-  Settings turns them off; problems can still be shown.
-- Starts when you sign in to Windows if you like; servers that start automatically wait 60 seconds, and
+- Windows notifications when a server is ready or stops on its own, an update is out, or a download finishes.
+  One switch in Settings turns them off, with an option to keep showing problems.
+- It can start when you sign in to Windows; servers that start automatically then wait 60 seconds, and
   optionally until the PC is plugged in. It can also keep the PC awake while servers are working.
 
 ### Everyday tools
@@ -121,12 +122,13 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - Server logs coloured by level, with search, time ranges and export.
 - Compare two text servers with one message, side by side.
 - **Benchmarks**: speed measurements and Gufo's `gufo eval` quality check (its DS4 capability questions) in one
-  table. Tick two runs for a one-line verdict, a like-for-like warning, a metrics table and the questions graded
-  differently, with both answers. Measured on your PC, apart from Gufo's quality reports. With Gufo 0.40.0 and
+  table. Tick two runs to compare them: a one-line verdict, a warning when the runs aren't like for like, a
+  metrics table, and the questions graded differently, with both answers. Results are measured on your PC,
+  separately from Gufo's published quality reports. With Gufo 0.40.0 and
   0.41.0 the quality check needs a one-time fix, because `gufo eval` looks for its questions in the wrong folder on
   Windows; [the guide](docs/guide.md#benchmarks) shows how.
 - "Suggest settings from usage" reads a server's log and suggests a context and number of sessions.
-- **Free up disk space...** lists old Gufo versions, downloads, unfinished files and caches that can go.
+- **Free up disk space...** lists old Gufo versions, downloads, unfinished files and caches that can be deleted.
 
 ![The Benchmarks sub-page at the Z13 size: five speed and quality runs in one table, with a Q8_0 and a UD-Q4_K_XL quality check of Qwen4 35B-A3B ticked; the verdict line "Q8_0 vs UD-Q4_K_XL: +1 question (3 gained, 2 lost), same speed, +9.6 GiB"; the metrics table (score 60/75 and 59/75, answers cut off, time and tokens per question, generation and prompt speed, time to first token, draft tokens accepted, GPU memory 43.3 and 33.7 GiB, total time, Gufo version and settings); the five questions graded differently, in green and red; and question 43 open, passed by Q8_0 and cut off at the token limit by UD-Q4_K_XL](docs/screenshots/benchmarks.png)
 
@@ -171,8 +173,8 @@ dotnet publish src\GufoManager.App -c Release -o publish
 This builds into `publish\`; run `publish\GufoManager.exe` from there. Don't publish straight into
 `%LOCALAPPDATA%\Programs\GufoManager` over a copy the setup installed: use `scripts\reinstall.ps1` (below) for that.
 
-The UI tests (`tests\GufoManager.UiTests`) start a built copy of the app; set `GUFOMANAGER_UI_EXE` to one in a
-short folder. `SmallWindowTests` resizes the window to 1280x752 and 1280x672 layout units and fails on controls
+The UI tests (`tests\GufoManager.UiTests`) start a built copy of the app; set `GUFOMANAGER_UI_EXE` to a copy in a
+short folder path. `SmallWindowTests` resizes the window to 1280x752 and 1280x672 layout units and fails on controls
 cut off at the right or on top of each other.
 
 To rebuild and reinstall your copy after pulling changes, run this from the repository folder in your own
@@ -193,7 +195,7 @@ setup instead.
 - `installer/`: the setup program (Inno Setup). Releases are built by the Release workflow when a `v*` tag is
   pushed.
 - New Gufo releases are checked with [docs/gufo-compatibility.md](docs/gufo-compatibility.md);
-  `scripts/record-gufo-fixtures.ps1` records a Gufo's output as test fixtures.
+  `scripts/record-gufo-fixtures.ps1` records a Gufo release's output as test fixtures.
 
 ## Links
 
