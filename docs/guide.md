@@ -92,8 +92,8 @@ accepted, GPU memory, total time, Gufo version and settings. Speed within 3% sho
   usage**, which reads the server's log (the largest request and how many ran at once) and suggests a context
   and number of sessions. It's labelled "measured on this machine" and changes nothing; Gufo's own
   recommendations still apply.
-- If Gufo says "cannot open evaluation data": Gufo 0.40.0 on Windows looks for its questions at
-  `C:\Program Files (x86)\gufo\share\gufo\eval\antirez-ds4.json`, while it installs them in the Gufo folder
+- If Gufo says "cannot open evaluation data": Gufo 0.40.0 and 0.41.0 on Windows look for their questions at
+  `C:\Program Files (x86)\gufo\share\gufo\eval\antirez-ds4.json`, while they are installed in the Gufo folder
   (`share\gufo\eval`). **Copy the questions file there...** copies it after asking; Windows asks for
   administrator rights.
 
