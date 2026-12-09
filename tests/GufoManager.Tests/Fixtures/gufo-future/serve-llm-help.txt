@@ -1,0 +1,16 @@
+Run an OpenAI-compatible text server
+
+Usage: gufo serve llm [OPTIONS] --model <MODEL>
+
+Options:
+      --model <MODEL>          Model id or GGUF path
+      --context <N>            Context length in tokens
+      --sessions <N>           Parallel sessions
+
+Speculative:
+      --speculative <MODE>     HTTP draft backend: eagle3, dspark, dflash2, mtp, or off
+      --eagle-model <PATH>     Path to the EAGLE-3 drafter
+      --dflash-model <PATH>    Path to the DFlash2 drafter
+      --dspark-model <PATH>    Path to DeepSeek V4.1 Flash DSpark draft GGUF file
+      --mtp-model <PATH>       Path to the MTP draft GGUF
+  -h, --help                   Print help

@@ -88,6 +88,7 @@ public sealed class AppHost
         }
         Settings = Store.Load();
         if (!Store.IsNew && Store.CorruptCopy is null && !backupFailed && Settings.LastVersion != Version) Save();
+        ApplyExtensionKinds();
         Cli = new GufoCli(() => Settings);
         Servers = new ServerManager(() => Settings, Cli);
         Updates = new UpdateService(() => Settings, Cli, Servers);
@@ -128,6 +129,13 @@ public sealed class AppHost
 
     /// <summary>True while an update or rollback is stopping and restarting servers itself.</summary>
     public bool PauseAutoRestart { get; set; }
+
+    /// <summary>Hands the server types picked for new model types to the model lists (0.30.0).</summary>
+    public void ApplyExtensionKinds() =>
+        Core.Gufo.ModelKinds.Chosen = Settings.ExtensionKinds
+            .Select(kv => (kv.Key, Kind: Core.Servers.ServerKinds.Parse(kv.Value)))
+            .Where(x => x.Kind is not null)
+            .ToDictionary(x => x.Key, x => x.Kind!.Value, StringComparer.OrdinalIgnoreCase);
 
     public void Save() { Settings.LastVersion = Version; Store.Save(Settings); }
 

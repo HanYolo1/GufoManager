@@ -52,8 +52,8 @@ public sealed class InstalledManifest
     /// <summary>Installed models a given kind of server can run.</summary>
     public IEnumerable<InstalledModel> ServableBy(ServerKind kind) =>
         Models.Where(m => ModelKinds.ServerKindOf(m.Extension) == kind
-                          || (kind == ServerKind.Llm && ModelKinds.ServerKindOf(m.Extension) is null && !string.IsNullOrEmpty(m.Extension)
-                              && ModelKinds.Describe(m.Extension) == m.Extension));
+                          // A model type from a later Gufo with no server type picked yet: offered as text, as before.
+                          || (kind == ServerKind.Llm && ModelKinds.IsNew(m.Extension)));
 }
 
 public sealed class InstalledModel
