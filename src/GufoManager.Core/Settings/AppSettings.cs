@@ -106,6 +106,9 @@ public sealed class AppSettings
     /// <summary>The Gufo version a model type this version doesn't know was first seen with (0.30.0).</summary>
     public Dictionary<string, string> NewKindsSeen { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The Gufo version whose "What changed" card on the Updates page was dismissed (0.31.0).</summary>
+    public string? DismissedGufoChanges { get; set; }
+
     /// <summary>The GPU's memory in bytes, as Gufo last reported it at load (0: not seen yet).</summary>
     public long GpuTotalBytes { get; set; }
 

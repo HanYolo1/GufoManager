@@ -116,6 +116,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             ? (_host.Cli.Exists ? $"gufo.exe at {_host.Settings.GufoExe} didn't report a version." : $"Not installed (no gufo.exe in {GufoDir}).")
             : $"Gufo {v.Version}" + (v.Commit is { Length: >= 7 } c ? $"  (build {c[..7]})" : "");
         _installedVersion = v?.Version;
+        _ = RefreshChangesAsync();
         LoadBackups();
         UpdateCard();
         OnPropertyChanged(nameof(GufoDir));

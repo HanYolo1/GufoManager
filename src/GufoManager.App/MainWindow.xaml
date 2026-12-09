@@ -1764,6 +1764,19 @@
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
+                            <Border Padding="12,8" Margin="0,0,0,12" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                    Visibility="{Binding HasChanges, Converter={StaticResource BoolToVis}}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Dismiss" Command="{Binding DismissChangesCommand}" VerticalAlignment="Top" Margin="8,0,0,0"/>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding ChangesTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding ChangesSummary}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        <TextBlock Text="{Binding ChangesText}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12.5"/>
+                                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12"
+                                                   Text="From Gufo's model list and server help, compared with the version before. Gufo's release notes have the rest."/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                             <Border Padding="12,8" Margin="0,0,0,12" CornerRadius="6" BorderThickness="1"
                                     BorderBrush="{DynamicResource SystemFillColorCautionBrush}" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
                                     Visibility="{Binding HasSpeedDrop, Converter={StaticResource BoolToVis}}">
