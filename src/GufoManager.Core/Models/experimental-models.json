@@ -23,9 +23,9 @@
       ],
       "context": 32768,
       "mtp": true,
-      "testedWith": "0.40.0",
-      "tested": "7 Dec 2026: loads with Gufo's Qwen4 support; MTP from the main weights works (60-74% of drafts accepted); 44.3 GB of GPU memory at 32k context and 1 session (Gufo's Q4: 30.8 GB); about 69 tokens/s, the same as Gufo's Q4. Six coding, reasoning and instruction prompts: no visible quality difference from the Q4.",
-      "notes": "The UD-Q8_K_XL file from the same repository does not load: its expert weights are BF16, which Gufo 0.40.0 rejects."
+      "testedWith": "0.41.0",
+      "tested": "8 Dec 2026, Gufo 0.41.0: loads as before; 44.4 GB of GPU memory, about 81-85 tokens/s, 69-76% of drafts accepted, three test prompts answered correctly. 7 Dec 2026, Gufo 0.40.0: loads with Gufo's Qwen4 support; MTP from the main weights works (60-74% of drafts accepted); 44.3 GB of GPU memory at 32k context and 1 session (Gufo's Q4: 30.8 GB); about 69 tokens/s, the same as Gufo's Q4. Six coding, reasoning and instruction prompts: no visible quality difference from the Q4.",
+      "notes": "The UD-Q8_K_XL file from the same repository does not load: its expert weights are BF16, which Gufo 0.40.0 rejects. Gufo 0.41.0 adds that file to its own catalog as qwen4-35b-a3b-q8."
     }
   ]
 }

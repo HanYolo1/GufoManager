@@ -51,15 +51,15 @@ public class ExperimentalModelsTests : IDisposable
         Assert.Equal("Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf", q8.Files[0].Name);
         Assert.Equal("https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937d87d799be9a10fa30732ee31432c/Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf", q8.Url(q8.Files[0]));
         Assert.True(q8.Mtp);
-        Assert.Equal("0.40.0", q8.TestedWith);
+        Assert.Equal("0.41.0", q8.TestedWith);
         Assert.Contains("Gufo's catalog", ExperimentalModels.Label);
         Assert.Contains("quality reports", ExperimentalModels.Label);
     }
 
-    [Fact]
-    public void NoExperimentalModelIsAlsoInGufosCatalogFixture()
+    [Theory, MemberData(nameof(GufoContractTests.Versions), MemberType = typeof(GufoContractTests))]
+    public void NoExperimentalModelIsAlsoInGufosCatalogFixture(string version)
     {
-        var catalog = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gufo-0.40.0", "model-list.json"));
+        var catalog = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gufo-" + version, "model-list.json"));
         foreach (var m in ExperimentalModels.All) Assert.DoesNotContain($"\"id\":\"{m.Id}\"", catalog);
     }
 

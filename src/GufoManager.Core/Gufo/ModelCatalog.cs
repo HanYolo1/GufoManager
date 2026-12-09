@@ -35,7 +35,14 @@ public sealed class CatalogModel
     public long DefaultBytes { get; set; }
     public List<CatalogComponent> Components { get; set; } = new();
 
-    [JsonIgnore] public bool IsInstalled => Status.StartsWith("installed", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Installed, including when Gufo pins newer files for it ("update available", from Gufo 0.41.0: the old files
+    /// are still there and still serve).
+    /// </summary>
+    [JsonIgnore] public bool IsInstalled =>
+        Status.StartsWith("installed", StringComparison.OrdinalIgnoreCase) || HasUpdate;
+    /// <summary>Gufo pins newer files than the installed ones; `gufo model update` moves to them.</summary>
+    [JsonIgnore] public bool HasUpdate => Status.Equals("update available", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public bool NeedsExtension => ExtensionStatus.Equals("not installed", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public bool CanDownload => Downloadable && !NeedsExtension;
     [JsonIgnore] public string Kind => ModelKinds.Describe(Extension);
@@ -117,7 +124,8 @@ public static class ModelKinds
         ["qwen"] = ("Text (LLM)", Servers.ServerKind.Llm),
         ["qwen38_flash_next"] = ("Text (LLM)", Servers.ServerKind.Llm),
         ["inkling2"] = ("Text (LLM)", Servers.ServerKind.Llm),
-        ["deepseek_v4_flash"] = ("Text (LLM)", Servers.ServerKind.Llm),
+        ["deepseek_v4_flash"] = ("Text (LLM)", Servers.ServerKind.Llm),   // until Gufo 0.40.0
+        ["deepseek41flash"] = ("Text (LLM)", Servers.ServerKind.Llm),     // from Gufo 0.41.0
         ["loom"] = ("Text (Loom)", Servers.ServerKind.Llm),
         ["lfm3"] = ("Small LFM3", null),
         ["diffusion_gemma"] = ("Text (diffusion)", null),

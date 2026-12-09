@@ -9,6 +9,6 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="..\GufoManager.Tests\Fixtures\gufo-0.40.0\*.txt;..\GufoManager.Tests\Fixtures\gufo-0.40.0\*.json" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\GufoManager.Tests\Fixtures\gufo-0.41.0\*.txt;..\GufoManager.Tests\Fixtures\gufo-0.41.0\*.json" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

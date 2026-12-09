@@ -19,6 +19,7 @@ public static class QualityReports
     private static readonly Dictionary<string, string> Folders = new(StringComparer.OrdinalIgnoreCase)
     {
         ["deepseek_v4_flash"] = "deepseek-v4-flash",
+        ["deepseek41flash"] = "deepseek-v4.1-flash",
         ["embedding_gemma2"] = "embeddinggemma-2",
         ["inkling2"] = "inkling-2-mini",
         ["minimax_h3"] = "minimax-h3",

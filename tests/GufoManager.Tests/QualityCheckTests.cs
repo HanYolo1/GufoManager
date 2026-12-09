@@ -3,22 +3,23 @@ using GufoManager.Core.Servers;
 namespace GufoManager.Tests;
 
 /// <summary>
-/// 0.27.0: the quality check. Fixtures/gufo-0.40.0/eval-result.json and eval-output.txt were recorded from a real
-/// `gufo eval --questions 3 --greedy --output` run of Gufo 0.40.0 against Qwen4 35B-A3B Q4, so a change in Gufo's
+/// 0.27.0: the quality check. Fixtures/gufo-VERSION/eval-result.json and eval-output.txt were recorded from a real
+/// `gufo eval --questions 3 --greedy --output` run of each Gufo version against Qwen4 35B-A3B Q4, so a change in Gufo's
 /// result format fails here instead of being misread.
 /// </summary>
 public class QualityCheckTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "gm-quality-" + Guid.NewGuid().ToString("N"));
-    private static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "gufo-0.40.0", name);
+    private static string Fixture(string name, string version = "0.40.0") => Path.Combine(AppContext.BaseDirectory, "Fixtures", "gufo-" + version, name);
 
     public void Dispose() { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); }
 
-    [Fact]
-    public void ReadsARealResult()
+    [Theory, MemberData(nameof(GufoContractTests.Versions), MemberType = typeof(GufoContractTests))]
+    public void ReadsARealResult(string version)
     {
-        var r = QualityCheck.ParseResult(File.ReadAllText(Fixture("eval-result.json")));
-        Assert.Equal("qwen4-35b-a3b-q4", r.ModelId);
+        var r = QualityCheck.ParseResult(File.ReadAllText(Fixture("eval-result.json", version)));
+        // The name the server answers to: qwen4-35b-a3b-q4 in the 0.40.0 recording, Qwen4-35B-A3B (Gufo's own name for it) in 0.41.0's.
+        Assert.Contains(r.ModelId, new[] { "qwen4-35b-a3b-q4", "Qwen4-35B-A3B" });
         Assert.True(r.Greedy);
         Assert.Equal(3, r.Cases.Count);
         Assert.Equal(r.Cases.Count(c => c.Passed), r.Passed);
@@ -34,13 +35,13 @@ public class QualityCheckTests : IDisposable
         Assert.Equal("stop", first.Finish);
     }
 
-    [Fact]
-    public void ReadsRealProgressLinesInPieces()
+    [Theory, MemberData(nameof(GufoContractTests.Versions), MemberType = typeof(GufoContractTests))]
+    public void ReadsRealProgressLinesInPieces(string version)
     {
-        var text = File.ReadAllText(Fixture("eval-output.txt"));
+        var text = File.ReadAllText(Fixture("eval-output.txt", version));
         var reader = new QualityCheck.ProgressReader();
         for (int i = 0; i < text.Length; i += 7) reader.Add(text.Substring(i, Math.Min(7, text.Length - i)));
-        var result = QualityCheck.ParseResult(File.ReadAllText(Fixture("eval-result.json")));
+        var result = QualityCheck.ParseResult(File.ReadAllText(Fixture("eval-result.json", version)));
         Assert.Equal(3, reader.Now.Done);
         Assert.Equal(3, reader.Now.Total);
         Assert.Equal(result.Passed, reader.Now.Passed);

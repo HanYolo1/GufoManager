@@ -13,7 +13,7 @@ namespace GufoManager.Tests;
 /// </summary>
 public class GufoContractTests
 {
-    public static readonly TheoryData<string> Versions = new() { "0.40.0" };
+    public static readonly TheoryData<string> Versions = new() { "0.40.0", "0.41.0" };
 
     private static string Dir(string version) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "gufo-" + version);
     private static string Read(string version, string file) => File.ReadAllText(Path.Combine(Dir(version), file)).ReplaceLineEndings("\n");
@@ -100,6 +100,21 @@ public class GufoContractTests
         }
     }
 
+    [Fact]
+    public void A_model_with_newer_pinned_files_still_counts_as_installed()
+    {
+        // Gufo 0.41.0 pins a new revision of Qwen4 35B-A3B Q4 and adds a DFlash2 drafter: "update available".
+        var catalog = ModelCatalog.Parse(Read("0.41.0", "model-list.json"))!;
+        var q4 = catalog.Find("qwen4-35b-a3b-q4")!;
+        Assert.Equal("update available", q4.Status);
+        Assert.True(q4.IsInstalled);
+        Assert.True(q4.HasUpdate);
+        var tts = catalog.Find("qwen3-tts")!;
+        Assert.True(tts.IsInstalled);
+        Assert.False(tts.HasUpdate);
+        Assert.False(catalog.Find("qwen4-35b-a3b-q8")!.IsInstalled);
+    }
+
     [Theory, MemberData(nameof(Versions))]
     public void Model_parts_use_options_their_server_takes(string version)
     {
@@ -140,7 +155,8 @@ public class GufoContractTests
 
         var open = GufoLog.OpenRequests(lines);
         Assert.Single(open);
-        Assert.Equal(("r51", "/v1/chat/completions"), (open[0].Id, open[0].Path));
+        Assert.Matches(@"^r\d+$", open[0].Id);
+        Assert.Equal("/v1/chat/completions", open[0].Path);
     }
 
     [Theory, MemberData(nameof(Versions))]
