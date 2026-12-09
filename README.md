@@ -43,7 +43,8 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
    `gufo diagnose` once to check the PC.
 3. **Get started.** Pick what you'll use Gufo for first (Chat, Coding, Voice, Search/RAG or Art). Gufo Manager
    shows the servers, profile and downloads it would add, with their size, and adds nothing until you say Yes.
-   Models are large (often 30 to 110 GB), so the first download can take a while.
+   A starter downloads about 20 to 50 GB (Gufo's largest models are over 100 GB), so the first download can take
+   a while.
 4. **Connect your app.** On Connect apps, copy the settings for your app (VS Code, Continue, Hermes and others),
    or connect an agent tool that supports MCP to Gufo Manager itself.
 
@@ -73,7 +74,7 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - **Experimental** models, not provided by Gufo: models outside Gufo's catalog that Gufo Manager tested to load with
   Gufo (first: Qwen4 35B-A3B Q8_0). They're clearly labelled, downloaded with a SHA-256 check, and run on a
   server of their own. In our own test, Q8_0 showed no measurable quality gain over Gufo's Q4 (60 vs 59 of 75
-  `gufo eval` questions, same speed) and used about 9.6 GB more GPU memory.
+  `gufo eval` questions, same speed) and used about 9.6 GiB more GPU memory.
 
 ### Updates, for Gufo and the app itself
 
@@ -109,7 +110,8 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 
 - An icon in the notification area shows the text server's state; its menu starts and stops each server,
   switches task profiles and has Stop all, without opening the window.
-- Windows notifications when a server crashes or an update is out (one switch in Settings; problems can stay on).
+- Windows notifications: a server ready or stopped by itself, an update out, a download finished. One switch in
+  Settings turns them off; problems can still be shown.
 - Starts when you sign in to Windows if you like; servers that start automatically wait 60 seconds, and
   optionally until the PC is plugged in. It can also keep the PC awake while servers are working.
 
@@ -120,8 +122,8 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - Compare two text servers with one message, side by side.
 - **Benchmarks**: speed measurements and Gufo's `gufo eval` quality check (its DS4 capability questions) in one
   table. Tick two runs for a one-line verdict, a like-for-like warning, a metrics table and the questions graded
-  differently, with both answers. Measured on your PC, apart from Gufo's quality reports. With Gufo 0.40.0 the
-  quality check needs a one-time fix, because `gufo eval` looks for its questions in the wrong folder on
+  differently, with both answers. Measured on your PC, apart from Gufo's quality reports. With Gufo 0.40.0 and
+  0.41.0 the quality check needs a one-time fix, because `gufo eval` looks for its questions in the wrong folder on
   Windows; [the guide](docs/guide.md#benchmarks) shows how.
 - "Suggest settings from usage" reads a server's log and suggests a context and number of sessions.
 - **Free up disk space...** lists old Gufo versions, downloads, unfinished files and caches that can go.
