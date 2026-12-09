@@ -152,8 +152,28 @@ public sealed class ServerManager
         return Directory.EnumerateFiles(dir, "*00001-of-*.gguf", SearchOption.AllDirectories).FirstOrDefault();
     }
 
+    private DateTime _helpFor;
+    /// <summary>
+    /// Reads the --speculative modes the installed Gufo lists (0.30.0), once per gufo.exe, so a draft method a later
+    /// Gufo adds works without a Gufo Manager update.
+    /// </summary>
+    public void EnsureServeHelp()
+    {
+        try
+        {
+            var exe = _settings().GufoExe;
+            var stamp = File.Exists(exe) ? File.GetLastWriteTimeUtc(exe) : default;
+            if (stamp == default || stamp == _helpFor) return;
+            _helpFor = stamp;
+            var r = _cli.RunAsync(new[] { "serve", "llm", "--help" }, null).GetAwaiter().GetResult();
+            if (r.Ok) ServerArgs.HelpModes = ServerArgs.ParseSpeculativeModes(r.Output);
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception) { }
+    }
+
     private void EnsureCatalog()
     {
+        EnsureServeHelp();
         if (Catalog is not null) return;
         try { Catalog = _cli.GetCatalogAsync(registry: false).GetAwaiter().GetResult(); }
         catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception) { }
@@ -172,6 +192,7 @@ public sealed class ServerManager
     /// </summary>
     public ServerArgs.Draft? DraftFor(ServerProfile p)
     {
+        EnsureServeHelp();
         var mtp = MtpFileFor(p);
         if (mtp is not null) return ServerArgs.Draft.Mtp(mtp);
         if (p.Kind != ServerKind.Llm || ServerArgs.IsGgufPath(p.Model) || !ServerArgs.WantsDraft(p, Catalog)) return null;
@@ -179,7 +200,7 @@ public sealed class ServerManager
         var man = InstalledManifest.Load(s.ModelsDir);
         foreach (var c in man?.Find(p.Model.Trim())?.Components ?? Enumerable.Empty<InstalledComponent>())
         {
-            if (ServerArgs.SpeculativeMode(c.Role) is not { } mode || mode == "mtp") continue;
+            if (ServerArgs.SpeculativeMode(c.Role, c.Option) is not { } mode || mode == "mtp") continue;
             if (man!.ComponentPath(s.ModelsDir, p.Model.Trim(), c.Role) is not { } file) continue;
             var option = c.Option is { Length: > 0 } o && o.StartsWith("--", StringComparison.Ordinal) ? o : ServerArgs.DraftOption(mode);
             return new ServerArgs.Draft(mode, option, file);
@@ -221,7 +242,7 @@ public sealed class ServerManager
             var s0 = _settings();
             var man0 = InstalledManifest.Load(s0.ModelsDir);
             var missing = Catalog?.Find(p.Model.Trim())?.Components.FirstOrDefault(c =>
-                ServerArgs.SpeculativeMode(c.Role) is { } m && m != "mtp" && !ModelParts.IsInstalled(man0, s0.ModelsDir, p.Model.Trim(), c.Role));
+                ServerArgs.SpeculativeMode(c.Role, c.Option) is { } m && m != "mtp" && !ModelParts.IsInstalled(man0, s0.ModelsDir, p.Model.Trim(), c.Role));
             return new MtpSource(MtpSourceKind.None, null, missing);
         }
         if (ServerArgs.IsGgufPath(p.Model)) return new MtpSource(MtpSourceKind.HandPicked, file, null);

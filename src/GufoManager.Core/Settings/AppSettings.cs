@@ -97,6 +97,15 @@ public sealed class AppSettings
     /// </summary>
     public List<string> AnnouncedModelNotes { get; set; } = new();
 
+    /// <summary>
+    /// Server types picked for model types (Gufo extensions) this version doesn't know (0.30.0): extension to the
+    /// `gufo serve` subcommand ("image").
+    /// </summary>
+    public Dictionary<string, string> ExtensionKinds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The Gufo version a model type this version doesn't know was first seen with (0.30.0).</summary>
+    public Dictionary<string, string> NewKindsSeen { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The GPU's memory in bytes, as Gufo last reported it at load (0: not seen yet).</summary>
     public long GpuTotalBytes { get; set; }
 

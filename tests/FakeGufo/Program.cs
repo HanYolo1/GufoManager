@@ -1,6 +1,8 @@
 // A stand-in gufo.exe for Gufo Manager's UI smoke tests. It prints what a real Gufo 0.40.0 printed for the
 // same command (recorded under tests/GufoManager.Tests/Fixtures/gufo-0.40.0) and refuses to serve anything.
 var dir = Path.Combine(AppContext.BaseDirectory, "fixtures");
+// FAKE_GUFO_FIXTURES: another fixture folder to answer from first (e.g. gufo-future, a made-up later Gufo).
+var over = Environment.GetEnvironmentVariable("FAKE_GUFO_FIXTURES");
 string? file = args switch
 {
     ["--version"] => "version.txt",
@@ -11,6 +13,11 @@ string? file = args switch
     ["serve", var kind, "--help"] => $"serve-{kind}-help.txt",
     _ => null,
 };
+if (file is not null && over is { Length: > 0 } && File.Exists(Path.Combine(over, file)))
+{
+    Console.Out.Write(File.ReadAllText(Path.Combine(over, file)));
+    return 0;
+}
 if (file is not null && File.Exists(Path.Combine(dir, file)))
 {
     Console.Out.Write(File.ReadAllText(Path.Combine(dir, file)));

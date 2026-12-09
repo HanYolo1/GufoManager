@@ -115,8 +115,27 @@ public sealed partial class ModelRowViewModel : ObservableObject
 
     /// <summary>For an installed model: a task in progress (adding a part), shown under the Installed tag. Gufo's own
     /// "update available" isn't repeated: the newer-files line already says it.</summary>
-    public string StatusNote => Installed && !Status.StartsWith("installed", StringComparison.OrdinalIgnoreCase) &&
-                                !Status.Equals("update available", StringComparison.OrdinalIgnoreCase) ? Status : "";
+    public string StatusNote =>
+        Model.IsUnknownStatus && Status == Model.Status ? $"Gufo says: {Status}"
+        : Installed && !Status.StartsWith("installed", StringComparison.OrdinalIgnoreCase) &&
+          !Status.Equals("update available", StringComparison.OrdinalIgnoreCase) ? Status : "";
+
+    /// <summary>A model type from a later Gufo (0.30.0): which Gufo it came with, and a server type to pick once.</summary>
+    public bool IsNewKind => Model.IsNewKind;
+    public string NewKindSeenIn { get; set; } = "";
+    public string NewKindText => !IsNewKind ? "" :
+        $"New type of model{(NewKindSeenIn.Length > 0 ? " in Gufo " + NewKindSeenIn : "")} ({Model.Extension}): Gufo Manager doesn't know which " +
+        "server runs it yet. Until you pick one it's offered to text servers.";
+    /// <summary>The server type picked for this model's type (0.30.0); "" when it's a type Gufo Manager knows.</summary>
+    public bool KindWasPicked => ModelKinds.Chosen.ContainsKey(Model.Extension) && !ModelKinds.IsKnown(Model.Extension);
+    public IReadOnlyList<KindChoice> KindChoices { get; } = KindChoice.All;
+    private KindChoice? _pickedKind;
+    public KindChoice? PickedKind
+    {
+        get => _pickedKind;
+        set { if (SetProperty(ref _pickedKind, value) && value is not null) KindPicked?.Invoke(this, value.Kind); }
+    }
+    public Action<ModelRowViewModel, GufoManager.Core.Servers.ServerKind>? KindPicked { get; set; }
     partial void OnStatusChanged(string value) => OnPropertyChanged(nameof(StatusNote));
 
     /// <summary>The last `gufo model verify` result for this model.</summary>
@@ -213,6 +232,8 @@ public sealed partial class ModelsViewModel : ObservableObject
             var cat = await _host.Cli.GetCatalogAsync(ShowRegistry);
             var manifest = InstalledManifest.Load(ModelsDir);
             if (cat is not null) { _host.Servers.Catalog = cat; CatalogChanged?.Invoke(); }
+            await Task.Run(_host.Servers.EnsureServeHelp);
+            if (cat is not null) await NoteNewKindsAsync(cat);
             Rows.Clear();
             OnPropertyChanged(nameof(ModelsDir));
             if (cat is null)
@@ -239,6 +260,8 @@ public sealed partial class ModelsViewModel : ObservableObject
                 foreach (var part in row.Parts) part.IsChosen = chosen.Contains(m.Id + "+" + part.Role);
                 row.Check = _host.Checks.Get(m.Id);
                 row.UsedBy = ModelBrowse.UsedBy(servers, m.Id);
+                if (row.IsNewKind) row.NewKindSeenIn = _host.Settings.NewKindsSeen.GetValueOrDefault(m.Extension) ?? "";
+                row.KindPicked = PickKind;
                 if (!m.IsInstalled) row.TooBig = ModelBrowse.TooBig(m.DefaultBytes, gpuTotal);
                 Rows.Add(row);
             }

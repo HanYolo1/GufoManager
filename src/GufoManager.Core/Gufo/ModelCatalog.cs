@@ -38,9 +38,17 @@ public sealed class CatalogModel
     /// <summary>
     /// Installed, including when Gufo pins newer files for it ("update available", from Gufo 0.41.0: the old files
     /// are still there and still serve).
+    /// A status this version doesn't know (a later Gufo's) counts as installed when Gufo says every required part is
+    /// on disk (0.30.0), so a new word never hides a model that serves.
     /// </summary>
     [JsonIgnore] public bool IsInstalled =>
-        Status.StartsWith("installed", StringComparison.OrdinalIgnoreCase) || HasUpdate;
+        Status.StartsWith("installed", StringComparison.OrdinalIgnoreCase) || HasUpdate
+        || (IsUnknownStatus && Components.Any(c => c.IsRequired) && Components.Where(c => c.IsRequired).All(c => c.Installed));
+    /// <summary>Statuses Gufo Manager knows; others are shown in Gufo's own words.</summary>
+    public static readonly string[] KnownStatuses = { "installed", "available", "update available" };
+    [JsonIgnore] public bool IsUnknownStatus => Status.Length > 0 && !KnownStatuses.Any(k => Status.StartsWith(k, StringComparison.OrdinalIgnoreCase));
+    /// <summary>A model type (Gufo extension) Gufo Manager doesn't know, with no server type picked for it yet.</summary>
+    [JsonIgnore] public bool IsNewKind => ModelKinds.IsNew(Extension);
     /// <summary>Gufo pins newer files than the installed ones; `gufo model update` moves to them.</summary>
     [JsonIgnore] public bool HasUpdate => Status.Equals("update available", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public bool NeedsExtension => ExtensionStatus.Equals("not installed", StringComparison.OrdinalIgnoreCase);
@@ -56,14 +64,16 @@ public sealed class CatalogModel
 /// <summary>Optional model parts: what to call them and how to install them.</summary>
 public static class ModelParts
 {
-    /// <summary>A readable name for a component role; unknown roles keep their own name.</summary>
-    public static string Describe(string role) => role.ToLowerInvariant() switch
+    /// <summary>A readable name for a component role; unknown roles keep their own name ("eagle draft model" when it's one).</summary>
+    public static string Describe(string role) => Describe(role, null);
+
+    public static string Describe(string role, string? option) => role.ToLowerInvariant() switch
     {
         "mtp" => "Separate MTP file",
         "dflash" or "dflash2" => "DFlash2 draft model",
         "dspark" => "DSpark draft model",
         "mmproj" => "Image input (mmproj)",
-        _ => role,
+        _ => ServerArgs.SpeculativeMode(role, option) is not null ? role + " draft model" : role,
     };
 
     /// <summary>
@@ -113,6 +123,7 @@ public sealed class CatalogComponent
     public string Source { get; set; } = "";
     public long Bytes { get; set; }
     public bool Installed { get; set; }
+    [JsonIgnore] public bool IsRequired => Install.Equals("required", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>What each Gufo extension's models do, and which `gufo serve` subcommand runs them.</summary>
@@ -138,10 +149,23 @@ public static class ModelKinds
         ["upscale"] = ("Video upscale", null),
     };
 
-    public static string Describe(string extension) =>
-        Map.TryGetValue(extension, out var v) ? v.Label : extension;
+    /// <summary>
+    /// Server types the user picked for model types this version doesn't know (0.30.0), by extension; set from
+    /// settings at start and when picked.
+    /// </summary>
+    public static IReadOnlyDictionary<string, ServerKind> Chosen { get; set; } =
+        new Dictionary<string, ServerKind>(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The serve subcommand for an extension's models; null when unknown or not servable.</summary>
+    public static bool IsKnown(string extension) => Map.ContainsKey(extension);
+    /// <summary>A model type from a later Gufo, with no server type picked for it yet.</summary>
+    public static bool IsNew(string extension) => extension.Length > 0 && !IsKnown(extension) && !Chosen.ContainsKey(extension);
+
+    public static string Describe(string extension) =>
+        Map.TryGetValue(extension, out var v) ? v.Label
+        : Chosen.TryGetValue(extension, out var k) ? k.DisplayName()
+        : extension.Length == 0 ? "" : "New type: " + extension;
+
+    /// <summary>The serve subcommand for an extension's models; null when unknown (and not picked) or not servable.</summary>
     public static ServerKind? ServerKindOf(string extension) =>
-        Map.TryGetValue(extension, out var v) ? v.Kind : null;
+        Map.TryGetValue(extension, out var v) ? v.Kind : Chosen.TryGetValue(extension, out var k) ? k : null;
 }

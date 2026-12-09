@@ -147,6 +147,10 @@ yours afterwards: it isn't changed when the suggestions change.
 - **Installed** lists your models with the servers that use them, and whether newer files are available or files
   are damaged. Each has Update, Download again or Add an optional part; its "..." menu has Check files, Open
   folder and Remove. Models with the same name (Gufo's Q4 and Q8 builds) show their quantization.
+- **What a later Gufo adds.** A model status Gufo Manager doesn't know is shown as "Gufo says: ...". A new type of
+  model is labelled "New type" with the Gufo version it came with, and asks once which server type runs it
+  (until then text servers offer it; "Pick its server type again" in its "..." menu undoes the choice). New
+  draft methods are read from the installed Gufo's help, so they work without a Gufo Manager update.
 - **Newer files.** When Gufo pins newer files for an installed model that fits the GPU, **Models** in the
   navigation shows a count, the model comes first with "Update available" and what changes, and the card of each
   server using it offers **Update...** too. You get one Windows notification for each new set of files.

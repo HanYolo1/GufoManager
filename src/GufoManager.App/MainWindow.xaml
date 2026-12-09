@@ -1166,6 +1166,14 @@
                                                                    Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"/>
                                                         <TextBlock Text="{Binding StatusNote}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                                                    Visibility="{Binding StatusNote, Converter={StaticResource TextToVisible}}"/>
+                                                        <StackPanel Margin="0,4,0,0" Visibility="{Binding IsNewKind, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock Text="{Binding NewKindText}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                                <TextBlock Text="Server type:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                                <ComboBox ItemsSource="{Binding KindChoices}" SelectedItem="{Binding PickedKind}" DisplayMemberPath="Name" MinWidth="170"
+                                                                          AutomationProperties.Name="Server type for this model"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
                                                     </StackPanel>
                                                     <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0,0,0">
                                                         <Button Content="Update..." Style="{StaticResource Primary}" Margin="0,0,6,0" Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
@@ -1193,6 +1201,8 @@
                                                                     <MenuItem Header="Check its files" Command="{Binding PlacementTarget.Tag.CheckFilesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <MenuItem Header="Open its folder" Command="{Binding PlacementTarget.Tag.OpenModelFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <Separator/>
+                                                                    <MenuItem Header="Pick its server type again" Command="{Binding PlacementTarget.Tag.ForgetKindCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                                                                              Visibility="{Binding KindWasPicked, Converter={StaticResource BoolToVis}}"/>
                                                                     <MenuItem Header="Remove..." Command="{Binding PlacementTarget.Tag.RemoveModelCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                 </ContextMenu>
                                                             </Button.ContextMenu>
@@ -1241,6 +1251,8 @@
                                                                        Visibility="{Binding TooBig, Converter={StaticResource TextToVisible}}"
                                                                        ToolTip="A model needs at least its size in GPU memory to run. Downloading doesn't use GPU memory."/>
                                                         </WrapPanel>
+                                                        <TextBlock Text="{Binding StatusNote}" FontSize="12" Margin="0,1,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                   Visibility="{Binding StatusNote, Converter={StaticResource TextToVisible}}"/>
                                                         <WrapPanel Margin="0,1,0,0">
                                                             <TextBlock Text="{Binding Details}" Style="{StaticResource Hint}" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center" ToolTip="{Binding SizeTip}"/>
                                                             <TextBlock FontSize="12" VerticalAlignment="Center" Visibility="{Binding HasQuality, Converter={StaticResource BoolToVis}}">

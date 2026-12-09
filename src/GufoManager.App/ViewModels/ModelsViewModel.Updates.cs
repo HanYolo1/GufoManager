@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using GufoManager.Core.Gufo;
 using GufoManager.Core.Models;
+using GufoManager.Core.Servers;
 
 namespace GufoManager.App.ViewModels;
 
@@ -66,5 +67,50 @@ public sealed partial class ModelsViewModel
         if (Rows.FirstOrDefault(r => r.Id == notice.ModelId) is { Installed: true }) { View = ModelsView.Installed; return; }
         View = ModelsView.Catalog;
         Search = notice.ModelId;
+    }
+}
+
+/// <summary>A server type to pick for a model type Gufo Manager doesn't know (0.30.0).</summary>
+public sealed record KindChoice(GufoManager.Core.Servers.ServerKind Kind)
+{
+    public string Name => GufoManager.Core.Servers.ServerKinds.DisplayName(Kind);
+    public override string ToString() => Name;
+    public static IReadOnlyList<KindChoice> All { get; } =
+        Enum.GetValues<GufoManager.Core.Servers.ServerKind>().Select(k => new KindChoice(k)).ToList();
+}
+
+public sealed partial class ModelsViewModel
+{
+    /// <summary>Notes the Gufo version each model type this version doesn't know first came with (0.30.0).</summary>
+    private async Task NoteNewKindsAsync(ModelCatalog cat)
+    {
+        var fresh = cat.Models.Select(m => m.Extension).Where(e => ModelKinds.IsNew(e) && !_host.Settings.NewKindsSeen.ContainsKey(e))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (fresh.Count == 0) return;
+        var v = (await _host.Cli.GetVersionAsync())?.Version;
+        if (v is null) return;
+        foreach (var e in fresh) _host.Settings.NewKindsSeen[e] = v;
+        _host.Save();
+    }
+
+    /// <summary>The server type picked for a model type Gufo Manager doesn't know: kept, and the lists redone.</summary>
+    private void PickKind(ModelRowViewModel row, GufoManager.Core.Servers.ServerKind kind)
+    {
+        _host.Settings.ExtensionKinds[row.Model.Extension] = kind.Subcommand();
+        _host.ApplyExtensionKinds();
+        _host.Save();
+        CatalogChanged?.Invoke();
+        _ = RefreshAsync();
+    }
+
+    /// <summary>Forgets the server type picked for a model type, so it can be picked again.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private async Task ForgetKind(ModelRowViewModel? row)
+    {
+        if (row is null || !_host.Settings.ExtensionKinds.Remove(row.Model.Extension)) return;
+        _host.ApplyExtensionKinds();
+        _host.Save();
+        CatalogChanged?.Invoke();
+        await RefreshAsync();
     }
 }

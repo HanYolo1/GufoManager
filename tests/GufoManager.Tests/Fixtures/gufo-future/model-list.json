@@ -1,0 +1,26 @@
+{
+  "store": "C:\\llm\\gufo",
+  "models": [
+    {
+      "id": "qwen5-moe-q4", "extension": "qwen5_moe", "description": "Qwen5 MoE, UD-Q4_K_XL GGUF, with an EAGLE-3 drafter",
+      "status": "ready", "downloadable": true, "extensionStatus": "built-in", "defaultBytes": 30000000000,
+      "components": [
+        { "role": "weights", "option": "--model", "install": "required", "source": "unsloth/Qwen5-MoE-GGUF@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 29000000000, "installed": true },
+        { "role": "eagle", "option": "--eagle-model", "install": "default", "source": "example/Qwen5-EAGLE3@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "bytes": 1000000000, "installed": true }
+      ]
+    },
+    {
+      "id": "qwen5-moe-q8", "extension": "qwen5_moe", "description": "Qwen5 MoE, UD-Q8_K_XL GGUF",
+      "status": "staged", "downloadable": true, "extensionStatus": "built-in", "defaultBytes": 60000000000,
+      "components": [
+        { "role": "weights", "option": "--model", "install": "required", "source": "unsloth/Qwen5-MoE-GGUF@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 60000000000, "installed": false }
+      ]
+    },
+    {
+      "id": "qwen3-asr", "extension": "qwen3_asr", "description": "Qwen3-ASR 1.7B, safetensors",
+      "status": "installed", "downloadable": true, "extensionStatus": "built-in", "defaultBytes": 4700000000,
+      "components": [ { "role": "weights", "option": "--model", "install": "required", "source": "Qwen/Qwen3-ASR-1.7B@cccccccccccccccccccccccccccccccccccccccc", "bytes": 4700000000, "installed": true } ]
+    }
+  ],
+  "problems": []
+}

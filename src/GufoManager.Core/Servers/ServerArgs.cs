@@ -28,8 +28,8 @@ public static partial class ServerArgs
     {
         if (IsGgufPath(model)) return true;
         var id = model.Trim();
-        return catalog?.Find(id)?.Components.Any(c => SpeculativeMode(c.Role) is not null) == true
-            || installed?.Find(id)?.Components.Any(c => SpeculativeMode(c.Role) is not null) == true;
+        return catalog?.Find(id)?.Components.Any(c => SpeculativeMode(c.Role, c.Option) is not null) == true
+            || installed?.Find(id)?.Components.Any(c => SpeculativeMode(c.Role, c.Option) is not null) == true;
     }
 
     /// <summary>
@@ -41,7 +41,7 @@ public static partial class ServerArgs
     public static bool RecommendsDraft(string model, ModelCatalog? catalog)
     {
         if (IsGgufPath(model)) return false;
-        return catalog?.Find(model.Trim())?.Components.Any(c => SpeculativeMode(c.Role) is not null
+        return catalog?.Find(model.Trim())?.Components.Any(c => SpeculativeMode(c.Role, c.Option) is not null
             && (c.Install.Equals("required", StringComparison.OrdinalIgnoreCase) || c.Install.Equals("default", StringComparison.OrdinalIgnoreCase))) == true;
     }
 
@@ -55,13 +55,46 @@ public static partial class ServerArgs
     /// The --speculative mode for a draft part's catalog role ("mtp", "dflash", "dspark"),
     /// or null for a part that isn't a draft model.
     /// </summary>
-    public static string? SpeculativeMode(string role) => role.ToLowerInvariant() switch
+    public static string? SpeculativeMode(string role) => SpeculativeMode(role, null);
+
+    /// <summary>
+    /// The same, for a part from a later Gufo too (0.30.0): a role named like one of the --speculative modes the
+    /// installed Gufo lists, or whose option (--eagle-model) starts like one ("eagle3").
+    /// </summary>
+    public static string? SpeculativeMode(string role, string? option)
     {
-        "mtp" => "mtp",
-        "dflash" or "dflash2" => "dflash2",
-        "dspark" => "dspark",
-        _ => null,
-    };
+        switch (role.ToLowerInvariant())
+        {
+            case "mtp": return "mtp";
+            case "dflash" or "dflash2": return "dflash2";
+            case "dspark": return "dspark";
+            case "weights" or "mmproj": return null;
+        }
+        var modes = HelpModes;
+        var r = role.ToLowerInvariant();
+        if (modes.Contains(r)) return r;
+        var stem = option is { Length: > 2 } o && o.StartsWith("--", StringComparison.Ordinal) && o.EndsWith("-model", StringComparison.OrdinalIgnoreCase)
+            ? o[2..^"-model".Length].ToLowerInvariant() : null;
+        return modes.FirstOrDefault(m => m.StartsWith(r, StringComparison.Ordinal))
+               ?? (stem is { Length: > 0 } ? modes.FirstOrDefault(m => m.StartsWith(stem, StringComparison.Ordinal)) : null);
+    }
+
+    /// <summary>The --speculative modes the installed Gufo lists (from `gufo serve llm --help`), "off" left out.</summary>
+    public static IReadOnlyCollection<string> HelpModes { get; set; } = Array.Empty<string>();
+
+    /// <summary>
+    /// The modes in `gufo serve llm --help`'s "--speculative &lt;MODE&gt;  HTTP draft backend: dspark, dflash2, mtp, or off".
+    /// </summary>
+    public static IReadOnlyList<string> ParseSpeculativeModes(string help)
+    {
+        var line = help.Split('\n').FirstOrDefault(l => l.TrimStart().StartsWith("--speculative", StringComparison.Ordinal));
+        if (line is null) return Array.Empty<string>();
+        var list = line.Contains(':', StringComparison.Ordinal) ? line[(line.LastIndexOf(':') + 1)..] : line;
+        return System.Text.RegularExpressions.Regex.Split(list, @"[,\s]+")
+            .Select(w => w.Trim().ToLowerInvariant())
+            .Where(w => w.Length > 0 && w != "or" && w != "off" && System.Text.RegularExpressions.Regex.IsMatch(w, "^[a-z][a-z0-9_-]*$"))
+            .Distinct().ToList();
+    }
 
     /// <summary>The option that passes a draft file, for when the catalog doesn't name one.</summary>
     public static string DraftOption(string mode) => mode switch

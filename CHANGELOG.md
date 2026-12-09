@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.30.0: ready for what a later Gufo adds
+
+What a later Gufo adds no longer needs a Gufo Manager update to work:
+- **A model status Gufo Manager doesn't know** is shown in Gufo's words ("Gufo says: ..."). The model counts as
+  installed when Gufo reports every required part on disk, so a new word never hides a model that serves. (Gufo
+  0.41.0's "update available" needed 0.28.1 for this.)
+- **A new draft method** (speed-up) is read from the installed Gufo's `gufo serve llm --help`. A part whose name
+  or option matches one of the `--speculative` modes listed there is used as that draft model.
+- **A new type of model** (Gufo extension) is labelled "New type" and says which Gufo it came with. Until you pick
+  the server type it needs (once, on the Models page), it's offered to text servers as before. "Pick its server
+  type again" in its "..." menu undoes the choice.
+- Types, draft methods and statuses Gufo Manager knows keep their friendly names; the lists of them are now only
+  extras.
+- Tests: a made-up later Gufo (an unknown status, model type, draft method and part) checks that nothing breaks.
+
 ## 0.29.0: newer model files, and Gufo's own builds
 
 - When Gufo pins newer files for an installed model that fits the GPU, it's hard to miss now:
