@@ -8,6 +8,7 @@
   newer files are available and offers Update.
 - Fixed: "Measure speed" saved a prompt speed of 0 and a time to first token of a few ms, from the runs whose
   prompt Gufo answered from its cache. Only runs that processed their prompt count now.
+- The experimental Qwen4 35B-A3B Q8_0 tested again with Gufo 0.41.0: it loads and runs as before.
 - DeepSeek V4.1 Flash (new in Gufo 0.41.0) is recognised as a text model and linked to its quality report.
 
 ## 0.28.0: benchmarks

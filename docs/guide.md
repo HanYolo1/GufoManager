@@ -164,7 +164,8 @@ yours afterwards: it isn't changed when the suggestions change.
 by Gufo**. Gufo Manager tested each one to load with the Gufo version shown on it; a newer Gufo may not load it.
 The first is Qwen4 35B-A3B at 8-bit (Q8_0), the same model as Gufo's Q4 at higher precision. In Gufo Manager's
 test with Gufo 0.40.0 it ran at the same speed as the Q4 and needed 44 GB of GPU memory instead of 31 GB, and
-six test prompts showed no quality difference.
+six test prompts showed no quality difference. It loads the same way with Gufo 0.41.0, which also adds an official 8-bit Qwen4
+(qwen4-35b-a3b-q8, UD-Q8_K_XL) to its own catalog.
 
 - **Download** fetches the files from Hugging Face at a pinned revision into a folder inside your GGUF folder
   (Settings), not Gufo's models folder. Each file is checked against its published SHA-256 before it gets its
