@@ -42,7 +42,8 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 2. **First run.** Gufo Manager finds Gufo (or offers to install it into a folder you pick) and runs
    `gufo diagnose` once to check the PC.
 3. **Get started.** Pick what you'll use Gufo for first (Chat, Coding, Voice, Search/RAG or Art). Gufo Manager
-   shows the servers, profile and downloads it would add, and adds nothing until you say Yes.
+   shows the servers, profile and downloads it would add, with their size, and adds nothing until you say Yes.
+   Models are large (often 30 to 110 GB), so the first download can take a while.
 4. **Connect your app.** On Connect apps, copy the settings for your app (VS Code, Continue, Hermes and others),
    or connect an agent tool that supports MCP to Gufo Manager itself.
 
@@ -68,10 +69,11 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   than the GPU's memory.
 - Installed models with the servers that use them, Update, Download again and optional parts. Files are checked
   (`gufo model verify`) after a download and once a month.
-- Each model links to Gufo's quality report.
+- Each model links to Gufo's quality report, where Gufo publishes one.
 - **Experimental** models, not provided by Gufo: models outside Gufo's catalog that Gufo Manager tested to load with
   Gufo (first: Qwen4 35B-A3B Q8_0). They're clearly labelled, downloaded with a SHA-256 check, and run on a
-  server of their own.
+  server of their own. In our own test, Q8_0 showed no measurable quality gain over Gufo's Q4 (60 vs 59 of 75
+  `gufo eval` questions, same speed) and used about 9.6 GB more GPU memory.
 
 ### Updates, for Gufo and the app itself
 
@@ -103,6 +105,14 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   installed Gufo's `--help`.
 - Windows contrast themes, keyboard focus and screen readers are supported: every control has a name.
 
+### Runs in the background
+
+- An icon in the notification area shows the text server's state; its menu starts and stops each server,
+  switches task profiles and has Stop all, without opening the window.
+- Windows notifications when a server crashes or an update is out (one switch in Settings; problems can stay on).
+- Starts when you sign in to Windows if you like; servers that start automatically wait 60 seconds, and
+  optionally until the PC is plugged in. It can also keep the PC awake while servers are working.
+
 ### Everyday tools
 
 - **Ctrl+K** finds any page, server, profile, setting or action.
@@ -110,7 +120,9 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - Compare two text servers with one message, side by side.
 - **Benchmarks**: speed measurements and Gufo's `gufo eval` quality check (its DS4 capability questions) in one
   table. Tick two runs for a one-line verdict, a like-for-like warning, a metrics table and the questions graded
-  differently, with both answers. Measured on your PC, apart from Gufo's quality reports.
+  differently, with both answers. Measured on your PC, apart from Gufo's quality reports. With Gufo 0.40.0 the
+  quality check needs a one-time fix, because `gufo eval` looks for its questions in the wrong folder on
+  Windows; [the guide](docs/guide.md#benchmarks) shows how.
 - "Suggest settings from usage" reads a server's log and suggests a context and number of sessions.
 - **Free up disk space...** lists old Gufo versions, downloads, unfinished files and caches that can go.
 
@@ -151,8 +163,11 @@ Needs the .NET 10 SDK.
 
 ```powershell
 dotnet test tests\GufoManager.Tests
-dotnet publish src\GufoManager.App -c Release -o "$env:LOCALAPPDATA\Programs\GufoManager"
+dotnet publish src\GufoManager.App -c Release -o publish
 ```
+
+This builds into `publish\`; run `publish\GufoManager.exe` from there. Don't publish straight into
+`%LOCALAPPDATA%\Programs\GufoManager` over a copy the setup installed: use `scripts\reinstall.ps1` (below) for that.
 
 The UI tests (`tests\GufoManager.UiTests`) start a built copy of the app; set `GUFOMANAGER_UI_EXE` to one in a
 short folder. `SmallWindowTests` resizes the window to 1280x752 and 1280x672 layout units and fails on controls
