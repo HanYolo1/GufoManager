@@ -878,6 +878,12 @@
                                                        Visibility="{Binding HasUsedBy, Converter={StaticResource BoolToVis}}"/>
                                             <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource Hint}" Margin="18,2,0,0" TextWrapping="Wrap"
                                                        Visibility="{Binding ShowStatusDetail, Converter={StaticResource BoolToVis}}"/>
+                                            <DockPanel Margin="18,8,0,0" Visibility="{Binding HasModelNotice, Converter={StaticResource BoolToVis}}">
+                                                <Button DockPanel.Dock="Right" Content="{Binding ModelNoticeAction}" Command="{Binding ActOnModelNoticeCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                        AutomationProperties.HelpText="{Binding ModelNoticeText}"/>
+                                                <TextBlock Text="{Binding ModelNoticeText}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                            </DockPanel>
                                             <Button Content="Check the model's files" Command="{Binding CheckModelFilesCommand}" HorizontalAlignment="Left" Margin="18,8,0,0"
                                                     Visibility="{Binding CrashCheckOffered, Converter={StaticResource BoolToVis}}"
                                                     ToolTip="Damaged files can make a model crash: gufo model verify checks them against Gufo's SHA-256 sums"/>
@@ -973,6 +979,8 @@
                                                     <TextBlock Text="{Binding CardLine2}" Style="{StaticResource Hint}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
                                                     <TextBlock Text="{Binding Activity}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                                                                Visibility="{Binding HasActivity, Converter={StaticResource BoolToVis}}" ToolTip="{Binding Activity}"/>
+                                                    <TextBlock Text="{Binding ModelNote}" ToolTip="{Binding ModelNoteTip}" Margin="18,2,0,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Visibility="{Binding HasModelNote, Converter={StaticResource BoolToVis}}"/>
                                                     <StackPanel Orientation="Horizontal" Margin="18,8,0,0">
                                                         <Button Content="Undo" MinWidth="76" Margin="0,0,8,0" Visibility="{Binding ShowUndo, Converter={StaticResource BoolToVis}}"
                                                                 ToolTip="Stopped just now: start it again with the same settings"
@@ -1074,7 +1082,8 @@
             </TabItem>
 
             <!-- ============================================================ MODELS -->
-            <TabItem Header="Models" Tag="&#xE8F1;" DataContext="{Binding Models}">
+            <TabItem Header="Models" Tag="&#xE8F1;" DataContext="{Binding Models}" ui:NavBadge.Text="{Binding NavBadge}" ui:NavBadge.Tip="{Binding NavBadgeTip}"
+                     AutomationProperties.HelpText="{Binding NavBadgeTip}">
                 <Grid Margin="{StaticResource PageMargin}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -1132,9 +1141,10 @@
                                                                     Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}">
                                                                 <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
                                                             </Border>
-                                                            <TextBlock FontSize="12.5" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                                                       Text="Newer files available" ToolTip="{Binding UpdateText}"
-                                                                       Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"/>
+                                                            <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" VerticalAlignment="Center" Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                                                    Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}" ToolTip="{Binding UpdateText}">
+                                                                <TextBlock Text="Update available" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                                                            </Border>
                                                             <TextBlock FontSize="12.5" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                                                                        Text="Files damaged" ToolTip="{Binding CheckTip}"
                                                                        Visibility="{Binding CheckFailed, Converter={StaticResource BoolToVis}}"/>
@@ -1152,11 +1162,13 @@
                                                                            ToolTip="{Binding QualityUrl}" AutomationProperties.Name="Gufo's quality report">Quality report</Hyperlink>
                                                             </TextBlock>
                                                         </WrapPanel>
+                                                        <TextBlock Text="{Binding UpdateText}" FontSize="12.5" Margin="0,3,0,0" TextWrapping="Wrap" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                   Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"/>
                                                         <TextBlock Text="{Binding StatusNote}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                                                    Visibility="{Binding StatusNote, Converter={StaticResource TextToVisible}}"/>
                                                     </StackPanel>
                                                     <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0,0,0">
-                                                        <Button Content="Update" Margin="0,0,6,0" Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
+                                                        <Button Content="Update..." Style="{StaticResource Primary}" Margin="0,0,6,0" Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
                                                                 Command="{Binding DataContext.Models.UpdateModelCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                                 ToolTip="gufo model update: moves this model to the files the installed Gufo version pins"/>
                                                         <Button Content="Download again" Margin="0,0,6,0" Visibility="{Binding NeedsRepair, Converter={StaticResource BoolToVis}}"
@@ -1279,6 +1291,8 @@
                                 <TextBlock Text="{Binding ExperimentalIntro}" TextWrapping="Wrap" Margin="0,3,0,0" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                             </StackPanel>
                         </Border>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding ExperimentalEmptyText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="2,4,0,0"
+                                   Visibility="{Binding HasExperimentalRows, Converter={StaticResource FalseToVisible}}"/>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                             <ItemsControl ItemsSource="{Binding ExperimentalRows}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
@@ -1311,6 +1325,9 @@
                                                     <TextBlock Text="{Binding Tested}" Style="{StaticResource Hint}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"/>
                                                     <TextBlock Text="{Binding Notes}" Style="{StaticResource Hint}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"
                                                                Visibility="{Binding HasNotes, Converter={StaticResource BoolToVis}}"/>
+                                                    <TextBlock Text="{Binding SupersededText}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                               Visibility="{Binding IsSuperseded, Converter={StaticResource BoolToVis}}"/>
                                                     <TextBlock Text="{Binding StateText}" FontSize="12.5" Margin="0,3,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                                                Visibility="{Binding StateText, Converter={StaticResource TextToVisible}}"/>
                                                     <TextBlock Text="{Binding Result}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap" Style="{StaticResource Hint}"
@@ -1323,6 +1340,9 @@
                                                     <Button Content="Stop" Margin="0,0,6,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
                                                             Command="{Binding DataContext.Models.StopExperimentalCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                             AutomationProperties.Name="{Binding SpokenName, StringFormat='Stop downloading or checking {0}'}"/>
+                                                    <Button Content="Show Gufo's build" Style="{StaticResource Primary}" Margin="0,0,6,0" Visibility="{Binding IsSuperseded, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding DataContext.Models.ShowOfficialCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                            ToolTip="Gufo's own build of this model, in Get models (or Installed)"/>
                                                     <Button Content="Add a server" Margin="0,0,6,0" Visibility="{Binding CanAddServer, Converter={StaticResource BoolToVis}}"
                                                             Command="{Binding DataContext.Models.AddExperimentalServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                             ToolTip="A new server of its own on a spare port; your other servers stay as they are"/>

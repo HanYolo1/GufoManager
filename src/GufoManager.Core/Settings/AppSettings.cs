@@ -91,6 +91,12 @@ public sealed class AppSettings
     /// <summary>With notifications off: also hide problems (a server stopping by itself, keeps stopping, couldn't start).</summary>
     public bool HideProblemNotices { get; set; }
 
+    /// <summary>
+    /// Newer model files and official builds already announced with a notification (0.29.0), so each is announced once.
+    /// Only what's still pending is kept.
+    /// </summary>
+    public List<string> AnnouncedModelNotes { get; set; } = new();
+
     /// <summary>The GPU's memory in bytes, as Gufo last reported it at load (0: not seen yet).</summary>
     public long GpuTotalBytes { get; set; }
 

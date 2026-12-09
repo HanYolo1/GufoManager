@@ -45,6 +45,17 @@ public sealed class AppHost
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>
     public event Action<string, string>? Notify;
 
+    /// <summary>Installed models that fit the GPU and have newer pinned files (0.29.0), as the Models page last read them.</summary>
+    public IReadOnlyList<ModelUpdate> ModelUpdates { get; private set; } = Array.Empty<ModelUpdate>();
+    /// <summary>Raised when <see cref="ModelUpdates"/> or the catalog changed, so server cards redo their notes.</summary>
+    public event Action? ModelNoticesChanged;
+    public void SetModelUpdates(IReadOnlyList<ModelUpdate> updates) { ModelUpdates = updates; ModelNoticesChanged?.Invoke(); }
+    /// <summary>A server card's note for its model, or null.</summary>
+    public ModelNotice? ModelNoticeFor(string model) => Core.Gufo.ModelUpdates.NoticeFor(model, ModelUpdates, Servers.Catalog);
+    /// <summary>A server card's note button was pressed: the Models page acts on it.</summary>
+    public event Action<ModelNotice>? ModelNoticeActed;
+    public void ActOn(ModelNotice notice) => ModelNoticeActed?.Invoke(notice);
+
     /// <summary>Gufo Manager's own version ("0.15.0"), recorded in settings.json as the version that last saved it.</summary>
     public static string Version => typeof(AppHost).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 

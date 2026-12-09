@@ -36,6 +36,19 @@ public sealed partial class ExperimentalRowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsDownloaded), nameof(CanDownload), nameof(StateText), nameof(CanAddServer))]
     private ExperimentalState _state;
 
+    /// <summary>
+    /// Gufo's own build of this model, when the catalog has it (0.29.0): then this one isn't offered any more (no
+    /// Download, no Add a server); a copy on disk stays usable and can be removed.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSuperseded), nameof(SupersededText), nameof(CanDownload), nameof(CanAddServer))]
+    private CatalogModel? _official;
+    public bool IsSuperseded => Official is not null;
+    public string SupersededText => Official is not { } o ? "" :
+        $"Gufo's catalog now has its own build of this model: {o.Id} ({Format.Size(o.DefaultBytes)}{(o.IsInstalled ? ", installed" : "")}), " +
+        "provided and quality-checked by Gufo. This experimental copy is no longer offered; servers set up with it still run, " +
+        "and Remove... deletes its files.";
+
     /// <summary>A download or check in progress ("Downloading 42%", "Checking..."), or empty.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBusy), nameof(CanDownload), nameof(StateText), nameof(CanAddServer))]
@@ -50,8 +63,8 @@ public sealed partial class ExperimentalRowViewModel : ObservableObject
 
     public bool IsBusy => Task.Length > 0;
     public bool IsDownloaded => State == ExperimentalState.Downloaded;
-    public bool CanDownload => !IsDownloaded && !IsBusy;
-    public bool CanAddServer => IsDownloaded && !IsBusy;
+    public bool CanDownload => !IsDownloaded && !IsBusy && !IsSuperseded;
+    public bool CanAddServer => IsDownloaded && !IsBusy && !IsSuperseded;
     public string DownloadText => State == ExperimentalState.Partial ? "Resume download" : "Download";
     partial void OnStateChanged(ExperimentalState value) => OnPropertyChanged(nameof(DownloadText));
     public string StateText => IsBusy ? Task : State switch
@@ -92,6 +105,17 @@ public sealed partial class ModelsViewModel
 
     public string GgufDir => _host.Settings.GgufDir;
 
+    public bool HasExperimentalRows => ExperimentalRows.Count > 0;
+    public string ExperimentalEmptyText =>
+        "No experimental models to offer: Gufo's catalog now has its own builds of the ones tested so far (see Get models).";
+
+    /// <summary>"Show it" on a superseded row: Gufo's own build, in the Installed view or Get models.</summary>
+    [RelayCommand]
+    private void ShowOfficial(ExperimentalRowViewModel? row)
+    {
+        if (row?.Official is { } o) ActOn(new ModelNotice("", "", "", o.Id, IsUpdate: false));
+    }
+
     /// <summary>Set by the main view model: adds a server for a downloaded experimental model and opens its settings.</summary>
     public Action<ExperimentalModel>? AddServerFor { get; set; }
 
@@ -102,11 +126,23 @@ public sealed partial class ModelsViewModel
         return h;
     });
 
-    /// <summary>Reads the list and which files are on disk; keeps rows that are busy.</summary>
+    /// <summary>
+    /// Reads the list and which files are on disk; keeps rows that are busy. An entry Gufo's catalog has its own build
+    /// of is listed only while its files are on disk.
+    /// </summary>
     public void RefreshExperimental()
     {
-        if (ExperimentalRows.Count == 0)
-            foreach (var m in ExperimentalModels.All) ExperimentalRows.Add(new ExperimentalRowViewModel(m));
+        var cat = _host.Servers.Catalog;
+        foreach (var m in ExperimentalModels.All)
+        {
+            var row = ExperimentalRows.FirstOrDefault(r => r.Model.Id == m.Id);
+            var official = m.OfficialIn(cat);
+            bool show = official is null || row?.IsBusy == true || ExperimentalModels.State(m, GgufDir) != ExperimentalState.NotDownloaded;
+            if (!show) { if (row is not null) ExperimentalRows.Remove(row); continue; }
+            if (row is null) ExperimentalRows.Add(row = new ExperimentalRowViewModel(m));
+            row.Official = official;
+        }
+        OnPropertyChanged(nameof(HasExperimentalRows));
         var servers = _host.Settings.Servers.Select(p => (p.Name, p.Model)).ToList();
         foreach (var r in ExperimentalRows)
         {

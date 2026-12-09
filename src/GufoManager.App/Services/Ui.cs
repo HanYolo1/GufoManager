@@ -146,6 +146,23 @@ public static class MenuButton
 /// Set on the window when it is narrow (small screens, big text): inherited, so templates such as the left
 /// navigation can show icons only.
 /// </summary>
+/// <summary>
+/// A count on a navigation item (0.29.0), e.g. models with newer files on Models: an accent pill after the name, on the
+/// icon when the navigation is narrow. Empty hides it.
+/// </summary>
+public static class NavBadge
+{
+    public static readonly DependencyProperty TextProperty = DependencyProperty.RegisterAttached(
+        "Text", typeof(string), typeof(NavBadge), new FrameworkPropertyMetadata(""));
+    public static string GetText(DependencyObject d) => (string)d.GetValue(TextProperty);
+    public static void SetText(DependencyObject d, string value) => d.SetValue(TextProperty, value);
+
+    public static readonly DependencyProperty TipProperty = DependencyProperty.RegisterAttached(
+        "Tip", typeof(string), typeof(NavBadge), new FrameworkPropertyMetadata(""));
+    public static string GetTip(DependencyObject d) => (string)d.GetValue(TipProperty);
+    public static void SetTip(DependencyObject d, string value) => d.SetValue(TipProperty, value);
+}
+
 public static class Narrow
 {
     public static readonly DependencyProperty IsOnProperty = DependencyProperty.RegisterAttached(

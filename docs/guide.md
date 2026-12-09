@@ -146,7 +146,11 @@ yours afterwards: it isn't changed when the suggestions change.
 
 - **Installed** lists your models with the servers that use them, and whether newer files are available or files
   are damaged. Each has Update, Download again or Add an optional part; its "..." menu has Check files, Open
-  folder and Remove.
+  folder and Remove. Models with the same name (Gufo's Q4 and Q8 builds) show their quantization.
+- **Newer files.** When Gufo pins newer files for an installed model that fits the GPU, **Models** in the
+  navigation shows a count, the model comes first with "Update available" and what changes, and the card of each
+  server using it offers **Update...** too. You get one Windows notification for each new set of files.
+  Updating asks first and downloads only what changed.
 - **Get models** lists Gufo's catalog with a search box and a type filter. It says when a model is bigger than
   the GPU's memory. One Download button per model; tick optional parts on the model first.
 - Downloads run one after another (`gufo model install`), and files are checked (`gufo model verify`) after a
@@ -175,6 +179,10 @@ six test prompts showed no quality difference. It loads the same way with Gufo 0
 - The server and its model are labelled "experimental" on the Server page. Gufo's quality reports don't cover
   experimental models.
 - The "..." menu has Check its files (SHA-256 again), Open its folder and Remove.
+- **Once Gufo has its own build** of an experimental model, the experimental one is no longer offered: it leaves
+  the list unless its files are on disk. A copy on disk keeps running on the servers set up with it, says that
+  Gufo has its own build, and offers **Show Gufo's build** and Remove. With Gufo 0.41.0 this applies to the Q8_0
+  (Gufo's build is qwen4-35b-a3b-q8, UD-Q8_K_XL, 63.4 GB with its DFlash2 drafter).
 
 How models are tested before they're added to this list: [experimental-models.md](experimental-models.md).
 

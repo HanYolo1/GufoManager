@@ -432,6 +432,8 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.McpChanged += StartMcp;
         Models.FreeUpSpace = FreeUpSpaceCommand;
         Models.AddServerFor = AddExperimentalServer;
+        // A server card's note (newer model files, Gufo's own build): the Models page shows it, and offers Update.
+        host.ModelNoticeActed += n => { SelectedTab = Pages.Models; Models.ActOn(n); };
         // Entries can come from the poll's threads; the Help page updates while it shows.
         host.Activity.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { if (SelectedTab == Pages.Help) RefreshActivity(); });
         host.ConfirmStart = ConfirmStart;

@@ -42,6 +42,7 @@ public sealed partial class ServerViewModel : ObservableObject
         _host = host;
         Profile = profile;
         LoadFromProfile();
+        RefreshModelNotice();
     }
 
     // ---- settings as shown in the form; saved as they change
@@ -313,6 +314,7 @@ public sealed partial class ServerViewModel : ObservableObject
         NotifyQuality();
         OnPropertyChanged(nameof(MtpAvailable));
         Save();
+        RefreshModelNotice();
     }
 
     partial void OnSelectedContextChanged(ContextPreset? value)
