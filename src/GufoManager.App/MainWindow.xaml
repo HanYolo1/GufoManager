@@ -878,12 +878,13 @@
                                                        Visibility="{Binding HasUsedBy, Converter={StaticResource BoolToVis}}"/>
                                             <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource Hint}" Margin="18,2,0,0" TextWrapping="Wrap"
                                                        Visibility="{Binding ShowStatusDetail, Converter={StaticResource BoolToVis}}"/>
-                                            <DockPanel Margin="18,8,0,0" Visibility="{Binding HasModelNotice, Converter={StaticResource BoolToVis}}">
-                                                <Button DockPanel.Dock="Right" Content="{Binding ModelNoticeAction}" Command="{Binding ActOnModelNoticeCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
-                                                        AutomationProperties.HelpText="{Binding ModelNoticeDetail}" ToolTip="{Binding ModelNoticeDetail}"/>
+                                            <!-- 0.31.2: the button follows its note (docked right, it sat by Start, lower than it, far from the note). -->
+                                            <WrapPanel Margin="18,8,0,0" Visibility="{Binding HasModelNotice, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="{Binding ModelNoticeText}" ToolTip="{Binding ModelNoticeDetail}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                            </DockPanel>
+                                                           Margin="0,0,12,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                <Button Content="{Binding ModelNoticeAction}" Command="{Binding ActOnModelNoticeCommand}" VerticalAlignment="Center"
+                                                        AutomationProperties.HelpText="{Binding ModelNoticeDetail}" ToolTip="{Binding ModelNoticeDetail}"/>
+                                            </WrapPanel>
                                             <Button Content="Check the model's files" Command="{Binding CheckModelFilesCommand}" HorizontalAlignment="Left" Margin="18,8,0,0"
                                                     Visibility="{Binding CrashCheckOffered, Converter={StaticResource BoolToVis}}"
                                                     ToolTip="Damaged files can make a model crash: gufo model verify checks them against Gufo's SHA-256 sums"/>
