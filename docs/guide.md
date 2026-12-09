@@ -240,7 +240,8 @@ in a staging folder, then swapped in; servers restart afterwards. The previous v
 - Server options are checked against the new Gufo's `--help`, so an option it dropped shows before a start
   fails.
 
-**Gufo Manager** (0.17.0 and later) checks its own releases once a day and says when one is out. "Download and
+**Gufo Manager** (0.17.0 and later) checks its own releases once a day and says when one is out; **Check now** on
+the Updates page checks for both Gufo and Gufo Manager (0.31.1 and later). "Download and
 install" checks the setup against its published SHA-256, then upgrades in place; servers keep running and
 settings are backed up first. It never installs anything without asking.
 
@@ -270,7 +271,7 @@ check this PC, copy diagnostics and more. Enter runs it; actions still ask first
 ## Troubleshooting
 
 - **A server won't start.** Its Log page usually says why. A port held by another program is named in the
-  message. "Check server options" (Updates page) names options the installed Gufo doesn't know.
+  message. "Check server options" (Updates page, under "...") names options the installed Gufo doesn't know.
 - **"This PC isn't supported"** comes from `gufo diagnose`: Gufo needs an AMD Strix Halo GPU (gfx1151) and a
   recent driver. Help > Check this PC runs it again after a driver update.
 - **An update made things worse.** Updates > Previous versions > Roll back. For Gufo Manager's own settings:

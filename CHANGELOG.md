@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.31.1: Check now finds Gufo Manager updates; less clutter
+
+- **Check now** on the Updates page also checks for a newer Gufo Manager. Before, Gufo Manager looked for its own
+  updates only once a day, so a release that came out later the same day didn't show until the next day. The card
+  says "Gufo Manager X is the latest version" when there's nothing newer.
+- A server card with newer model files says so in one line ("Newer files for this model, up to 39.4 GB to
+  download"). The details are in its tooltip and on the Models page.
+- On the Installed list, a model with an update shows what changed in plain text under its "Update available"
+  label, instead of a second sentence saying there's an update.
+- Updates page: "Install from ZIP file...", "Update extensions", "Check server options" and "Open Gufo folder" are
+  under "...". The release notes card appears once there are notes to show.
+- The disk-use line under the Installed list is one line; the note about hardlinks is in its tooltip.
+
 ## 0.31.0: what changed in Gufo
 
 - After Gufo is updated, by Gufo Manager or any other way, the Updates page shows **What changed from Gufo X to Y**.

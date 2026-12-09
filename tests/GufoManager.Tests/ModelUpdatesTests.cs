@@ -76,7 +76,9 @@ public class ModelUpdatesTests
         var n = ModelUpdates.NoticeFor("qwen4-35b-a3b-q4", updates, Catalog())!;
         Assert.True(n.IsUpdate);
         Assert.Equal("Update...", n.Action);
-        Assert.StartsWith("Newer files for this model: newer weights", n.Text, StringComparison.Ordinal);
+        Assert.StartsWith("Newer files for this model, up to", n.Text, StringComparison.Ordinal);
+        Assert.Contains("newer weights", n.Detail, StringComparison.Ordinal);
+        Assert.StartsWith("Newer weights", updates[0].Summary, StringComparison.Ordinal);
         Assert.Null(ModelUpdates.NoticeFor("qwen3-asr", updates, Catalog()));
     }
 
@@ -93,7 +95,7 @@ public class ModelUpdatesTests
         var n = ModelUpdates.NoticeFor(@"D:\gguf\Qwen4-35B-A3B-Q8_0\Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf", Array.Empty<ModelUpdate>(), Catalog())!;
         Assert.False(n.IsUpdate);
         Assert.Equal("qwen4-35b-a3b-q8", n.ModelId);
-        Assert.Contains("still runs", n.Text, StringComparison.Ordinal);
+        Assert.Contains("still runs", n.Detail, StringComparison.Ordinal);
     }
 }
 

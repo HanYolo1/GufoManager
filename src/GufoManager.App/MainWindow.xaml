@@ -880,8 +880,8 @@
                                                        Visibility="{Binding ShowStatusDetail, Converter={StaticResource BoolToVis}}"/>
                                             <DockPanel Margin="18,8,0,0" Visibility="{Binding HasModelNotice, Converter={StaticResource BoolToVis}}">
                                                 <Button DockPanel.Dock="Right" Content="{Binding ModelNoticeAction}" Command="{Binding ActOnModelNoticeCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
-                                                        AutomationProperties.HelpText="{Binding ModelNoticeText}"/>
-                                                <TextBlock Text="{Binding ModelNoticeText}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold"
+                                                        AutomationProperties.HelpText="{Binding ModelNoticeDetail}" ToolTip="{Binding ModelNoticeDetail}"/>
+                                                <TextBlock Text="{Binding ModelNoticeText}" ToolTip="{Binding ModelNoticeDetail}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                                             </DockPanel>
                                             <Button Content="Check the model's files" Command="{Binding CheckModelFilesCommand}" HorizontalAlignment="Left" Margin="18,8,0,0"
@@ -1162,7 +1162,7 @@
                                                                            ToolTip="{Binding QualityUrl}" AutomationProperties.Name="Gufo's quality report">Quality report</Hyperlink>
                                                             </TextBlock>
                                                         </WrapPanel>
-                                                        <TextBlock Text="{Binding UpdateText}" FontSize="12.5" Margin="0,3,0,0" TextWrapping="Wrap" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                        <TextBlock Text="{Binding UpdateSummary}" ToolTip="{Binding UpdateText}" Style="{StaticResource Hint}" Margin="0,3,0,0" TextWrapping="Wrap"
                                                                    Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"/>
                                                         <TextBlock Text="{Binding StatusNote}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                                                    Visibility="{Binding StatusNote, Converter={StaticResource TextToVisible}}"/>
@@ -1386,6 +1386,7 @@
                                          Visibility="{Binding ProgressVisible, Converter={StaticResource BoolToVis}}"/>
                         </StackPanel>
                         <TextBlock Text="{Binding DiskText}" Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                   ToolTip="The files in blobs are the same files as in the model folders (hardlinks): deleting either by hand can break a model, and frees nothing until both are gone."
                                    Visibility="{Binding DiskText, Converter={StaticResource TextToVisible}}"/>
                     </StackPanel>
 
@@ -1819,19 +1820,28 @@
                                 <Button Grid.Column="1" Content="Don't install" Command="{Binding CancelScheduleCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
                                         ToolTip="Cancel tonight's install"/>
                             </Grid>
+                            <!-- 0.31.1: the everyday buttons; the rest under "..." (six in a row was too many). -->
                             <WrapPanel Margin="18,12,0,0">
-                                <Button Content="Install from ZIP file..." Command="{Binding InstallFromZipCommand}" Margin="0,0,6,0"
-                                        ToolTip="Install a Gufo Windows release ZIP you downloaded yourself"/>
-                                <Button Content="Update extensions" Command="{Binding UpdateExtensionsCommand}" Margin="0,0,6,0"
-                                        ToolTip="gufo extension update: rebuild extensions installed from the registry for this Gufo"/>
                                 <Button Content="Release page" Command="{Binding OpenReleasePageCommand}" Margin="0,0,6,0"/>
                                 <Button Content="{Binding PinButtonText}" Command="{Binding PinCommand}" Margin="0,0,6,0"
                                         Visibility="{Binding CanPin, Converter={StaticResource BoolToVis}}"
                                         ToolTip="Pinned: newer Gufo releases are listed but not offered or announced"/>
-                                <Button Content="Check server options" Command="{Binding CheckOptionsCommand}" Margin="0,0,6,0"
-                                        ToolTip="Checks each server's options against this Gufo's --help (also done after every update and rollback)"/>
-                                <Button Content="Gufo folder" Command="{Binding OpenGufoFolderCommand}" ToolTip="{Binding GufoDir}"/>
+                                <Button Content="..." ui:MenuButton.IsEnabled="True" Padding="12,0" MinWidth="44" ToolTip="More" AutomationProperties.Name="More Gufo actions">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Install from ZIP file..." Command="{Binding InstallFromZipCommand}"
+                                                      ToolTip="Install a Gufo Windows release ZIP you downloaded yourself"/>
+                                            <MenuItem Header="Update extensions" Command="{Binding UpdateExtensionsCommand}"
+                                                      ToolTip="gufo extension update: rebuild extensions installed from the registry for this Gufo"/>
+                                            <MenuItem Header="Check server options" Command="{Binding CheckOptionsCommand}"
+                                                      ToolTip="Checks each server's options against this Gufo's --help (also done after every update and rollback)"/>
+                                            <MenuItem Header="Open Gufo folder" Command="{Binding OpenGufoFolderCommand}" ToolTip="{Binding GufoDir}"/>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
                             </WrapPanel>
+                            <TextBlock Text="{Binding AppCheckNote}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="18,10,0,0"
+                                       Visibility="{Binding AppCheckNote, Converter={StaticResource TextToVisible}}"/>
                             <TextBlock Text="{Binding OptionsText}" TextWrapping="Wrap" Margin="18,10,0,0"
                                        Visibility="{Binding OptionsText, Converter={StaticResource TextToVisible}}">
                                 <TextBlock.Style>
@@ -1871,7 +1881,7 @@
                                 <TextBox x:Name="UpdateLog" AutomationProperties.Name="What happened" Style="{StaticResource Console}" Text="{Binding LogText, Mode=OneWay}" BorderThickness="0" Background="Transparent"/>
                             </DockPanel>
                         </Border>
-                        <Border Style="{StaticResource Card}" Padding="16,12,6,8">
+                        <Border Style="{StaticResource Card}" Padding="16,12,6,8" Visibility="{Binding NotesText, Converter={StaticResource TextToVisible}}">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top" Text="{Binding NotesTitle}" Style="{StaticResource Section}"/>
                                 <DockPanel DockPanel.Dock="Top" Margin="0,0,10,6">

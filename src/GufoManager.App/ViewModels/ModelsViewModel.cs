@@ -57,6 +57,8 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public ModelUpdate? Update { get; }
     public bool HasUpdate => Installed && (Update is not null || Outdated.Count > 0);
     public string UpdateText => !HasUpdate ? "" : Update?.Text ?? "Gufo pins newer files: " + string.Join(", ", Outdated.Select(ModelParts.Describe)) + ".";
+    /// <summary>The row's line under "Update available" (0.31.1): what changed and the size, without repeating that there's an update.</summary>
+    public string UpdateSummary => !HasUpdate ? "" : Update?.Summary ?? "Newer " + string.Join(", ", Outdated.Select(ModelParts.Describe));
 
     /// <summary>Required or default parts of an installed model that aren't on disk.</summary>
     public IReadOnlyList<string> Missing { get; } = Array.Empty<string>();
@@ -294,7 +296,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         DiskText = installed.Count == 0
             ? ("No models installed yet. " + freeText).Trim()
             : $"Installed models use {(sizes.Sum() > 0 ? Format.Size(sizes.Sum()) : "0 MB")} on {drive}" + (free is { } f2 ? $" ({Format.Size(f2)} free)." : ".") +
-              " The files in blobs are the same files as in the model folders (hardlinks): remove a model with its Remove command, never by deleting files by hand.";
+              " Remove models with Remove, not by deleting files.";
     }
 
     /// <summary>Fills the two views from <see cref="Rows"/>. The first time, an empty Installed view opens Get models instead.</summary>

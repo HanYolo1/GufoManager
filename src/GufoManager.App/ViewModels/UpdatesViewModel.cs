@@ -131,7 +131,12 @@ public sealed partial class UpdatesViewModel : ObservableObject
     private bool NotBusy() => !Busy;
 
     [RelayCommand(CanExecute = nameof(NotBusy))]
-    private Task Check() => CheckForUpdatesAsync(quiet: false);
+    private async Task Check()
+    {
+        // Check now looks for both (0.31.1): before, Gufo Manager looked for its own updates only once a day.
+        await CheckForUpdatesAsync(quiet: false);
+        await CheckAppUpdateAsync(force: true);
+    }
 
     /// <summary>Checks GitHub for a newer release. Quiet mode reports problems only in the panel, and news as a notification.</summary>
     public async Task CheckForUpdatesAsync(bool quiet)

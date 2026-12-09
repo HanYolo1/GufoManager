@@ -25,12 +25,23 @@ public sealed record ModelUpdate(CatalogModel Model, IReadOnlyList<string> Chang
     /// <summary>"Gufo pins newer files for qwen4-35b-a3b-q4: newer weights...; adds ... (up to 39.4 GB to download)."</summary>
     public string Text => $"Gufo pins newer files for {Id}: {What}" + (DownloadBytes > 0 ? $" (up to {Format.Size(DownloadBytes)} to download)." : ".");
 
+    /// <summary>For a row that already says "Update available" (0.31.1): "Newer weights...; adds ... · up to 39.4 GB".</summary>
+    public string Summary
+    {
+        get
+        {
+            var w = What;
+            w = char.ToUpperInvariant(w[0]) + w[1..];
+            return DownloadBytes > 0 ? $"{w}  ·  up to {Format.Size(DownloadBytes)}" : w;
+        }
+    }
+
     /// <summary>What Gufo pins now, so the same update is announced once and a later one again.</summary>
     public string Key => Id + "|" + string.Join(",", Model.Components.OrderBy(c => c.Role, StringComparer.Ordinal).Select(c => c.Role + "=" + c.Source));
 }
 
-/// <summary>A note on a server's card: the full text, a short form for small cards, and its button.</summary>
-public sealed record ModelNotice(string Text, string Brief, string Action, string ModelId, bool IsUpdate);
+/// <summary>A note on a server's card: one line, a shorter form for small cards, its button, and the details for a tooltip.</summary>
+public sealed record ModelNotice(string Text, string Brief, string Action, string ModelId, bool IsUpdate, string Detail = "");
 
 public static class ModelUpdates
 {
@@ -74,13 +85,14 @@ public static class ModelUpdates
         var id = model.Trim();
         if (updates.FirstOrDefault(u => u.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) is { } u)
             return new ModelNotice(
-                $"Newer files for this model: {u.What}" + (u.DownloadBytes > 0 ? $" (up to {Format.Size(u.DownloadBytes)} to download)." : "."),
-                "Newer model files available", "Update...", u.Id, IsUpdate: true);
+                "Newer files for this model" + (u.DownloadBytes > 0 ? $", up to {Format.Size(u.DownloadBytes)} to download" : ""),
+                "Newer model files available", "Update...", u.Id, IsUpdate: true, Detail: u.Text);
         if (Models.ExperimentalModels.ForFileName(id) is { } x && x.OfficialIn(catalog) is { } o)
             return new ModelNotice(
-                $"Gufo's catalog now has its own build of this model: {o.Id} ({Format.Size(o.DefaultBytes)}" +
-                (o.IsInstalled ? ", installed" : "") + "). This experimental copy is no longer offered; it still runs as it is.",
-                "Gufo now has its own build", "Show it", o.Id, IsUpdate: false);
+                "Gufo now has its own build of this model",
+                "Gufo now has its own build", "Show it", o.Id, IsUpdate: false,
+                Detail: $"Gufo's catalog has {o.Id} ({Format.Size(o.DefaultBytes)}" + (o.IsInstalled ? ", installed" : "") +
+                        "). This experimental copy is no longer offered; it still runs as it is.");
         return null;
     }
 

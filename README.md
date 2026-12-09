@@ -86,7 +86,7 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   version is kept for rollback, and you can stay on a version or schedule the install for tonight.
 - "What changed for you" lists first the release-note lines that mention your servers' options, models or kinds
   of server. After an update, the text server's speed is measured again, with a rollback offer if it got slower.
-- Gufo Manager (0.17.0 and later) checks its own releases once a day and upgrades in place, after checking the
+- Gufo Manager (0.17.0 and later) checks its own releases once a day (or when you press Check now) and upgrades in place, after checking the
   setup's SHA-256. It never installs anything without asking.
 
 ### Connect apps and agents
