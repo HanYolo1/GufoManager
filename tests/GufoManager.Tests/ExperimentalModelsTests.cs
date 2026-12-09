@@ -56,10 +56,10 @@ public class ExperimentalModelsTests : IDisposable
         Assert.Contains("quality reports", ExperimentalModels.Label);
     }
 
-    [Fact]
-    public void NoExperimentalModelIsAlsoInGufosCatalogFixture()
+    [Theory, MemberData(nameof(GufoContractTests.Versions), MemberType = typeof(GufoContractTests))]
+    public void NoExperimentalModelIsAlsoInGufosCatalogFixture(string version)
     {
-        var catalog = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gufo-0.40.0", "model-list.json"));
+        var catalog = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gufo-" + version, "model-list.json"));
         foreach (var m in ExperimentalModels.All) Assert.DoesNotContain($"\"id\":\"{m.Id}\"", catalog);
     }
 

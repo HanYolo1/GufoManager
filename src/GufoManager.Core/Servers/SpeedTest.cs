@@ -52,6 +52,10 @@ public sealed class SpeedTest
         }
         if (u.ValueKind == JsonValueKind.Object && u.TryGetProperty("gufo", out var gu) && gu.ValueKind == JsonValueKind.Object &&
             gu.TryGetProperty("ttft_ms", out var f) && f.ValueKind == JsonValueKind.Number) ttft = f.GetDouble();
+        // A prompt served whole from Gufo's cache (prompt_n 0, as for repeated runs) says nothing about prompt speed or
+        // the first token's wait: Gufo then reports prompt_per_second 0 and a few ms.
+        if (t.ValueKind == JsonValueKind.Object && t.TryGetProperty("prompt_n", out var pn) && pn.ValueKind == JsonValueKind.Number && pn.GetInt32() == 0)
+            (prompt, ttft) = (null, null);
         return new RunNumbers(tokens, gen, dn, da, prompt, ttft);
     }
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.28.1: Gufo 0.41.0
+
+- Checked against Gufo 0.41.0.
+- Fixed: a model for which Gufo 0.41.0 pins newer files ("update available" in Gufo's catalog) counted as not
+  installed, so its server couldn't be picked or started. It now counts as installed; the Models page says
+  newer files are available and offers Update.
+- Fixed: "Measure speed" saved a prompt speed of 0 and a time to first token of a few ms, from the runs whose
+  prompt Gufo answered from its cache. Only runs that processed their prompt count now.
+- DeepSeek V4.1 Flash (new in Gufo 0.41.0) is recognised as a text model and linked to its quality report.
+
 ## 0.28.0: benchmarks
 
 - The Server page's sub-pages are now Overview, Settings, Log, **Benchmarks** and **Test chat**. Benchmarks holds

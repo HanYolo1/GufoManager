@@ -103,8 +103,10 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public string? QualityUrl => QualityReports.Url(Model);
     public bool HasQuality => QualityUrl is not null;
 
-    /// <summary>For an installed model: a task in progress (adding a part), shown under the Installed tag.</summary>
-    public string StatusNote => Installed && !Status.StartsWith("installed", StringComparison.OrdinalIgnoreCase) ? Status : "";
+    /// <summary>For an installed model: a task in progress (adding a part), shown under the Installed tag. Gufo's own
+    /// "update available" isn't repeated: the newer-files line already says it.</summary>
+    public string StatusNote => Installed && !Status.StartsWith("installed", StringComparison.OrdinalIgnoreCase) &&
+                                !Status.Equals("update available", StringComparison.OrdinalIgnoreCase) ? Status : "";
     partial void OnStatusChanged(string value) => OnPropertyChanged(nameof(StatusNote));
 
     /// <summary>The last `gufo model verify` result for this model.</summary>

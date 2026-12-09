@@ -8,7 +8,7 @@ switch between task profiles, download and check models, install Gufo updates sa
 agent tools to it. Unofficial and community-made; not part of Gufo.
 
 **[Download the latest release](https://github.com/HanYolo1/GufoManager/releases/latest)** ·
-**[Read the guide](docs/guide.md)** · Tested with Gufo 0.40.0
+**[Read the guide](docs/guide.md)** · Tested with Gufo 0.41.0
 
 ![The Server page in use: the text server running, with its last answer, how much of its context the last request filled and the app using it; a speech-to-text server running and an embeddings server stopped; the GPU memory bar; and the task profiles, with Voice ticked](docs/screenshots/overview.png)
 
@@ -125,7 +125,7 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   first-run window installs it into a folder you pick or lets you find gufo.exe.
 - Models and the Hugging Face cache follow Gufo: `GUFO_MODELS_DIR` and `HF_HOME` if they're set, otherwise
   Gufo's defaults (`%LOCALAPPDATA%\gufo\models` and `%USERPROFILE%\.cache\huggingface`).
-- **Tested with Gufo 0.40.0.** Each Gufo release is checked with the routine in
+- **Tested with Gufo 0.41.0.** Each Gufo release is checked with the routine in
   [docs/gufo-compatibility.md](docs/gufo-compatibility.md).
 
 The setup upgrades an existing copy in place (servers keep running, settings are kept). Uninstalling from

@@ -950,6 +950,21 @@ public class SpeedTestTests : IDisposable
     }
 
     [Fact]
+    public void ReadReply_IgnoresPromptSpeedWhenThePromptCameFromTheCache()
+    {
+        // As Gufo 0.41.0 answers the speed check's repeated prompt: nothing prefilled, prompt speed 0, first token in 5 ms.
+        using var cached = System.Text.Json.JsonDocument.Parse("""{"usage":{"completion_tokens":400,"gufo":{"ttft_ms":5.0}},"timings":{"prompt_n":0,"prompt_per_second":0,"predicted_per_second":97.7}}""");
+        var c = SpeedTest.ReadReply(cached.RootElement);
+        Assert.Null(c.PromptPerSecond);
+        Assert.Null(c.TtftMs);
+        Assert.Equal(97.7, c.GenPerSecond);
+        using var fresh = System.Text.Json.JsonDocument.Parse("""{"usage":{"completion_tokens":400,"gufo":{"ttft_ms":122.4}},"timings":{"prompt_n":36,"prompt_per_second":290.5,"predicted_per_second":97.7}}""");
+        var f = SpeedTest.ReadReply(fresh.RootElement);
+        Assert.Equal(290.5, f.PromptPerSecond);
+        Assert.Equal(122.4, f.TtftMs);
+    }
+
+    [Fact]
     public void Median_AndHistoryRoundTrip()
     {
         Assert.Equal(96.5, SpeedTest.Median(new[] { 98.0, 95.0, 96.5 }));

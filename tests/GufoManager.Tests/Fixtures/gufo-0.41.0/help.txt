@@ -1,0 +1,24 @@
+Fast LLM & DiT video inference engine for AMD Strix Halo (gfx1151).
+
+Usage: C:\Gufo\gufo.exe [COMMAND]
+
+Commands:
+  serve       Start the OpenAI-compatible HTTP server
+  prompt      Execute one prompt request and exit
+  chat        Start an interactive terminal conversation
+  bench       Benchmark prompt processing and token generation
+  eval        Evaluate an OpenAI-compatible text server
+  video       Generate MiniMax H3 text-to-video
+  transcribe  Transcribe WAV audio with a speech recognition model
+  speak       Synthesize speech or voice-chat with a speech model
+  decide      Answer typed decision questions with a decision model
+  diagnose    Inspect system hardware, memory, and drivers
+  extension   Install, list, rebuild and remove extension modules
+  model       Download, list, update and remove model weights
+  help        Print help for a specific command
+
+Options:
+  -h, --help     Print help
+  -v, --version  Print version
+
+Run 'C:\Gufo\gufo.exe help <COMMAND>' or 'C:\Gufo\gufo.exe <COMMAND> --help' for details on a command
