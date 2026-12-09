@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.31.0: what changed in Gufo
+
+- After Gufo is updated, by Gufo Manager or any other way, the Updates page shows **What changed from Gufo X to Y**.
+  It compares the new Gufo's model list and server help with the version before, so it doesn't depend on release
+  notes. It lists new and removed models, new model types, new draft methods and new or removed server options,
+  for example "2 new models, new draft method: eagle3, 1 server option no longer listed".
+- An option your servers pass that the new Gufo no longer lists comes first, with one notification: that server
+  may not start.
+- The card stays until you dismiss it. Gufo Manager reads Gufo again only when its version changes.
+
 ## 0.30.0: ready for what a later Gufo adds
 
 What a later Gufo adds no longer needs a Gufo Manager update to work:

@@ -1,0 +1,3 @@
+gufo version 0.99.0 (0000000000000000000000000000000000000000)
+Extension API: 0.4.0
+Extension selection: lock

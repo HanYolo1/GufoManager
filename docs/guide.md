@@ -232,6 +232,10 @@ in a staging folder, then swapped in; servers restart afterwards. The previous v
 - **Stay on this version** pins Gufo; **Install tonight...** installs at 3:00 once nothing uses the servers.
 - **After an update**, Gufo Manager measures the text server's speed again (Settings > Updates, on by
   default). If it got clearly slower with the same setup, a banner offers to roll back.
+- **What changed from Gufo X to Y**: after Gufo is updated, by Gufo Manager or any other way, the page
+  compares the new Gufo's model list and server help with the version before. It lists new and removed models,
+  new model types, new draft methods and new or removed server options. An option your servers pass that the
+  new Gufo no longer lists comes first, with a notification. Dismiss hides the card until the next version.
 - **Previous versions** lists the kept versions with Roll back.
 - Server options are checked against the new Gufo's `--help`, so an option it dropped shows before a start
   fails.
