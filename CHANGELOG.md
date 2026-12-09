@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.29.0: newer model files, and Gufo's own builds
+
+- When Gufo pins newer files for an installed model that fits the GPU, it's hard to miss now:
+  - a count on **Models** in the navigation (its tooltip, and Narrator, say what it counts);
+  - the model comes first in **Installed**, with an "Update available" badge, a line saying what changes
+    ("newer weights, separate MTP file and image input (mmproj); adds DFlash2 draft model (up to 39.4 GB to
+    download)") and a highlighted **Update...** button;
+  - the card of each server that uses it says the same, with its own **Update...** button (it asks first);
+  - one Windows notification for each new set of files (if notifications are on), not one each time the app
+    starts.
+  Models too big for the GPU aren't counted.
+- An experimental model is no longer offered once Gufo's catalog has its own build of it. With Gufo 0.41.0, the
+  experimental Qwen4 35B-A3B Q8_0 gives way to Gufo's qwen4-35b-a3b-q8 (UD-Q8_K_XL): it leaves the Experimental
+  list unless its files are on disk. A copy on disk keeps working and can be removed; it says Gufo has its own
+  build and offers **Show Gufo's build** instead of Download and Add a server. Servers set up with it say so too.
+  With Gufo 0.40.0, which has no such build, it's offered as before.
+- On the Models page, models with the same name (Gufo's Q4 and Q8 builds) show their quantization:
+  "Qwen4 35B-A3B · UD-Q4_K_XL".
+- A part that newer pinned files add (Gufo 0.41.0's DFlash2 draft model) is no longer listed as missing.
+
 ## 0.28.1: Gufo 0.41.0
 
 - Checked against Gufo 0.41.0.

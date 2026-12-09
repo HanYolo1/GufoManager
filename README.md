@@ -75,7 +75,10 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - **Experimental** models, not provided by Gufo: models outside Gufo's catalog that have been tested to load in
   Gufo (the first is Qwen4 35B-A3B Q8_0). They're clearly labelled, downloaded with a SHA-256 check, and run on a
   server of their own. In our own test, Q8_0 showed no measurable quality gain over Gufo's Q4 (60 vs 59 of 75
-  `gufo eval` questions, same speed) and used about 9.6 GiB more GPU memory.
+  `gufo eval` questions, same speed) and used about 9.6 GiB more GPU memory. An experimental model is no longer
+  offered once Gufo's catalog has its own build of it (Gufo 0.41.0 has one for the Q8).
+- **Newer model files** are hard to miss: a count on Models, a note and Update button on the card of each server
+  using the model, and one notification per update.
 
 ### Updates, for Gufo and the app itself
 

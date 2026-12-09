@@ -93,7 +93,14 @@ public sealed partial class OtherServerRow : ObservableObject
 
     private static string Sentence(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
-    partial void OnModelChanged(string value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(CardLine1)); }
+    partial void OnModelChanged(string value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(CardLine1)); RefreshModelNote(); }
+
+    /// <summary>The note for its model (0.29.0): newer files from Gufo, or Gufo's own build of an experimental model.</summary>
+    public Func<string, GufoManager.Core.Gufo.ModelNotice?>? NoticeFor { get; init; }
+    public string ModelNote => NoticeFor?.Invoke(Model)?.Brief ?? "";
+    public string ModelNoteTip => NoticeFor?.Invoke(Model)?.Text ?? "";
+    public bool HasModelNote => ModelNote.Length > 0;
+    public void RefreshModelNote() { OnPropertyChanged(nameof(ModelNote)); OnPropertyChanged(nameof(ModelNoteTip)); OnPropertyChanged(nameof(HasModelNote)); }
     partial void OnPidChanged(int? value)
     {
         OnPropertyChanged(nameof(IsRunning)); OnPropertyChanged(nameof(CanStart)); OnPropertyChanged(nameof(Detail));
@@ -132,6 +139,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         _host = host;
         _textServer = textServer;
         Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasRows));
+        _host.ModelNoticesChanged += () => { foreach (var r in Rows) r.RefreshModelNote(); };
     }
 
     /// <summary>Updates the rows from a process list; GPU memory only when asked (it's a slower query).</summary>
@@ -152,7 +160,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
             _key = key;
             Rows.Clear();
             foreach (var w in wanted.OrderBy(w => w.Port))
-                Rows.Add(new OtherServerRow { Port = w.Port, Kind = w.Kind, Profile = w.Profile, Outside = w.Outside, SaveSettings = _host.Save });
+                Rows.Add(new OtherServerRow { Port = w.Port, Kind = w.Kind, Profile = w.Profile, Outside = w.Outside, SaveSettings = _host.Save, NoticeFor = _host.ModelNoticeFor });
         }
         foreach (var r in Rows)
         {

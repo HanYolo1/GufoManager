@@ -35,22 +35,28 @@ public sealed partial class ModelPartViewModel : ObservableObject
 public sealed partial class ModelRowViewModel : ObservableObject
 {
     public CatalogModel Model { get; }
-    public ModelRowViewModel(CatalogModel m, string status, Func<string, bool>? partInstalled = null, IReadOnlyList<string>? outdated = null)
+    public ModelRowViewModel(CatalogModel m, string status, Func<string, bool>? partInstalled = null, IReadOnlyList<string>? outdated = null,
+        ModelUpdate? update = null)
     {
         Outdated = outdated ?? Array.Empty<string>();
+        Update = update;
         Model = m;
         _status = status;
         Parts = m.OptionalComponents.Select(c => new ModelPartViewModel(this, c, partInstalled?.Invoke(c.Role) == true)).ToList();
         // Recommended setup: an installed model should have every required and default part on disk.
         if (m.IsInstalled && partInstalled is not null)
-            Missing = m.Components.Where(c => !c.Install.Equals("optional", StringComparison.OrdinalIgnoreCase) && !partInstalled(c.Role))
+            // A part the newer pinned files add isn't "missing": Update brings it.
+            Missing = m.Components.Where(c => !c.Install.Equals("optional", StringComparison.OrdinalIgnoreCase) && !partInstalled(c.Role) &&
+                                             update?.Added.Contains(c.Role) != true)
                                   .Select(c => $"{ModelParts.Describe(c.Role)} ({Format.Size(c.Bytes)})").ToList();
     }
 
     /// <summary>Installed parts whose pinned files changed (e.g. after a Gufo update).</summary>
     public IReadOnlyList<string> Outdated { get; }
-    public bool HasUpdate => Installed && Outdated.Count > 0;
-    public string UpdateText => HasUpdate ? "Gufo pins newer files: " + string.Join(", ", Outdated.Select(ModelParts.Describe)) : "";
+    /// <summary>The newer pinned files (0.29.0), when they fit the GPU.</summary>
+    public ModelUpdate? Update { get; }
+    public bool HasUpdate => Installed && (Update is not null || Outdated.Count > 0);
+    public string UpdateText => !HasUpdate ? "" : Update?.Text ?? "Gufo pins newer files: " + string.Join(", ", Outdated.Select(ModelParts.Describe)) + ".";
 
     /// <summary>Required or default parts of an installed model that aren't on disk.</summary>
     public IReadOnlyList<string> Missing { get; } = Array.Empty<string>();
@@ -64,7 +70,11 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public bool HasParts => Parts.Count > 0;
 
     public string Id => Model.Id;
-    public string Name => GufoManager.Core.Util.Display.ModelName(Model.Id, Model.Description);
+    public string Name => ShowQuant && Quant.Length > 0 ? BaseName + " · " + Quant : BaseName;
+    public string BaseName => GufoManager.Core.Util.Display.ModelName(Model.Id, Model.Description);
+    public string Quant => GufoManager.Core.Util.Display.ModelQuant(Model.Description);
+    /// <summary>Another model in the catalog has the same name (Gufo's Q4 and Q8 builds): the quantization tells them apart.</summary>
+    public bool ShowQuant { get; set; }
     public string Variant => GufoManager.Core.Util.Display.ModelVariant(Model.Description);
     public string Kind => Model.Kind;
     /// <summary>Installed: what the model's folder takes on disk now; otherwise the download size from Gufo's catalog.</summary>
@@ -215,6 +225,7 @@ public sealed partial class ModelsViewModel : ObservableObject
             SelectionText = "";
             var servers = _host.Settings.Servers.Select(p => (p.Name, p.Model)).ToList();
             var gpuTotal = GpuRoom?.Invoke()?.Total ?? 0;
+            var updates = Core.Gufo.ModelUpdates.Find(cat, manifest, gpuTotal);
             foreach (var m in cat.Models.OrderBy(m => m.IsInstalled ? 0 : m.NeedsExtension ? 2 : 1).ThenBy(m => m.Kind).ThenBy(m => m.Id))
             {
                 _sizes[m.Id] = m.DefaultBytes;
@@ -224,13 +235,17 @@ public sealed partial class ModelsViewModel : ObservableObject
                 if (Jobs.Current?.ModelId == m.Id) status = "working on it...";
                 else if (Jobs.Pending.Any(j => j.ModelId == m.Id)) status = "queued";
                 var row = new ModelRowViewModel(m, status, role => ModelParts.IsInstalled(manifest, ModelsDir, m.Id, role),
-                    m.IsInstalled ? ModelParts.Outdated(m, manifest?.Find(m.Id)) : null);
+                    m.IsInstalled ? ModelParts.Outdated(m, manifest?.Find(m.Id)) : null, updates.FirstOrDefault(u => u.Id == m.Id));
                 foreach (var part in row.Parts) part.IsChosen = chosen.Contains(m.Id + "+" + part.Role);
                 row.Check = _host.Checks.Get(m.Id);
                 row.UsedBy = ModelBrowse.UsedBy(servers, m.Id);
                 if (!m.IsInstalled) row.TooBig = ModelBrowse.TooBig(m.DefaultBytes, gpuTotal);
                 Rows.Add(row);
             }
+            foreach (var g in Rows.GroupBy(r => r.BaseName).Where(g => g.Count() > 1))
+                foreach (var r in g) r.ShowQuant = true;
+            _host.SetModelUpdates(updates);
+            Announce(updates, cat);
             _emptyReason = ShowRegistry ? "Gufo lists no models."
                 : "Gufo lists no models that work without an extra extension. Tick 'Also show models that need an extra extension' to see the others.";
             OnPropertyChanged(nameof(EmptyText));
@@ -263,7 +278,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     private void Split()
     {
         InstalledRows.Clear();
-        foreach (var r in Rows.Where(r => r.Installed).OrderBy(r => r.UsedBy.Length == 0).ThenBy(r => r.Kind).ThenBy(r => r.Name)) InstalledRows.Add(r);
+        foreach (var r in Rows.Where(r => r.Installed).OrderBy(r => !r.HasUpdate).ThenBy(r => r.UsedBy.Length == 0).ThenBy(r => r.Kind).ThenBy(r => r.Name)) InstalledRows.Add(r);
         var kinds = Rows.Where(r => !r.Installed).Select(r => r.Kind).Distinct().OrderBy(k => k).ToList();
         var kind = Kind;
         Kinds.Clear();
@@ -277,7 +292,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         var last = _host.Checks.LastFullCheck;
         InstalledSummary = string.Join(" · ", new[]
         {
-            updates > 0 ? $"{updates} with newer files" : "",
+            updates > 0 ? $"{updates} with newer files from Gufo: Update or Update all moves to them" : "",
             broken > 0 ? $"{broken} to download again" : "",
             InstalledRows.Count == 0 ? "" : last is { } t ? $"all files last checked {Format.When(t)}" : "files not all checked yet",
         }.Where(s => s.Length > 0));

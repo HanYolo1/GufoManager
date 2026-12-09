@@ -228,12 +228,24 @@
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <TextBlock x:Name="Glyph" Text="{TemplateBinding Tag}" Style="{StaticResource Icon}" Margin="0,0,12,0" Width="16"/>
                                     <ContentPresenter x:Name="Label" ContentSource="Header" VerticalAlignment="Center" TextElement.FontSize="13.5"/>
+                                    <Border x:Name="Badge" CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                                            Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                            ToolTip="{Binding (ui:NavBadge.Tip), RelativeSource={RelativeSource TemplatedParent}}">
+                                        <TextBlock Text="{Binding (ui:NavBadge.Text), RelativeSource={RelativeSource TemplatedParent}}" FontSize="11.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
                                 </StackPanel>
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="ui:NavBadge.Text" Value="">
+                                <Setter TargetName="Badge" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
                             <!-- Narrow window: icon only, the name as a tooltip (and still the item's name for Narrator) -->
                             <Trigger Property="ui:Narrow.IsOn" Value="True">
+                                <Setter TargetName="Badge" Property="Margin" Value="-8,-16,0,0"/>
+                                <Setter TargetName="Badge" Property="MinWidth" Value="15"/>
+                                <Setter TargetName="Badge" Property="Height" Value="15"/>
                                 <Setter TargetName="Label" Property="Visibility" Value="Collapsed"/>
                                 <Setter TargetName="Glyph" Property="Margin" Value="0"/>
                                 <Setter TargetName="Glyph" Property="FontSize" Value="16"/>

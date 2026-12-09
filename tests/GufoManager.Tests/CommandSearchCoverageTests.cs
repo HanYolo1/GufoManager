@@ -22,7 +22,7 @@ public class CommandSearchCoverageTests
         ["OpenQualityReport"] = Row, ["Repair"] = Row, ["UpdateModel"] = Row, ["DownloadModel"] = Row, ["AddPart"] = Row,
         ["RemoveModel"] = Row, ["CheckFiles"] = Row, ["OpenModelFolder"] = Row,
         ["DownloadExperimental"] = Row, ["StopExperimental"] = Row, ["CheckExperimental"] = Row, ["AddExperimentalServer"] = Row,
-        ["RemoveExperimental"] = Row, ["OpenExperimentalFolder"] = Row, ["OpenExperimentalSource"] = Row,
+        ["RemoveExperimental"] = Row, ["OpenExperimentalFolder"] = Row, ["OpenExperimentalSource"] = Row, ["ShowOfficial"] = Row,
         ["ViewLog"] = Row, ["Stop"] = Row, ["Start"] = Row, ["Undo"] = Row, ["Manage"] = Row, ["Forget"] = Row,
         ["Rollback"] = "takes the kept version, picked from Previous versions",
 
@@ -41,7 +41,7 @@ public class CommandSearchCoverageTests
         ["ResetContext"] = InPage, ["ResetSessions"] = InPage, ["ResetSpeedUp"] = InPage, ["ResetToGufoDefaults"] = InPage,
         ["QualityCancel"] = InPage, ["QualityCopyData"] = InPage, ["QualityShowRaw"] = Row, ["QualityDelete"] = Row,
         ["OpenQuestion"] = Row,
-        ["DownloadMtpFile"] = InPage, ["CheckModelFiles"] = InPage, ["OpenModelQuality"] = InPage,
+        ["DownloadMtpFile"] = InPage, ["CheckModelFiles"] = InPage, ["ActOnModelNotice"] = InPage, ["OpenModelQuality"] = InPage,
         ["ResetToDefaults"] = "resets every setting: kept to its own button on the Settings page on purpose",
         ["FixEnvironment"] = "changes the user's environment variables: kept to its own button on the Help page on purpose",
     };

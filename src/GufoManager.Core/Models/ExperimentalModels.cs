@@ -17,8 +17,16 @@ public sealed record ExperimentalFile(string Path, long Bytes, string Sha256)
 /// </summary>
 public sealed record ExperimentalModel(
     string Id, string Name, string Description, ServerKind Kind, string Repo, string Revision, string Folder,
-    IReadOnlyList<ExperimentalFile> Files, int Context, bool Mtp, string TestedWith, string Tested, string Notes)
+    IReadOnlyList<ExperimentalFile> Files, int Context, bool Mtp, string TestedWith, string Tested, string Notes,
+    string SupersededBy = "")
 {
+    /// <summary>
+    /// Gufo's own build of the same model when the catalog has it (0.29.0): then this entry isn't offered any more,
+    /// and a copy already downloaded only says so. Null when it has none or the catalog lacks it.
+    /// </summary>
+    public Gufo.CatalogModel? OfficialIn(Gufo.ModelCatalog? catalog) =>
+        SupersededBy.Length == 0 ? null : catalog?.Find(SupersededBy);
+
     public long Bytes => Files.Sum(f => f.Bytes);
     public string Url(ExperimentalFile f) => $"https://huggingface.co/{Repo}/resolve/{Revision}/{f.Path}";
     public string PageUrl => $"https://huggingface.co/{Repo}/tree/{Revision}";
@@ -37,7 +45,7 @@ public static class ExperimentalModels
 
     private sealed record FileDto(string Path, long Bytes, string Sha256);
     private sealed record ModelDto(string Id, string Name, string Description, string Kind, string Repo, string Revision, string Folder,
-        List<FileDto> Files, int Context, bool Mtp, string TestedWith, string Tested, string? Notes);
+        List<FileDto> Files, int Context, bool Mtp, string TestedWith, string Tested, string? Notes, string? SupersededBy = null);
     private sealed record ListDto(string? About, List<ModelDto> Models);
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip };
@@ -76,7 +84,7 @@ public static class ExperimentalModels
             }
             list.Add(new ExperimentalModel(m.Id, m.Name, m.Description ?? "", kind, m.Repo, m.Revision!, m.Folder,
                 m.Files.Select(f => new ExperimentalFile(f.Path, f.Bytes, f.Sha256)).ToList(), m.Context, m.Mtp,
-                m.TestedWith ?? "", m.Tested ?? "", m.Notes ?? ""));
+                m.TestedWith ?? "", m.Tested ?? "", m.Notes ?? "", m.SupersededBy?.Trim() ?? ""));
         }
         if (list.GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)) throw new FormatException("two entries share an id");
         return list;

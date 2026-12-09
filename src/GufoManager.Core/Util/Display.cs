@@ -49,6 +49,14 @@ public static class Display
         return (comma > 0 ? description[..comma] : description).Trim();
     }
 
+    /// <summary>The quantization in a description ("UD-Q4_K_XL", "BF16"), or "".</summary>
+    public static string ModelQuant(string? description)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(ModelVariant(description),
+            @"\b(?:UD-)?I?Q\d\w*|\b(?:BF16|F16|F32|FP8)\b");
+        return m.Success ? m.Value : "";
+    }
+
     /// <summary>The rest of the description ("UD-Q4_K_XL GGUF"), or "".</summary>
     public static string ModelVariant(string? description)
     {
