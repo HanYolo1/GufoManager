@@ -13,6 +13,7 @@ public sealed partial class ServerViewModel
     public bool HasModelNotice => ModelNotice is not null;
     public string ModelNoticeText => ModelNotice?.Text ?? "";
     public string ModelNoticeAction => ModelNotice?.Action ?? "";
+    public string ModelNoticeDetail => ModelNotice?.Detail ?? "";
 
     [RelayCommand]
     private void ActOnModelNotice() { if (ModelNotice is { } n) _host.ActOn(n); }
@@ -26,5 +27,6 @@ public sealed partial class ServerViewModel
         OnPropertyChanged(nameof(HasModelNotice));
         OnPropertyChanged(nameof(ModelNoticeText));
         OnPropertyChanged(nameof(ModelNoticeAction));
+        OnPropertyChanged(nameof(ModelNoticeDetail));
     }
 }

@@ -17,6 +17,8 @@ public sealed partial class UpdatesViewModel
     [ObservableProperty] private bool _appUpdateBusy;
 
     public bool AppUpdateAvailable => AppRelease is not null;
+    /// <summary>What Check now found for Gufo Manager itself when there's no update card to show it (0.31.1).</summary>
+    [ObservableProperty] private string _appCheckNote = "";
 
     /// <summary>The version this copy reports. A test copy may pretend to be older (GUFOMANAGER_TEST_VERSION) to see the offer.</summary>
     public static Version CurrentAppVersion =>
@@ -41,9 +43,14 @@ public sealed partial class UpdatesViewModel
         var s = _host.Settings;
         if (!force && (!s.CheckForAppUpdates || !AppUpdate.DueForCheck(s.AppUpdateCheckedAt, DateTimeOffset.Now))) return;
         var latest = await AppUpdate.LatestAsync();
-        if (latest is null) return;   // couldn't ask: try again another day
+        if (latest is null)   // couldn't ask: try again another day
+        {
+            if (force) AppCheckNote = "Couldn't reach GitHub to check for a newer Gufo Manager.";
+            return;
+        }
         s.AppUpdateCheckedAt = DateTimeOffset.Now;
         AppRelease = AppUpdate.IsNewer(latest, CurrentAppVersion) ? latest : null;
+        AppCheckNote = AppRelease is null ? $"Gufo Manager {CurrentAppVersion.ToString(3)} is the latest version." : "";
         if (AppRelease is { } r && s.AppUpdateAnnounced != r.VersionText)
         {
             s.AppUpdateAnnounced = r.VersionText;

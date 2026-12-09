@@ -60,7 +60,7 @@ committing it: no personal paths, names, tokens or machine ids should be left.
 ## 4. Try it in a test copy
 
 Start a test copy (`GUFOMANAGER_TEST_ROOT` set to an empty folder) pointed at the new Gufo and check: the Updates
-page reads its version and notes, "Check server options" finds nothing unknown, each kind of server starts, the
+page reads its version and notes, "Check server options" (under "...") finds nothing unknown, each kind of server starts, the
 log page colours and filters its lines, on the Benchmarks sub-page "Measure speed" works and a 20-question quality check runs, and the Models page lists the catalog.
 
 Then test each experimental model again with the new Gufo, as in [experimental-models.md](experimental-models.md).
