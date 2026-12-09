@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.31.2: the Update button sits by its note
+
+- On a server card, the button for a model note ("Update...", "Show it") now follows the note. It used to sit at
+  the far right next to Start, lower than it and away from the note it belongs to.
+
 ## 0.31.1: Check now finds Gufo Manager updates; less clutter
 
 - **Check now** on the Updates page also checks for a newer Gufo Manager. Before, Gufo Manager looked for its own
