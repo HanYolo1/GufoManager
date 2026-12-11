@@ -135,11 +135,11 @@ public static partial class QualityCheck
     public static string ExplainFailure(string output, string gufoDir)
     {
         if (output.Contains("cannot open evaluation data", StringComparison.OrdinalIgnoreCase))
-            return $"gufo eval couldn't open its questions file. On Windows, Gufo 0.40.0 looks for it at {ExpectedDataPath}, " +
+            return $"gufo eval couldn't open its questions file. On Windows, Gufo looks for it at {ExpectedDataPath}, " +
                    $"but installs it in the Gufo folder ({ShippedDataPath(gufoDir)}). Copying the file to the first place lets the check run; " +
                    "that folder needs administrator rights.";
         if (output.Contains("unexpected argument", StringComparison.OrdinalIgnoreCase) || output.Contains("unrecognized subcommand", StringComparison.OrdinalIgnoreCase))
-            return "This Gufo doesn't have `gufo eval` with these options. It's in Gufo 0.40.0. Gufo said: " + LastLines(output);
+            return "This Gufo doesn't have `gufo eval` with these options. It's in Gufo 0.40.0 and later. Gufo said: " + LastLines(output);
         return "gufo eval stopped: " + LastLines(output);
     }
 

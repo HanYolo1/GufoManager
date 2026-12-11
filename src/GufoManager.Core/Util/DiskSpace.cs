@@ -64,4 +64,16 @@ public static class DiskSpace
             : "There isn't enough free disk space for this update, so nothing was changed.\n\n" + string.Join("\n", problems) +
               "\n\nFree some space (for example fewer previous versions to keep on the Settings page) and try again.";
     }
+
+    /// <summary>
+    /// A message if a model update (`gufo model update`) won't fit on the models drive, or null. Gufo downloads the
+    /// changed files before it replaces the old ones, so the drive needs room for the whole download plus the margin.
+    /// Unknown size or free space: null (no guess).
+    /// </summary>
+    public static string? CheckModelUpdate(string what, long downloadBytes, string modelsDir, long? free)
+    {
+        if (downloadBytes <= 0 || free is not { } f || f >= downloadBytes + Margin) return null;
+        return $"There isn't room to update {what}: {DriveOf(modelsDir)} has {Format.Size(f)} free and the update downloads " +
+               $"up to {Format.Size(downloadBytes)} (plus 1 GB to spare).\n\nRemove a model you don't use and try again.";
+    }
 }

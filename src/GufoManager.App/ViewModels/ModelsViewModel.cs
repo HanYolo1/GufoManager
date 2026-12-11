@@ -392,6 +392,11 @@ public sealed partial class ModelsViewModel : ObservableObject
     private async Task UpdateModelAsync(ModelRowViewModel? row)
     {
         if (row is not { HasUpdate: true }) return;
+        if (DiskSpace.CheckModelUpdate(row.Name, row.Update?.DownloadBytes ?? 0, ModelsDir, DiskSpace.FreeBytes(ModelsDir)) is { } noRoom)
+        {
+            Shell.Error(noRoom);
+            return;
+        }
         if (!Shell.Confirm($"Update {row.Name} to the files this Gufo version pins?\n\n{row.UpdateText}\n\nGufo downloads what changed; the files are checked afterwards.")) return;
         var procs = await Task.Run(GufoProcesses.List);
         var serving = _host.Settings.Servers.Where(p => p.Model == row.Id && Core.Servers.ServerManager.FindProcess(p, procs) is not null).ToList();
@@ -526,6 +531,13 @@ public sealed partial class ModelsViewModel : ObservableObject
     [RelayCommand]
     private async Task UpdateAllAsync()
     {
+        var pending = Rows.Where(r => r.HasUpdate).ToList();
+        var bytes = pending.Sum(r => r.Update?.DownloadBytes ?? 0);
+        if (DiskSpace.CheckModelUpdate(pending.Count == 1 ? pending[0].Name : $"{pending.Count} models", bytes, ModelsDir, DiskSpace.FreeBytes(ModelsDir)) is { } noRoom)
+        {
+            Shell.Error(noRoom);
+            return;
+        }
         var procs = await Task.Run(GufoProcesses.List);
         if (procs.Any(p => Core.Servers.ServerArgs.ParseServe(p.CommandLine) is not null))
         {

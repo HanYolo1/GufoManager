@@ -105,6 +105,24 @@ public class DiskSpaceTests
     public void Unknown_free_space_does_not_block() => Assert.Null(DiskSpace.CheckUpdate(600_000_000, 2 * GB, @"C:\Gufo", null));
 
     [Fact]
+    public void Model_update_needs_its_download_plus_the_margin()
+    {
+        // Qwen4's update is up to 39.4 GB: 40 GB free is short once the 1 GB margin is counted.
+        var msg = DiskSpace.CheckModelUpdate("Qwen4 35B-A3B", (long)(39.4 * GB), @"D:\llm\gufo", 40 * GB);
+        Assert.NotNull(msg);
+        Assert.Contains("D: has", msg);
+        Assert.Contains("Qwen4 35B-A3B", msg);
+        Assert.Null(DiskSpace.CheckModelUpdate("Qwen4 35B-A3B", (long)(39.4 * GB), @"D:\llm\gufo", 41 * GB));
+    }
+
+    [Fact]
+    public void Model_update_of_unknown_size_or_free_space_does_not_block()
+    {
+        Assert.Null(DiskSpace.CheckModelUpdate("x", 0, @"C:\llm", 1));
+        Assert.Null(DiskSpace.CheckModelUpdate("x", 5 * GB, @"C:\llm", null));
+    }
+
+    [Fact]
     public void Counts_files_in_subfolders()
     {
         var dir = Path.Combine(Path.GetTempPath(), "gm-disk-" + Guid.NewGuid().ToString("N"));
