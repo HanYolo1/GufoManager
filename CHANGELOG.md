@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.31.3: model updates check for disk space first
+
+- **Update...** on a model and **Update all** now check that the models drive has room for the download
+  (plus 1 GB to spare) before they start. A model update can be large (Qwen4's is up to 39.4 GB); before, it would
+  fail partway through on a full drive. Downloads and Gufo updates already checked.
+- The message when `gufo eval` can't find its questions file no longer says this happens only in Gufo 0.40.0.
+
 ## 0.31.2: the Update button sits by its note
 
 - On a server card, the button for a model note ("Update...", "Show it") now follows the note. It used to sit at
