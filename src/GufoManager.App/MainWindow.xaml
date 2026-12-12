@@ -1588,6 +1588,58 @@
                                 </Grid>
                                 <Separator Margin="0,1"/>
 
+                                <!-- GitHub Copilot app and Copilot CLI -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
+                                    <Expander IsExpanded="False" ui:Remember.Section="connect.copilot" Header="GitHub Copilot app and Copilot CLI" Margin="0,2">
+                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
+                                                   Text="Both read %USERPROFILE%\.copilot\providers.json, your own models with no GitHub sign-in or Copilot plan. Save the copied text as that file (if it already exists, add the provider and model to its lists), then pick the model as gufo/&lt;model&gt;. It gives Copilot the server's real context, so it compacts the conversation in time. For Gufo Manager's tools in Copilot, use &quot;Add to Copilot&quot; below."/>
+                                    </Expander>
+                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="copilot" AutomationProperties.Name="Copy for GitHub Copilot" ToolTip="providers.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                    </WrapPanel>
+                                </Grid>
+                                <Separator Margin="0,1"/>
+
+                                <!-- OpenCode -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
+                                    <Expander IsExpanded="False" ui:Remember.Section="connect.opencode" Header="OpenCode" Margin="0,2">
+                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
+                                                   Text="Save the copied text as %USERPROFILE%\.config\opencode\opencode.json, or add its gufo provider to the providers in the file you have (OpenCode 2). Then pick the model as gufo/&lt;model&gt;. The model's limits make OpenCode compact before the context is full."/>
+                                    </Expander>
+                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="opencode" AutomationProperties.Name="Copy for OpenCode" ToolTip="opencode.json: Gufo as an OpenAI-compatible provider, with the model's context and reply limits"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                    </WrapPanel>
+                                </Grid>
+                                <Separator Margin="0,1"/>
+
+                                <!-- Cline (command line) -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
+                                    <Expander IsExpanded="False" ui:Remember.Section="connect.cline" Header="Cline (command line)" Margin="0,2">
+                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
+                                                   Text="Save the copied text as %USERPROFILE%\.cline\data\settings\models.json, or add its gufo provider to the file you have. Then choose the Gufo provider and the model in Cline (or start it with cline -m &lt;model&gt;). Without the model's limits Cline never compacts and caps each reply at 32,000 tokens."/>
+                                    </Expander>
+                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="cline" AutomationProperties.Name="Copy for Cline" ToolTip="models.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                    </WrapPanel>
+                                </Grid>
+                                <Separator Margin="0,1"/>
+
+                                <!-- OpenClaw -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
+                                    <Expander IsExpanded="False" ui:Remember.Section="connect.openclaw" Header="OpenClaw" Margin="0,2">
+                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
+                                                   Text="Merge the copied models section into %USERPROFILE%\.openclaw\openclaw.json, then pick the model as gufo/&lt;model&gt;. It turns on sending the model's earlier reasoning back, which OpenClaw leaves off for servers it doesn't know; thinking models do better with it."/>
+                                    </Expander>
+                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="openclaw" AutomationProperties.Name="Copy for OpenClaw" ToolTip="A models.providers entry for openclaw.json, with the model's limits and reasoning sent back"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                    </WrapPanel>
+                                </Grid>
+                                <Separator Margin="0,1"/>
+
                                 <!-- Unsloth Studio -->
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
@@ -1634,7 +1686,7 @@
                                 <WrapPanel>
                                     <TextBlock Text="Gufo Manager for agents (MCP)" Style="{StaticResource Section}" Margin="0,0,0,0" VerticalAlignment="Center"/>
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="About Gufo Manager for agents" Margin="2,-12,12,-12"
-                                            ToolTip="Agent tools that support MCP can ask Gufo Manager which servers run (base URL and model), how much GPU memory is in use, and which task profiles you have. If you turn it on in Settings, they can also start and stop servers and switch profiles, but never a server started elsewhere, one that's busy, or a start past your GPU memory warning. Gufo Manager never picks a model or routes requests. Tools: list_servers, memory_use, list_profiles; and start_server, stop_server, switch_profile when turned on in Settings."/>
+                                            ToolTip="Agent tools that support MCP can ask Gufo Manager which servers run (base URL and model), how much GPU memory is in use, and which task profiles you have. If you turn it on in Settings, they can also start and stop servers and switch profiles, but never a server started elsewhere, one that's busy, or a start past your GPU memory warning. Gufo Manager never picks a model or routes requests. They can also read why a server stopped and its recent errors, your benchmark results, pending model updates and settings advice from usage. Tools: list_servers, memory_use, list_profiles, recent_errors, benchmark_results, model_updates, settings_advice; and start_server, stop_server, switch_profile when turned on in Settings."/>
                                     <TextBlock Style="{StaticResource Hint}" Text="{Binding McpStatus}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                                 </WrapPanel>
                                 <WrapPanel Margin="0,6,0,0">
@@ -1647,13 +1699,14 @@
                                 <WrapPanel Margin="0,4,0,0">
                                     <TextBlock Text="Copy for" VerticalAlignment="Center" Margin="0,0,8,6"/>
                                     <Button Command="{Binding CopyMcpClaudeCodeCommand}" Margin="0,0,6,6" AutomationProperties.Name="Copy MCP settings for Claude Code" ToolTip="A claude mcp add command to run in a terminal (user scope)."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Claude Code"/></StackPanel></Button>
-                                    <Button Command="{Binding CopyMcpVsCodeCommand}" Margin="0,0,6,6" AutomationProperties.Name="Copy MCP settings for VS Code" ToolTip="An mcpServers entry for VS Code with Copilot (~/.copilot/mcp-config.json, or .mcp.json in a workspace)."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="VS Code"/></StackPanel></Button>
+                                    <Button Command="{Binding CopyMcpVsCodeCommand}" Margin="0,0,6,6" AutomationProperties.Name="Copy MCP settings for Copilot" ToolTip="An mcpServers entry for GitHub Copilot: VS Code, the Copilot app and Copilot CLI (~/.copilot/mcp-config.json, or .mcp.json in a workspace)."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copilot"/></StackPanel></Button>
                                     <Button Command="{Binding CopyMcpHermesCommand}" Margin="0,0,6,6" AutomationProperties.Name="Copy MCP settings for Hermes" ToolTip="An mcp_servers entry for Hermes's config.yaml (on Windows in %LOCALAPPDATA%\hermes)."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Hermes"/></StackPanel></Button>
-                                    <Button Command="{Binding CopyMcpContinueCommand}" Margin="0,0,16,6" AutomationProperties.Name="Copy MCP settings for Continue" ToolTip="A file for .continue/mcpServers in a workspace, or its entry for config.yaml."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Continue"/></StackPanel></Button>
+                                    <Button Command="{Binding CopyMcpContinueCommand}" Margin="0,0,6,6" AutomationProperties.Name="Copy MCP settings for Continue" ToolTip="A file for .continue/mcpServers in a workspace, or its entry for config.yaml."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Continue"/></StackPanel></Button>
+                                    <Button Command="{Binding CopyMcpLmStudioCommand}" Margin="0,0,16,6" AutomationProperties.Name="Copy MCP settings for LM Studio" ToolTip="mcp.json for LM Studio (Program, Install, Edit mcp.json): Gufo Manager's tools for the models LM Studio runs. LM Studio can't load Gufo's models."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="LM Studio"/></StackPanel></Button>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Add to" VerticalAlignment="Center" Margin="0,0,8,6"/>
-                                        <Button Command="{Binding WriteMcpVsCodeCommand}" Content="VS Code..." Margin="0,0,6,6" AutomationProperties.Name="Add the MCP server to VS Code's settings"
-                                                ToolTip="Adds Gufo Manager to ~/.copilot/mcp-config.json after asking. Other servers are kept, and a copy of the file is saved first."/>
+                                        <Button Command="{Binding WriteMcpVsCodeCommand}" Content="Copilot..." Margin="0,0,6,6" AutomationProperties.Name="Add the MCP server to Copilot's settings"
+                                                ToolTip="Adds Gufo Manager to ~/.copilot/mcp-config.json after asking: VS Code, the GitHub Copilot app and Copilot CLI all read it. Other servers are kept, and a copy of the file is saved first."/>
                                         <Button Command="{Binding WriteMcpHermesCommand}" Content="Hermes..." Margin="0,0,6,6" AutomationProperties.Name="Add the MCP server to Hermes's settings"
                                                 ToolTip="Adds Gufo Manager to Hermes's config.yaml (on Windows in %LOCALAPPDATA%\hermes) after asking. Other servers are kept, and a copy of the file is saved first."/>
                                     </StackPanel>

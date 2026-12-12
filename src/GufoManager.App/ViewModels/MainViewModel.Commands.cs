@@ -62,14 +62,17 @@ public sealed partial class MainViewModel
         Cmd("Copy the text server's model name", "Connect apps", Pages.Connect, TextServer.CopyModelNameCommand);
         Cmd("Copy the text server's API key", "Connect apps", Pages.Connect, TextServer.CopyApiKeyCommand);
         Cmd("Copy for Hermes, all roles", "Connect apps", Pages.Connect, CopyHermesRolesCommand);
+        foreach (var (app, name) in new[] { ("copilot", "GitHub Copilot (app and CLI)"), ("opencode", "OpenCode"), ("cline", "Cline"), ("openclaw", "OpenClaw") })
+            list.Add(new($"Copy for {name}", "Connect apps, the text server's model and limits", () => { SelectedTab = Pages.Connect; TextServer.CopyForCommand.Execute(app); }));
         Cmd("Copy for Continue, all roles", "Connect apps", Pages.Connect, CopyContinueRolesCommand);
         Cmd("Open servers.json", "Connect apps", Pages.Connect, OpenServerDirectoryCommand);
         Cmd("Copy the path of servers.json", "Connect apps", Pages.Connect, CopyServerDirectoryPathCommand);
         Cmd("Copy the MCP setting for Claude Code", "Connect apps, agent tools", Pages.Connect, CopyMcpClaudeCodeCommand);
-        Cmd("Copy the MCP setting for VS Code", "Connect apps, agent tools", Pages.Connect, CopyMcpVsCodeCommand);
+        Cmd("Copy the MCP setting for Copilot (VS Code, app, CLI)", "Connect apps, agent tools", Pages.Connect, CopyMcpVsCodeCommand);
         Cmd("Copy the MCP setting for Hermes", "Connect apps, agent tools", Pages.Connect, CopyMcpHermesCommand);
         Cmd("Copy the MCP setting for Continue", "Connect apps, agent tools", Pages.Connect, CopyMcpContinueCommand);
-        Cmd("Add Gufo Manager to VS Code...", "Connect apps, asks first", Pages.Connect, WriteMcpVsCodeCommand);
+        Cmd("Copy the MCP setting for LM Studio", "Connect apps, agent tools", Pages.Connect, CopyMcpLmStudioCommand);
+        Cmd("Add Gufo Manager to Copilot...", "Connect apps, asks first", Pages.Connect, WriteMcpVsCodeCommand);
         Cmd("Add Gufo Manager to Hermes...", "Connect apps, asks first", Pages.Connect, WriteMcpHermesCommand);
         Cmd("Clear usage counts...", "Usage page, asks first", Pages.Usage, Usage.ClearCommand);
         Cmd("Update all models", "Models page", Pages.Models, Models.UpdateAllCommand);

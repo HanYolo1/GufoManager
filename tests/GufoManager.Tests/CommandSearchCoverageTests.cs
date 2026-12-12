@@ -17,7 +17,7 @@ public class CommandSearchCoverageTests
     {
         // Rows, cards and items.
         ["UpdateProfile"] = Row, ["RenameProfile"] = Row, ["DeleteProfile"] = Row,
-        ["SelectServer"] = Row, ["OpenSettingsFor"] = Row, ["OpenLogFor"] = Row, ["CopyUrl"] = Row, ["CopyFor"] = Row,
+        ["SelectServer"] = Row, ["OpenSettingsFor"] = Row, ["OpenLogFor"] = Row, ["CopyUrl"] = Row,
         ["AddServer"] = "takes the kind of server, picked from the Add a server menu",
         ["OpenQualityReport"] = Row, ["Repair"] = Row, ["UpdateModel"] = Row, ["DownloadModel"] = Row, ["AddPart"] = Row,
         ["RemoveModel"] = Row, ["CheckFiles"] = Row, ["OpenModelFolder"] = Row,

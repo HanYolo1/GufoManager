@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.33.0: more agent apps, more for agents to read
+
+- Connect apps has rows for the GitHub Copilot app and Copilot CLI, OpenCode, Cline and OpenClaw, the top
+  coding agents on the Harness Leaderboard. Copy gives the file each keeps its models in (Copilot's
+  providers.json, opencode.json, Cline's models.json, OpenClaw's openclaw.json) with the server's real context
+  and a reply limit, so the app compacts in time instead of guessing the model's size. Copilot needs no GitHub
+  sign-in or plan for your own models; OpenClaw's entry turns on sending the model's reasoning back.
+- Gufo Manager's MCP tools: LM Studio gets a Copy button (its mcp.json), for its own models to use the tools.
+  "VS Code" is now "Copilot" there, since VS Code, the Copilot app and Copilot CLI share the same file.
+- Four new read-only MCP tools: `recent_errors` (why each server stopped, in the same words as its card, and
+  its last errors and warnings), `benchmark_results` (your latest speed and quality runs), `model_updates`
+  (pending model updates and what they download) and `settings_advice` (context and sessions advice from the
+  server's own log). They change nothing.
+
 ## 0.32.0: why a server stopped
 
 - When a server stops by itself, its card now says why instead of "The end of the log says why", and what to
