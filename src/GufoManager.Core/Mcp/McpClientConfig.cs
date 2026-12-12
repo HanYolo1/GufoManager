@@ -145,6 +145,21 @@ public static class McpClientConfig
         return (HermesChange.Added, string.Join(nl, lines));
     }
 
+    /// <summary>
+    /// LM Studio's mcp.json (Program > Install > Edit mcp.json, in ~/.lmstudio): its tools for models LM Studio runs
+    /// itself. LM Studio can't use Gufo's models, only Gufo Manager's tools.
+    /// </summary>
+    public static string LmStudio(McpConnection c) =>
+        new JsonObject
+        {
+            ["mcpServers"] = new JsonObject
+            {
+                [Key] = c.Http
+                    ? new JsonObject { ["url"] = c.Url }
+                    : new JsonObject { ["command"] = c.ExePath, ["args"] = new JsonArray(McpConnection.StdioFlag) },
+            },
+        }.ToJsonString(McpJson.Indented);
+
     public static string Continue(McpConnection c)
     {
         var lines = new List<string>

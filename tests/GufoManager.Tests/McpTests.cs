@@ -36,15 +36,30 @@ public class McpTests
     }
 
     [Fact]
-    public async Task Tools_list_has_three_read_tools_and_three_control_tools()
+    public async Task Tools_list_has_seven_read_tools_and_three_control_tools()
     {
         var r = await Ask(new McpServer(new FakeTools(), "x"), """{"jsonrpc":"2.0","id":"a","method":"tools/list"}""");
         var tools = r["result"]!["tools"]!.AsArray();
-        Assert.Equal(new[] { "list_servers", "memory_use", "list_profiles", "start_server", "stop_server", "switch_profile" },
+        Assert.Equal(new[] { "list_servers", "memory_use", "list_profiles", "recent_errors", "benchmark_results", "model_updates",
+                             "settings_advice", "start_server", "stop_server", "switch_profile" },
             tools.Select(t => (string?)t!["name"]));
-        Assert.All(tools.Take(3), t => Assert.True((bool)t!["annotations"]!["readOnlyHint"]!));
-        Assert.All(tools.Skip(3), t => Assert.Contains("off until the user turns them on", (string?)t!["description"]));
+        Assert.All(tools.Take(7), t => Assert.True((bool)t!["annotations"]!["readOnlyHint"]!));
+        Assert.All(tools.Skip(7), t => Assert.Contains("off until the user turns them on", (string?)t!["description"]));
+        // 0.33.0: the new read tools take an optional argument or none, so calling them bare always works.
+        Assert.All(tools.Skip(3).Take(4), t => Assert.Null(t!["inputSchema"]!["required"]));
         Assert.Equal("a", (string?)r["id"]);
+    }
+
+    [Theory]
+    [InlineData("recent_errors")]
+    [InlineData("benchmark_results")]
+    [InlineData("model_updates")]
+    [InlineData("settings_advice")]
+    public async Task New_read_tools_need_the_app_running(string name)
+    {
+        var r = await new DirectoryFileTools("nowhere.json").CallAsync(name, new System.Text.Json.Nodes.JsonObject(), default);
+        Assert.True(r.IsError);
+        Assert.Contains("Open Gufo Manager first", r.Text);
     }
 
     [Fact]

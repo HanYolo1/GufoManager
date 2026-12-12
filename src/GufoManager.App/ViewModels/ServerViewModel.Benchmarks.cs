@@ -80,6 +80,9 @@ public sealed partial class ServerViewModel
         QualityDeleteCommand.NotifyCanExecuteChanged();
     }
 
+    /// <summary>Every speed measurement and quality check on this PC, oldest first (for the benchmark_results agent tool).</summary>
+    public List<BenchmarkRun> AllBenchmarkRuns() => Benchmarks.Merge(_speedTest.History(), QualityRuns.All());
+
     /// <summary>Reads the history when the Benchmarks page opens, or after a run; keeps what was picked.</summary>
     public void LoadBenchmarks()
     {

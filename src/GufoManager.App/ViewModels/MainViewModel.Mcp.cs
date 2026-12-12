@@ -86,6 +86,10 @@ public sealed partial class MainViewModel
             case "list_servers": return new McpToolResult(BuildServerDirectory(managerRunning: true));
             case "memory_use": return McpMemory();
             case "list_profiles": return McpProfiles();
+            case "recent_errors": return await McpRecentErrorsAsync(McpServer.Arg(args, "id"));
+            case "benchmark_results": return await McpBenchmarksAsync(McpServer.Arg(args, "model"));
+            case "model_updates": return McpModelUpdates();
+            case "settings_advice": return await McpAdviceAsync(McpServer.Arg(args, "id"));
         }
         if (!_host.Settings.McpControl) return McpToolResult.Error(McpServer.ControlOff);
         if (_switching) return McpToolResult.Error("A profile switch is running in Gufo Manager. Try again once it's done.");
@@ -96,6 +100,135 @@ public sealed partial class MainViewModel
             "switch_profile" => McpServer.Arg(args, "profile") is { } p ? await McpSwitchAsync(p) : McpToolResult.Error("Give the profile's name or id (from list_profiles)."),
             _ => McpToolResult.Error($"Unknown tool: {name}"),
         };
+    }
+
+    // ---- 0.33.0: read tools for what went wrong, how fast, what's pending, what to change -------------------------
+
+    /// <summary>The servers an id picks (all when null), or an error naming the ids there are.</summary>
+    private (List<ServerProfile> Picked, McpToolResult? Error) McpPick(string? id, Func<ServerProfile, bool>? only = null)
+    {
+        var all = _host.Settings.Servers.Where(p => only?.Invoke(p) ?? true).ToList();
+        if (id is null) return (all, null);
+        var one = all.Where(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).ToList();
+        return one.Count > 0 ? (one, null)
+            : (one, McpToolResult.Error($"No such server: {id}. The ids are: {string.Join(", ", all.Select(p => p.Id))}."));
+    }
+
+    private static List<string> LogLines(string file, int bytes) =>
+        FileTail.Read(file, bytes).Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+
+    private async Task<McpToolResult> McpRecentErrorsAsync(string? id)
+    {
+        var (picked, err) = McpPick(id);
+        if (err is not null) return err;
+        var procs = await Task.Run(Core.Gufo.GufoProcesses.List);
+        var list = new JsonArray();
+        foreach (var p in picked)
+        {
+            var file = _host.Settings.LogFileFor(p);
+            var lines = await Task.Run(() => LogLines(file, 64 * 1024));
+            bool running = ServerManager.FindProcess(p, procs) is not null;
+            var o = new JsonObject { ["id"] = p.Id, ["name"] = p.Name, ["running"] = running, ["log"] = file };
+            if (!running && lines.Any(l => l.Length > 0))
+            {
+                var why = StopReasons.Explain(lines);
+                o["stoppedBecause"] = why.Cause;
+                if (why.Fix.Length > 0) o["whatToTry"] = why.Fix;
+                if (why.Evidence.Length > 0) o["fromLogLine"] = why.Evidence;
+            }
+            o["recentErrorsAndWarnings"] = new JsonArray(StopReasons.RecentErrors(lines).Select(l => (JsonNode?)JsonValue.Create(l)).ToArray());
+            list.Add(o);
+        }
+        return Json(new JsonObject
+        {
+            ["note"] = "stoppedBecause is read from the end of the last run's log; a server stopped from Gufo Manager also shows the last run's ending.",
+            ["servers"] = list,
+        });
+    }
+
+    private async Task<McpToolResult> McpBenchmarksAsync(string? model)
+    {
+        var runs = await Task.Run(TextServer.AllBenchmarkRuns);
+        var shown = runs.Where(r => model is null || r.Model.Contains(model, StringComparison.OrdinalIgnoreCase) || r.ModelWithQuant.Contains(model, StringComparison.OrdinalIgnoreCase))
+                        .OrderByDescending(r => r.Time).Take(20).ToList();
+        if (shown.Count == 0)
+            return new McpToolResult(model is null ? "No benchmarks yet: run a speed measurement or a quality check on the Server page's Benchmarks tab."
+                                                    : $"No benchmarks of a model matching \"{model}\".");
+        var list = new JsonArray();
+        foreach (var r in shown)
+        {
+            var o = new JsonObject
+            {
+                ["kind"] = r.KindText.ToLowerInvariant(),
+                ["time"] = r.Time.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                ["model"] = r.Model,
+                ["quantization"] = r.Quantization,
+                ["gufoVersion"] = r.GufoVersion,
+                ["settings"] = r.Settings,
+            };
+            if (r.TokensPerSecond is { } t) o["tokensPerSecond"] = Math.Round(t, 1);
+            if (r.PromptPerSecond is { } pp) o["promptTokensPerSecond"] = Math.Round(pp, 1);
+            if (r.MedianTtftMs is { } ttft) o["medianTimeToFirstTokenMs"] = Math.Round(ttft);
+            if (r.DraftAcceptance is { } d) o["draftAcceptance"] = Math.Round(d, 3);
+            if (r.Passed is { } pass && r.Asked is { } asked) { o["questionsPassed"] = pass; o["questionsAsked"] = asked; }
+            if (r.Imported) o["imported"] = true;
+            list.Add(o);
+        }
+        return Json(new JsonObject { ["note"] = "Measured on this PC by Gufo Manager, newest first (at most 20).", ["runs"] = list });
+    }
+
+    private McpToolResult McpModelUpdates()
+    {
+        var rows = Models.Rows.Where(r => r.HasUpdate).ToList();
+        if (rows.Count == 0) return new McpToolResult("No pending model updates: every installed model has the files the installed Gufo pins.");
+        var list = new JsonArray();
+        foreach (var r in rows)
+        {
+            var o = new JsonObject { ["id"] = r.Id, ["name"] = r.Name, ["whatChanges"] = r.UpdateText };
+            if (r.Update is { DownloadBytes: > 0 } u) o["downloadBytes"] = u.DownloadBytes;
+            if (r.UsedBy.Length > 0) o["usedBy"] = r.UsedBy;
+            list.Add(o);
+        }
+        return Json(new JsonObject
+        {
+            ["note"] = "Gufo Manager updates a model only when the user asks (Models page, Update...). A running server using it is stopped first, with the user's OK.",
+            ["updates"] = list,
+        });
+    }
+
+    private async Task<McpToolResult> McpAdviceAsync(string? id)
+    {
+        var (picked, err) = McpPick(id, p => p.Kind == ServerKind.Llm);
+        if (err is not null) return err;
+        if (picked.Count == 0) return new McpToolResult("There's no text server to advise on.");
+        var list = new JsonArray();
+        foreach (var p in picked)
+        {
+            var file = _host.Settings.LogFileFor(p);
+            var (measure, load) = await Task.Run(() =>
+            {
+                var lines = LogLines(file, 8 * 1024 * 1024).Select(GufoLog.Parse).ToList();
+                return (SettingsAdvice.Measure(lines), GufoLog.LastLoad(lines));
+            });
+            int context = load?.Context ?? p.Context, sessions = load?.Sessions ?? p.Sessions;
+            list.Add(new JsonObject
+            {
+                ["id"] = p.Id,
+                ["name"] = p.Name,
+                ["context"] = context,
+                ["sessions"] = sessions,
+                ["requestsMeasured"] = measure.Requests,
+                ["largestRequestTokens"] = measure.LargestTokens,
+                ["mostRequestsAtOnce"] = measure.MostAtOnce,
+                ["since"] = measure.Since,
+                ["suggestions"] = new JsonArray(SettingsAdvice.Advise(measure, context, sessions).Select(a => (JsonNode?)JsonValue.Create(a)).ToArray()),
+            });
+        }
+        return Json(new JsonObject
+        {
+            ["note"] = "Measured on this machine from Gufo's log. Nothing is changed; Gufo's own recommendations still apply.",
+            ["servers"] = list,
+        });
     }
 
     private void FreshMemory()
@@ -257,6 +390,7 @@ public sealed partial class MainViewModel
     [RelayCommand] private void CopyMcpClaudeCode() => CopyMcp("Claude Code (a command to run in a terminal)", McpClientConfig.ClaudeCode(McpConnectionNow));
     [RelayCommand] private void CopyMcpVsCode() => CopyMcp("VS Code (Copilot)", McpClientConfig.Copilot(McpConnectionNow));
     [RelayCommand] private void CopyMcpHermes() => CopyMcp("Hermes", McpClientConfig.Hermes(McpConnectionNow));
+    [RelayCommand] private void CopyMcpLmStudio() => CopyMcp("LM Studio (mcp.json)", McpClientConfig.LmStudio(McpConnectionNow));
     [RelayCommand] private void CopyMcpContinue() => CopyMcp("Continue", McpClientConfig.Continue(McpConnectionNow));
 
     [RelayCommand]
@@ -269,10 +403,10 @@ public sealed partial class MainViewModel
             var existing = File.Exists(path) ? File.ReadAllText(path) : null;
             string merged;
             try { merged = McpClientConfig.MergeCopilot(existing, McpConnectionNow); }
-            catch (InvalidDataException e) { Shell.Error($"Gufo Manager left {path} alone: {e.Message}.\n\nUse \"Copy for VS Code\" and add the entry by hand."); return; }
-            if (!Shell.Confirm($"Add Gufo Manager's MCP server to VS Code's Copilot settings?\n\n{path}\n\n" +
+            catch (InvalidDataException e) { Shell.Error($"Gufo Manager left {path} alone: {e.Message}.\n\nUse \"Copy for Copilot\" and add the entry by hand."); return; }
+            if (!Shell.Confirm($"Add Gufo Manager's MCP server to GitHub Copilot's settings (VS Code, the Copilot app and Copilot CLI)?\n\n{path}\n\n" +
                     (existing is null ? "The file doesn't exist yet, so Gufo Manager creates it." : "Other servers and settings in it are kept, and a copy of the file is saved beside it first.") +
-                    "\n\nVS Code picks it up when its MCP servers restart.", "Add to VS Code")) return;
+                    "\n\nCopilot picks it up when its MCP servers restart.", "Add to Copilot")) return;
             var backup = McpClientConfig.Backup(path, DateTime.Now);
             McpClientConfig.Write(path, merged);
             TextServer.CopiedText = $"Added to {path}" + (backup is null ? "." : $" (the old file is kept as {Path.GetFileName(backup)}).");

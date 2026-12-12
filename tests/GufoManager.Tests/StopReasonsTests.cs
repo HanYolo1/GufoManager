@@ -101,4 +101,20 @@ public class StopReasonsTests
     public void Describe_joins_cause_and_fix() =>
         Assert.Equal("Its model isn't installed. Download the model on the Models page, or choose another one in this server's settings.",
             StopReasons.Describe(Run("model x is not installed; run gufo model install x")));
+
+    [Fact]
+    public void Recent_errors_skip_probe_404s_and_older_runs()
+    {
+        var lines = new List<string>
+        {
+            "==== 2026-12-07 01:38:10  gufo serve --port 8080 llm",
+            "2026-12-07 01:40:00 [ERROR] [gpu] event=memory_exhausted",
+            Header, Started, Listening,
+            "2026-12-06 23:24:18 [WARN] [http] request=r2085 event=completed method=GET path=/v1/props status=404 error_code=not_found",
+            "2026-12-08 22:40:01 [WARN] [cache] event=ram_cache_refused requested_bytes=1",
+            "2026-12-08 22:41:01 [ERROR] [http] request=r9 event=backend_failed",
+        };
+        Assert.Equal(new[] { "2026-12-08 22:40:01 [WARN] [cache] event=ram_cache_refused requested_bytes=1", "2026-12-08 22:41:01 [ERROR] [http] request=r9 event=backend_failed" },
+            StopReasons.RecentErrors(lines));
+    }
 }

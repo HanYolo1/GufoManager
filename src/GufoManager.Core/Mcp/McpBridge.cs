@@ -22,6 +22,8 @@ public sealed class DirectoryFileTools(string serversJsonPath) : IMcpTools
             return McpToolResult.Error($"{NotRunning}, so it can't start, stop or switch servers. Open Gufo Manager first.");
         if (name == "memory_use")
             return McpToolResult.Error($"{NotRunning}, so GPU memory use isn't known. Open Gufo Manager first.");
+        if (name is "recent_errors" or "benchmark_results" or "model_updates" or "settings_advice")
+            return McpToolResult.Error($"{NotRunning}, so {name} has nothing to read. Open Gufo Manager first.");
         JsonObject doc;
         string text;
         try

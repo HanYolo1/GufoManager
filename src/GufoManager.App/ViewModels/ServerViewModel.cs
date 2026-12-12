@@ -763,7 +763,11 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>What the last "Copy for ..." button put on the clipboard (shown under the buttons).</summary>
     [ObservableProperty] private string _copiedText = "";
 
-    /// <summary>Copies ready-to-paste settings for one app (vscode, hermes, continue, env).</summary>
+    /// <summary>The context the server runs with now, for apps that need the model's window.</summary>
+    private int AppContext => ServedContext ?? Profile.Context;
+    private string Limits => $"{AppContext:N0}-token context, replies up to {Core.Util.AgentApps.ReplyLimit(AppContext):N0}";
+
+    /// <summary>Copies ready-to-paste settings for one app (vscode, hermes, continue, copilot, opencode, cline, openclaw, env).</summary>
     [RelayCommand]
     private void CopyFor(string app)
     {
@@ -777,6 +781,10 @@ public sealed partial class ServerViewModel : ObservableObject
             "vscode" => (Core.Util.AppSnippets.VsCode(BaseUrl, ServedModel), "the values VS Code's Custom Endpoint asks for"),
             "hermes" => (Core.Util.AppSnippets.Hermes(BaseUrl, ServedModel), "the values Hermes' custom endpoint asks for"),
             "continue" => (Core.Util.AppSnippets.Continue(BaseUrl, ServedModel), "a model entry for Continue's config.yaml"),
+            "copilot" => (Core.Util.AgentApps.Copilot(BaseUrl, ServedModel, AppContext), $"Copilot's providers.json, {Limits}"),
+            "opencode" => (Core.Util.AgentApps.OpenCode(BaseUrl, ServedModel, AppContext), $"OpenCode's opencode.json, {Limits}"),
+            "cline" => (Core.Util.AgentApps.Cline(BaseUrl, ServedModel, AppContext), $"Cline's models.json, {Limits}"),
+            "openclaw" => (Core.Util.AgentApps.OpenClaw(BaseUrl, ServedModel, AppContext), $"OpenClaw's model provider, {Limits}"),
             _ => (Core.Util.AppSnippets.EnvironmentVariables(BaseUrl, ServedModel), "PowerShell lines setting OPENAI_BASE_URL, OPENAI_API_KEY and OPENAI_MODEL"),
         };
         Shell.Copy(text);

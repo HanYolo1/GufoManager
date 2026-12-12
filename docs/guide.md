@@ -197,6 +197,10 @@ How models are tested before they're added to this list: [experimental-models.md
 Each server's base URL (`http://127.0.0.1:<port>/v1`), model name and API key, with ready-to-paste settings for
 VS Code, Continue, Hermes and other OpenAI-compatible tools. Open an app's row for the steps.
 
+- **GitHub Copilot app and Copilot CLI, OpenCode, Cline, OpenClaw** (0.33.0): Copy gives the file each one keeps
+  its models in, with the server's real context and a reply limit (a quarter of the context, at most 32,768
+  tokens), so the app compacts the conversation before it's full. Copilot needs no GitHub sign-in or plan for
+  your own models. OpenClaw's entry also sends the model's earlier reasoning back to it.
 - **Copy for Hermes, all roles** and **Copy for Continue, all roles** give a model per role (main model, side
   tasks, embeddings, reranker, speech to text) from the servers running now or from a task profile.
 - **Connected now** lists programs with a connection open to your servers; **Seen earlier today** the ones that
@@ -209,12 +213,16 @@ say who sent a request, so each one counts for the program connected to that ser
 
 ## Agent tools (MCP)
 
-Agent tools that speak MCP (Claude Code, VS Code, Hermes, Continue) can connect to Gufo Manager itself, at
-`http://127.0.0.1:41180/mcp` (this PC only) or by starting `GufoManager.exe --mcp`. Connect apps has copy buttons
-for each tool, and "Add to VS Code..." and "Add to Hermes..." write the setting after asking (keeping a copy of
-the file first).
+Agent tools that speak MCP (Claude Code, GitHub Copilot in VS Code, the Copilot app and Copilot CLI, Hermes,
+Continue, LM Studio) can connect to Gufo Manager itself, at `http://127.0.0.1:41180/mcp` (this PC only) or by
+starting `GufoManager.exe --mcp`. Connect apps has copy buttons for each tool, and "Add to Copilot..." and
+"Add to Hermes..." write the setting after asking (keeping a copy of the file first). LM Studio gets the tools
+only: it can't load Gufo's models.
 
-- **Read tools**, always on: `list_servers`, `memory_use`, `list_profiles`.
+- **Read tools**, always on: `list_servers`, `memory_use`, `list_profiles`, and (0.33.0) `recent_errors` (why a
+  server stopped, in plain words, and its last errors), `benchmark_results` (your speed and quality runs),
+  `model_updates` (pending model updates) and `settings_advice` (context and sessions advice from usage). They
+  only read; they need Gufo Manager running.
 - **Control tools**, off until you turn them on in Settings: `start_server`, `stop_server`, `switch_profile`.
   Even then Gufo Manager refuses servers other apps started, busy servers, and starts that would pass the GPU
   memory warning, and shows a notification when an agent does something.

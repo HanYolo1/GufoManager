@@ -84,6 +84,19 @@ public static class StopReasons
     public static StopReason ExplainLog(string logFile) =>
         Explain(Util.FileTail.Read(logFile, 64 * 1024).Split('\n').Select(l => l.TrimEnd('\r')).ToList());
 
+    /// <summary>
+    /// The last errors and warnings of the current run, newest last, without the warnings Gufo writes for every probe
+    /// of an endpoint it doesn't have (404, error_code=not_found).
+    /// </summary>
+    public static IReadOnlyList<string> RecentErrors(IReadOnlyList<string> logLines, int max = 5) =>
+        LastRun(logLines)
+            .Where(l => (l.Contains("[ERROR]", StringComparison.Ordinal) || l.Contains("[WARN]", StringComparison.Ordinal) ||
+                         l.StartsWith("Error:", StringComparison.OrdinalIgnoreCase) || l.StartsWith("error:", StringComparison.Ordinal))
+                        && !l.Contains("error_code=not_found", StringComparison.Ordinal))
+            .TakeLast(max)
+            .Select(l => l.Length > 300 ? l[..300] + "..." : l)
+            .ToList();
+
     /// <summary>One line for a card or notification: "The GPU ran out of memory. Stop another server, ...".</summary>
     public static string Describe(StopReason r) => r.Fix.Length == 0 ? r.Cause : r.Cause + " " + r.Fix;
 

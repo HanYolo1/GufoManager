@@ -52,6 +52,13 @@ public sealed class McpServer
         ["additionalProperties"] = false,
     };
 
+    private static JsonObject OptionalArg(string name, string description) => new()
+    {
+        ["type"] = "object",
+        ["properties"] = new JsonObject { [name] = new JsonObject { ["type"] = "string", ["description"] = description } },
+        ["additionalProperties"] = false,
+    };
+
     public const string ControlOff = "Turned off: start, stop and profile switching through MCP are off until the user turns them on in Gufo Manager's Settings.";
 
     public static readonly IReadOnlyList<McpTool> Tools = new[]
@@ -69,6 +76,24 @@ public sealed class McpServer
             "The user's task profiles (named sets of servers, such as Coding or Voice), the servers in each, and which one " +
             "matches what runs now.",
             NoArgs(), false),
+        new McpTool("recent_errors", "Why a server stopped, and recent errors",
+            "For each of Gufo Manager's servers (or one, by id): whether it runs; if it stopped by itself, why, in plain " +
+            "words, with what to try and the log line it was read from; and the last errors and warnings in its current " +
+            "run's log. Read from Gufo's logs on this PC.",
+            OptionalArg("id", "A server's id, from list_servers. Leave out for every server."), false),
+        new McpTool("benchmark_results", "Latest benchmark results",
+            "The latest speed measurements and quality checks run in Gufo Manager on this PC, newest first: model and " +
+            "quantization, Gufo version, settings, tokens per second, time to first token, and the quality score (questions " +
+            "passed of asked). Measured on this machine, not Gufo's published numbers.",
+            OptionalArg("model", "Only runs of this model (id or part of its name). Leave out for all."), false),
+        new McpTool("model_updates", "Pending model updates",
+            "Installed models for which the installed Gufo pins newer files: what changes, how much to download, and which " +
+            "servers use the model. Gufo Manager updates a model only when the user asks.",
+            NoArgs(), false),
+        new McpTool("settings_advice", "Settings advice from usage",
+            "Suggestions for a text server's context and sessions, measured from its own log on this PC (the largest request, " +
+            "requests at once). Only suggestions: nothing is changed, and Gufo's own recommendations for the model still apply.",
+            OptionalArg("id", "A text server's id, from list_servers. Leave out for every text server."), false),
         new McpTool("start_server", "Start a Gufo server",
             "Starts one of Gufo Manager's servers by its id (from list_servers). Refuses servers started outside Gufo Manager " +
             "and starts that would take GPU memory past the user's warning. Returns once it is starting; it is ready when " +
