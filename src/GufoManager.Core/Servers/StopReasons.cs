@@ -1,0 +1,97 @@
+namespace GufoManager.Core.Servers;
+
+/// <summary>What Gufo Manager can do about a stop, offered as a button on the server card.</summary>
+public enum StopFix { None, CheckFiles }
+
+/// <summary>Why a server stopped, in plain words, and what to try.</summary>
+/// <param name="Cause">"The GPU ran out of memory."</param>
+/// <param name="Fix">What to try, or "".</param>
+/// <param name="Evidence">The log line it was read from ("" when the log said nothing).</param>
+public sealed record StopReason(string Cause, string Fix, StopFix Action, string Evidence);
+
+/// <summary>
+/// Reads the end of a server's log after it stopped by itself and names the cause. The patterns are messages and
+/// events Gufo 0.41.0 writes (from its log format and the strings in gufo.exe); anything else falls back to the last
+/// error line, and a log with nothing after the start to a plain "it ended without a reason".
+/// Only the lines after Gufo Manager's last "==== " start header count, so an older run's error isn't blamed.
+/// </summary>
+public static class StopReasons
+{
+    private sealed record Rule(string[] Needles, string Cause, string Fix, StopFix Action);
+
+    // First match wins, so the most specific causes come first.
+    private static readonly Rule[] Rules =
+    {
+        new(new[] { "address in use", "address already in use", "only one usage of each socket address" },
+            "Another program is using its port.",
+            "Change the port in this server's settings, or stop the program that holds it.", StopFix.None),
+        new(new[] { "unexpected argument", "unrecognized subcommand", "invalid value '", "unknown option" },
+            "Gufo didn't accept one of its options.",
+            "Check \"Extra options\" in this server's settings: an option may be misspelled or not exist in this Gufo version.", StopFix.None),
+        new(new[] { "is not installed; run gufo model install", "is neither installed nor offered by an extension" },
+            "Its model isn't installed.",
+            "Download the model on the Models page, or choose another one in this server's settings.", StopFix.None),
+        new(new[] { "sha-256 mismatch", "failed to open gguf", "failed to open or map file", "failed to open mtp model",
+                    "failed to open dflash gguf", "failed to open dspark model" },
+            "Gufo couldn't read the model's files: one may be missing or damaged.",
+            "Check the model's files; Gufo Manager downloads a damaged part again.", StopFix.CheckFiles),
+        new(new[] { "event=device_lost", "device lost", "hiperrorlaunchfailure", "hiperrorillegaladdress" },
+            "The graphics driver reset the GPU while it was working.",
+            "Start it again. If it keeps happening, update the AMD graphics driver, or go back to the one that worked.", StopFix.None),
+        new(new[] { "event=memory_exhausted", "event=staging_exhausted", "hiperroroutofmemory", "out of device memory",
+                    "ran out of gpu memory", "insufficient memory", "failed to map model views", "out of memory" },
+            "The GPU ran out of memory.",
+            "Stop another server, or lower its context or sessions in this server's settings. The GPU memory card below shows what uses it.", StopFix.None),
+        new(new[] { "event=load_failed" },
+            "The model didn't load.",
+            "The log's last lines say why. Checking the model's files rules out a damaged download.", StopFix.CheckFiles),
+        new(new[] { "panicked at", "fatal internal error", "fatal runtime error" },
+            "Gufo itself stopped with an internal error.",
+            "Start it again. If it keeps happening, check the Updates page for a newer Gufo.", StopFix.None),
+        new(new[] { "event=shutdown_requested" },
+            "Something asked it to shut down.",
+            "Another program, or a command typed elsewhere, stopped it. Untick \"Restart it if it stops unexpectedly\" if that's expected.", StopFix.None),
+    };
+
+    /// <summary>The lines of the last run: after the last "==== " header (all lines if there's none).</summary>
+    public static IReadOnlyList<string> LastRun(IReadOnlyList<string> lines)
+    {
+        for (int i = lines.Count - 1; i >= 0; i--)
+            if (lines[i].StartsWith("==== ", StringComparison.Ordinal)) return lines.Skip(i + 1).ToList();
+        return lines;
+    }
+
+    /// <summary>Why the last run stopped, from the log's lines (oldest first).</summary>
+    public static StopReason Explain(IReadOnlyList<string> logLines)
+    {
+        var run = LastRun(logLines).Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        // Search from the end: the line nearest the stop is the best evidence.
+        foreach (var rule in Rules)
+            for (int i = run.Count - 1; i >= 0; i--)
+                if (rule.Needles.Any(n => run[i].Contains(n, StringComparison.OrdinalIgnoreCase)))
+                    return new StopReason(rule.Cause, rule.Fix, rule.Action, Shorten(run[i]));
+
+        var lastError = run.LastOrDefault(l => l.Contains("[ERROR]", StringComparison.Ordinal) || l.StartsWith("Error:", StringComparison.OrdinalIgnoreCase)
+                                               || l.StartsWith("error:", StringComparison.Ordinal));
+        if (lastError is not null)
+            return new StopReason("Gufo logged an error before it stopped.", "", StopFix.CheckFiles, Shorten(lastError));
+        return new StopReason("It ended without writing a reason to its log.",
+            "Windows may have stopped it, for example when the PC was low on memory. Start it again; if it keeps happening, check the PC's free memory.",
+            StopFix.CheckFiles, "");
+    }
+
+    /// <summary>Why the last run stopped, from the end of its log file (64 KB is plenty for one run's last lines).</summary>
+    public static StopReason ExplainLog(string logFile) =>
+        Explain(Util.FileTail.Read(logFile, 64 * 1024).Split('\n').Select(l => l.TrimEnd('\r')).ToList());
+
+    /// <summary>One line for a card or notification: "The GPU ran out of memory. Stop another server, ...".</summary>
+    public static string Describe(StopReason r) => r.Fix.Length == 0 ? r.Cause : r.Cause + " " + r.Fix;
+
+    private static string Shorten(string line)
+    {
+        // Drop the timestamp and level ("2026-12-08 22:31:10 [ERROR] "), keep the message.
+        var i = line.IndexOf("] ", StringComparison.Ordinal);
+        var s = i >= 0 && i < 40 ? line[(i + 2)..] : line;
+        return s.Length > 300 ? s[..300] + "..." : s;
+    }
+}

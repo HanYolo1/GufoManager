@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.32.0: why a server stopped
+
+- When a server stops by itself, its card now says why instead of "The end of the log says why", and what to
+  try. Gufo Manager reads the end of its log for what Gufo 0.41.0 writes when the GPU runs out of memory, the
+  graphics driver resets the GPU, the model isn't installed or its files can't be read, another program holds
+  the port, an option isn't accepted, or Gufo stops with an internal error. Anything else shows Gufo's last error
+  line; a log with nothing in it says so. Point at the text to see the log line it was read from.
+- "Check the model's files" is offered only when damaged files could be the cause.
+- The notification and the Activity list say the same, for the servers on the Server page and those started
+  elsewhere that Gufo Manager manages. Only the last run's lines count, so an older error isn't blamed.
+- A server that exits at once when started (a misspelled option, a model that isn't installed) used to go back
+  to "Stopped" without a word; it now shows as crashed, with the reason.
+
 ## 0.31.3: model updates check for disk space first
 
 - **Update...** on a model and **Update all** now check that the models drive has room for the download

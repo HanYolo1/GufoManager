@@ -270,6 +270,10 @@ check this PC, copy diagnostics and more. Enter runs it; actions still ask first
 
 ## Troubleshooting
 
+- **A server stopped by itself.** Its card says why, read from the end of its log: the GPU ran out of memory,
+  the graphics driver reset the GPU, its model isn't installed or its files are damaged, another program holds
+  its port, Gufo didn't accept an option, or Gufo stopped with an internal error. It also says what to try, and
+  the log line it read shows when you point at the text. The notification and the Activity list say the same.
 - **A server won't start.** Its Log page usually says why. A port held by another program is named in the
   message. "Check server options" (Updates page, under "...") names options the installed Gufo doesn't know.
 - **"This PC isn't supported"** comes from `gufo diagnose`: Gufo needs an AMD Strix Halo GPU (gfx1151) and a

@@ -26,6 +26,10 @@ public sealed partial class ServerViewModel : ObservableObject
     private bool _stopRequested;
     private bool _loading;
     private bool _crashed;
+    /// <summary>Why it last stopped by itself (read from its log when it stopped), or null.</summary>
+    private StopReason? _stopReason;
+    /// <summary>When Start was pressed (or a restart began), for <see cref="ApplyStatus"/>.</summary>
+    private DateTime _loadingSince;
     private string? _runningCommandLine;
     /// <summary>The command line the running server was started with (for diagnostics).</summary>
     public string? RunningCommandLine => _runningCommandLine;
@@ -79,6 +83,8 @@ public sealed partial class ServerViewModel : ObservableObject
     [ObservableProperty] private string _stateLabel = "Checking";
     [ObservableProperty] private StatusTone _stateTone = StatusTone.Off;
     [ObservableProperty] private string _statusDetail = "";
+    /// <summary>The log line a crash explanation came from, as the status line's tooltip (null for none).</summary>
+    [ObservableProperty] private string? _statusDetailTip;
     [ObservableProperty] private string _servedModel = "";
     [ObservableProperty] private int? _servedContext;
     [ObservableProperty] private bool _busy;
@@ -707,6 +713,7 @@ public sealed partial class ServerViewModel : ObservableObject
 
     private void ShowStarting(string detail)
     {
+        _loadingSince = DateTime.UtcNow;
         State = ServerState.Starting;
         _runningCommandLine = null;
         PendingRestart = false;
@@ -723,12 +730,15 @@ public sealed partial class ServerViewModel : ObservableObject
         if (_crashed)
         {
             StateLabel = "Crashed"; StateTone = StatusTone.Bad;
-            StatusDetail = "It stopped by itself. The end of the log says why.";
-            CrashCheckOffered = !ServerArgs.IsGgufPath(Profile.Model);
+            var why = _stopReason ?? StopReasons.ExplainLog(LogFile);
+            StatusDetail = "It stopped by itself. " + StopReasons.Describe(why);
+            StatusDetailTip = why.Evidence.Length > 0 ? "From its log: " + why.Evidence : null;
+            CrashCheckOffered = why.Action == StopFix.CheckFiles && !ServerArgs.IsGgufPath(Profile.Model);
         }
         else
         {
             CrashCheckOffered = false;
+            StatusDetailTip = null;
             StateLabel = "Stopped"; StateTone = StatusTone.Off;
             StatusDetail = "Press Start to load the model.";
         }
@@ -793,6 +803,11 @@ public sealed partial class ServerViewModel : ObservableObject
         var prev = _lastState;
         _lastState = st.State;
         if (Busy) return;
+        // Shown as loading since Start: a gufo that exits at once (a bad option, a missing model) is gone before the
+        // first poll sees it, so the poll alone would never notice that the start failed.
+        // In the first 3 s cmd.exe may not have started gufo yet, so "no process" means nothing: keep showing loading.
+        bool wasLoading = State == ServerState.Starting;
+        if (wasLoading && st.State == ServerState.Stopped && DateTime.UtcNow - _loadingSince < TimeSpan.FromSeconds(3)) return;
         State = st.State;
         switch (st.State)
         {
@@ -818,7 +833,7 @@ public sealed partial class ServerViewModel : ObservableObject
                 StatusDetail = st.ExternalReason ?? "";
                 break;
             default:
-                if (prev is ServerState.Running or ServerState.Starting && !_stopRequested)
+                if ((prev is ServerState.Running or ServerState.Starting || wasLoading) && !_stopRequested)
                     OnStoppedUnexpectedly();
                 if (State == ServerState.Stopped) ShowStopped();
                 break;
@@ -831,15 +846,16 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         if (_host.PauseAutoRestart) return;
         _crashed = true;
+        _stopReason = StopReasons.ExplainLog(LogFile);
         if (!Profile.RestartOnCrash)
         {
-            _host.RaiseNotify("Gufo server stopped", $"{Name} stopped by itself. The end of its log says why.", problem: true);
+            _host.RaiseNotify("Gufo server stopped", $"{Name} stopped by itself. {StopReasons.Describe(_stopReason)}", problem: true);
             return;
         }
         if (!_crashGuard.TryRestart(DateTime.UtcNow))
         {
             _host.RaiseNotify("Gufo server keeps stopping",
-                $"{Name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. The end of its log says why.", problem: true);
+                $"{Name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. {StopReasons.Describe(_stopReason)}", problem: true);
             return;
         }
         var err = _host.Servers.Start(Profile);
@@ -848,7 +864,7 @@ public sealed partial class ServerViewModel : ObservableObject
             _crashed = false; CrashCheckOffered = false;
             ShowStarting("Restarting after an unexpected stop.");
             _host.RaiseNotify("Gufo server restarted",
-                $"{Name} stopped unexpectedly and was started again. If you stopped it on purpose, untick \"Restart it if it stops unexpectedly\" on the Server tab.", problem: true);
+                $"{Name} stopped unexpectedly and was started again. {_stopReason.Cause}", problem: true);
         }
         else _host.RaiseNotify("Gufo server stopped", $"{Name} stopped and couldn't be restarted: {err}", problem: true);
     }
