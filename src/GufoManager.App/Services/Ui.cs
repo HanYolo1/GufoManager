@@ -51,7 +51,7 @@ public sealed class FalseToVisible : IValueConverter
 public sealed class TextToVisible : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is string { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        (value is string { Length: > 0 }) != (parameter as string == "invert") ? Visibility.Visible : Visibility.Collapsed;
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }

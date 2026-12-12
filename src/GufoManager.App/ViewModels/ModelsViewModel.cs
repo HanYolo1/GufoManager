@@ -316,9 +316,9 @@ public sealed partial class ModelsViewModel : ObservableObject
         var last = _host.Checks.LastFullCheck;
         InstalledSummary = string.Join(" · ", new[]
         {
-            updates > 0 ? $"{updates} with newer files from Gufo: Update or Update all moves to them" : "",
+            updates == 1 ? "1 update" : updates > 1 ? $"{updates} updates" : "",
             broken > 0 ? $"{broken} to download again" : "",
-            InstalledRows.Count == 0 ? "" : last is { } t ? $"all files last checked {Format.When(t)}" : "files not all checked yet",
+            InstalledRows.Count == 0 ? "" : last is { } t ? $"checked {Format.When(t)}" : "not all checked yet",
         }.Where(s => s.Length > 0));
         if (!_viewChosen && Rows.Count > 0 && InstalledRows.Count == 0 && ShowInstalled)
         {

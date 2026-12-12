@@ -43,7 +43,7 @@ public sealed partial class MainViewModel
         if (!s.McpEnabled)
         {
             McpOn = false;
-            McpStatus = "Off (Settings). Agent tools that start Gufo Manager as a program still get the last saved server list.";
+            McpStatus = "Off. Apps that start Gufo Manager with --mcp still work.";
             return;
         }
         var server = _mcp;

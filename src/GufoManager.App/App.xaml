@@ -5,31 +5,32 @@
              ShutdownMode="OnExplicitShutdown"
              ThemeMode="System">
     <Application.Resources>
-        <!-- One soft accent for the whole app (buttons, ticks, progress), the same in light and dark. -->
-        <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#4A78D8"/>
-        <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#5B87E0"/>
-        <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#3F68C0"/>
-        <SolidColorBrush x:Key="AccentButtonBackground" Color="#4A78D8"/>
-        <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#5B87E0"/>
-        <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#3F68C0"/>
+        <!-- One soft accent for the whole app (buttons, ticks, progress), the same in light and dark. 0.34.2: dark enough
+             that white text on it reads at 4.5:1 or more, also when pointed at (Windows' minimum for text). -->
+        <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#3D6BC9"/>
+        <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#4673D0"/>
+        <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#345DB0"/>
+        <SolidColorBrush x:Key="AccentButtonBackground" Color="#3D6BC9"/>
+        <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#4673D0"/>
+        <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#345DB0"/>
         <SolidColorBrush x:Key="AccentButtonForeground" Color="White"/>
         <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White"/>
-        <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#E6ECFA"/>
+        <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White"/>
         <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="White"/>
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#4A78D8"/>
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#5B87E0"/>
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#3F68C0"/>
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#4A78D8"/>
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#5B87E0"/>
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#3F68C0"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#3D6BC9"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#4673D0"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#345DB0"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#3D6BC9"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#4673D0"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#345DB0"/>
         <SolidColorBrush x:Key="CheckBoxCheckGlyphForeground" Color="White"/>
-        <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundPressed" Color="#E6ECFA"/>
-        <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#4A78D8"/>
-        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#5B87E0"/>
-        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#3F68C0"/>
+        <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundPressed" Color="White"/>
+        <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#3D6BC9"/>
+        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#4673D0"/>
+        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#345DB0"/>
         <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="White"/>
-        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#E6ECFA"/>
-        <SolidColorBrush x:Key="ProgressBarForeground" Color="#4A78D8"/>
+        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="White"/>
+        <SolidColorBrush x:Key="ProgressBarForeground" Color="#3D6BC9"/>
         <!-- The header bar is dark in both themes. -->
         <SolidColorBrush x:Key="HeaderBackground" Color="#14171C"/>
         <SolidColorBrush x:Key="HeaderText" Color="#F2F4F7"/>

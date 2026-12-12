@@ -39,6 +39,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool ProblemsChoiceEnabled => !ShowNotifications;
     [ObservableProperty] private string _environmentText = "";
     [ObservableProperty] private bool _environmentNeedsFix;
+    /// <summary>0.34.2: the one line Help shows; the details fold away under it.</summary>
+    [ObservableProperty] private string _environmentLine = "";
     [ObservableProperty] private string _savedText = "";
     /// <summary>0.13.0: the MCP endpoint for agent tools, its port, and whether agents may start, stop and switch.</summary>
     [ObservableProperty] private bool _mcpEnabled = true;
@@ -120,6 +122,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         var plan = EnvironmentSetup.Plan(_host.Settings);
         EnvironmentNeedsFix = plan.Count > 0;
+        EnvironmentLine = plan.Count == 0 ? "gufo in a terminal uses the same folders as Gufo Manager."
+            : $"gufo in a terminal uses other folders than Gufo Manager: {plan.Count} {(plan.Count == 1 ? "variable" : "variables")} to change.";
         EnvironmentText = plan.Count == 0
             ? "gufo in a terminal uses the same folders as Gufo Manager."
             : "Gufo Manager uses these folders, but gufo in a terminal doesn't yet. To match, these user environment variables would change:\n" +
