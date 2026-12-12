@@ -104,6 +104,8 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   Updates > "Restore a backup..." restores one.
 - Gufo Manager keeps its own error log (`errors.log`), which also notes when a previous run didn't close
   normally. "Copy diagnostics" includes it, with your user name and tokens removed.
+- When a server stops by itself, its card says why (out of GPU memory, a driver reset, a missing or damaged
+  model, a taken port, a rejected option) and what to try, read from the end of its log.
 - The Activity list (Help page) shows what happened lately: starts, stops, crashes, profile switches, updates
   and restores.
 - Downloads and updates are verified (SHA-256, `gufo model verify`), and server options are checked against the
