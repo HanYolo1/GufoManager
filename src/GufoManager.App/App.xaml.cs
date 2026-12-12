@@ -329,6 +329,8 @@ public partial class App : Application
         "GufoManager", "errors.log");
 
     private static string WriteErrorLog(Exception e) => WriteErrorLog(e.ToString());
+    /// <summary>For view models: records an error they recovered from in errors.log.</summary>
+    internal static void LogError(string what, Exception e) => WriteErrorLog(what + ":\r\n" + e);
 
     private static string WriteErrorLog(string text)
     {

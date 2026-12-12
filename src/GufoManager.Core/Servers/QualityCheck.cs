@@ -84,7 +84,8 @@ public static partial class QualityCheck
     /// Where Gufo 0.40.0's eval looks for its questions on Windows: a path fixed when Gufo was built, not the Gufo
     /// folder. The file itself ships in the Gufo folder (share\gufo\eval).
     /// </summary>
-    public const string ExpectedDataPath = @"C:\Program Files (x86)\gufo\share\gufo\eval\antirez-ds4.json";
+    /// <summary>Where gufo eval looks for its questions: Program Files (x86) on the system drive, not always C: (0.34.1).</summary>
+    public static string ExpectedDataPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "gufo", "share", "gufo", "eval", "antirez-ds4.json");
     public static string ShippedDataPath(string gufoDir) => Path.Combine(gufoDir, "share", "gufo", "eval", "antirez-ds4.json");
 
     /// <summary>The gufo arguments for a run.</summary>
@@ -356,7 +357,7 @@ public sealed class QualityStore
             r.Passed, r.Failed, r.NotGraded, r.Errors, r.LengthFinishes, seconds, imported, r.Cases,
             QualitySpeed.FromResult(raw), gpuUsedMiB, r.Cases.Count);
         if (moveFile) File.Move(gufoOutput, RawPath(id)); else File.Copy(gufoOutput, RawPath(id));
-        File.WriteAllText(RunPath(id), JsonSerializer.Serialize(run, Json));
+        Util.AtomicFile.WriteAllText(RunPath(id), JsonSerializer.Serialize(run, Json));
         return run;
     }
 
@@ -430,7 +431,7 @@ public sealed class QualityStore
                 {
                     var raw = RawPath(r.Id);
                     r = r with { Asked = r.Cases.Count, Speed = r.Speed ?? (File.Exists(raw) ? QualitySpeed.FromResult(File.ReadAllText(raw)) : null) };
-                    File.WriteAllText(f, JsonSerializer.Serialize(r, Json));
+                    Util.AtomicFile.WriteAllText(f, JsonSerializer.Serialize(r, Json));
                 }
                 list.Add(r with { Cases = Array.Empty<EvalCase>() });
             }

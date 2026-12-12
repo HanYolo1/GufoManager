@@ -69,7 +69,6 @@ public sealed partial class ModelRowViewModel : ObservableObject
 
     /// <summary>Optional parts Gufo installs only when asked.</summary>
     public IReadOnlyList<ModelPartViewModel> Parts { get; }
-    public bool HasParts => Parts.Count > 0;
 
     public string Id => Model.Id;
     public string Name => ShowQuant && Quant.Length > 0 ? BaseName + " · " + Quant : BaseName;

@@ -541,9 +541,16 @@ public sealed partial class MainViewModel : ObservableObject
             await MaybeRunScheduledUpdateAsync(DateTime.Now);
             StatusUpdated?.Invoke();
         }
-        catch (Exception) { /* a failed poll is retried on the next tick */ }
+        catch (Exception e)
+        {
+            // A failed poll is retried on the next tick. 0.34.1: it's written to errors.log too, once per kind of error
+            // (the poll runs every 2 seconds), so a step that keeps failing leaves a trace.
+            if (_pollErrorsLogged.Add(e.GetType().FullName + ":" + e.TargetSite?.Name)) App.LogError("A status update failed (later ones of this kind aren't logged)", e);
+        }
         finally { _polling = false; }
     }
+
+    private readonly HashSet<string> _pollErrorsLogged = new();
 
     /// <summary>
     /// "Started by": a server started elsewhere has its starter looked up the first time it's seen

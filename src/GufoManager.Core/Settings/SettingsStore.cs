@@ -111,7 +111,7 @@ public sealed class SettingsStore
         var dir = Path.GetDirectoryName(FilePath)!;
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, $"settings.backup-{now:yyyyMMdd-HHmmss}.json");
-        File.WriteAllText(path, JsonSerializer.Serialize(current, Json));
+        Util.AtomicFile.WriteAllText(path, JsonSerializer.Serialize(current, Json));
         return path;
     }
 

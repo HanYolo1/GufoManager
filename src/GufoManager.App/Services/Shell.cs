@@ -8,17 +8,33 @@ public static class Shell
 {
     public static void OpenFolder(string path)
     {
-        if (Directory.Exists(path)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+        if (Directory.Exists(path)) Launch(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true }, path);
         else Info($"The folder doesn't exist yet:\n{path}");
     }
 
     public static void OpenFile(string path)
     {
-        if (File.Exists(path)) Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        if (File.Exists(path)) Launch(new ProcessStartInfo(path) { UseShellExecute = true }, path);
         else Info($"The file doesn't exist yet:\n{path}");
     }
 
-    public static void OpenUrl(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    /// <summary>Opens a web page in the browser: http and https only (0.34.1), since some addresses come from GitHub's answers.</summary>
+    public static void OpenUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+        {
+            Error($"Gufo Manager only opens web addresses (http or https), not this one:\n{url}");
+            return;
+        }
+        Launch(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }, u.AbsoluteUri);
+    }
+
+    /// <summary>Starts it, saying so when Windows can't (no app for the file type, a cancelled prompt...).</summary>
+    private static void Launch(ProcessStartInfo psi, string what)
+    {
+        try { Process.Start(psi)?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception e) { Error($"Windows couldn't open {what}: {e.Message}"); }
+    }
 
     public static void Copy(string? text)
     {

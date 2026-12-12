@@ -156,7 +156,7 @@ public sealed class UsageBook
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.WriteAllText(_path, JsonSerializer.Serialize(_rows, Json));
+            Util.AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(_rows, Json));
             _dirty = false;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }

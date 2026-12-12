@@ -38,7 +38,7 @@ public sealed class ActivityLog
                 if (_count > Keep + Keep / 5)
                 {
                     var keep = ReadAll().TakeLast(Keep).Select(x => JsonSerializer.Serialize(x));
-                    File.WriteAllText(Path, string.Join("\n", keep) + "\n");
+                    AtomicFile.WriteAllText(Path, string.Join("\n", keep) + "\n");
                     _count = Keep;
                 }
             }
