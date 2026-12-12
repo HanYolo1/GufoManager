@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.34.1: fixes from a code review
+
+- The window no longer freezes while Gufo Manager reads Gufo's options or model list (right after a Gufo update,
+  for example): on the window's thread it uses what it read last and reads again in the background.
+- "Copy the questions file there..." no longer freezes the window while Windows' administrator prompt is open.
+- The quality check finds Gufo's questions file in Program Files (x86) on the drive Windows is on, not always C:.
+- The MCP endpoint answers a malformed request body with an error (400) instead of dropping the connection.
+- A status update that keeps failing is now written to errors.log (once per kind of error), and a failure after a
+  model download no longer stops the downloads still queued.
+- Links only open web addresses, and a file or folder Windows can't open says so instead of failing silently.
+- Usage counts, quality results, the activity list, Gufo's option list and settings backups are written the same
+  safe way as settings.json, so a crash mid-write can't leave half a file.
+- Servers aren't started when Gufo's folder or the log folder has a % or " in its path (cmd.exe would misread it);
+  the card says why.
+- Unused code removed.
+
 ## 0.34.0: do your apps still match?
 
 - Connect apps has a new card, "Apps' saved settings". Gufo Manager reads the settings files of the apps it sets

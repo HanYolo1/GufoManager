@@ -126,7 +126,9 @@ public sealed class ServerManager
     }
 
     /// <summary>Gufo's model catalog as last read (set by whoever reads it; read here on first need).</summary>
-    public ModelCatalog? Catalog { get; set; }
+    private volatile ModelCatalog? _catalog;
+    /// <summary>Gufo's model catalog as last read; set from the Models page's refresh or read here when needed.</summary>
+    public ModelCatalog? Catalog { get => _catalog; set => _catalog = value; }
 
     public bool SupportsMtp(string model) =>
         ServerArgs.SupportsMtp(model, Catalog, InstalledManifest.Load(_settings().ModelsDir));
@@ -153,12 +155,23 @@ public sealed class ServerManager
     }
 
     private DateTime _helpFor;
+    /// <summary>One refresh of the help and catalog at a time; it guards <see cref="_helpFor"/> too.</summary>
+    private readonly SemaphoreSlim _refreshing = new(1, 1);
+
+    /// <summary>
+    /// True on a thread with a message loop (the UI thread): there gufo.exe is never run and waited for (0.34.1), since
+    /// the window would freeze until it answers. The cached help and catalog are used and refreshed in the background.
+    /// </summary>
+    private static bool OnUiThread => SynchronizationContext.Current is not null;
+
     /// <summary>
     /// Reads the --speculative modes the installed Gufo lists (0.30.0), once per gufo.exe, so a draft method a later
-    /// Gufo adds works without a Gufo Manager update.
+    /// Gufo adds works without a Gufo Manager update. On the UI thread it only starts that read in the background.
     /// </summary>
     public void EnsureServeHelp()
     {
+        if (OnUiThread) { if (HelpIsStale()) _ = Task.Run(EnsureServeHelp); return; }
+        _refreshing.Wait();
         try
         {
             var exe = _settings().GufoExe;
@@ -168,15 +181,29 @@ public sealed class ServerManager
             var r = _cli.RunAsync(new[] { "serve", "llm", "--help" }, null).GetAwaiter().GetResult();
             if (r.Ok) ServerArgs.HelpModes = ServerArgs.ParseSpeculativeModes(r.Output);
         }
-        catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception) { }
+        catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException) { }
+        finally { _refreshing.Release(); }
+    }
+
+    private bool HelpIsStale()
+    {
+        try
+        {
+            var exe = _settings().GufoExe;
+            return File.Exists(exe) && File.GetLastWriteTimeUtc(exe) != _helpFor;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     private void EnsureCatalog()
     {
         EnsureServeHelp();
         if (Catalog is not null) return;
-        try { Catalog = _cli.GetCatalogAsync(registry: false).GetAwaiter().GetResult(); }
+        if (OnUiThread) { _ = Task.Run(EnsureCatalog); return; }
+        _refreshing.Wait();
+        try { Catalog ??= _cli.GetCatalogAsync(registry: false).GetAwaiter().GetResult(); }
         catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception) { }
+        finally { _refreshing.Release(); }
     }
 
     /// <summary>Gufo's recommended setup for a model's speed-up (see <see cref="ServerArgs.RecommendsDraft"/>).</summary>
@@ -283,12 +310,14 @@ public sealed class ServerManager
         }
         var args = ArgumentsFor(p);
         foreach (var a in args)
-            if (a.IndexOfAny(new[] { '&', '|', '<', '>', '^', '%', '\r', '\n' }) >= 0)
+            if (!CmdLaunch.SafeArgument(a))
                 return $"This option can't be passed safely: {a}";
+        if (!CmdLaunch.SafePath(s.GufoExe) || !CmdLaunch.SafePath(log))
+            return $"Gufo's folder or the log folder has a % or \" in its path, which cmd.exe can't take: {s.GufoExe}, {log}";
+        var cmd = CmdLaunch.Arguments(s.GufoExe, ServerArgs.Join(args), log)!;
 
         GufoManager.Core.Util.LogRotation.RollIfLarge(log);
         AppendHeader(log, $"gufo {ServerArgs.Join(args)}");
-        var cmd = $"/d /s /c \"{ServerArgs.Quote(s.GufoExe)} {ServerArgs.Join(args)} < nul >> {ServerArgs.Quote(log)} 2>&1\"";
         var psi = new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe", cmd)
         {
             UseShellExecute = false,

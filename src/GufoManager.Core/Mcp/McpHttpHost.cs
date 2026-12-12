@@ -85,6 +85,9 @@ public sealed class McpHttpHost : IDisposable
         Uri.TryCreate(origin.Trim(), UriKind.Absolute, out var u) && (u.Scheme is "http" or "https") &&
         (u.Host is "127.0.0.1" or "localhost" or "[::1]" or "::1");
 
+    /// <summary>The refusal text for a chunk size that isn't a size: answered with 400, not 413.</summary>
+    private const string BadChunk = "Bad chunk size";
+
     private async Task ServeAsync(TcpClient client, CancellationToken appCt)
     {
         using (client)
@@ -104,7 +107,8 @@ public sealed class McpHttpHost : IDisposable
                     try { body = await reader.ReadBodyAsync(head, idle.Token); }
                     catch (InvalidDataException e)
                     {
-                        await WriteAsync(stream, 413, "text/plain", e.Message, true, appCt);
+                        // A body that can't be read is a bad request (400); one that's too large, 413.
+                        await WriteAsync(stream, e.Message == BadChunk ? 400 : 413, "text/plain", e.Message, true, appCt);
                         await DrainAsync(client, stream);
                         return;
                     }
@@ -233,7 +237,10 @@ public sealed class McpHttpHost : IDisposable
                 while (true)
                 {
                     var sizeLine = await ReadLineAsync(ct) ?? throw new IOException("Connection closed");
-                    var size = Convert.ToInt32(sizeLine.Split(';')[0].Trim(), 16);
+                    // 0.34.1: a size that isn't hex, or doesn't fit, is a bad request rather than an unhandled error.
+                    if (!int.TryParse(sizeLine.Split(';')[0].Trim(), System.Globalization.NumberStyles.AllowHexSpecifier,
+                            System.Globalization.CultureInfo.InvariantCulture, out var size) || size < 0)
+                        throw new InvalidDataException(BadChunk);
                     if (size == 0) { while ((await ReadLineAsync(ct))?.Length > 0) { } break; }
                     if (ms.Length + size > MaxBody) throw new InvalidDataException("Request too large");
                     ms.Write(await ReadExactAsync(size, ct));

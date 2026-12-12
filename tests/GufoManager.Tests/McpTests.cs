@@ -162,6 +162,23 @@ public class McpTests
         Assert.Equal((HttpStatusCode)413, big.StatusCode);
     }
 
+    [Theory]
+    [InlineData("zz")]
+    [InlineData("FFFFFFFF")]
+    [InlineData("80000000")]
+    [InlineData("123456789")]
+    public async Task A_bad_chunk_size_gets_a_400(string size)
+    {
+        using var host = StartHost(new McpServer(new FakeTools(), "x"));
+        using var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, host.Port);
+        var s = tcp.GetStream();
+        var req = $"POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{host.Port}\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{size}\r\nabc\r\n0\r\n\r\n";
+        await s.WriteAsync(Encoding.ASCII.GetBytes(req));
+        var answer = await new StreamReader(s).ReadToEndAsync();
+        Assert.StartsWith("HTTP/1.1 400", answer);
+    }
+
     [Fact]
     public void A_taken_port_throws_so_the_app_can_say_so()
     {

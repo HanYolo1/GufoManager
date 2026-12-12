@@ -63,7 +63,7 @@ public sealed class GufoSurface
     public void Save(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
+        Util.AtomicFile.WriteAllText(path, JsonSerializer.Serialize(this, Json));
     }
 }
 

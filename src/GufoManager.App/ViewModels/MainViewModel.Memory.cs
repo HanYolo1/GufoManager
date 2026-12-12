@@ -20,7 +20,6 @@ public sealed partial class MainViewModel
     /// <summary>The free part and the warning ("73.2 GB free  ·  warning at 90%"), or why there's no bar.</summary>
     [ObservableProperty] private string _memoryNote = "";
     [ObservableProperty] private double _memoryWarnFraction = 0.9;
-    [ObservableProperty] private bool _memoryOverWarning;
     private MemoryPlan? _memory;
     private DateTime _memoryAt;
 
@@ -57,7 +56,6 @@ public sealed partial class MainViewModel
             MemorySegments.Add(new MemorySegment($"Other programs  {MemoryPlan.Gb(plan.Other)}", plan.Fraction(plan.Other), GufoManager.App.Services.Accessible.IsOn ? System.Windows.SystemColors.GrayTextBrush : OtherFill));
         MemoryText = plan.Summary;
         MemoryWarnFraction = plan.WarnFraction;
-        MemoryOverWarning = plan.OverWarning;
         MemoryNote = $"{MemoryPlan.Gb(plan.Free)} free  ·  " + (plan.OverWarning
             ? $"past your {plan.WarnPercent}% warning: starting another server may fail or slow Windows down"
             : $"Gufo Manager asks before a start would pass {plan.WarnPercent}% (Settings)");

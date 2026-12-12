@@ -54,12 +54,7 @@ public static class OutsideServers
     /// <see cref="LogFileFor"/> (where its own output went can't be read). Null when an argument
     /// holds characters cmd.exe would treat specially.
     /// </summary>
-    public static string? RestartCommand(AppSettings s, OutsideServer o)
-    {
-        var args = o.Arguments;
-        if (args.IndexOfAny(new[] { '&', '|', '<', '>', '^', '%', '\r', '\n' }) >= 0) return null;
-        return $"/d /s /c \"{ServerArgs.Quote(s.GufoExe)} {args} < nul >> {ServerArgs.Quote(LogFileFor(s, o))} 2>&1\"";
-    }
+    public static string? RestartCommand(AppSettings s, OutsideServer o) => CmdLaunch.Arguments(s.GufoExe, o.Arguments, LogFileFor(s, o));
 
     /// <summary>Starts it again; returns an error message, or null on success.</summary>
     public static string? Restart(AppSettings s, OutsideServer o)

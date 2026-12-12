@@ -81,7 +81,12 @@ public sealed partial class JobQueue : ObservableObject
             LastOutput = _buffer.Text;
             Current = null;
             StatusText = code == 0 ? $"{job.Label}: finished." : $"{job.Label}: failed (exit code {code}); details below.";
-            JobFinished?.Invoke(job, code);
+            // 0.34.1: each handler on its own, so one that fails doesn't stop the jobs still queued.
+            foreach (var handler in JobFinished?.GetInvocationList() ?? Array.Empty<Delegate>())
+            {
+                try { ((Action<GufoJob, int>)handler)(job, code); }
+                catch (Exception e) { App.LogError($"After the job \"{job.Label}\"", e); }
+            }
         }
         QueuedCount = 0;
     }

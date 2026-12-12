@@ -18,7 +18,6 @@ public sealed partial class UpdatesViewModel : ObservableObject
 
     public ObservableCollection<BackupInfo> Backups { get; } = new();
 
-    [ObservableProperty] private string _installedText = "Checking...";
     [ObservableProperty] private string _latestText = "Not checked yet.";
     [ObservableProperty] private string _notesText = "";
     [ObservableProperty] private string _breakingText = "";
@@ -112,9 +111,6 @@ public sealed partial class UpdatesViewModel : ObservableObject
     {
         var v = await _host.Cli.GetVersionAsync();
         GufoMissing = v is null;
-        InstalledText = v is null
-            ? (_host.Cli.Exists ? $"gufo.exe at {_host.Settings.GufoExe} didn't report a version." : $"Not installed (no gufo.exe in {GufoDir}).")
-            : $"Gufo {v.Version}" + (v.Commit is { Length: >= 7 } c ? $"  (build {c[..7]})" : "");
         _installedVersion = v?.Version;
         _ = RefreshChangesAsync();
         LoadBackups();

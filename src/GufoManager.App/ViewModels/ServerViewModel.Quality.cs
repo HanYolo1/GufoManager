@@ -146,7 +146,7 @@ public sealed partial class ServerViewModel
 
     /// <summary>Copies Gufo's questions file to where gufo eval looks for it; Windows asks for administrator rights.</summary>
     [RelayCommand]
-    private void QualityCopyData()
+    private async Task QualityCopyDataAsync()
     {
         var from = QualityCheck.ShippedDataPath(_host.Settings.GufoDir);
         if (!File.Exists(from)) { Shell.Error($"Gufo's questions file isn't in the Gufo folder ({from}), so there's nothing to copy."); return; }
@@ -155,12 +155,22 @@ public sealed partial class ServerViewModel
                            "That folder needs administrator rights, so Windows will ask. Nothing else is changed.", "Quality check")) return;
         var dir = Path.GetDirectoryName(to)!;
         var script = $"New-Item -ItemType Directory -Force -Path '{dir.Replace("'", "''")}' | Out-Null; Copy-Item -LiteralPath '{from.Replace("'", "''")}' -Destination '{to.Replace("'", "''")}' -Force";
+        QualityStatus = "Waiting for Windows' administrator prompt...";
         try
         {
-            var psi = new ProcessStartInfo("powershell.exe") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
-            foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-Command", script }) psi.ArgumentList.Add(a);
-            using var p = Process.Start(psi);
-            p?.WaitForExit(60_000);
+            // 0.34.1: off the UI thread. Starting with "runas" waits for the user's answer to the prompt, and the copy
+            // itself is waited for too; the window stays responsive meanwhile.
+            await Task.Run(async () =>
+            {
+                var psi = new ProcessStartInfo("powershell.exe") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+                foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-Command", script }) psi.ArgumentList.Add(a);
+                using var p = Process.Start(psi);
+                if (p is not null)
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+                    try { await p.WaitForExitAsync(cts.Token); } catch (OperationCanceledException) { }
+                }
+            });
         }
         catch (System.ComponentModel.Win32Exception) { QualityStatus = "Not copied: Windows' administrator prompt was cancelled."; return; }
         if (File.Exists(to))

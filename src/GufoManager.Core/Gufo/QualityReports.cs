@@ -13,9 +13,6 @@ public static class QualityReports
     /// <summary>What Gufo's quality reports don't cover: a GGUF file picked by hand, or options typed in "Extra options".</summary>
     public const string NotChecked = "not checked by Gufo's quality reports";
 
-    /// <summary>For defaults that came from our own measurement, kept apart from Gufo's recommendations.</summary>
-    public const string MeasuredHere = "measured on this machine";
-
     private static readonly Dictionary<string, string> Folders = new(StringComparer.OrdinalIgnoreCase)
     {
         ["deepseek_v4_flash"] = "deepseek-v4-flash",

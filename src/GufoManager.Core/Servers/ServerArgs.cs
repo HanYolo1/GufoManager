@@ -80,7 +80,8 @@ public static partial class ServerArgs
     }
 
     /// <summary>The --speculative modes the installed Gufo lists (from `gufo serve llm --help`), "off" left out.</summary>
-    public static IReadOnlyCollection<string> HelpModes { get; set; } = Array.Empty<string>();
+    private static volatile IReadOnlyCollection<string> _helpModes = Array.Empty<string>();
+    public static IReadOnlyCollection<string> HelpModes { get => _helpModes; set => _helpModes = value; }
 
     /// <summary>
     /// The modes in `gufo serve llm --help`'s "--speculative &lt;MODE&gt;  HTTP draft backend: dspark, dflash2, mtp, or off".
