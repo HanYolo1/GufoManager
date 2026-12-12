@@ -69,7 +69,7 @@ public static class ModelParts
 
     public static string Describe(string role, string? option) => role.ToLowerInvariant() switch
     {
-        "mtp" => "Separate MTP file",
+        "mtp" => "separate MTP file",
         "dflash" or "dflash2" => "DFlash2 draft model",
         "dspark" => "DSpark draft model",
         "mmproj" => "Image input (mmproj)",

@@ -203,7 +203,7 @@ public sealed partial class ServerViewModel : ObservableObject
 
     /// <summary>"http://127.0.0.1:8080/v1 · 128k context": what apps need, for the header.</summary>
     public string ConnectLine => IsText
-        ? $"{BaseUrl}  ·  {Display.ContextShort(ServedContext ?? Profile.Context)} context"
+        ? (ServedContext ?? Profile.Context) is > 0 and var ctx ? $"{BaseUrl}  ·  {Display.ContextShort(ctx)} context" : $"{BaseUrl}  ·  context: model default"
         : BaseUrl;
 
     // ---- Gufo's defaults and the user's changes from them
@@ -265,7 +265,7 @@ public sealed partial class ServerViewModel : ObservableObject
         AdvancedSummary = IsText
             ? string.Join(", ", new[]
             {
-                Profile.StallTimeout ? $"stops if it hangs {Profile.StallTimeoutSeconds} s" : "no hang timeout",
+                Profile.StallTimeout ? $"stops if it hangs {Profile.StallTimeoutSeconds} s" : "hang timeout: off",
                 Profile.DiskCache ? "prompt cache on disk" : null,
                 string.IsNullOrWhiteSpace(Profile.ExtraArgs) ? null : "extra options",
             }.Where(x => x is not null))

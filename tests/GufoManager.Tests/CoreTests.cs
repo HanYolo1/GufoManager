@@ -792,7 +792,7 @@ public class ModelPartsTests : IDisposable
         var opt = Assert.Single(m.OptionalComponents);
         Assert.Equal("mtp", opt.Role);
         Assert.Equal(2006805984, opt.Bytes);
-        Assert.Equal("Separate MTP file", ModelParts.Describe("mtp"));
+        Assert.Equal("separate MTP file", ModelParts.Describe("mtp"));
         Assert.Equal("someday", ModelParts.Describe("someday"));
     }
 

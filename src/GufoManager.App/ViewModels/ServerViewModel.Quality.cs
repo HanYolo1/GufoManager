@@ -38,7 +38,8 @@ public sealed partial class ServerViewModel
         {
             var model = ServedModel.Length > 0 ? ServedModel : Profile.Model;
             var (t, fromHistory) = QualityCheck.Estimate(_qualitySummaries, model, QualityQuestions);
-            return $"About {Format.Duration(t)} for {QualityQuestions} questions" +
+            var minutes = Math.Max(1, (int)Math.Round(t.TotalMinutes));
+            return $"About {(t.TotalHours >= 1 ? Format.Duration(t) : minutes == 1 ? "1 minute" : $"{minutes} minutes")} for {QualityQuestions} questions" +
                    (fromHistory ? ", from this model's earlier runs." : ", a rough guess until this model has a run (hard questions take longer).");
         }
     }

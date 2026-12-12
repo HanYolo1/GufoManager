@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.34.2: easier to read and less crowded
+
+- Buttons, selected tabs and badges in the accent colour use a darker blue, so their white text is easy to read
+  (at least 4.5:1, Windows' minimum for text).
+- The bar at the top is one line instead of two, so every page has more room.
+- Test chat says "Start the text server to chat", with a Start button, while the server is stopped.
+- Settings: the GPU memory and agent tools sections share the right column, and several lines are shorter and
+  clearer ("Warn before starting a server would use more than 90% of GPU memory", "Turn on agent tools (MCP)
+  for apps on this PC", "Wait 60 s, then start the auto-start servers").
+- Updates: "Previous versions" follows the Gufo card when there are no release notes to show.
+- Help: the terminal environment is one line with Fix and Details, instead of a block of paths.
+- Server: the other servers' cards share the row's width.
+- Wording: "context: model default", "About 17 minutes", "Same answer every run (greedy)", "hang timeout: off",
+  a shorter Models summary ("1 update · 7 to download again · checked today 17:37"), "separate MTP file", "More
+  actions" on the "..." menus, and a "Search the log" placeholder.
+
 ## 0.34.1: fixes from a code review
 
 - The window no longer freezes while Gufo Manager reads Gufo's options or model list (right after a Gufo update,
