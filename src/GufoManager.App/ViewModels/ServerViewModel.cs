@@ -825,7 +825,7 @@ public sealed partial class ServerViewModel : ObservableObject
                 StateLabel = "Running"; StateTone = StatusTone.Good;
                 StatusDetail = IsText ? $"Serving {string.Join(", ", st.ServedModels)}. Apps connect to {BaseUrl}." : $"Apps connect to {BaseUrl}.";
                 if (st.CommandLine != _runningCommandLine) { _runningCommandLine = st.CommandLine; UpdatePendingRestart(); }
-                if (prev == ServerState.Starting) _host.RaiseNotify("Gufo server ready", $"{Name}: {ServedModel} is answering on port {Profile.Port}.");
+                if (prev == ServerState.Starting) _host.RaiseNotify("Gufo server ready", $"{Name}: {ServedModel} is answering on port {Profile.Port}.", page: Pages.Server);
                 break;
             case ServerState.Starting:
                 StateLabel = "Loading"; StateTone = StatusTone.Busy;
@@ -857,13 +857,13 @@ public sealed partial class ServerViewModel : ObservableObject
         _stopReason = StopReasons.ExplainLog(LogFile);
         if (!Profile.RestartOnCrash)
         {
-            _host.RaiseNotify("Gufo server stopped", $"{Name} stopped by itself. {StopReasons.Describe(_stopReason)}", problem: true);
+            _host.RaiseNotify("Gufo server stopped", $"{Name} stopped by itself. {StopReasons.Describe(_stopReason)}", problem: true, page: Pages.Server);
             return;
         }
         if (!_crashGuard.TryRestart(DateTime.UtcNow))
         {
             _host.RaiseNotify("Gufo server keeps stopping",
-                $"{Name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. {StopReasons.Describe(_stopReason)}", problem: true);
+                $"{Name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. {StopReasons.Describe(_stopReason)}", problem: true, page: Pages.Server);
             return;
         }
         var err = _host.Servers.Start(Profile);
@@ -872,9 +872,9 @@ public sealed partial class ServerViewModel : ObservableObject
             _crashed = false; CrashCheckOffered = false;
             ShowStarting("Restarting after an unexpected stop.");
             _host.RaiseNotify("Gufo server restarted",
-                $"{Name} stopped unexpectedly and was started again. {_stopReason.Cause}", problem: true);
+                $"{Name} stopped unexpectedly and was started again. {_stopReason.Cause}", problem: true, page: Pages.Server);
         }
-        else _host.RaiseNotify("Gufo server stopped", $"{Name} stopped and couldn't be restarted: {err}", problem: true);
+        else _host.RaiseNotify("Gufo server stopped", $"{Name} stopped and couldn't be restarted: {err}", problem: true, page: Pages.Server);
     }
 
     public void RefreshLog()

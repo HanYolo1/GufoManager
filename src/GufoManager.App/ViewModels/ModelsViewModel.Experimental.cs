@@ -194,7 +194,7 @@ public sealed partial class ModelsViewModel
             await ExperimentalModels.DownloadAsync(m, GgufDir, DownloadHttp.Value, progress, row.Cancel.Token);
             row.Result = $"Downloaded and checked against the published SHA-256 ({Format.When(DateTime.Now)}).";
             _host.Activity.Record($"Downloaded the experimental model {m.Name}");
-            _host.RaiseNotify("Download finished", $"{m.Name} (experimental) is downloaded and checked.");
+            _host.RaiseNotify("Download finished", $"{m.Name} (experimental) is downloaded and checked.", page: Pages.Models);
         }
         catch (OperationCanceledException)
         {

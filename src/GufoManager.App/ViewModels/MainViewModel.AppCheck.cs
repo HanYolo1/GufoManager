@@ -1,0 +1,70 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GufoManager.Core.Mcp;
+using GufoManager.Core.Servers;
+using GufoManager.Core.Util;
+
+namespace GufoManager.App.ViewModels;
+
+/// <summary>
+/// 0.34.0: whether the apps set up for Gufo still match the servers (Connect apps, "Apps' saved settings"). Reads
+/// the apps' own settings files; never changes them. Runs when Connect apps opens, on "Check again", and once a
+/// minute after start, with a notification when something stopped matching.
+/// </summary>
+public sealed partial class MainViewModel
+{
+    public ObservableCollection<AppFinding> AppFindings { get; } = new();
+    [ObservableProperty] private string _appCheckStatus = "Not checked yet.";
+    private string? _appCheckNotified;
+
+    private List<CheckServer> CheckServers()
+    {
+        var contexts = new Dictionary<int, int?>();
+        foreach (var p in _host.Settings.Servers.Where(p => p.Kind == ServerKind.Llm)) contexts[p.Port] = p.Context;
+        contexts[TextServer.Profile.Port] = TextServer.ServedContext ?? TextServer.Profile.Context;
+        return DirectoryServers().Select(s => new CheckServer(s.Name, s.Port, s.Model, s.Running, contexts.GetValueOrDefault(s.Port))).ToList();
+    }
+
+    private static IReadOnlyList<AppConfigFile> CheckFiles() => AppSettingsCheck.Files(
+        McpClientConfig.Home,
+        Core.Settings.SettingsStore.TestRoot is null ? Environment.GetEnvironmentVariable("APPDATA") : null,
+        McpClientConfig.HermesConfigPath,
+        Path.GetDirectoryName(McpClientConfig.CopilotConfigPath)!);
+
+    [RelayCommand]
+    private async Task CheckAppsAsync() => await RunAppCheckAsync(notify: false);
+
+    private async Task RunAppCheckAsync(bool notify)
+    {
+        var servers = CheckServers();
+        int mcpPort = _host.Settings.McpPort;
+        var files = CheckFiles();
+        var found = await Task.Run(() => AppSettingsCheck.CheckAll(files, servers, mcpPort));
+        AppFindings.Clear();
+        foreach (var f in found.OrderByDescending(f => f.Problem).ThenBy(f => f.App)) AppFindings.Add(f);
+        var problems = found.Where(f => f.Problem).ToList();
+        AppCheckStatus = found.Count == 0
+            ? "No app's settings point at a Gufo server yet. Once you set one up from this page, it's checked here."
+            : problems.Count == 0
+                ? $"All match ({found.Select(f => f.App).Distinct().Count()} apps), checked {DateTime.Now:t}."
+                : $"{problems.Count} to fix, checked {DateTime.Now:t}. Copy the app's settings again from this page.";
+        if (!notify || problems.Count == 0) return;
+        var summary = AppSettingsCheck.Summary(problems);
+        if (summary == _appCheckNotified) return;   // once per change, not every check
+        _appCheckNotified = summary;
+        _host.RaiseNotify("An app's settings don't match your servers", summary, problem: true, page: Pages.Connect);
+    }
+
+    /// <summary>A check a minute after start (once the servers' state is known), then every 30 minutes.</summary>
+    private async Task AppCheckLoopAsync()
+    {
+        await Task.Delay(TimeSpan.FromMinutes(1));
+        while (true)
+        {
+            try { await RunAppCheckAsync(notify: true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { }
+            await Task.Delay(TimeSpan.FromMinutes(30));
+        }
+    }
+}

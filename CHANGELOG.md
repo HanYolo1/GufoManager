@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.34.0: do your apps still match?
+
+- Connect apps has a new card, "Apps' saved settings". Gufo Manager reads the settings files of the apps it sets
+  up (VS Code's custom models, GitHub Copilot, Continue, Hermes, OpenCode, Cline, OpenClaw, LM Studio) and checks
+  each Gufo address in them: is there still a server on that port, does the app name the model it serves (Gufo
+  refuses requests for any other model), was it told a context no larger than the server's, and do Gufo
+  Manager's tools point at the MCP port in use. It only reads the files.
+- It checks when Connect apps opens, on "Check again", a minute after start and every 30 minutes after that,
+  and sends a notification when something stops matching (once per change; "Show notifications" and
+  "Including problems" in Settings still turn it off).
+- Clicking a notification now opens the page it's about: a server stopping opens the Server page, a model
+  update the Models page, a Gufo update the Updates page, an app that stopped matching Connect apps.
+
 ## 0.33.0: more agent apps, more for agents to read
 
 - Connect apps has rows for the GitHub Copilot app and Copilot CLI, OpenCode, Cline and OpenClaw, the top

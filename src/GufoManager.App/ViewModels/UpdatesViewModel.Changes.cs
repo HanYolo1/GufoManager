@@ -53,7 +53,7 @@ public sealed partial class UpdatesViewModel
             ChangesTitle = $"What changed from Gufo {c.From} to {c.To}";
             // An option your servers pass that the new Gufo no longer lists may stop a server starting: say so once.
             if (fresh && ChangesConcernYou)
-                _host.RaiseNotify($"Gufo {c.To}: check your servers", c.Lines(names)[0] + " See Updates.", problem: true);
+                _host.RaiseNotify($"Gufo {c.To}: check your servers", c.Lines(names)[0] + " See Updates.", problem: true, page: Pages.Updates);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
     }

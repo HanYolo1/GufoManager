@@ -67,6 +67,7 @@ public sealed partial class MainViewModel
         Cmd("Copy for Continue, all roles", "Connect apps", Pages.Connect, CopyContinueRolesCommand);
         Cmd("Open servers.json", "Connect apps", Pages.Connect, OpenServerDirectoryCommand);
         Cmd("Copy the path of servers.json", "Connect apps", Pages.Connect, CopyServerDirectoryPathCommand);
+        Cmd("Check the apps' saved settings", "Connect apps, read only", Pages.Connect, CheckAppsCommand);
         Cmd("Copy the MCP setting for Claude Code", "Connect apps, agent tools", Pages.Connect, CopyMcpClaudeCodeCommand);
         Cmd("Copy the MCP setting for Copilot (VS Code, app, CLI)", "Connect apps, agent tools", Pages.Connect, CopyMcpVsCodeCommand);
         Cmd("Copy the MCP setting for Hermes", "Connect apps, agent tools", Pages.Connect, CopyMcpHermesCommand);

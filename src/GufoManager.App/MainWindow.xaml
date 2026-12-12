@@ -1680,6 +1680,35 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- 0.34.0: do the apps' saved settings still match the servers? -->
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Command="{Binding CheckAppsCommand}" Content="Check again" AutomationProperties.Name="Check the apps' settings again"/>
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Apps' saved settings" Style="{StaticResource Section}" Margin="0"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About the apps' saved settings check" Margin="2,-12,0,-12"
+                                                ToolTip="Gufo Manager reads the settings files of the apps on this page (VS Code, GitHub Copilot, Continue, Hermes, OpenCode, Cline, OpenClaw, LM Studio) and checks each Gufo address in them: is there still a server on that port, does the app name the model it serves (Gufo refuses any other), was it told a context no larger than the server's, and do Gufo Manager's tools point at the right port. It only reads them. It checks a minute after start and every 30 minutes, and notifies you when something stops matching."/>
+                                    </WrapPanel>
+                                </DockPanel>
+                                <TextBlock Text="{Binding AppCheckStatus}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                <ItemsControl ItemsSource="{Binding AppFindings}" Margin="0,4,0,0" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,2" ToolTip="{Binding Path}">
+                                                <TextBlock DockPanel.Dock="Left" FontSize="12" Margin="0,3,8,0" VerticalAlignment="Top">
+                                                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                        <Setter Property="Text" Value="&#xE73E;"/><Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                        <Style.Triggers><DataTrigger Binding="{Binding Problem}" Value="True"><Setter Property="Text" Value="&#xE7BA;"/><Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/></DataTrigger></Style.Triggers>
+                                                    </Style></TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Line}" TextWrapping="Wrap"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
                         <!-- Gufo Manager itself, for agent tools (MCP) -->
                         <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
                             <StackPanel>
