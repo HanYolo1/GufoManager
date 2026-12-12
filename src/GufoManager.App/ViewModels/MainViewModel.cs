@@ -453,12 +453,13 @@ public sealed partial class MainViewModel : ObservableObject
         await Updates.LoadInstalledAsync();
         await Models.RefreshAsync();
         _ = Updates.CheckOptionsAsync(notify: false);
+        _ = AppCheckLoopAsync();
     }
 
     partial void OnSelectedTabChanged(int value)
     {
         if (value == Pages.Models && !Models.Jobs.IsBusy) _ = Models.RefreshAsync();
-        if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); }
+        if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); _ = RunAppCheckAsync(notify: false); }
         if (value == Pages.Usage) Usage.Refresh();
         if (value == Pages.Help) { Settings.RefreshEnvironment(); RefreshActivity(); }
     }

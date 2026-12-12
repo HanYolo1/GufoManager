@@ -290,7 +290,7 @@ public sealed partial class MainViewModel
             "Gufo Manager doesn't do that through MCP; the user can start it in Gufo Manager if they want to.");
     }
 
-    private void McpNotify(string what) => _host.RaiseNotify("Gufo Manager", $"An agent (through MCP) {what}.");
+    private void McpNotify(string what) => _host.RaiseNotify("Gufo Manager", $"An agent (through MCP) {what}.", page: Pages.Server);
 
     private static string NotFound(string id) =>
         $"No Gufo Manager server has the id \"{id}\". list_servers gives the ids; servers started outside Gufo Manager have none, " +

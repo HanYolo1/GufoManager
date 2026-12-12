@@ -366,7 +366,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                 }
                 var bad = results.Where(r => !r.Value.Ok).Select(r => r.Key).ToList();
                 if (bad.Count > 0)
-                    _host.RaiseNotify("A model's files are damaged", $"{string.Join(", ", bad)}: see the Models page to download again.", problem: true);
+                    _host.RaiseNotify("A model's files are damaged", $"{string.Join(", ", bad)}: see the Models page to download again.", problem: true, page: Pages.Models);
                 break;
         }
     }
@@ -568,7 +568,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                 _wasDownloading = false;
                 ProgressVisible = false;
                 ProgressText = Jobs.IsBusy ? Jobs.StatusText : "Download finished.";
-                if (!Jobs.IsBusy) _host.RaiseNotify("Download finished", "A Gufo model download has finished.");
+                if (!Jobs.IsBusy) _host.RaiseNotify("Download finished", "A Gufo model download has finished.", page: Pages.Models);
                 await RefreshAsync();
                 ModelsChanged?.Invoke();
             }

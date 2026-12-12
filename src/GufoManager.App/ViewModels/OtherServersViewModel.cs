@@ -249,7 +249,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         var what = IdleStop.Describe(p.StopWhenIdleMinutes).ToLowerInvariant();
         await _host.Servers.StopAsync(p);
         r.IdleNote = $"stopped {what} ({now:HH:mm})";
-        _host.RaiseNotify("Gufo server stopped", $"The {r.Kind.DisplayName()} server on port {r.Port} was stopped {what}, to free its memory.");
+        _host.RaiseNotify("Gufo server stopped", $"The {r.Kind.DisplayName()} server on port {r.Port} was stopped {what}, to free its memory.", page: Pages.Server);
     }
 
     [RelayCommand]
@@ -319,16 +319,16 @@ public sealed partial class OtherServersViewModel : ObservableObject
         if (_host.PauseAutoRestart || r.Profile is not { } p) return;
         var name = $"{r.Kind.DisplayName()} server (port {r.Port})";
         var why = StopReasons.ExplainLog(_host.Settings.LogFileFor(p));
-        if (!p.RestartOnCrash) { _host.RaiseNotify("Gufo server stopped", $"The {name} stopped by itself. {StopReasons.Describe(why)}", problem: true); return; }
+        if (!p.RestartOnCrash) { _host.RaiseNotify("Gufo server stopped", $"The {name} stopped by itself. {StopReasons.Describe(why)}", problem: true, page: Pages.Server); return; }
         if (!r.Guard.TryRestart(DateTime.UtcNow))
         {
             _host.RaiseNotify("Gufo server keeps stopping",
-                $"The {name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. {StopReasons.Describe(why)}", problem: true);
+                $"The {name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. {StopReasons.Describe(why)}", problem: true, page: Pages.Server);
             return;
         }
         var err = _host.Servers.Start(p);
         _host.RaiseNotify(err is null ? "Gufo server restarted" : "Gufo server stopped",
-            err is null ? $"The {name} stopped unexpectedly and was started again. {why.Cause}" : $"The {name} stopped and couldn't be restarted: {err}", problem: true);
+            err is null ? $"The {name} stopped unexpectedly and was started again. {why.Cause}" : $"The {name} stopped and couldn't be restarted: {err}", problem: true, page: Pages.Server);
     }
 
     [RelayCommand]

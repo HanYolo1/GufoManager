@@ -23,6 +23,6 @@ public sealed partial class MainViewModel
         if (SpeedRegression.Check(_host.Speed.History(), result) is not { } drop) return;
         var text = SpeedRegression.Describe(drop);
         Updates.ShowSpeedDrop(text, previous);
-        _host.RaiseNotify("Slower after the Gufo update", text + " The Updates page offers to go back to Gufo " + previous.Version + ".", problem: true);
+        _host.RaiseNotify("Slower after the Gufo update", text + " The Updates page offers to go back to Gufo " + previous.Version + ".", problem: true, page: Pages.Updates);
     }
 }

@@ -43,7 +43,8 @@ public sealed class AppHost
     public bool OkToStart(ServerProfile p) => ConfirmStart?.Invoke(p) ?? true;
 
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>
-    public event Action<string, string>? Notify;
+    /// <summary>A notification to show: title, text, and the page a click on it opens (null: just the window).</summary>
+    public event Action<string, string, int?>? Notify;
 
     /// <summary>Installed models that fit the GPU and have newer pinned files (0.29.0), as the Models page last read them.</summary>
     public IReadOnlyList<ModelUpdate> ModelUpdates { get; private set; } = Array.Empty<ModelUpdate>();
@@ -140,10 +141,10 @@ public sealed class AppHost
     public void Save() { Settings.LastVersion = Version; Store.Save(Settings); }
 
     /// <summary>A notification, if Settings allow it; <paramref name="problem"/> ones (a server stopping by itself...) show unless those are turned off too.</summary>
-    public void RaiseNotify(string title, string text, bool problem = false)
+    public void RaiseNotify(string title, string text, bool problem = false, int? page = null)
     {
         Activity.Record(title + ": " + text, problem);
-        if (NotifyPolicy.Shows(Settings, problem)) Notify?.Invoke(title, text);
+        if (NotifyPolicy.Shows(Settings, problem)) Notify?.Invoke(title, text, page);
     }
 
     public static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "GufoManager.exe");

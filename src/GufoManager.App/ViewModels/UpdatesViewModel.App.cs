@@ -54,7 +54,7 @@ public sealed partial class UpdatesViewModel
         if (AppRelease is { } r && s.AppUpdateAnnounced != r.VersionText)
         {
             s.AppUpdateAnnounced = r.VersionText;
-            _host.RaiseNotify("Gufo Manager update available", $"Gufo Manager {r.VersionText} is out. Open Gufo Manager > Updates to install it.");
+            _host.RaiseNotify("Gufo Manager update available", $"Gufo Manager {r.VersionText} is out. Open Gufo Manager > Updates to install it.", page: Pages.Updates);
         }
         _host.Save();
     }

@@ -203,6 +203,10 @@ VS Code, Continue, Hermes and other OpenAI-compatible tools. Open an app's row f
   your own models. OpenClaw's entry also sends the model's earlier reasoning back to it.
 - **Copy for Hermes, all roles** and **Copy for Continue, all roles** give a model per role (main model, side
   tasks, embeddings, reranker, speech to text) from the servers running now or from a task profile.
+- **Apps' saved settings** (0.34.0) reads the settings files of the apps above and says, per app, which server
+  it uses and whether anything no longer matches: a port with no server, a model name the server doesn't serve
+  (Gufo refuses it), a context larger than the server's, or Gufo Manager's tools on an old port. It only reads
+  the files, checks every 30 minutes and notifies you when something stops matching.
 - **Connected now** lists programs with a connection open to your servers; **Seen earlier today** the ones that
   left. Connections are checked every 2 seconds, so a very short one can be missed.
 - **servers.json** (path on this page) lists every server with its kind, address, model, whether it runs and the

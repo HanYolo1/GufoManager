@@ -85,6 +85,8 @@ public partial class App : Application
     private MainViewModel? _vm;
     private MainWindow? _window;
     private TrayIcon? _tray;
+    /// <summary>The page the last notification is about (opened when it's clicked).</summary>
+    private int? _notifyPage;
     private bool _quitting;
     private bool _toldAboutTray;
     private RunMarker? _marker;
@@ -227,13 +229,15 @@ public partial class App : Application
         });
         _tray = new TrayIcon();
         _tray.OpenRequested += ShowWindow;
+        // 0.34.0: a click on a notification opens the page it's about (Windows shows one at a time, so the last one's page).
+        _tray.NotificationClicked += () => { ShowWindow(); if (_notifyPage is int page) _vm.SelectedTab = page; };
         _tray.IconFailed += e => WriteErrorLog("Couldn't draw the tray icon's status dot (showing the plain owl):\r\n" + e);
         _tray.Servers = () => _vm.TrayServers(ShowWindow);
         _tray.Profiles = () => _vm.TrayProfiles();
         _tray.CheckUpdatesRequested += async () => { ShowWindow(); _vm.SelectedTab = Pages.Updates; await _vm.Updates.CheckForUpdatesAsync(quiet: false); };
         _tray.StopAllRequested += async () => { ShowWindow(); await _vm.StopAllCommand.ExecuteAsync(null); };
         _tray.QuitRequested += async () => await QuitAsync();
-        _host.Notify += (title, text) => _tray.ShowNotification(title, text);
+        _host.Notify += (title, text, page) => { _notifyPage = page; _tray.ShowNotification(title, text); };
         // The owl's dot follows the text server (as the header does); the tooltip counts all servers.
         _vm.StatusUpdated += () => _tray.SetStatus($"Gufo Manager: {_vm.ServersSummary}", _vm.TextServer.StateTone);
 
@@ -345,7 +349,7 @@ public partial class App : Application
         {
             if (ServerManager.FindProcess(p, procs) is not null) continue;
             var err = await Task.Run(() => _host.Servers.Start(p));
-            if (err is not null) _host.RaiseNotify("Couldn't start a Gufo server", $"{p.Name}: {err}", problem: true);
+            if (err is not null) _host.RaiseNotify("Couldn't start a Gufo server", $"{p.Name}: {err}", problem: true, page: Pages.Server);
         }
     }
 
@@ -359,7 +363,7 @@ public partial class App : Application
             await Task.Delay(LoginStart.Delay(atLogin: true, s.LoginStartDelaySeconds));
             if (LoginStart.WaitForPower(true, s.LoginStartOnlyOnPower, LoginStart.OnMainsPower()))
             {
-                _host.RaiseNotify("Servers wait for power", "The PC is on battery, so the servers that start automatically will start once it's plugged in.");
+                _host.RaiseNotify("Servers wait for power", "The PC is on battery, so the servers that start automatically will start once it's plugged in.", page: Pages.Server);
                 while (LoginStart.WaitForPower(true, _host.Settings.LoginStartOnlyOnPower, LoginStart.OnMainsPower()))
                     await Task.Delay(LoginStart.PowerCheckEvery);
             }
@@ -367,7 +371,7 @@ public partial class App : Application
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            _host.RaiseNotify("Couldn't start a Gufo server", e.Message, problem: true);
+            _host.RaiseNotify("Couldn't start a Gufo server", e.Message, problem: true, page: Pages.Server);
         }
     }
 

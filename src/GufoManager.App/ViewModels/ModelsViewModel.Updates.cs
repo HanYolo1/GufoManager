@@ -40,7 +40,7 @@ public sealed partial class ModelsViewModel
             current.Add(u.Key);
             if (seen.Contains(u.Key)) continue;
             seen.Add(u.Key); changed = true;
-            _host.RaiseNotify("Newer model files from Gufo", $"{u.Id}: {u.What}. Update it on the Models page.");
+            _host.RaiseNotify("Newer model files from Gufo", $"{u.Id}: {u.What}. Update it on the Models page.", page: Pages.Models);
         }
         foreach (var x in superseded)
         {
@@ -48,7 +48,7 @@ public sealed partial class ModelsViewModel
             current.Add(key);
             if (seen.Contains(key)) continue;
             seen.Add(key); changed = true;
-            _host.RaiseNotify("Gufo has its own build", $"Gufo's catalog now has {x.SupersededBy}, its own build of {x.Name} (experimental). See the Models page.");
+            _host.RaiseNotify("Gufo has its own build", $"Gufo's catalog now has {x.SupersededBy}, its own build of {x.Name} (experimental). See the Models page.", page: Pages.Models);
         }
         // Forget what's no longer pending, so the list stays short and a later update is announced again.
         if (seen.RemoveAll(k => !current.Contains(k)) > 0) changed = true;

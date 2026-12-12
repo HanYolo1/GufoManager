@@ -28,6 +28,8 @@ public sealed class TrayIcon : IDisposable
     private StatusTone? _shown;
 
     public event Action? OpenRequested;
+    /// <summary>A click on the last notification (opens the page it's about).</summary>
+    public event Action? NotificationClicked;
     public event Action? CheckUpdatesRequested;
     /// <summary>"Stop all servers..." in the menu (shown while a server is listed).</summary>
     public event Action? StopAllRequested;
@@ -58,7 +60,7 @@ public sealed class TrayIcon : IDisposable
         _menu.Opening += (_, _) => FillServers();
         _icon.ContextMenuStrip = _menu;
         _icon.DoubleClick += (_, _) => OpenRequested?.Invoke();
-        _icon.BalloonTipClicked += (_, _) => OpenRequested?.Invoke();
+        _icon.BalloonTipClicked += (_, _) => NotificationClicked?.Invoke();
     }
 
     /// <summary>Puts the current servers between "Open Gufo Manager" and the separator above "Check for Gufo updates".</summary>
