@@ -160,4 +160,55 @@ public class OtherEnginesTests : IDisposable
         Assert.Equal("llama-cpp", back.Servers.Single().Engine);
         Assert.True(back.Servers.Single().IsOtherEngine);
     }
+
+    private string Touch(string name, int bytes = 10)
+    {
+        var f = Path.Combine(_dir, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+        File.WriteAllBytes(f, new byte[bytes]);
+        return f;
+    }
+
+    [Fact]
+    public void Any_part_of_a_split_model_gives_its_first_part()
+    {
+        var p1 = Touch(@"split\M-Q8_0-00001-of-00002.gguf", 30);
+        var p2 = Touch(@"split\M-Q8_0-00002-of-00002.gguf", 70);
+        var pick = GgufFiles.Resolve(p2);
+        Assert.Equal(p1, pick.Model);
+        Assert.Equal(2, pick.Parts);
+        Assert.False(pick.PickedMmproj);
+        Assert.Equal(100, Engines.ModelBytes(p1));   // the memory check counts every part
+    }
+
+    [Fact]
+    public void A_vision_part_gives_the_model_beside_it()
+    {
+        var p1 = Touch(@"vis\M-Q8_0-00001-of-00002.gguf");
+        Touch(@"vis\M-Q8_0-00002-of-00002.gguf");
+        var mm = Touch(@"vis\mmproj-M-BF16.gguf");
+        var pick = GgufFiles.Resolve(mm);
+        Assert.True(pick.PickedMmproj);
+        Assert.Equal(p1, pick.Model);
+        Assert.Equal(mm, pick.Mmproj);
+        Assert.Equal(mm, GgufFiles.Resolve(p1).Mmproj);   // picking the model finds its vision part too
+    }
+
+    [Fact]
+    public void A_folder_with_one_model_gives_that_model()
+    {
+        var p1 = Touch(@"one\M-00001-of-00003.gguf");
+        Touch(@"one\M-00002-of-00003.gguf"); Touch(@"one\M-00003-of-00003.gguf");
+        Assert.Equal(p1, GgufFiles.Resolve(Path.Combine(_dir, "one")).Model);
+        Touch(@"two\A.gguf"); Touch(@"two\B.gguf");
+        Assert.Equal(Path.Combine(_dir, "two"), GgufFiles.Resolve(Path.Combine(_dir, "two")).Model);
+    }
+
+    [Fact]
+    public void Llama_like_engines_take_a_gguf_file()
+    {
+        Assert.True(Engines.TakesGgufFile(_llama));
+        Assert.True(Engines.TakesGgufFile(new EngineDef { Args = "--model {model} --port {port}" }));
+        Assert.False(Engines.TakesGgufFile(new EngineDef { Preset = "lemonade", Args = Engines.Preset("lemonade")!.Args }));
+    }
 }

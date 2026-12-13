@@ -84,6 +84,10 @@ public static partial class Engines
     /// <summary>The engine's command line uses {model}, so the server needs a model.</summary>
     public static bool NeedsModel(EngineDef e) => e.Args.Contains("{model}", StringComparison.Ordinal);
 
+    /// <summary>Loads a GGUF file given with -m (llama.cpp and its kin), so a vision part goes with --mmproj.</summary>
+    public static bool TakesGgufFile(EngineDef e) =>
+        e.Preset == "llama.cpp" || System.Text.RegularExpressions.Regex.IsMatch(e.Args, @"(^|\s)(-m|--model)\s+""?\{model\}");
+
     /// <summary>
     /// The arguments for one server: the engine's command line with its placeholders filled, then the server's extra
     /// options. A placeholder with nothing to fill (context left to the engine, no model) is dropped together with the
@@ -134,7 +138,7 @@ public static partial class Engines
     {
         try
         {
-            if (File.Exists(model)) return new FileInfo(model).Length;
+            if (File.Exists(model)) return GgufFiles.AllParts(model).Sum(f => new FileInfo(f).Length);   // every part of a split model
             if (Directory.Exists(model))
                 return new DirectoryInfo(model).EnumerateFiles("*.gguf", SearchOption.AllDirectories).Sum(f => f.Length);
         }

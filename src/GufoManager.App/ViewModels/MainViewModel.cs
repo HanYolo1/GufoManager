@@ -119,6 +119,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             vm = new ServerViewModel(_host, p) { WatchedElsewhere = true, CompareSources = RunningTextServers, OtherPorts = () => _host.Settings.Servers.Where(x => x != p).Select(x => x.Port).Concat(OtherServers.Ports).Where(x => x != p.Port).ToList() };
             vm.FillModelChoices();
+            WireEngines(vm);
             _extraServers[p] = vm;
         }
         return vm;
@@ -201,6 +202,13 @@ public sealed partial class MainViewModel : ObservableObject
         var usual = ServerPorts.Default(kind);
         if (p.Port != usual && !taken.Contains(usual) && PortHolder.Who(usual) is { } who)
             Shell.Info($"Port {usual}, the usual one for {kind.DisplayName().ToLowerInvariant()}, is held by {who}, so the new server got port {p.Port}.");
+    }
+
+    /// <summary>0.36.0: a server's "Add an engine..." opens Settings > Other engines; an engine switch updates the cards.</summary>
+    private void WireEngines(ServerViewModel vm)
+    {
+        vm.OpenEngines = () => { SelectedTab = Pages.Settings; Settings.ShowEngines(); };
+        vm.EngineSwitched += () => OtherServers.EnginesChanged();
     }
 
     /// <summary>
@@ -449,6 +457,7 @@ public sealed partial class MainViewModel : ObservableObject
         OtherServers = new OtherServersViewModel(host, () => TextServer.Profile);
         TextServer.OtherPorts = () => OtherServers.Ports;
         TextServer.CompareSources = RunningTextServers;
+        WireEngines(TextServer);
         _selectedServer = TextServer;
         TextServer.IsSelected = true;
         Models = new ModelsViewModel(host);

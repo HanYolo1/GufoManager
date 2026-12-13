@@ -5,8 +5,11 @@
 - Gufo Manager can now run models with other programs too: llama.cpp's llama-server, AMD's Lemonade Server, or
   any program with an OpenAI-style API (a custom command). Register one under Settings > **Other engines** by
   pointing to its .exe; Gufo Manager never downloads or installs an engine.
-- Then **Add a server** on the Server page offers "On llama.cpp" (and each engine you registered). Its model can
-  be any GGUF file or model folder, including the GGUF folder, or a Lemonade model name.
+- Then **Add a server** on the Server page offers "On llama.cpp" (and each engine you registered), and every text
+  server's Settings has an **Engine** choice at the top (Gufo or a registered engine, with "Add an engine...").
+  Its model can be any GGUF file or model folder, or a Lemonade model name.
+- Split GGUF models: picking any part uses the first one (the engine loads the rest), and the memory check counts
+  every part. Picking a vision part (mmproj) uses the model beside it, and for llama.cpp can add it with --mmproj.
 - These servers get Gufo's server card: Start/Stop, log, status check, crash restart with its limit, "why it
   stopped", stop when unused, Test chat, Connect apps and the GPU memory check. The card says "not a Gufo model".
 - Gufo-only options (speed-up, sessions, hang timeout, prompt cache, quality check) are hidden for them, and

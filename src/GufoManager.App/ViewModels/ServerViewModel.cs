@@ -434,6 +434,8 @@ public sealed partial class ServerViewModel : ObservableObject
         if (SessionsText.Trim().Length > 0 && (!int.TryParse(SessionsText.Trim(), out sessions) || sessions is < 0 or > 64)) problems.Add("Sessions must be a number from 1 to 64, or empty for Gufo's default.");
         if (!int.TryParse(PortText.Trim(), out var port) || port is < 1024 or > 65535) problems.Add("Port must be between 1024 and 65535.");
         else if (port != Profile.Port && OtherPorts?.Invoke().Contains(port) == true) problems.Add($"Port {port} is used by another Gufo server (see Other servers below); choose a different one.");
+        if (Model.Trim().EndsWith(".gguf", StringComparison.OrdinalIgnoreCase) && GgufFiles.IsMmproj(Model.Trim()))
+            problems.Add("The model is a vision part (mmproj), not a model: choose the model's own GGUF file with Browse (any part of a split model).");
         if (string.IsNullOrWhiteSpace(Model) && !(Profile.IsOtherEngine && EngineDef is { } ed && !Engines.NeedsModel(ed))) problems.Add("Choose a model.");
         int stall = Profile.StallTimeoutSeconds;
         if (StallTimeout && (!int.TryParse(StallSecondsText.Trim(), out stall) || stall < ServerArgs.MinStallSeconds || stall > 3600))
@@ -599,7 +601,8 @@ public sealed partial class ServerViewModel : ObservableObject
     private static ModelChoice GgufChoice(string path) =>
         Core.Models.ExperimentalModels.ForFileName(path) is { } x
             ? new(path, x.Name + " (experimental)", "Not from Gufo's catalog  ·  " + Path.GetDirectoryName(path))
-            : new(path, Path.GetFileNameWithoutExtension(path), "GGUF file  ·  " + Path.GetDirectoryName(path));
+            : new(path, Path.GetFileNameWithoutExtension(path),
+                  (GgufFiles.Parts(path) is > 1 and var n ? $"GGUF file, {n} parts" : "GGUF file") + "  ·  " + Path.GetDirectoryName(path));
 
     private bool NotBusy() => !Busy;
     private bool CanRestart() => !Busy && IsManagedRunning;
@@ -756,10 +759,39 @@ public sealed partial class ServerViewModel : ObservableObject
     [RelayCommand]
     private void Browse()
     {
-        var f = Shell.PickFile("Choose a GGUF (for split files, the one ending 00001-of-...)", "GGUF model (*.gguf)|*.gguf", _host.Settings.GgufDir);
+        var f = Shell.PickFile("Choose a GGUF model (any part of a split model)", "GGUF model (*.gguf)|*.gguf", _host.Settings.GgufDir);
         if (f is null) return;
-        if (ModelChoices.All(c => c.Value != f)) ModelChoices.Add(GgufChoice(f));
-        Model = f;
+        UsePicked(GgufFiles.Resolve(f), f);
+    }
+
+    /// <summary>
+    /// 0.36.0: uses a picked GGUF. Any part of a split model gives its first part (the engine finds the others); a
+    /// vision part (mmproj) gives the model beside it, and for llama.cpp-like engines it can go along with --mmproj.
+    /// </summary>
+    private void UsePicked(GgufPick pick, string picked)
+    {
+        static string N(string p) => Path.GetFileName(p.TrimEnd('\\', '/'));
+        var parts = pick.Parts > 1 ? $" ({pick.Parts} parts)" : "";
+        var llamaLike = EngineDef is { } e && Engines.TakesGgufFile(e);
+        if (pick.PickedMmproj && pick.Model == picked)
+        {
+            Shell.Info($"{N(picked)} is a model's vision part (mmproj), not a model. Choose the model's own GGUF file (for a split model, any of its parts).");
+            return;
+        }
+        bool addMmproj = false;
+        if (pick.PickedMmproj)
+        {
+            var text = $"{N(picked)} is the vision part (mmproj) of a model, not the model itself, so Gufo Manager uses the model beside it: {N(pick.Model)}{parts}.";
+            if (llamaLike) addMmproj = Shell.Confirm(text + $"\n\nAlso give {EngineName} the vision part (--mmproj), so the model can read images?", "Vision part");
+            else Shell.Info(text);
+        }
+        else if (llamaLike && pick.Mmproj is not null && !ExtraArgs.Contains("--mmproj", StringComparison.Ordinal))
+            addMmproj = Shell.Confirm($"{N(pick.Model)}{parts} has a vision part beside it ({N(pick.Mmproj)}).\n\nGive it to {EngineName} too (--mmproj), so the model can read images?", "Vision part");
+        if (addMmproj && pick.Mmproj is { } mm) ExtraArgs = (ExtraArgs.Trim() + $" --mmproj \"{mm}\"").Trim();
+        if (ModelChoices.All(c => c.Value != pick.Model))
+            ModelChoices.Add(File.Exists(pick.Model) || pick.Model.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase) ? GgufChoice(pick.Model)
+                             : new ModelChoice(pick.Model, N(pick.Model), "Folder  ·  " + pick.Model));
+        Model = pick.Model;
     }
 
     [RelayCommand] private void RefreshModels() => FillModelChoices();

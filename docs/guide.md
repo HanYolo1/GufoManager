@@ -116,8 +116,11 @@ program with an OpenAI-style API. It never downloads or installs one: you point 
 1. Settings > **Other engines**: pick llama.cpp, Lemonade or "Custom command", press **Add engine...** and choose
    its .exe. The command line has `{model}`, `{port}`, `{context}` and `{host}`, filled in for each server; it
    must have `{port}`. An option whose value is left empty (context at the engine's default) is left out.
-2. Server page > **Add a server** > "On llama.cpp" (or your engine's name). Its Settings take a model: a GGUF
-   file, a model folder, or for Lemonade a model name from Lemonade's own list.
+2. Server page > **Add a server** > "On llama.cpp" (or your engine's name), or switch an existing text server's
+   **Engine** at the top of its Settings (while it's stopped; "Add an engine..." beside it opens step 1). Its
+   model can be a GGUF file, a model folder, or for Lemonade a model name from Lemonade's own list. For a split
+   model pick any of its parts; picking its vision part (mmproj-*.gguf) uses the model beside it, and for
+   llama.cpp the vision part can go along with --mmproj.
 
 The server gets a card like Gufo's: Start/Stop, its log, the status check, restart if it stops unexpectedly,
 stop when unused, Test chat and Connect apps. Before it starts, Gufo Manager checks that its port is free and
