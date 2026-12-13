@@ -598,10 +598,15 @@ public sealed partial class ServerViewModel : ObservableObject
 
     }
 
+    /// <summary>How long loading takes: Gufo's own models load in seconds; another engine reads the whole file first.</summary>
+    private string LoadingHint => IsOtherEngine
+        ? $" {EngineName} reads the whole model first: a large one can take a few minutes. The log shows progress."
+        : " This usually takes 10 to 20 seconds; the log shows progress.";
+
     private static ModelChoice GgufChoice(string path) =>
         Core.Models.ExperimentalModels.ForFileName(path) is { } x
             ? new(path, x.Name + " (experimental)", "Not from Gufo's catalog  ·  " + Path.GetDirectoryName(path))
-            : new(path, Path.GetFileNameWithoutExtension(path),
+            : new(path, Engines.ModelName(path),
                   (GgufFiles.Parts(path) is > 1 and var n ? $"GGUF file, {n} parts" : "GGUF file") + "  ·  " + Path.GetDirectoryName(path));
 
     private bool NotBusy() => !Busy;
@@ -730,7 +735,7 @@ public sealed partial class ServerViewModel : ObservableObject
         _runningCommandLine = null;
         PendingRestart = false;
         StateLabel = "Loading"; StateTone = StatusTone.Busy;
-        StatusDetail = detail + " This usually takes 10 to 20 seconds; the log shows progress.";
+        StatusDetail = detail + LoadingHint;
     }
 
     private void ShowStopped()
@@ -876,7 +881,7 @@ public sealed partial class ServerViewModel : ObservableObject
                 break;
             case ServerState.Starting:
                 StateLabel = "Loading"; StateTone = StatusTone.Busy;
-                StatusDetail = "Loading the model. This usually takes 10 to 20 seconds; the log shows progress.";
+                StatusDetail = "Loading the model." + LoadingHint;
                 if (st.CommandLine != _runningCommandLine) { _runningCommandLine = st.CommandLine; UpdatePendingRestart(); }
                 break;
             case ServerState.External:

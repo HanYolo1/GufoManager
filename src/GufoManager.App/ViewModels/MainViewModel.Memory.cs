@@ -28,6 +28,47 @@ public sealed partial class MainViewModel
     private static readonly System.Windows.Media.Brush OtherFill = Frozen("#9CA3AF");
     private static System.Windows.Media.Brush Frozen(string c) { var b = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(c)); b.Freeze(); return b; }
 
+    /// <summary>
+    /// 0.36.0: when Gufo's log hasn't told the GPU's size yet (no Gufo server has loaded a model on this PC), a
+    /// registered llama.cpp engine can: "llama-server --list-devices" lists each GPU with its memory. It's asked
+    /// once, in the background; without it the bar and the check before starting a server can't work.
+    /// </summary>
+    private async Task LearnGpuSizeFromEnginesAsync()
+    {
+        var s = _host.Settings;
+        if (s.GpuTotalBytes > 0) return;
+        foreach (var e in s.Engines.Where(e => e.Preset == "llama.cpp" && Core.Servers.Engines.Problem(e) is null).ToList())
+        {
+            try
+            {
+                var output = await Task.Run(() =>
+                {
+                    using var proc = new System.Diagnostics.Process
+                    {
+                        StartInfo = new System.Diagnostics.ProcessStartInfo(e.Exe, "--list-devices")
+                        {
+                            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                            WorkingDirectory = Path.GetDirectoryName(e.Exe)!,
+                        },
+                    };
+                    proc.Start();
+                    var err = proc.StandardError.ReadToEndAsync();
+                    var outText = proc.StandardOutput.ReadToEndAsync();
+                    if (!proc.WaitForExit(20000)) { try { proc.Kill(); } catch (InvalidOperationException) { } return ""; }
+                    return outText.Result + "\n" + err.Result;
+                });
+                if (Core.Servers.Engines.DeviceTotalBytes(output) is { } total && s.GpuTotalBytes <= 0)
+                {
+                    s.GpuTotalBytes = total;
+                    _host.Save();
+                    _host.Activity.Record($"GPU memory: {MemoryPlan.Gb(total)}, as {e.Name} lists it");
+                    return;
+                }
+            }
+            catch (Exception x) when (x is System.ComponentModel.Win32Exception or IOException or InvalidOperationException) { }
+        }
+    }
+
     private void ApplyMemory(long? used, Dictionary<int, long> byPid)
     {
         _lastGpu = byPid;
@@ -44,7 +85,7 @@ public sealed partial class MainViewModel
         if (used is null || s.GpuTotalBytes <= 0)
         {
             _memory = null; HasMemory = false; MemorySegments.Clear();
-            MemoryNote = used is null ? "" : "The GPU memory bar appears once the text server has loaded a model (Gufo's log says how much the GPU has).";
+            MemoryNote = used is null ? "" : "The GPU memory bar appears once Gufo Manager knows the GPU's size: from Gufo's log after a Gufo server loads a model, or from a registered llama.cpp engine.";
             return;
         }
         var plan = _memory = new MemoryPlan(s.GpuTotalBytes, used.Value, servers.Select(x => x.Use), s.GpuWarnPercent);

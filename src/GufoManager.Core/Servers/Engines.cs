@@ -33,9 +33,9 @@ public static partial class Engines
     public static readonly IReadOnlyList<EnginePreset> Presets = new[]
     {
         new EnginePreset("llama.cpp", "llama.cpp (llama-server)", "llama-server.exe",
-            "-m {model} --host {host} --port {port} -c {context} -ngl 999", "/v1",
-            "A GGUF file",
-            "llama.cpp's own server. Use a build for your GPU (Vulkan or ROCm for Strix Halo). -ngl 999 puts every layer on the GPU."),
+            "-m {model} --alias {name} --host {host} --port {port} -c {context} -ngl 999", "/v1",
+            "A GGUF file (any part of a split model)",
+            "llama.cpp's own server. Use a build for your GPU (Vulkan or ROCm for Strix Halo). -ngl 999 puts every layer on the GPU; --alias gives apps a short model name."),
         new EnginePreset("lemonade", "Lemonade Server (AMD)", "lemonade-server.exe",
             "serve --host {host} --port {port} --ctx-size {context}", "/api/v1",
             "A Lemonade model name, e.g. Qwen3-8B-GGUF (Lemonade loads it on the first request)",
@@ -102,6 +102,7 @@ public static partial class Engines
             ["{port}"] = p.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["{context}"] = p.Context > 0 ? p.Context.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
             ["{host}"] = host,
+            ["{name}"] = string.IsNullOrWhiteSpace(p.Model) ? null : ModelName(p.Model),
         };
         var outArgs = new List<string>();
         foreach (var token in ServerArgs.Split(e.Args))
@@ -125,6 +126,32 @@ public static partial class Engines
         outArgs.AddRange(ServerArgs.Split(p.ExtraArgs));
         return outArgs;
     }
+
+    /// <summary>
+    /// The short model name apps see ({name}): a GGUF file's name without ".gguf" and its "-00001-of-00002" part
+    /// number, a folder's name, or the model text as typed (a Lemonade model name).
+    /// </summary>
+    public static string ModelName(string model)
+    {
+        var m = model.Trim().TrimEnd('\\', '/');
+        if (!Path.IsPathFullyQualified(m)) return m;
+        var name = Path.GetFileName(m);
+        if (name.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
+            name = System.Text.RegularExpressions.Regex.Replace(name[..^5], @"-\d{5}-of-\d{5}$", "");
+        return name;
+    }
+
+    /// <summary>
+    /// The largest GPU in llama.cpp's "--list-devices" output ("ROCm0: AMD Radeon(TM) 8060S Graphics (118513 MiB,
+    /// 118362 MiB free)"), in bytes; null when it lists none. Used for the GPU memory bar and the check before
+    /// starting when Gufo's log hasn't said yet.
+    /// </summary>
+    public static long? DeviceTotalBytes(string listDevicesOutput) =>
+        DeviceRegex().Matches(listDevicesOutput).Select(m => long.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) * 1048576L)
+            .DefaultIfEmpty(0).Max() is > 0 and var b ? b : null;
+
+    [GeneratedRegex(@"^\s*\w+\d+:.*\((\d+) MiB, \d+ MiB free\)", RegexOptions.Multiline)]
+    private static partial Regex DeviceRegex();
 
     /// <summary>Whether a process's command line is serving on this port ("--port 8081", "-p 8081", "--port=8081").</summary>
     public static bool ServesPort(string commandLine, int port) =>

@@ -466,8 +466,10 @@ public sealed partial class MainViewModel : ObservableObject
         Apps = new ConnectedAppsViewModel(host);
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();
+        _ = LearnGpuSizeFromEnginesAsync();
         Settings.EnginesChanged += () =>
         {
+            _ = LearnGpuSizeFromEnginesAsync();
             RefreshAddChoices();
             foreach (var vm in _extraServers.Values) vm.EnginesChanged();
             OtherServers.EnginesChanged();

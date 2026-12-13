@@ -35,7 +35,7 @@ public class OtherEnginesTests : IDisposable
     public void Placeholders_are_filled()
     {
         var args = Engines.Arguments(_llama, Server("llama-cpp", context: 32768));
-        Assert.Equal(new[] { "-m", @"C:\llm\gguf\m.gguf", "--host", "127.0.0.1", "--port", "8080", "-c", "32768", "-ngl", "999" }, args);
+        Assert.Equal(new[] { "-m", @"C:\llm\gguf\m.gguf", "--alias", "m", "--host", "127.0.0.1", "--port", "8080", "-c", "32768", "-ngl", "999" }, args);
     }
 
     [Fact]
@@ -202,6 +202,21 @@ public class OtherEnginesTests : IDisposable
         Assert.Equal(p1, GgufFiles.Resolve(Path.Combine(_dir, "one")).Model);
         Touch(@"two\A.gguf"); Touch(@"two\B.gguf");
         Assert.Equal(Path.Combine(_dir, "two"), GgufFiles.Resolve(Path.Combine(_dir, "two")).Model);
+    }
+
+    [Theory]
+    [InlineData(@"C:\llm\x\Qwen4-35B-A3B-TBrill-2.0-200x-Q8_0-00001-of-00002.gguf", "Qwen4-35B-A3B-TBrill-2.0-200x-Q8_0")]
+    [InlineData(@"C:\llm\x\model.gguf", "model")]
+    [InlineData(@"C:\llm\models\My Model\", "My Model")]
+    [InlineData("Qwen3-8B-GGUF", "Qwen3-8B-GGUF")]
+    public void Short_model_names_for_apps(string model, string expected) => Assert.Equal(expected, Engines.ModelName(model));
+
+    [Fact]
+    public void Gpu_size_comes_from_llama_cpp_device_list()
+    {
+        var output = "load_backend: loaded ROCm backend\nAvailable devices:\n  ROCm0: AMD Radeon(TM) 8060S Graphics (118513 MiB, 118362 MiB free)\n";
+        Assert.Equal(118513L * 1048576, Engines.DeviceTotalBytes(output));
+        Assert.Null(Engines.DeviceTotalBytes("Available devices:\n"));
     }
 
     [Fact]
