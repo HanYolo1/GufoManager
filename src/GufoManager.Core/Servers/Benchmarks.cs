@@ -77,7 +77,7 @@ public sealed record BenchmarkRun(
     BenchmarkKind Kind, string Id, DateTime Time, string Model, string? Quantization, string? GufoVersion, string Settings,
     double? TokensPerSecond, double? PromptPerSecond, double? MedianTtftMs, double? DraftAcceptance,
     int? Passed, int? Asked, int? CutOff, double? MedianSeconds, double? LowerQuartileSeconds, double? UpperQuartileSeconds,
-    double? AverageTokens, int? GpuUsedMiB, double? TotalSeconds, bool Imported)
+    double? AverageTokens, int? GpuUsedMiB, double? TotalSeconds, bool Imported, string? GpuDriver = null)
 {
     public string When => Time.ToString("d MMM HH:mm", CultureInfo.CurrentCulture);
     public string ModelWithQuant => Quantization is { Length: > 0 } q && !Model.Contains(q, StringComparison.OrdinalIgnoreCase) ? $"{Model} {q}" : Model;
@@ -96,6 +96,7 @@ public sealed record BenchmarkRun(
         {
             var parts = new List<string> { KindText == "Speed" ? "Speed measurement" : "Quality check, " + Benchmarks.QuestionsLabel };
             parts.Add(GufoVersion is null ? "Gufo version not recorded" : "Gufo " + GufoVersion);
+            if (GpuDriver is not null) parts.Add("AMD driver " + GpuDriver);
             if (Settings.Length > 0) parts.Add(Settings);
             if (GpuUsedMiB is { } g) parts.Add($"GPU {Benchmarks.GiB(g)} in use");
             if (TotalSeconds is { } s) parts.Add(Util.Format.Duration(TimeSpan.FromSeconds(s)));
@@ -107,7 +108,7 @@ public sealed record BenchmarkRun(
     public static BenchmarkRun From(SpeedResult r) => new(
         BenchmarkKind.Speed, Benchmarks.SpeedId(r), r.Time, r.Model, r.Quantization, r.GufoVersion,
         Benchmarks.SettingsText(r.Context, r.Sessions, r.MtpSource),
-        r.TokensPerSecond, r.PromptPerSecond, r.TtftMs, r.AcceptedShare, null, null, null, null, null, null, r.Tokens, r.GpuUsedMiB, null, false);
+        r.TokensPerSecond, r.PromptPerSecond, r.TtftMs, r.AcceptedShare, null, null, null, null, null, null, r.Tokens, r.GpuUsedMiB, null, false, r.GpuDriver);
 
     public static BenchmarkRun From(QualityRun r) => new(
         BenchmarkKind.Quality, r.Id, r.Time, r.Model, r.Quantization, r.GufoVersion, r.Settings,
@@ -210,6 +211,7 @@ public static class Benchmarks
         if (a.Kind != b.Kind) differences.Add("a speed measurement and a quality check measure speed differently");
         if (diff is not null && diff.NotInBoth > 0) differences.Add($"{diff.NotInBoth} question{(diff.NotInBoth == 1 ? " was" : "s were")} asked in only one run (compared on the rest)");
         if (a.GufoVersion != b.GufoVersion && a.GufoVersion is not null && b.GufoVersion is not null) differences.Add($"Gufo {a.GufoVersion} vs {b.GufoVersion}");
+        if (a.GpuDriver != b.GpuDriver && a.GpuDriver is not null && b.GpuDriver is not null) differences.Add($"AMD driver {a.GpuDriver} vs {b.GpuDriver}");
         if (differences.Count > 0) warning = "Not like for like: " + string.Join("; ", differences) + ".";
 
         var m = new List<BenchmarkMetric>();
@@ -228,6 +230,7 @@ public static class Benchmarks
         Add("GPU memory in use", a.GpuUsedMiB is { } x1 ? GiB(x1) : null, b.GpuUsedMiB is { } y1 ? GiB(y1) : null);
         Add("Total time", a.TotalSeconds is { } s1 ? Util.Format.Duration(TimeSpan.FromSeconds(s1)) : null, b.TotalSeconds is { } s2 ? Util.Format.Duration(TimeSpan.FromSeconds(s2)) : null);
         Add("Gufo", a.GufoVersion, b.GufoVersion);
+        Add("AMD driver", a.GpuDriver, b.GpuDriver);
         Add("Settings", a.Settings, b.Settings);
         return new BenchmarkComparison(line, warning, m, diff, nameA, nameB);
     }

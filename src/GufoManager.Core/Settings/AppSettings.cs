@@ -73,6 +73,9 @@ public sealed class AppSettings
     /// <summary>After a Gufo update, measure the text server once and warn on a clear slowdown (only when it was measured before).</summary>
     public bool CheckSpeedAfterGufoUpdate { get; set; } = true;
 
+    /// <summary>0.38.0: the AMD driver seen last time, to notice a driver update (<see cref="Util.GpuDriver"/>).</summary>
+    public string? LastGpuDriver { get; set; }
+
     /// <summary>When Gufo Manager last looked for a newer version of itself.</summary>
     public DateTimeOffset? AppUpdateCheckedAt { get; set; }
 

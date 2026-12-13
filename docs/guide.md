@@ -273,6 +273,10 @@ in a staging folder, then swapped in; servers restart afterwards. The previous v
 - **Stay on this version** pins Gufo; **Install tonight...** installs at 3:00 once nothing uses the servers.
 - **After an update**, Gufo Manager measures the text server's speed again (Settings > Updates, on by
   default). If it got clearly slower with the same setup, a banner offers to roll back.
+- **After an AMD driver update**, the same check runs once the text server is running (if it was measured on this
+  Gufo with the old driver). The change goes into Activity, and a clear slowdown gets a notice with the old and new
+  numbers. Gufo Manager can't put the old driver back; AMD's website has it. Every speed measurement records the
+  driver (Benchmarks shows it, and comparing two runs on different drivers says so).
 - **What changed from Gufo X to Y**: after Gufo is updated, by Gufo Manager or any other way, the page
   compares the new Gufo's model list and server help with the version before. It lists new and removed models,
   new model types, new draft methods and new or removed server options. An option your servers pass that the

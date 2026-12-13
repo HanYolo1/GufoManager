@@ -489,6 +489,7 @@ public sealed partial class MainViewModel : ObservableObject
         TextServer.CheckModelRequested += id => Models.CheckModel(id);
         Models.CatalogChanged += () => TextServer.CatalogChanged();
         Updates.GufoInstalled += previous => _ = CheckSpeedAfterUpdateAsync(previous);
+        _ = CheckDriverChangeAsync();
         Updates.GufoChanged += async () => { await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
         Settings.Saved += async () => { await Updates.LoadInstalledAsync(); await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
 

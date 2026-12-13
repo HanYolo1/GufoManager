@@ -2348,8 +2348,8 @@
                                                 <TextBlock Text="Check for Gufo Manager updates" TextWrapping="Wrap"/>
                                             </CheckBox>
                                             <CheckBox IsChecked="{Binding CheckSpeedAfterGufoUpdate}" Margin="0,1"
-                                                      ToolTip="Only when the text server was measured before. The speed test takes about 20 seconds; a clear slowdown is shown on the Updates page with an offer to roll back">
-                                                <TextBlock Text="Check the text server's speed after a Gufo update" TextWrapping="Wrap"/>
+                                                      ToolTip="Only when the text server was measured before. The speed test takes about 20 seconds. A clear slowdown after a Gufo update is shown on the Updates page with an offer to roll back; after an AMD driver update, a notice gives the old and new numbers">
+                                                <TextBlock Text="Check the text server's speed after a Gufo or AMD driver update" TextWrapping="Wrap"/>
                                             </CheckBox>
                                         </StackPanel>
                                         <StackPanel>

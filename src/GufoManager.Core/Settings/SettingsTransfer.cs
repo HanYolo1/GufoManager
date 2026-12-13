@@ -12,7 +12,7 @@ public static class SettingsTransfer
     {
         var copy = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(s, SettingsStore.Json), SettingsStore.Json)!;
         copy.Window = null;
-        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.ScheduledUpdate = null; // about this PC, not settings
+        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.ScheduledUpdate = null; copy.LastGpuDriver = null; // about this PC, not settings
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
 

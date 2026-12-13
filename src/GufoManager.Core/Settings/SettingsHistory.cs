@@ -18,7 +18,7 @@ public static class SettingsHistory
         nameof(AppSettings.AppUpdateCheckedAt), nameof(AppSettings.AppUpdateAnnounced), nameof(AppSettings.AnnouncedModelNotes),
         nameof(AppSettings.NewKindsSeen), nameof(AppSettings.DismissedGufoChanges), nameof(AppSettings.HardwareProblem),
         nameof(AppSettings.HardwareCheckedFor), nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes),
-        nameof(AppSettings.ScheduledUpdate),
+        nameof(AppSettings.ScheduledUpdate), nameof(AppSettings.LastGpuDriver),
     };
 
     private static readonly Dictionary<string, string> Labels = new(StringComparer.OrdinalIgnoreCase)

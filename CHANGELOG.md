@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.38.0: AMD driver watch
+
+- Every speed measurement now records the AMD driver (AMD Software's version and the driver's own). Benchmarks shows
+  it, and comparing two runs on different drivers says "not like for like".
+- When the driver changes, Activity says so. If the text server was measured on this Gufo with the old driver, it's
+  measured again once it runs, and a clear slowdown (more than 15%) gets a notice with the old and new numbers.
+  The setting is the existing "Check the text server's speed after a Gufo or AMD driver update".
+- The check after a Gufo update no longer compares with a run on another driver, so a driver change isn't blamed on
+  Gufo.
+
 ## 0.37.0: speech, voice and embedding servers on the NPU
 
 - Speech, voice and embedding servers can run on the Ryzen AI NPU instead of the GPU: tick **Run on the NPU** in the
