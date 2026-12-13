@@ -69,6 +69,36 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>0.39.0: other programs using the GPU now ("Also using the GPU: ..."), empty when there are none worth naming.</summary>
+    [ObservableProperty] private string _otherGpuText = "";
+
+    /// <summary>
+    /// 0.39.0: names the other programs keeping the GPU busy or holding much of its memory, since every GPU user
+    /// shares its memory bandwidth and the servers then answer more slowly. The servers' own processes are left out.
+    /// </summary>
+    private async Task ApplyOtherGpuUsersAsync(Dictionary<int, double> use, Dictionary<int, long> memory)
+    {
+        var exclude = new HashSet<int> { Environment.ProcessId };
+        if (TextServer.Pid is { } tp) exclude.Add(tp);
+        foreach (var r in OtherServers.Rows.ToList()) if (r.Pid is { } p) exclude.Add(p);
+        var others = await Task.Run(() => GpuUse.Others(use, memory, exclude, ProgramName));
+        OtherGpuText = GpuUse.Describe(others);
+    }
+
+    /// <summary>A process's name for people: its file description ("Firefox"), else its process name.</summary>
+    private static string? ProgramName(int pid)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            string? desc = null;
+            try { desc = p.MainModule?.FileVersionInfo.FileDescription; }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { }
+            return string.IsNullOrWhiteSpace(desc) ? p.ProcessName : desc.Trim();
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
+    }
+
     private void ApplyMemory(long? used, Dictionary<int, long> byPid)
     {
         _lastGpu = byPid;

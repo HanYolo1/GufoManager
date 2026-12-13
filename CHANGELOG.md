@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.39.0: other programs using the GPU
+
+- The Server page names other programs using the GPU, under the memory bar: "Also using the GPU: llama-server
+  100% · 67.7 GB". It lists programs busy on the GPU 5% of the time or more, or holding 1 GB or more of its memory;
+  the servers themselves and Windows' desktop are left out.
+- When one of them is busy (20% or more), it adds that the servers answer more slowly meanwhile: they all share the
+  GPU's memory bandwidth.
+
 ## 0.38.0: AMD driver watch
 
 - Every speed measurement now records the AMD driver (AMD Software's version and the driver's own). Benchmarks shows

@@ -1021,6 +1021,10 @@
                                 </Border>
                                 <TextBlock Text="{Binding MemoryNote}" Style="{StaticResource Hint}" Margin="0,10,0,0" TextWrapping="Wrap"
                                            Visibility="{Binding HasMemory, Converter={StaticResource FalseToVisible}}"/>
+                                <!-- 0.39.0: other programs competing for the GPU -->
+                                <TextBlock Text="{Binding OtherGpuText}" Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Visibility="{Binding OtherGpuText, Converter={StaticResource TextToVisible}}"
+                                           ToolTip="Programs other than the servers that keep the GPU busy (5% of the time or more) or hold 1 GB or more of its memory, from Windows' GPU counters. They share the GPU's memory bandwidth with the servers."/>
                                 <!-- Other servers: cards that share the row (0.34.2), at least 288 wide, wrapping when there's no room -->
                                 <ItemsControl ItemsSource="{Binding OtherServers.Rows}" Margin="0,12,0,0" Focusable="False">
                                     <ItemsControl.ItemsPanel>

@@ -38,6 +38,9 @@ The **Server** page has a card for each server: the text (LLM) server first, the
 text to speech, embeddings, reranker, image, video). Each card says what the server is doing: "Loading",
 "Working on 1 request · 45 s", or its last answer's tokens and speed. A text server's card also shows how much of
 its context the last request filled ("Last request: 41k of 128k context (32%)"), in the caution colour from 85%.
+Under the GPU memory bar, "Also using the GPU" names other programs that keep the GPU busy or hold 1 GB or more of
+its memory (for example LM Studio's llama-server or a game). They share the GPU's memory bandwidth, so while
+they're busy the servers answer more slowly.
 
 - **Start, Stop, Restart.** Stopping a server that's answering a request or used by an app says so first.
   Stopping one nothing uses offers "Undo" for 10 seconds instead of asking. Restarting the text server can wait

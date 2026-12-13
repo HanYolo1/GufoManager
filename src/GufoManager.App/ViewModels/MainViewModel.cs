@@ -577,15 +577,17 @@ public sealed partial class MainViewModel : ObservableObject
             }
             // GPU memory per process is a slower query: every 10 seconds, and only while the Server page shows.
             Dictionary<int, long>? gpu = null;
+            Dictionary<int, double>? gpuUse = null;
             long? adapterUsed = null;
             if (SelectedTab == Pages.Server && DateTime.Now - _lastGpuLook > TimeSpan.FromSeconds(10))
             {
                 _lastGpuLook = DateTime.Now;
-                (adapterUsed, gpu) = await Task.Run(() => (GpuMemory.AdapterUsed(), GpuMemory.ByProcess()));
+                (adapterUsed, gpu, gpuUse) = await Task.Run(() => (GpuMemory.AdapterUsed(), GpuMemory.ByProcess(), GpuUse.ByProcess()));
             }
             await TrackStartersAndUsersAsync(procs);
             OtherServers.Update(procs, gpu);
             if (gpu is not null) ApplyMemory(adapterUsed, gpu);
+            if (gpu is not null && gpuUse is not null) await ApplyOtherGpuUsersAsync(gpuUse, gpu);
             OtherServers.StopIdle(procs, DateTime.Now);
             var now = DateTime.Now;
             if (SelectedTab == Pages.Server)
