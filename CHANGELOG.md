@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.0: settings history and a known-good setup
+
+- Settings changes now show in the Activity list (Help), in words: "Settings changed: Text model: context 64k →
+  128k, sessions Gufo's default → 2". Saves a few seconds apart, such as typing a number, make one line.
+- New on the Updates page, **Known-good setup**: when everything works as you want, press "Mark as known good". It
+  keeps the settings (servers, options, profiles), the Gufo version and which model files are installed.
+- "Return to known good..." shows what changed since, then puts it back. Gufo goes back to the marked version when
+  that version is among the previous versions kept, and Gufo Manager restarts to put the settings back (the
+  current ones are kept as a backup). Models can't be put back, since Gufo keeps only each model's current files,
+  so the list names the ones that changed.
+- Both are also in Ctrl+K.
+
 ## 0.34.2: easier to read and less crowded
 
 - Buttons, selected tabs and badges in the accent colour use a darker blue, so their white text is easy to read

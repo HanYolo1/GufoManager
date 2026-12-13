@@ -252,7 +252,9 @@ public partial class App : Application
             Shell.Error("Gufo Manager couldn't read its settings file and couldn't keep a copy of it either. It started with default settings; " +
                         $"the old file at {_host.Store.FilePath} is replaced the next time settings are saved.");
         if (_host.Restored is { } r)
-            Shell.Info($"Restored the backup from {r.Restored.Label}.\n\n" +
+            Shell.Info((Path.GetFileName(Path.GetDirectoryName(r.Restored.Folder)) == "known-good"
+                           ? $"Put back the settings of the known-good setup from {r.Restored.Time:d MMM yyyy HH:mm}.\n\n"
+                           : $"Restored the backup from {r.Restored.Label}.\n\n") +
                        $"The settings it replaced were saved as a backup too ({Path.GetFileName(r.Previous.Folder)}), so you can go back to them on the Settings page, under Updates.");
         else if (_host.RestoreError is { } why)
             Shell.Error($"Couldn't restore the backup ({why}). Gufo Manager started with the settings it had.");
@@ -442,6 +444,7 @@ public partial class App : Application
         _showEvent?.Dispose();
         _quitEvent?.Dispose();
         _host?.StartWatcher.Dispose();
+        _host?.RecordSettingsChanges();
         _marker?.End();
         if (_mutex is not null) { try { _mutex.ReleaseMutex(); } catch (ApplicationException) { } _mutex.Dispose(); }
         base.OnExit(e);

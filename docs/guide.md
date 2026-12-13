@@ -248,6 +248,10 @@ in a staging folder, then swapped in; servers restart afterwards. The previous v
   compares the new Gufo's model list and server help with the version before. It lists new and removed models,
   new model types, new draft methods and new or removed server options. An option your servers pass that the
   new Gufo no longer lists comes first, with a notification. Dismiss hides the card until the next version.
+- **Known-good setup** (0.35.0): when everything works as you want, press **Mark as known good**. It keeps the
+  settings, the Gufo version and which model files are installed. **Return to known good...** lists what changed
+  since and puts back the settings and, when that version is among the previous versions kept, Gufo. Models can't
+  be put back (Gufo keeps only each model's current files), so it names the ones that changed.
 - **Previous versions** lists the kept versions with Roll back.
 - Server options are checked against the new Gufo's `--help`, so an option it dropped shows before a start
   fails.
@@ -268,7 +272,8 @@ settings are backed up first. It never installs anything without asking.
     each new version (the last 5 are kept); pick one to go back to it.
 - **Help**: Check this PC (`gufo diagnose` again), Copy diagnostics for bug reports (your user name, tokens and
   this PC's ids removed), the setup summary, export and import of settings, the terminal environment, and the
-  **Activity** list: what happened lately (starts, stops, profile switches, notifications, updates).
+  **Activity** list: what happened lately (starts, stops, profile switches, notifications, updates, and from
+  0.35.0 each settings change, in words).
 
 ![The Settings page: startup and closing, GPU memory and sleep, and agent tools (MCP)](screenshots/settings.png)
 
@@ -291,7 +296,8 @@ check this PC, copy diagnostics and more. Enter runs it; actions still ask first
 - **"This PC isn't supported"** comes from `gufo diagnose`: Gufo needs an AMD Strix Halo GPU (gfx1151) and a
   recent driver. Help > Check this PC runs it again after a driver update.
 - **An update made things worse.** Updates > Previous versions > Roll back. For Gufo Manager's own settings:
-  Settings > Updates > Restore a backup.
+  Settings > Updates > Restore a backup. If you marked a known-good setup, Updates > Return to known good puts
+  both back.
 - **Asking for help.** Help > Copy diagnostics, then paste it into an issue. Check it first; your user name and
   tokens are already replaced.
 - **Trying things safely.** Start a copy with `GUFOMANAGER_TEST_ROOT` set to an empty folder: its settings and

@@ -84,6 +84,8 @@ public sealed partial class MainViewModel
         if (Updates.CanScheduleTonight) Cmd("Install the Gufo update tonight...", "Updates page", Pages.Updates, Updates.ScheduleTonightCommand);
         if (Updates.CanPin) Cmd(Updates.PinButtonText, "Updates page", Pages.Updates, Updates.PinCommand);
         Cmd("Check server options", "Updates page, against the installed Gufo", Pages.Updates, Updates.CheckOptionsCommand);
+        Cmd("Mark the setup as known good", "Updates page: settings, Gufo version and model files", Pages.Updates, Updates.MarkKnownGoodCommand);
+        if (Updates.HasKnownGood) Cmd("Return to the known-good setup...", "Updates page", Pages.Updates, Updates.ReturnToKnownGoodCommand);
         Cmd("Install Gufo from a ZIP...", "Updates page", Pages.Updates, Updates.InstallFromZipCommand);
         Cmd("Update Gufo's extensions", "Updates page", Pages.Updates, Updates.UpdateExtensionsCommand);
         Cmd("Open the Gufo folder", "Updates page", Pages.Updates, Updates.OpenGufoFolderCommand);
