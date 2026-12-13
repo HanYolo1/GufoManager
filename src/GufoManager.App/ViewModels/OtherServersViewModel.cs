@@ -65,7 +65,10 @@ public sealed partial class OtherServerRow : ObservableObject
         : Model;
 
     /// <summary>Card, first line: "qwen3-asr  ·  port 8081  ·  6.4 GB".</summary>
-    public string CardLine1 => string.Join("  ·  ", new[] { ModelDisplay, $"port {Port}", IsOtherEngine ? "not a Gufo model" : "", GpuText.Replace(" GPU memory", "") }.Where(x => x.Length > 0));
+    /// <summary>0.37.0: set to run on the NPU, where the installed Gufo can.</summary>
+    public bool OnNpu => Profile is { Npu: true } p && ServerArgs.CanRunOnNpu(p);
+
+    public string CardLine1 => string.Join("  ·  ", new[] { ModelDisplay, $"port {Port}", IsOtherEngine ? "not a Gufo model" : "", OnNpu ? "on the NPU" : "", GpuText.Replace(" GPU memory", "") }.Where(x => x.Length > 0));
 
     /// <summary>Card, second line: who uses it, else why it's stopped, else who started it; and whether it answers.</summary>
     public string CardLine2

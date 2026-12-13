@@ -271,7 +271,11 @@ public sealed partial class ServerViewModel : ObservableObject
                 Profile.DiskCache ? "prompt cache on disk" : null,
                 string.IsNullOrWhiteSpace(Profile.ExtraArgs) ? null : "extra options",
             }.Where(x => x is not null))
-            : string.IsNullOrWhiteSpace(Profile.ExtraArgs) ? "extra options" : "extra options set";
+            : string.Join(", ", new[]
+            {
+                Profile.Npu && ShowNpu ? "on the NPU" : null,
+                string.IsNullOrWhiteSpace(Profile.ExtraArgs) ? "extra options" : "extra options set",
+            }.Where(x => x is not null));
         bool rec;
         try { rec = _host.Servers.RecommendsDraft(Profile.Model); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { rec = false; }
@@ -415,8 +419,10 @@ public sealed partial class ServerViewModel : ObservableObject
         DiskCache = Profile.DiskCache;
         DiskCacheDir = Profile.DiskCacheDir;
         DiskCacheGbText = Profile.DiskCacheGb.ToString(CultureInfo.CurrentCulture);
+        Npu = Profile.Npu;
         _loading = false;
         RefreshChanges();
+        NpuChanged();
     }
 
     /// <summary>
@@ -462,7 +468,9 @@ public sealed partial class ServerViewModel : ObservableObject
         Profile.DiskCache = DiskCache;
         Profile.DiskCacheDir = DiskCacheDir.Trim();
         if (DiskCache) Profile.DiskCacheGb = cacheGb;
+        Profile.Npu = Npu;
         _host.Save();
+        NpuChanged();
         RefreshChanges();
         OnPropertyChanged(nameof(BaseUrl));
         OnPropertyChanged(nameof(ConnectLine));

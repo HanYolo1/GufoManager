@@ -196,7 +196,9 @@ public sealed partial class MainViewModel : ObservableObject
         s.Servers.Add(p);
         _host.Save();
         SelectedOutside = null;
-        SelectedServer = ExtraServer(p);   // picks the first installed model and saves it
+        var vm = ExtraServer(p);   // picks the first installed model and saves it
+        if (vm.ShowNpu) vm.Npu = true;   // 0.37.0: new speech, voice and embedding servers leave the GPU to the text server
+        SelectedServer = vm;
         ServerPage = ServerPage.Settings;
         // The kind's usual port held by a program that isn't a Gufo server: say who, so it isn't a mystery.
         var usual = ServerPorts.Default(kind);
@@ -466,6 +468,13 @@ public sealed partial class MainViewModel : ObservableObject
         Apps = new ConnectedAppsViewModel(host);
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();
+        // 0.37.0: once Gufo's help says which servers can run on the NPU, the switch shows on their Settings pages.
+        ServerArgs.NpuHelpChanged += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            TextServer.NpuChanged();
+            foreach (var x in _extraServers.Values) x.NpuChanged();
+            OtherServers.EnginesChanged();
+        });
         _ = LearnGpuSizeFromEnginesAsync();
         Settings.EnginesChanged += () =>
         {

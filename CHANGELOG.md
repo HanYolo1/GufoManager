@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.37.0: speech, voice and embedding servers on the NPU
+
+- Speech, voice and embedding servers can run on the Ryzen AI NPU instead of the GPU: tick **Run on the NPU** in the
+  server's Settings (Gufo's --npu), leaving the GPU to the text server. It's slower and uses Windows' share of
+  memory instead of the GPU's (measured with Qwen3-ASR: about 9 GB, and 1.2 s instead of 0.5 s for a 6-second clip).
+- The switch shows only where the installed Gufo offers --npu for that model (Gufo 0.42.0: Qwen3-ASR, Qwen3-TTS and
+  EmbeddingGemma 2), and under it Gufo's own NPU check says whether the NPU is ready.
+- New servers of these kinds start with it on; existing ones keep running on the GPU until you tick it. The card says
+  "on the NPU", and "Changed from Gufo's defaults" lists it.
+
 ## 0.36.0: other engines
 
 - Gufo Manager can now run models with other programs too: llama.cpp's llama-server, AMD's Lemonade Server, or
@@ -14,6 +24,10 @@
   stopped", stop when unused, Test chat, Connect apps and the GPU memory check. The card says "not a Gufo model".
 - Gufo-only options (speed-up, sessions, hang timeout, prompt cache, quality check) are hidden for them, and
   their problems stay out of "Copy diagnostics" and Gufo's notifications.
+- llama.cpp servers pass `--alias`, so apps see a short model name instead of the file's path. While one loads, the
+  card says a large model can take a few minutes.
+- When no Gufo server has reported the GPU's size yet, a registered llama.cpp engine is asked (`--list-devices`), so
+  the GPU memory bar and the check before starting work on their own.
 
 ## 0.35.0: settings history and a known-good setup
 

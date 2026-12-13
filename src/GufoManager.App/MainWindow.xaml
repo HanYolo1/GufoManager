@@ -266,6 +266,16 @@
                                     <ComboBox ItemsSource="{Binding IdleChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" HorizontalAlignment="Left"
                                               SelectedValue="{Binding StopWhenIdleMinutes}" MinWidth="200" AutomationProperties.Name="Stop when unused"/>
                                 </StackPanel>
+
+                                <!-- Run on the NPU (0.37.0): speech, voice and embedding models Gufo can run on the XDNA NPU -->
+                                <StackPanel Style="{StaticResource Tile}" Visibility="{Binding ShowNpu, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <CheckBox Content="Run on the NPU" IsChecked="{Binding Npu}" MinWidth="0" VerticalAlignment="Center"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About running on the NPU" Margin="0,-12,0,-12"
+                                                ToolTip="Runs this server on the Ryzen AI NPU instead of the GPU (Gufo's --npu), leaving the GPU to the text server. It's slower, and it uses Windows' share of memory instead of the GPU's: measured with Qwen3-ASR, about 9 GB, and a 6-second clip took 1.2 s instead of 0.5 s. Off in Gufo; new servers start with it on. Takes effect at the next start."/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding NpuStatus}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
                             </ui:ResponsiveColumns>
 
                             <!-- ===== Rarely used: folded until opened (and remembered) -->

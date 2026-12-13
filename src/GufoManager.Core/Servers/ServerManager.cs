@@ -183,6 +183,14 @@ public sealed class ServerManager
             _helpFor = stamp;
             var r = _cli.RunAsync(new[] { "serve", "llm", "--help" }, null).GetAwaiter().GetResult();
             if (r.Ok) ServerArgs.HelpModes = ServerArgs.ParseSpeculativeModes(r.Output);
+            // 0.37.0: which other kinds take --npu, and for which models.
+            var npu = new Dictionary<ServerKind, IReadOnlyList<string>>();
+            foreach (var k in Enum.GetValues<ServerKind>().Where(k => k != ServerKind.Llm))
+            {
+                var h = _cli.RunAsync(new[] { "serve", k.Subcommand(), "--help" }, null).GetAwaiter().GetResult();
+                if (h.Ok && ServerArgs.ParseNpuModels(h.Output) is { } models) npu[k] = models;
+            }
+            ServerArgs.NpuHelp = npu;
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException) { }
         finally { _refreshing.Release(); }

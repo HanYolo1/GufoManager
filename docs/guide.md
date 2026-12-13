@@ -53,6 +53,14 @@ its context the last request filled ("Last request: 41k of 128k context (32%)"),
 - **Test chat** (text servers) asks the server something. With a second text server running, **Compare with**
   sends one message to both at once and shows both answers with their tokens, time and tokens per second.
 
+### On the NPU
+
+Speech, voice and embedding servers can run on the Ryzen AI NPU (with the CPU) instead of the GPU: tick **Run on
+the NPU** in the server's Settings, leaving the GPU to the text server. It's slower, and it uses Windows' share of
+memory instead of the GPU's: measured with Qwen3-ASR, about 9 GB, and 1.2 s instead of 0.5 s for a 6-second clip. The switch shows only for models the installed Gufo can run there (Gufo 0.42.0:
+Qwen3-ASR, Qwen3-TTS and EmbeddingGemma 2); under it, Gufo's own NPU check says whether the NPU is ready. New
+servers of these kinds start with it on. A change takes effect when the server next starts.
+
 ### Benchmarks
 
 The **Benchmarks** sub-page (text servers) holds both of Gufo Manager's measurements of the running server, in

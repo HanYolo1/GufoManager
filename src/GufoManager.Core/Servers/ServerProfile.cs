@@ -116,6 +116,12 @@ public sealed class ServerProfile
     /// <summary>Most disk space the cache may use, in GB (Gufo's default is 8 GiB).</summary>
     public int DiskCacheGb { get; set; } = 8;
 
+    /// <summary>
+    /// 0.37.0: speech, voice and embedding servers: run on the XDNA NPU (Gufo's --npu) instead of the GPU, where Gufo
+    /// supports it for the model. Off in Gufo; Gufo Manager turns it on for new servers that can use it.
+    /// </summary>
+    public bool Npu { get; set; }
+
     /// <summary>Any further `gufo serve` options, as typed on a command line.</summary>
     public string ExtraArgs { get; set; } = "";
 
@@ -170,6 +176,7 @@ public sealed class ServerProfile
         if (Kind == ServerKind.Llm && UseSeparateMtpFile) c.Add("separate MTP file");
         if (Kind == ServerKind.Llm && StallTimeout) c.Add($"stop if it hangs {StallTimeoutSeconds} s");
         if (Kind == ServerKind.Llm && DiskCache) c.Add("prompt cache on disk");
+        if (Kind != ServerKind.Llm && Npu) c.Add("on the NPU");
         if (!string.IsNullOrWhiteSpace(ExtraArgs)) c.Add("extra options");
         return c;
     }
