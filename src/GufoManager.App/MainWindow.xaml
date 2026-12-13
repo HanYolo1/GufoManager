@@ -2442,6 +2442,22 @@
                                         </ItemsControl>
                                     </StackPanel>
                                 </Expander>
+                                <Separator Margin="0,1"/>
+                                <!-- 0.40.0: the memory split between the GPU and Windows (unified memory), read only -->
+                                <Expander IsExpanded="{Binding SplitOpen}" AutomationProperties.Name="GPU memory split" HorizontalContentAlignment="Stretch">
+                                    <Expander.Header>
+                                        <WrapPanel>
+                                            <TextBlock Text="GPU memory split" FontWeight="SemiBold" Margin="0,0,12,0"/>
+                                            <TextBlock Text="how memory is shared between the GPU and Windows, and whether it suits your servers" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                                        </WrapPanel>
+                                    </Expander.Header>
+                                    <StackPanel Margin="0,4,0,4">
+                                        <TextBlock Text="{Binding SplitCurrent}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                        <TextBlock Text="{Binding SplitVerdict}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding SplitVerdict, Converter={StaticResource TextToVisible}}"/>
+                                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                                   Text="Gufo Manager never changes the split. It's set in AMD Software (Variable Graphics Memory), the BIOS (UMA Frame Buffer Size) or, on ASUS ROG laptops, Armoury Crate, and takes effect after a restart. Advice comes from what each server used when it last ran here. Reports that a small GPU share is faster come from Linux, where the GPU can borrow nearly all memory; on Windows it can borrow at most half of Windows' share, so a small GPU share leaves big models short."/>
+                                    </StackPanel>
+                                </Expander>
                             </StackPanel>
                         </Border>
 

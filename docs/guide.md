@@ -301,6 +301,11 @@ settings are backed up first. It never installs anything without asking.
 
 - **Settings**: folders, starting with Windows, closing to the notification area, notifications, the GPU memory
   warning, keeping the PC awake, update checks, the MCP server and its control tools.
+  - **GPU memory split** (PCs with unified memory, such as Strix Halo) shows how memory is shared between the GPU
+    and Windows, and whether that suits your servers, from what each used when it last ran here. It may suggest a
+    smaller GPU share to give Windows more, or a larger one when servers spill into Windows' share. Gufo Manager
+    never changes it: that's AMD Software, the BIOS or Armoury Crate, after a restart. Reports that a small GPU
+    share is faster come from Linux; on Windows the GPU can borrow only half of Windows' share.
   - **Start when I sign in to Windows** starts Gufo Manager in the notification area. The servers that start
     automatically then wait 60 seconds (0 to 600), so signing in isn't slowed down. With **Only when plugged
     in**, on battery they wait until the PC is plugged in. Starting a server by hand is never held back.

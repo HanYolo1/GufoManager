@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.40.0: GPU memory split advisor
+
+- New in Settings, **GPU memory split**: how memory is shared between the GPU and Windows on a PC with unified
+  memory (Strix Halo), read from Windows: "The GPU has 96.0 GB to itself and can borrow up to 15.8 GB more from
+  Windows, which has 31.6 GB."
+- Under it, advice from what the servers used when they last ran: whether the split suits them, a smaller GPU share
+  that gives Windows more room when the servers need much less, or a larger one when they spill into Windows'
+  share. It never suggests leaving Windows less than 16 GB.
+- Gufo Manager never changes the split, and says where it's set (AMD Software, the BIOS, Armoury Crate). Also in
+  Ctrl+K.
+
 ## 0.39.0: other programs using the GPU
 
 - The Server page names other programs using the GPU, under the memory bar: "Also using the GPU: llama-server
