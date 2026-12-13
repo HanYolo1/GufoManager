@@ -31,12 +31,15 @@
 
 ## 0.37.0: speech, voice and embedding servers on the NPU
 
-- Speech, voice and embedding servers can run on the Ryzen AI NPU instead of the GPU: tick **Run on the NPU** in the
-  server's Settings (Gufo's --npu), leaving the GPU to the text server. It's slower and uses Windows' share of
-  memory instead of the GPU's (measured with Qwen3-ASR: about 9 GB, and 1.2 s instead of 0.5 s for a 6-second clip).
+- Speech, voice and embedding servers can run on the Ryzen AI NPU instead of the GPU: choose **Runs on: NPU** in the
+  server's Settings (Gufo's --npu). GPU stays the default; it's the user's choice. Measured on a Strix Halo with a
+  Qwen4 35B text server: on the NPU each job is slower (speech to text 8x real time instead of 10-21x, speech 0.8x
+  instead of 1.1x, embeddings 159 notes/s instead of 336/s) and it takes 3-9 GB of Windows' memory instead of the
+  GPU's, but speech to text beside the text server cut its speed from 26 to 14 tokens/s on the GPU and only to 21 on
+  the NPU. Embeddings barely touch the text server either way.
 - The switch shows only where the installed Gufo offers --npu for that model (Gufo 0.42.0: Qwen3-ASR, Qwen3-TTS and
   EmbeddingGemma 2), and under it Gufo's own NPU check says whether the NPU is ready.
-- New servers of these kinds start with it on; existing ones keep running on the GPU until you tick it. The card says
+- New and existing servers run on the GPU until you choose the NPU. The card says
   "on the NPU", and "Changed from Gufo's defaults" lists it.
 
 ## 0.36.0: other engines

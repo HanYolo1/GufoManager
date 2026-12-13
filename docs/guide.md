@@ -58,11 +58,23 @@ they're busy the servers answer more slowly.
 
 ### On the NPU
 
-Speech, voice and embedding servers can run on the Ryzen AI NPU (with the CPU) instead of the GPU: tick **Run on
-the NPU** in the server's Settings, leaving the GPU to the text server. It's slower, and it uses Windows' share of
-memory instead of the GPU's: measured with Qwen3-ASR, about 9 GB, and 1.2 s instead of 0.5 s for a 6-second clip. The switch shows only for models the installed Gufo can run there (Gufo 0.42.0:
-Qwen3-ASR, Qwen3-TTS and EmbeddingGemma 2); under it, Gufo's own NPU check says whether the NPU is ready. New
-servers of these kinds start with it on. A change takes effect when the server next starts.
+Speech, voice and embedding servers can run on the Ryzen AI NPU (with the CPU) instead of the GPU: set **Runs on**
+to NPU in the server's Settings. GPU is Gufo's default and stays the default. Measured on a Strix Halo with a Qwen4
+35B text server:
+
+| | GPU | NPU |
+|---|---|---|
+| Speech to text (81 s clip) | 4-8 s | 10-11 s |
+| Speech (7 s of audio) | 6.8 s | 8.5 s |
+| Embeddings (64 notes) | 0.19 s | 0.40 s |
+| Memory | 1-7 GB of the GPU's | 3-9 GB of Windows' |
+| Text server while speech to text runs | 26 → 14 tokens/s | 26 → 21 tokens/s |
+| Text server while embeddings run | 26 → 25 tokens/s | 26 → 25 tokens/s |
+
+So the NPU is worth it for speech to text that runs while you chat with the text model, or when the GPU's memory is
+full; embeddings are fast and light on the GPU either way. The choice shows only for models the installed Gufo can
+run there (Gufo 0.42.0: Qwen3-ASR, Qwen3-TTS and EmbeddingGemma 2); under it, Gufo's own NPU check says whether the
+NPU is ready. A change takes effect when the server next starts.
 
 ### Benchmarks
 

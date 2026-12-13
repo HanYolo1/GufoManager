@@ -15,7 +15,13 @@ public sealed partial class ServerViewModel
     [ObservableProperty] private string _npuStatus = "";
     [ObservableProperty] private bool _npuProblem;
 
-    partial void OnNpuChanged(bool value) => Save();
+    partial void OnNpuChanged(bool value) { OnPropertyChanged(nameof(RunOnIndex)); Save(); }
+
+    /// <summary>The choices for "Runs on", in <see cref="RunOnIndex"/> order.</summary>
+    public IReadOnlyList<string> RunOnChoices { get; } = new[] { "GPU (Gufo's default)", "NPU (Ryzen AI)" };
+
+    /// <summary>0 = GPU, 1 = NPU.</summary>
+    public int RunOnIndex { get => Npu ? 1 : 0; set => Npu = value == 1; }
 
     /// <summary>The switch shows for a Gufo server whose model the installed Gufo can run on the NPU.</summary>
     public bool ShowNpu => ServerArgs.CanRunOnNpu(Profile);
@@ -39,7 +45,7 @@ public sealed partial class ServerViewModel
         NpuProblem = !state.Ok;
         NpuStatus = state.Ok
             ? $"Gufo's NPU check: {state.Text}."
-            : $"Gufo's NPU check failed: {state.Text}. The server may not start on the NPU; untick this to use the GPU.";
+            : $"Gufo's NPU check failed: {state.Text}. The server may not start on the NPU; choose GPU instead.";
     }
 
     private static async Task<NpuState?> RunNpuCheckAsync(GufoCli cli)

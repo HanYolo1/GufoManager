@@ -196,9 +196,7 @@ public sealed partial class MainViewModel : ObservableObject
         s.Servers.Add(p);
         _host.Save();
         SelectedOutside = null;
-        var vm = ExtraServer(p);   // picks the first installed model and saves it
-        if (vm.ShowNpu) vm.Npu = true;   // 0.37.0: new speech, voice and embedding servers leave the GPU to the text server
-        SelectedServer = vm;
+        SelectedServer = ExtraServer(p);   // picks the first installed model and saves it; GPU or NPU is the user's choice on its Settings page
         ServerPage = ServerPage.Settings;
         // The kind's usual port held by a program that isn't a Gufo server: say who, so it isn't a mystery.
         var usual = ServerPorts.Default(kind);
