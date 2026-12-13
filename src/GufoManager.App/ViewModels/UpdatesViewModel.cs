@@ -92,7 +92,11 @@ public sealed partial class UpdatesViewModel : ObservableObject
     public string GufoDir => _host.Settings.GufoDir;
     public string BackupRoot => _host.Settings.BackupRoot;
 
-    public UpdatesViewModel(AppHost host) => _host = host;
+    public UpdatesViewModel(AppHost host)
+    {
+        _host = host;
+        LoadKnownGood(); // shown at once; Gufo's version check can take a while
+    }
 
     partial void OnBusyChanged(bool value)
     {
@@ -100,6 +104,8 @@ public sealed partial class UpdatesViewModel : ObservableObject
         UpdateCommand.NotifyCanExecuteChanged();
         InstallFromZipCommand.NotifyCanExecuteChanged();
         RollbackCommand.NotifyCanExecuteChanged();
+        MarkKnownGoodCommand.NotifyCanExecuteChanged();
+        ReturnToKnownGoodCommand.NotifyCanExecuteChanged();
         UpdateExtensionsCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
         CheckOptionsCommand.NotifyCanExecuteChanged();
@@ -114,6 +120,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         _installedVersion = v?.Version;
         _ = RefreshChangesAsync();
         LoadBackups();
+        LoadKnownGood();
         UpdateCard();
         OnPropertyChanged(nameof(GufoDir));
     }

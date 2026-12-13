@@ -62,6 +62,8 @@ public sealed class AppHost
 
     /// <summary>Copies of settings.json and the app's records, taken before an upgrade or a restore.</summary>
     public SettingsBackups Backups { get; }
+    /// <summary>0.35.0: the setup marked as known good (settings, Gufo version, model files), to come back to.</summary>
+    public KnownGood KnownGood { get; }
     /// <summary>The copy taken at this start because the settings came from another version (null: none taken).</summary>
     public SettingsBackup? UpgradeBackup { get; }
     /// <summary>After a restore at this start: the restored backup and the copy of the files it replaced, or why it failed.</summary>
@@ -74,6 +76,7 @@ public sealed class AppHost
         Store = new SettingsStore();
         bool backupFailed = false; // then the version isn't recorded yet, so the next start tries again
         Backups = new SettingsBackups(Store.FilePath, Store.Machine.AppData);
+        KnownGood = new KnownGood(Store.Machine.AppData);
         try
         {
             if (restoreFrom is not null && SettingsBackups.Parse(restoreFrom) is { } b)
@@ -88,6 +91,7 @@ public sealed class AppHost
             if (restoreFrom is not null) RestoreError = e.Message; else backupFailed = true;
         }
         Settings = Store.Load();
+        try { _historyBase = System.Text.Json.JsonSerializer.Serialize(Settings, SettingsStore.Json); } catch (NotSupportedException) { }
         if (!Store.IsNew && Store.CorruptCopy is null && !backupFailed && Settings.LastVersion != Version) Save();
         ApplyExtensionKinds();
         Cli = new GufoCli(() => Settings);
@@ -138,7 +142,44 @@ public sealed class AppHost
             .Where(x => x.Kind is not null)
             .ToDictionary(x => x.Key, x => x.Kind!.Value, StringComparer.OrdinalIgnoreCase);
 
-    public void Save() { Settings.LastVersion = Version; Store.Save(Settings); }
+    public void Save()
+    {
+        Settings.LastVersion = Version;
+        var json = Store.Save(Settings);
+        lock (_historyLock)
+        {
+            _historyLatest = json;
+            _historyTimer ??= new System.Threading.Timer(_ => RecordSettingsChanges());
+            _historyTimer.Change(HistoryQuiet, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    // ---- 0.35.0: settings change history. Saves within a few seconds of each other (typing a number, ticking several
+    // boxes) become one Activity line comparing the settings before the first and after the last.
+    private static readonly TimeSpan HistoryQuiet = TimeSpan.FromSeconds(4);
+    private readonly object _historyLock = new();
+    private System.Threading.Timer? _historyTimer;
+    private string? _historyBase, _historyLatest;
+
+    /// <summary>Writes the Activity line for saves not recorded yet (also called when the app quits).</summary>
+    public void RecordSettingsChanges()
+    {
+        string? from, to;
+        lock (_historyLock)
+        {
+            from = _historyBase; to = _historyLatest;
+            if (to is null) return;
+            _historyBase = to; _historyLatest = null;
+        }
+        if (from is null || from == to) return;
+        try
+        {
+            if (SettingsHistory.Read(from) is { } a && SettingsHistory.Read(to) is { } b &&
+                SettingsHistory.Summary(SettingsHistory.Changes(a, b)) is { } line)
+                Activity.Record(line);
+        }
+        catch (Exception e) when (e is InvalidOperationException or NotSupportedException or ArgumentException) { }
+    }
 
     /// <summary>A notification, if Settings allow it; <paramref name="problem"/> ones (a server stopping by itself...) show unless those are turned off too.</summary>
     public void RaiseNotify(string title, string text, bool problem = false, int? page = null)

@@ -11,7 +11,7 @@ public sealed record SettingsBackup(string Folder, string Version, DateTime Time
     {
         get
         {
-            var what = Files.Select(f => f switch
+            var what = Files.Where(f => f != KnownGood.InfoFile).Select(f => f switch
             {
                 "settings.json" => "settings",
                 "usage.json" => "usage",

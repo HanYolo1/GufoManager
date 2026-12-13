@@ -94,12 +94,15 @@ public sealed class SettingsStore
         catch (UnauthorizedAccessException) { return null; }
     }
 
-    public void Save(AppSettings s)
+    /// <summary>Writes settings.json and returns the JSON written.</summary>
+    public string Save(AppSettings s)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        var json = JsonSerializer.Serialize(s, Json);
         var tmp = FilePath + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(s, Json));
+        File.WriteAllText(tmp, json);
         File.Move(tmp, FilePath, overwrite: true);
+        return json;
     }
 
     /// <summary>

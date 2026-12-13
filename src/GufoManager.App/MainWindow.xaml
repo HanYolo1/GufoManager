@@ -2021,44 +2021,61 @@
                         </Border>
                     </DockPanel>
 
-                    <!-- Previous versions -->
-                    <Border Grid.Row="4" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16,12,16,12">
-                        <StackPanel>
+                    <StackPanel Grid.Row="4">
+                        <!-- 0.35.0: the known-good setup (settings, Gufo version, model files) to come back to -->
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16,12,16,12">
                             <DockPanel>
-                                <Button DockPanel.Dock="Right" Content="Open backups folder" Command="{Binding OpenBackupsCommand}"/>
-                                <TextBlock Text="Previous versions" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center"/>
-                                <TextBlock Text="kept for rollback" Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                    <Button Content="Mark as known good" Command="{Binding MarkKnownGoodCommand}" Margin="8,0,0,0"
+                                            ToolTip="Save the settings, the Gufo version and which model files are installed, as they are now"/>
+                                    <Button Content="Return to known good..." Command="{Binding ReturnToKnownGoodCommand}" Margin="8,0,0,0"
+                                            ToolTip="Shows what changed since, then puts the settings and Gufo back"/>
+                                </WrapPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Known-good setup" Style="{StaticResource Section}" Margin="0"/>
+                                    <TextBlock Text="{Binding KnownGoodText}" Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
                             </DockPanel>
-                            <TextBlock Text="None yet. Each update keeps the version it replaced here." Margin="0,8,0,0">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Backups.Count}" Value="0">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <ItemsControl ItemsSource="{Binding Backups}" Margin="0,6,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <DockPanel Margin="0,3">
-                                            <Button DockPanel.Dock="Right" Content="Roll back to this"
-                                                    Command="{Binding DataContext.RollbackCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                    CommandParameter="{Binding}"/>
-                                            <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-                                                <Run Text="{Binding Version, Mode=OneWay, StringFormat='Gufo {0}'}" FontWeight="SemiBold"/>
-                                                <Run Text="{Binding Created, Mode=OneWay, StringFormat='   saved {0:d MMM yyyy HH:mm}'}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                <Run Text="   "/><Run Text="{Binding Path, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                            </TextBlock>
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
+                        </Border>
+                        <!-- Previous versions -->
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16,12,16,12">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Open backups folder" Command="{Binding OpenBackupsCommand}"/>
+                                    <TextBlock Text="Previous versions" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="kept for rollback" Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock Text="None yet. Each update keeps the version it replaced here." Margin="0,8,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Backups.Count}" Value="0">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <ItemsControl ItemsSource="{Binding Backups}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,3">
+                                                <Button DockPanel.Dock="Right" Content="Roll back to this"
+                                                        Command="{Binding DataContext.RollbackCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}"/>
+                                                <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Version, Mode=OneWay, StringFormat='Gufo {0}'}" FontWeight="SemiBold"/>
+                                                    <Run Text="{Binding Created, Mode=OneWay, StringFormat='   saved {0:d MMM yyyy HH:mm}'}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    <Run Text="   "/><Run Text="{Binding Path, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                </TextBlock>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                     </Grid>
                 </Border>
                 </ScrollViewer>
