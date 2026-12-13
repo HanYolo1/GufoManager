@@ -41,6 +41,9 @@ public sealed class AppSettings
 
     public List<ServerProfile> Servers { get; set; } = new();
 
+    /// <summary>0.36.0: inference engines other than Gufo the user registered (Settings > Other engines).</summary>
+    public List<GufoManager.Core.Servers.EngineDef> Engines { get; set; } = new();
+
     /// <summary>Task profiles: named sets of servers to run (Server page, tray menu).</summary>
     public List<TaskProfile> Profiles { get; set; } = new();
 

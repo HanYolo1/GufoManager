@@ -19,7 +19,8 @@ public static class Pages
 }
 
 /// <summary>An entry of the "Add a server" menu.</summary>
-public sealed record AddServerChoice(ServerKind Kind, string Label, bool Enabled);
+/// <param name="Engine">0.36.0: another engine's id, for a server it runs; null for a Gufo server.</param>
+public sealed record AddServerChoice(ServerKind Kind, string Label, bool Enabled, string? Engine = null);
 
 /// <summary>A coloured part of the GPU memory bar: who uses it, and its share of the total.</summary>
 public sealed record MemorySegment(string Label, double Fraction, System.Windows.Media.Brush Fill);
@@ -116,7 +117,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (!_extraServers.TryGetValue(p, out var vm))
         {
-            vm = new ServerViewModel(_host, p) { CompareSources = RunningTextServers, OtherPorts = () => _host.Settings.Servers.Where(x => x != p).Select(x => x.Port).Concat(OtherServers.Ports).Where(x => x != p.Port).ToList() };
+            vm = new ServerViewModel(_host, p) { WatchedElsewhere = true, CompareSources = RunningTextServers, OtherPorts = () => _host.Settings.Servers.Where(x => x != p).Select(x => x.Port).Concat(OtherServers.Ports).Where(x => x != p.Port).ToList() };
             vm.FillModelChoices();
             _extraServers[p] = vm;
         }
@@ -166,6 +167,10 @@ public sealed partial class MainViewModel : ObservableObject
                 ? $"{kind.DisplayName()}  (no model installed)"
                 : $"{kind.DisplayName()}  ({n} model{(n == 1 ? "" : "s")} installed)", n > 0));
         }
+        // 0.36.0: a text server on each registered engine, and the way to register one.
+        foreach (var e in _host.Settings.Engines)
+            AddChoices.Add(new AddServerChoice(ServerKind.Llm, $"On {e.Name}  (other engine)", true, e.Id));
+        AddChoices.Add(new AddServerChoice(ServerKind.Llm, "Other engine...  (Settings)", true, ""));
     }
 
     /// <summary>
@@ -173,8 +178,11 @@ public sealed partial class MainViewModel : ObservableObject
     /// (or a free one from 8090), stopped. Its Settings page opens so the model and port can be changed before Start.
     /// </summary>
     [RelayCommand]
-    private void AddServer(ServerKind kind)
+    private void AddServer(AddServerChoice choice)
     {
+        if (choice.Engine is "") { SelectedTab = Pages.Settings; Settings.ShowEngines(); return; }
+        if (choice.Engine is { } engine) { AddEngineServer(engine); return; }
+        var kind = choice.Kind;
         var s = _host.Settings;
         var taken = s.Servers.Select(p => p.Port).Concat(OtherServers.Ports);
         var p = new ServerProfile
@@ -193,6 +201,34 @@ public sealed partial class MainViewModel : ObservableObject
         var usual = ServerPorts.Default(kind);
         if (p.Port != usual && !taken.Contains(usual) && PortHolder.Who(usual) is { } who)
             Shell.Info($"Port {usual}, the usual one for {kind.DisplayName().ToLowerInvariant()}, is held by {who}, so the new server got port {p.Port}.");
+    }
+
+    /// <summary>
+    /// 0.36.0: a new text server run by another engine, on a spare port, stopped. Its Settings page opens to pick the
+    /// model (a GGUF file or folder, or the engine's own model name).
+    /// </summary>
+    private void AddEngineServer(string engineId)
+    {
+        var s = _host.Settings;
+        if (s.Engines.FirstOrDefault(e => e.Id == engineId) is not { } engine) return;
+        var taken = s.Servers.Select(p => p.Port).Concat(OtherServers.Ports).Append(ServerPorts.Default(ServerKind.Llm)).ToList();
+        var id = Core.Servers.Engines.NewId(engine.Name, Array.Empty<Core.Servers.EngineDef>());
+        for (int n = 2; s.Servers.Any(p => p.Id == id); n++) id = $"{Core.Servers.Engines.NewId(engine.Name, Array.Empty<Core.Servers.EngineDef>())}-{n}";
+        var p = new ServerProfile
+        {
+            Id = id,
+            Name = engine.Name,
+            Kind = ServerKind.Llm,
+            Engine = engine.Id,
+            Port = ServerPorts.Suggest(ServerKind.Llm, taken, ServerManager.PortInUse),
+        };
+        s.Servers.Add(p);
+        _host.Save();
+        _host.Activity.Record($"Added the server {p.Name} on port {p.Port}, run by {engine.Name} (another engine)");
+        SelectedTab = Pages.Server;
+        SelectedOutside = null;
+        SelectedServer = ExtraServer(p);
+        ServerPage = ServerPage.Settings;
     }
 
     /// <summary>
@@ -420,6 +456,13 @@ public sealed partial class MainViewModel : ObservableObject
         Usage = new UsageViewModel(host);
         Apps = new ConnectedAppsViewModel(host);
         Settings = new SettingsViewModel(host);
+        Settings.LoadEngines();
+        Settings.EnginesChanged += () =>
+        {
+            RefreshAddChoices();
+            foreach (var vm in _extraServers.Values) vm.EnginesChanged();
+            OtherServers.EnginesChanged();
+        };
 
         Models.ModelsChanged += () => { TextServer.FillModelChoices(); RefreshAddChoices(); };
         TextServer.AddPartRequested += (id, role) => Models.AddPartById(id, role);
@@ -490,7 +533,7 @@ public sealed partial class MainViewModel : ObservableObject
         var checks = _host.Checks;
         if (checks.LastFullCheck is null) { checks.LastFullCheck = now; checks.Save(); return; }
         if (!checks.FullCheckDue(now, FullCheckEvery) || now - _startedAt < TimeSpan.FromMinutes(10)) return;
-        if (Models.Jobs.IsBusy || procs.Any(p => Core.Models.DownloadMonitor.ParseInstallTarget(p.CommandLine) is not null)) return;
+        if (Models.Jobs.IsBusy || procs.Any(p => p.IsGufo && Core.Models.DownloadMonitor.ParseInstallTarget(p.CommandLine) is not null)) return;
         Models.CheckAllInstalled("monthly check");
     }
 
@@ -505,7 +548,12 @@ public sealed partial class MainViewModel : ObservableObject
             var st = await _host.Servers.GetStatusAsync(TextServer.Profile, procs);
             TextServer.ApplyStatus(st);
             if (SelectedTab == Pages.Server) TextServer.RefreshLog();
-            if (SelectedTab == Pages.Server && SelectedServer != TextServer) SelectedServer.RefreshLog();
+            if (SelectedTab == Pages.Server && SelectedServer != TextServer)
+            {
+                SelectedServer.RefreshLog();
+                // 0.36.0: the picked text server's state, so its Test chat works (another engine's, or a second Gufo one)
+                if (SelectedServer.IsText) SelectedServer.ApplyStatus(await _host.Servers.GetStatusAsync(SelectedServer.Profile, procs));
+            }
             // GPU memory per process is a slower query: every 10 seconds, and only while the Server page shows.
             Dictionary<int, long>? gpu = null;
             long? adapterUsed = null;
@@ -536,7 +584,7 @@ public sealed partial class MainViewModel : ObservableObject
             await Models.PollDownloadsAsync(procs);
             MaybeRunMonthlyCheck(procs);
             var pace = PollPace.Next(WindowShown, Models.Jobs.IsBusy || _anyConnected || TextServer.State == ServerState.Starting ||
-                procs.Any(p => Core.Models.DownloadMonitor.ParseInstallTarget(p.CommandLine) is not null));
+                procs.Any(p => p.IsGufo && Core.Models.DownloadMonitor.ParseInstallTarget(p.CommandLine) is not null));
             if (_timer.Interval != pace) _timer.Interval = pace;   // setting it restarts the wait
             await MaybeRunScheduledUpdateAsync(DateTime.Now);
             StatusUpdated?.Invoke();
@@ -566,7 +614,7 @@ public sealed partial class MainViewModel : ObservableObject
         var tcp = await Task.Run(Core.Util.TcpTable.Read);
         var now = DateTime.Now;
         var ports = s.Servers.Select(p => p.Port)
-            .Concat(procs.Select(p => ServerArgs.ParseServe(p.CommandLine)?.Port).OfType<int>())
+            .Concat(procs.Select(p => p.Serve?.Port).OfType<int>())
             .Distinct();
         var uses = new Dictionary<int, ServerUse>();
         foreach (var port in ports)
@@ -670,12 +718,16 @@ public sealed partial class MainViewModel : ObservableObject
                 version is null ? null : $"{version.Version}{(version.Commit is null ? "" : " (" + version.Commit + ")")}",
                 $"{TextServer.StateLabel}{(TextServer.ServedModel.Length > 0 ? ", serving " + TextServer.ServedModel : "")}",
                 TextServer.RunningCommandLine,
-                Core.Settings.SettingsTransfer.Export(s),
+                Core.Settings.SettingsTransfer.ExportGufoOnly(s),
                 Disk("Gufo", s.GufoDir) + "\r\n" + Disk("Models", s.ModelsDir),
                 diagnose,
                 Tail(TextServer.LogFile, 60),
                 Tail(App.ErrorLogPath, 30),
-                _host.Activity.Recent(40).Select(e => e.Line).ToList());
+                _host.Activity.Recent(40).Select(e => e.Line)
+                    // 0.36.0: other engines' starts and failures aren't Gufo's, so they stay out of reports for Gufo.
+                    .Where(l => !s.Servers.Where(p => p.IsOtherEngine).Any(p => l.Contains(p.Name, StringComparison.Ordinal))
+                                && !s.Engines.Any(e => l.Contains(e.Name, StringComparison.Ordinal)))
+                    .ToList());
             var text = Core.Util.Diagnostics.Build(input,
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.UserName);
             Shell.Copy(text);

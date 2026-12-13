@@ -13,6 +13,15 @@ public sealed record GufoProcess(int Pid, int ParentPid, string CommandLine, str
 
     /// <summary>When the process started (local time); null when unknown. With the pid it identifies the process, since pids are reused.</summary>
     public DateTime? StartedAt { get; init; }
+
+    /// <summary>
+    /// 0.36.0: false for a registered other engine's process (llama-server, Lemonade...), listed so its server card
+    /// can find it. Everything about Gufo (its command lines, its folder, its downloads) looks only at gufo.exe.
+    /// </summary>
+    public bool IsGufo { get; init; } = true;
+
+    /// <summary>What this gufo's command line says it serves; null for anything that isn't a `gufo serve`.</summary>
+    public Servers.ServerArgs.ServeInfo? Serve => IsGufo ? Servers.ServerArgs.ParseServe(CommandLine) : null;
 }
 
 /// <summary>Any process, as far as the "started by" record needs it.</summary>
@@ -26,18 +35,28 @@ public static class GufoProcesses
         var result = new List<GufoProcess>();
         try
         {
+            // 0.36.0: the registered other engines' programs too, by file name (WQL quotes doubled away).
+            var engines = Servers.Engines.Registered.Select(e => e.Exe).Where(x => x.Length > 0).ToList();
+            var names = engines.Select(Path.GetFileName).Where(n => !string.IsNullOrEmpty(n) && !n.Equals("gufo.exe", StringComparison.OrdinalIgnoreCase))
+                .Select(n => n!.Replace("'", "", StringComparison.Ordinal).Replace("\\", "", StringComparison.Ordinal))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var where = string.Concat(names.Select(n => $" OR Name='{n}'"));
             using var q = new ManagementObjectSearcher(
-                "SELECT ProcessId, ParentProcessId, CommandLine, ExecutablePath, CreationDate FROM Win32_Process WHERE Name='gufo.exe'");
+                "SELECT ProcessId, ParentProcessId, Name, CommandLine, ExecutablePath, CreationDate FROM Win32_Process WHERE Name='gufo.exe'" + where);
             foreach (ManagementObject o in q.Get())
             {
                 using (o)
                 {
+                    var exe = o["ExecutablePath"] as string;
+                    bool gufo = string.Equals(o["Name"] as string, "gufo.exe", StringComparison.OrdinalIgnoreCase);
+                    // Another engine's program counts only when it's one the user registered (same path), or unreadable.
+                    if (!gufo && exe is not null && !engines.Any(e => string.Equals(e, exe, StringComparison.OrdinalIgnoreCase))) continue;
                     result.Add(new GufoProcess(
                         Convert.ToInt32(o["ProcessId"], CultureInfo.InvariantCulture),
                         Convert.ToInt32(o["ParentProcessId"], CultureInfo.InvariantCulture),
                         o["CommandLine"] as string ?? "",
-                        o["ExecutablePath"] as string)
-                    { StartedAt = WmiTime(o["CreationDate"]) });
+                        exe)
+                    { StartedAt = WmiTime(o["CreationDate"]), IsGufo = gufo });
                 }
             }
         }
@@ -79,7 +98,7 @@ public static class GufoProcesses
     public static List<GufoProcess> InFolder(IEnumerable<GufoProcess> processes, string folder)
     {
         var dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
-        return processes.Where(p => p.ExePath is null ||
+        return processes.Where(p => p.IsGufo).Where(p => p.ExePath is null ||
             Path.GetFullPath(p.ExePath).StartsWith(dir, StringComparison.OrdinalIgnoreCase)).ToList();
     }
 

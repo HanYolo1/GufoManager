@@ -81,8 +81,32 @@ public static class StopReasons
     }
 
     /// <summary>Why the last run stopped, from the end of its log file (64 KB is plenty for one run's last lines).</summary>
-    public static StopReason ExplainLog(string logFile) =>
-        Explain(Util.FileTail.Read(logFile, 64 * 1024).Split('\n').Select(l => l.TrimEnd('\r')).ToList());
+    /// <param name="engine">0.36.0: another engine's name, for a server it ran (null for Gufo).</param>
+    public static StopReason ExplainLog(string logFile, string? engine = null)
+    {
+        var lines = Util.FileTail.Read(logFile, 64 * 1024).Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        return engine is null ? Explain(lines) : ExplainEngine(lines, engine);
+    }
+
+    /// <summary>
+    /// 0.36.0: why another engine's server stopped. Only the causes that aren't Gufo's own (port, GPU memory, driver
+    /// reset) are named; otherwise its log's last line is quoted. Gufo's file check doesn't apply.
+    /// </summary>
+    public static StopReason ExplainEngine(IReadOnlyList<string> logLines, string engine)
+    {
+        var run = LastRun(logLines).Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        foreach (var rule in Rules.Where(r => r.Cause.StartsWith("Another program", StringComparison.Ordinal)
+                                              || r.Cause.StartsWith("The GPU ran out", StringComparison.Ordinal)
+                                              || r.Cause.StartsWith("The graphics driver", StringComparison.Ordinal)))
+            for (int i = run.Count - 1; i >= 0; i--)
+                if (rule.Needles.Any(n => run[i].Contains(n, StringComparison.OrdinalIgnoreCase)))
+                    return new StopReason(rule.Cause, rule.Fix.Replace(" or sessions", "", StringComparison.Ordinal), StopFix.None, Shorten(run[i]));
+        var last = run.LastOrDefault(l => l.Contains("error", StringComparison.OrdinalIgnoreCase) || l.Contains("fail", StringComparison.OrdinalIgnoreCase));
+        if (last is not null) return new StopReason($"{engine} stopped. Its log's last error: {Shorten(last)}", "", StopFix.None, Shorten(last));
+        return run.Count == 0
+            ? new StopReason($"{engine} ended without writing to its log.", "Check its command line in Settings > Other engines, and that the program runs on its own.", StopFix.None, "")
+            : new StopReason($"{engine} ended without an error in its log.", "It may have been closed, or Windows stopped it (for example when the PC was low on memory).", StopFix.None, "");
+    }
 
     /// <summary>
     /// The last errors and warnings of the current run, newest last, without the warnings Gufo writes for every probe

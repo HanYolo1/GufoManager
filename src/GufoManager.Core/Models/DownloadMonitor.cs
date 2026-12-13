@@ -81,6 +81,7 @@ public sealed partial class DownloadMonitor
         GufoProcess? proc = null; string? what = null;
         foreach (var p in processes)
         {
+            if (!p.IsGufo) continue;
             what = ParseInstallTarget(p.CommandLine);
             if (what is not null) { proc = p; break; }
         }

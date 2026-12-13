@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.36.0: other engines
+
+- Gufo Manager can now run models with other programs too: llama.cpp's llama-server, AMD's Lemonade Server, or
+  any program with an OpenAI-style API (a custom command). Register one under Settings > **Other engines** by
+  pointing to its .exe; Gufo Manager never downloads or installs an engine.
+- Then **Add a server** on the Server page offers "On llama.cpp" (and each engine you registered). Its model can
+  be any GGUF file or model folder, including the GGUF folder, or a Lemonade model name.
+- These servers get Gufo's server card: Start/Stop, log, status check, crash restart with its limit, "why it
+  stopped", stop when unused, Test chat, Connect apps and the GPU memory check. The card says "not a Gufo model".
+- Gufo-only options (speed-up, sessions, hang timeout, prompt cache, quality check) are hidden for them, and
+  their problems stay out of "Copy diagnostics" and Gufo's notifications.
+
 ## 0.35.0: settings history and a known-good setup
 
 - Settings changes now show in the Activity list (Help), in words: "Settings changed: Text model: context 64k →

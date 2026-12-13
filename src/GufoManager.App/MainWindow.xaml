@@ -86,7 +86,7 @@
                                 <Button Style="{StaticResource Info}" AutomationProperties.Name="About the model" Margin="2,-12,0,-8"
                                         ToolTip="An installed model, or one of your GGUF files (for split files, the one ending 00001-of-...)."/>
                             </StackPanel>
-                            <Grid>
+                            <Grid Visibility="{Binding IsGufoServer, Converter={StaticResource BoolToVis}}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
@@ -110,7 +110,41 @@
                                     </Button>
                                 </StackPanel>
                             </Grid>
-                            <WrapPanel Margin="0,4,0,0">
+                            <!-- 0.36.0: another engine: which one, and a model typed, picked from the list, or browsed to -->
+                            <StackPanel Visibility="{Binding IsOtherEngine, Converter={StaticResource BoolToVis}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox IsEditable="True" ItemsSource="{Binding ModelChoices}" TextSearch.TextPath="Value" AutomationProperties.Name="Model for the engine"
+                                              Text="{Binding Model, UpdateSourceTrigger=LostFocus}" HorizontalAlignment="Stretch" ToolTip="{Binding EngineModelHint}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Name, Mode=OneWay}"/>
+                                                    <Run Text="   "/>
+                                                    <Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"/>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
+                                        <Button Content="File..." Command="{Binding BrowseCommand}" ToolTip="Choose a GGUF file (for split files, the one ending 00001-of-...)"/>
+                                        <Button Content="Folder..." Command="{Binding BrowseEngineFolderCommand}" Margin="6,0,0,0" ToolTip="Choose a model folder"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="{Binding EngineModelHint}" Style="{StaticResource Hint}" Margin="0,4,0,0"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <TextBlock Text="Engine" Style="{StaticResource Label}"/>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="About the engine" Margin="2,-12,0,-8"
+                                            ToolTip="The program that runs this server, as registered under Settings > Other engines. Gufo Manager never downloads or installs an engine."/>
+                                </StackPanel>
+                                <ComboBox ItemsSource="{Binding EngineChoices}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding EngineId}"
+                                          MinWidth="260" HorizontalAlignment="Left" AutomationProperties.Name="Engine"/>
+                                <TextBlock Text="{Binding EngineCommandText}" FontFamily="{StaticResource Mono}" FontSize="12" Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <WrapPanel Margin="0,4,0,0" Visibility="{Binding IsGufoServer, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="{Binding HandPickedText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,14,0"
                                            Visibility="{Binding ModelIsHandPicked, Converter={StaticResource BoolToVis}}"
                                            ToolTip="Gufo checks each model it ships against an independent reference. A file from elsewhere hasn't been through that check, even when it's the same model."/>
@@ -131,8 +165,21 @@
                                     <TextBox Width="84" HorizontalAlignment="Left" Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged, Delay=600}" AutomationProperties.Name="Port"/>
                                 </StackPanel>
 
+                                <!-- Context (another engine: a number, or empty for the engine's default) -->
+                                <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsOtherEngine, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Context" Style="{StaticResource Label}"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About context for the engine" Margin="2,-12,0,-8"
+                                                ToolTip="Fills {context} in the engine's command line. Empty leaves it out, so the engine uses its own default."/>
+                                    </StackPanel>
+                                    <WrapPanel>
+                                        <TextBox Width="96" Text="{Binding ContextText, UpdateSourceTrigger=PropertyChanged, Delay=600}" AutomationProperties.Name="Context in tokens for the engine"/>
+                                        <TextBlock Text="tokens; empty: the engine decides" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                    </WrapPanel>
+                                </StackPanel>
+
                                 <!-- Context -->
-                                <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsGufoText, Converter={StaticResource BoolToVis}}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Context" Style="{StaticResource Label}"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About context" Margin="2,-12,0,-8"
@@ -149,7 +196,7 @@
                                 </StackPanel>
 
                                 <!-- Sessions -->
-                                <StackPanel Style="{StaticResource Tile}">
+                                <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsGufoServer, Converter={StaticResource BoolToVis}}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Sessions" Style="{StaticResource Label}"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About sessions" Margin="2,-12,0,-8"
@@ -165,7 +212,7 @@
                                 </StackPanel>
 
                                 <!-- Speed-up -->
-                                <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsGufoText, Converter={StaticResource BoolToVis}}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Speed-up" Style="{StaticResource Label}"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About the speed-up" Margin="2,-12,0,-8"
@@ -203,7 +250,7 @@
                                 </StackPanel>
 
                                 <!-- Stop when unused (servers other than text) -->
-                                <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsExtra, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Style="{StaticResource Tile}" Visibility="{Binding ShowIdleStop, Converter={StaticResource BoolToVis}}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Stop when unused" Style="{StaticResource Label}"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About stopping when unused" Margin="2,-12,0,-8"
@@ -225,7 +272,7 @@
                                 <StackPanel Margin="0,2,0,2">
                                     <ui:ResponsiveColumns MinColumnWidth="300" MaxColumns="3" ColumnGap="24" RowGap="10">
                                         <!-- Stall timeout -->
-                                        <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsGufoText, Converter={StaticResource BoolToVis}}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="Hang timeout" Style="{StaticResource Label}"/>
                                                 <Button Style="{StaticResource Info}" AutomationProperties.Name="About the hang timeout" Margin="2,-12,0,-8"
@@ -240,7 +287,7 @@
                                         </StackPanel>
 
                                         <!-- Prompt cache on disk -->
-                                        <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsGufoText, Converter={StaticResource BoolToVis}}">
                                             <StackPanel Orientation="Horizontal">
                                                 <CheckBox Content="Prompt cache on disk" IsChecked="{Binding DiskCache}" MinWidth="0" VerticalAlignment="Center"/>
                                                 <Button Style="{StaticResource Info}" AutomationProperties.Name="About the prompt cache on disk" Margin="0,-12,0,-12"
@@ -355,12 +402,12 @@
                         <WrapPanel Visibility="{Binding BenchIdle, Converter={StaticResource BoolToVis}}">
                             <Button Content="Measure speed" Command="{Binding MeasureSpeedCommand}" Margin="0,0,8,6"
                                     ToolTip="About a minute: the same short coding prompt 4 times; saves generation and prompt speed, time to first token and draft acceptance"/>
-                            <Button Content="Quality check..." Command="{Binding QualityRunCommand}" Margin="0,0,8,6"
+                            <Button Content="Quality check..." Command="{Binding QualityRunCommand}" Margin="0,0,8,6" Visibility="{Binding IsGufoServer, Converter={StaticResource BoolToVis}}"
                                     ToolTip="Runs Gufo's gufo eval: Gufo's DS4 capability questions, graded. Asks first, with how long it takes"/>
                             <ComboBox ItemsSource="{Binding QualityQuestionChoices}" SelectedItem="{Binding QualityQuestions}" ItemStringFormat="{}{0} questions"
-                                      AutomationProperties.Name="Number of questions" MinWidth="150" Margin="0,0,8,6" VerticalAlignment="Center"
+                                      AutomationProperties.Name="Number of questions" MinWidth="150" Margin="0,0,8,6" VerticalAlignment="Center" Visibility="{Binding IsGufoServer, Converter={StaticResource BoolToVis}}"
                                       ToolTip="The first 20 of Gufo's questions, or all 75"/>
-                            <CheckBox Content="Same answer every run (greedy)" IsChecked="{Binding QualityGreedy}" VerticalAlignment="Center" Margin="0,0,8,6" MinWidth="0"
+                            <CheckBox Content="Same answer every run (greedy)" IsChecked="{Binding QualityGreedy}" VerticalAlignment="Center" Margin="0,0,8,6" MinWidth="0" Visibility="{Binding IsGufoServer, Converter={StaticResource BoolToVis}}"
                                       ToolTip="Sends temperature 0 so two runs differ only by what you changed. Off: the server's own temperature"/>
                             <Button Content="More" Margin="0,0,0,6" ui:MenuButton.IsEnabled="True" AutomationProperties.Name="More actions" ToolTip="More actions: import a result, open the files, suggest settings">
                                 <Button.ContextMenu>
@@ -1039,7 +1086,7 @@
                                                     <Setter Property="Header" Value="{Binding Label}"/>
                                                     <Setter Property="IsEnabled" Value="{Binding Enabled}"/>
                                                     <Setter Property="Command" Value="{Binding PlacementTarget.DataContext.AddServerCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
-                                                    <Setter Property="CommandParameter" Value="{Binding Kind}"/>
+                                                    <Setter Property="CommandParameter" Value="{Binding}"/>
                                                 </Style>
                                             </ContextMenu.ItemContainerStyle>
                                         </ContextMenu>
@@ -2311,6 +2358,67 @@
                                         </WrapPanel>
                                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="{Binding BackupsHint}"/>
                                     </StackPanel>
+                                    </StackPanel>
+                                </Expander>
+                                <Separator Margin="0,1"/>
+                                <!-- 0.36.0: other engines (llama.cpp, Lemonade, a custom command) that can run servers besides Gufo -->
+                                <Expander IsExpanded="{Binding EnginesOpen}" AutomationProperties.Name="Other engines" HorizontalContentAlignment="Stretch">
+                                    <Expander.Header>
+                                        <WrapPanel>
+                                            <TextBlock Text="Other engines" FontWeight="SemiBold" Margin="0,0,12,0"/>
+                                            <TextBlock Text="run models with llama.cpp, Lemonade or another program, beside Gufo" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                                        </WrapPanel>
+                                    </Expander.Header>
+                                    <StackPanel Margin="0,4,0,4">
+                                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                                   Text="Point to a program already on this PC; Gufo Manager never downloads or installs an engine. Then add a server on it from the Server page (Add a server). Each server gets its own port, and its problems stay out of Gufo's bug reports."/>
+                                        <WrapPanel Margin="0,0,0,8">
+                                            <ComboBox ItemsSource="{Binding EnginePresets}" SelectedItem="{Binding SelectedPreset}" DisplayMemberPath="Name" MinWidth="240" Margin="0,0,8,4"
+                                                      AutomationProperties.Name="Engine to add"/>
+                                            <Button Content="Add engine..." Command="{Binding AddEngineCommand}" Margin="0,0,0,4" ToolTip="Choose the engine's program (.exe)"/>
+                                        </WrapPanel>
+                                        <ItemsControl ItemsSource="{Binding EngineRows}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,8">
+                                                        <StackPanel>
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Content="Remove" Command="{Binding DataContext.RemoveEngineCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                        CommandParameter="{Binding}" Margin="8,0,0,0" AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"/>
+                                                                <TextBox Text="{Binding Name}" FontWeight="SemiBold" AutomationProperties.Name="Engine name" MaxWidth="360" HorizontalAlignment="Left" MinWidth="200"/>
+                                                            </DockPanel>
+                                                            <TextBlock Text="Program" Style="{StaticResource Label}" Margin="0,8,0,2"/>
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Content="Browse..." Command="{Binding BrowseExeCommand}" Margin="8,0,0,0"/>
+                                                                <TextBox Text="{Binding Exe}" FontFamily="{StaticResource Mono}" AutomationProperties.Name="Engine program path"/>
+                                                            </DockPanel>
+                                                            <StackPanel Orientation="Horizontal" Margin="0,8,0,2">
+                                                                <TextBlock Text="Command line" Style="{StaticResource Label}"/>
+                                                                <Button Style="{StaticResource Info}" AutomationProperties.Name="About the engine's command line" Margin="2,-12,0,-8"
+                                                                        ToolTip="What follows the program. {model}, {port}, {context} and {host} are filled in for each server; {port} is needed. An option whose value is left empty (context at the engine's default) is left out."/>
+                                                            </StackPanel>
+                                                            <TextBox Text="{Binding Args}" FontFamily="{StaticResource Mono}" AutomationProperties.Name="Engine command line"/>
+                                                            <WrapPanel Margin="0,8,0,0">
+                                                                <TextBlock Text="API path" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                                <TextBox Text="{Binding ApiPath}" Width="110" FontFamily="{StaticResource Mono}" AutomationProperties.Name="Engine API path"
+                                                                         ToolTip="Where its OpenAI-style API answers: /v1 for llama.cpp, /api/v1 for Lemonade"/>
+                                                            </WrapPanel>
+                                                            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,6,0,0">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding HasProblem}" Value="True">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
                                     </StackPanel>
                                 </Expander>
                             </StackPanel>

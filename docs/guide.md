@@ -108,6 +108,24 @@ can start with Gufo Manager, restart if it stops unexpectedly, and stop when not
 **Stop all...** stops every server Gufo Manager runs after one question listing them. Servers other apps started
 are asked about separately, so "No" keeps them running. The tray menu has the same.
 
+### Other engines
+
+Gufo Manager can also run models with another program: llama.cpp's llama-server, AMD's Lemonade Server, or any
+program with an OpenAI-style API. It never downloads or installs one: you point to a program already on the PC.
+
+1. Settings > **Other engines**: pick llama.cpp, Lemonade or "Custom command", press **Add engine...** and choose
+   its .exe. The command line has `{model}`, `{port}`, `{context}` and `{host}`, filled in for each server; it
+   must have `{port}`. An option whose value is left empty (context at the engine's default) is left out.
+2. Server page > **Add a server** > "On llama.cpp" (or your engine's name). Its Settings take a model: a GGUF
+   file, a model folder, or for Lemonade a model name from Lemonade's own list.
+
+The server gets a card like Gufo's: Start/Stop, its log, the status check, restart if it stops unexpectedly,
+stop when unused, Test chat and Connect apps. Before it starts, Gufo Manager checks that its port is free and
+that the model fits in free GPU memory beside Gufo's servers. The card says "not a Gufo model". Gufo's own
+options (speed-up, sessions, hang timeout, prompt cache, quality check) don't apply: put the engine's own
+options in its command line or the server's "Extra options". Its problems stay out of "Copy diagnostics", which
+is for reports about Gufo, and usage counts from Gufo's logs don't cover it.
+
 ## Task profiles
 
 A profile is a named set of servers, such as Coding (the text server) or Voice (text, speech to text and text to

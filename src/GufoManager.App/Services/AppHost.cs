@@ -94,6 +94,7 @@ public sealed class AppHost
         try { _historyBase = System.Text.Json.JsonSerializer.Serialize(Settings, SettingsStore.Json); } catch (NotSupportedException) { }
         if (!Store.IsNew && Store.CorruptCopy is null && !backupFailed && Settings.LastVersion != Version) Save();
         ApplyExtensionKinds();
+        Core.Servers.Engines.Source = () => Settings.Engines;
         Cli = new GufoCli(() => Settings);
         Servers = new ServerManager(() => Settings, Cli);
         Updates = new UpdateService(() => Settings, Cli, Servers);

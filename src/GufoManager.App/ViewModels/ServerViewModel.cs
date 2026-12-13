@@ -116,7 +116,7 @@ public sealed partial class ServerViewModel : ObservableObject
 
     /// <summary>The Overview card's title: "Text  ·  Qwen4 35B-A3B".</summary>
     public string CardTitle => $"{(IsText ? "Text" : KindName)}  ·  {ModelName}";
-    public string BaseUrl => $"http://127.0.0.1:{Profile.Port}/v1";
+    public string BaseUrl => $"http://127.0.0.1:{Profile.Port}{Profile.ApiPath}";
 
     /// <summary>Ports the other gufo servers use, so this one isn't moved onto one of them.</summary>
     public Func<IReadOnlyCollection<int>>? OtherPorts { get; set; }
@@ -257,12 +257,14 @@ public sealed partial class ServerViewModel : ObservableObject
     private void RefreshChanges()
     {
         var c = Profile.ChangesFromGufoDefaults();
-        HasChanges = c.Count > 0;
-        ChangedText = HasChanges ? "Changed from Gufo's defaults: " + string.Join(", ", c) + "." : "Every option is at Gufo's default.";
+        HasChanges = c.Count > 0 && !Profile.IsOtherEngine;
+        ChangedText = Profile.IsOtherEngine ? EngineNote + "." :
+            HasChanges ? "Changed from Gufo's defaults: " + string.Join(", ", c) + "." : "Every option is at Gufo's default.";
         ContextChanged = Profile.Context > 0;
         SessionsChanged = Profile.Sessions > 0;
         SpeedUpChanged = Profile.Mtp is not null;
-        AdvancedSummary = IsText
+        AdvancedSummary = Profile.IsOtherEngine ? (string.IsNullOrWhiteSpace(Profile.ExtraArgs) ? "extra options for the engine" : "extra options set")
+            : IsText
             ? string.Join(", ", new[]
             {
                 Profile.StallTimeout ? $"stops if it hangs {Profile.StallTimeoutSeconds} s" : "hang timeout: off",
@@ -400,7 +402,7 @@ public sealed partial class ServerViewModel : ObservableObject
         _loading = true;
         Model = Profile.Model;
         SelectedContext = ContextChoices.FirstOrDefault(c => c.Tokens == Profile.Context) ?? CustomContext;
-        ContextText = Profile.Context.ToString(CultureInfo.CurrentCulture);
+        ContextText = Profile.IsOtherEngine && Profile.Context == 0 ? "" : Profile.Context.ToString(CultureInfo.CurrentCulture);
         SessionsText = Profile.Sessions > 0 ? Profile.Sessions.ToString(CultureInfo.CurrentCulture) : "";
         PortText = Profile.Port.ToString(CultureInfo.CurrentCulture);
         SpeedUpIndex = Profile.Mtp switch { null => 0, true => 1, false => 2 };
@@ -425,12 +427,14 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         if (_loading) return;
         var problems = new List<string>();
-        if (!int.TryParse(ContextText.Trim(), out var ctx) || ctx < 0) problems.Add("Context must be a number of tokens, for example 131072.");
+        int ctx = 0;
+        if (!(Profile.IsOtherEngine && ContextText.Trim().Length == 0) && (!int.TryParse(ContextText.Trim(), out ctx) || ctx < 0))
+            problems.Add(Profile.IsOtherEngine ? "Context must be a number of tokens, or empty for the engine's default." : "Context must be a number of tokens, for example 131072.");
         int sessions = 0;
         if (SessionsText.Trim().Length > 0 && (!int.TryParse(SessionsText.Trim(), out sessions) || sessions is < 0 or > 64)) problems.Add("Sessions must be a number from 1 to 64, or empty for Gufo's default.");
         if (!int.TryParse(PortText.Trim(), out var port) || port is < 1024 or > 65535) problems.Add("Port must be between 1024 and 65535.");
         else if (port != Profile.Port && OtherPorts?.Invoke().Contains(port) == true) problems.Add($"Port {port} is used by another Gufo server (see Other servers below); choose a different one.");
-        if (string.IsNullOrWhiteSpace(Model)) problems.Add("Choose a model.");
+        if (string.IsNullOrWhiteSpace(Model) && !(Profile.IsOtherEngine && EngineDef is { } ed && !Engines.NeedsModel(ed))) problems.Add("Choose a model.");
         int stall = Profile.StallTimeoutSeconds;
         if (StallTimeout && (!int.TryParse(StallSecondsText.Trim(), out stall) || stall < ServerArgs.MinStallSeconds || stall > 3600))
             problems.Add($"The hang time must be {ServerArgs.MinStallSeconds} to 3600 seconds.");
@@ -461,6 +465,7 @@ public sealed partial class ServerViewModel : ObservableObject
         OnPropertyChanged(nameof(BaseUrl));
         OnPropertyChanged(nameof(ConnectLine));
         OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle));
+        if (IsOtherEngine) OnPropertyChanged(nameof(EngineCommandText));
         UpdatePendingRestart();
     }
 
@@ -486,6 +491,7 @@ public sealed partial class ServerViewModel : ObservableObject
 
     private void UpdateMtpSource()
     {
+        if (Profile.IsOtherEngine) { MtpText = ""; return; }
         MtpSource src;
         try { src = _host.Servers.DescribeMtp(Profile); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { src = new MtpSource(MtpSourceKind.None, null, null); }
@@ -526,7 +532,7 @@ public sealed partial class ServerViewModel : ObservableObject
         UpdateMtpSource();
         if (!IsManagedRunning || _runningCommandLine is null) { PendingRestart = false; return; }
         // Working out the MTP file needs the catalog; until it's read, don't guess.
-        if (_host.Servers.Catalog is null && Profile.Mtp != false && !ServerArgs.IsGgufPath(Profile.Model)) { PendingRestart = false; return; }
+        if (!Profile.IsOtherEngine && _host.Servers.Catalog is null && Profile.Mtp != false && !ServerArgs.IsGgufPath(Profile.Model)) { PendingRestart = false; return; }
         try { PendingRestart = !ServerArgs.SameArguments(_runningCommandLine, _host.Servers.ArgumentsFor(Profile)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { PendingRestart = false; }
         RestartCommand.NotifyCanExecuteChanged();
@@ -551,15 +557,16 @@ public sealed partial class ServerViewModel : ObservableObject
         var current = Model;
         var catalog = _host.Servers.Catalog;
         var choices = new List<ModelChoice>();
-        var man = InstalledManifest.Load(s.ModelsDir);
-        if (man is not null)
+        var man = Profile.IsOtherEngine ? null : InstalledManifest.Load(s.ModelsDir);
+        if (Profile.IsOtherEngine) choices.AddRange(EngineModelChoices());
+        else if (man is not null)
             foreach (var m in man.ServableBy(Profile.Kind))
             {
                 var desc = catalog?.Models.FirstOrDefault(c => c.Id == m.Id)?.Description;
                 var variant = Display.ModelVariant(desc);
                 choices.Add(new ModelChoice(m.Id, Display.ModelName(m.Id, desc), variant.Length > 0 ? $"{m.Id}  ·  {variant}" : m.Id));
             }
-        if (Profile.Kind == ServerKind.Llm && Directory.Exists(s.GgufDir))
+        if (!Profile.IsOtherEngine && Profile.Kind == ServerKind.Llm && Directory.Exists(s.GgufDir))
         {
             try
             {
@@ -573,7 +580,9 @@ public sealed partial class ServerViewModel : ObservableObject
         // A new server (no model yet) gets the first installed Gufo model it can serve.
         var autoPick = current.Length == 0 && man is not null ? choices.FirstOrDefault(c => !ServerArgs.IsGgufPath(c.Value))?.Value : null;
         if (current.Length > 0 && choices.All(c => c.Value != current))
-            choices.Add(ServerArgs.IsGgufPath(current) ? GgufChoice(current) : new ModelChoice(current, current, "not installed"));
+            choices.Add(ServerArgs.IsGgufPath(current) ? GgufChoice(current)
+                        : Profile.IsOtherEngine ? new ModelChoice(current, Path.GetFileName(current.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : current, current)
+                        : new ModelChoice(current, current, "not installed"));
 
         _loading = true;
         ModelChoices.Clear();
@@ -730,7 +739,7 @@ public sealed partial class ServerViewModel : ObservableObject
         if (_crashed)
         {
             StateLabel = "Crashed"; StateTone = StatusTone.Bad;
-            var why = _stopReason ?? StopReasons.ExplainLog(LogFile);
+            var why = _stopReason ?? StopReasons.ExplainLog(LogFile, IsOtherEngine ? EngineDef?.Name ?? "The engine" : null);
             StatusDetail = "It stopped by itself. " + StopReasons.Describe(why);
             StatusDetailTip = why.Evidence.Length > 0 ? "From its log: " + why.Evidence : null;
             CrashCheckOffered = why.Action == StopFix.CheckFiles && !ServerArgs.IsGgufPath(Profile.Model);
@@ -805,6 +814,12 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>The running server's process id (for its GPU memory), or null.</summary>
     public int? Pid { get; private set; }
 
+    /// <summary>
+    /// 0.36.0: a server whose card is under "Other servers": that card restarts it and tells about stops; this model
+    /// only shows its state (for Settings, Log and Test chat), so nothing is restarted or announced twice.
+    /// </summary>
+    public bool WatchedElsewhere { get; init; }
+
     public void ApplyStatus(ServerStatus st)
     {
         Pid = st.Pid;
@@ -825,7 +840,7 @@ public sealed partial class ServerViewModel : ObservableObject
                 StateLabel = "Running"; StateTone = StatusTone.Good;
                 StatusDetail = IsText ? $"Serving {string.Join(", ", st.ServedModels)}. Apps connect to {BaseUrl}." : $"Apps connect to {BaseUrl}.";
                 if (st.CommandLine != _runningCommandLine) { _runningCommandLine = st.CommandLine; UpdatePendingRestart(); }
-                if (prev == ServerState.Starting) _host.RaiseNotify("Gufo server ready", $"{Name}: {ServedModel} is answering on port {Profile.Port}.", page: Pages.Server);
+                if (prev == ServerState.Starting && !WatchedElsewhere) _host.RaiseNotify(ServerNoun + " ready", $"{Name}: {ServedModel} is answering on port {Profile.Port}.", page: Pages.Server);
                 break;
             case ServerState.Starting:
                 StateLabel = "Loading"; StateTone = StatusTone.Busy;
@@ -841,7 +856,7 @@ public sealed partial class ServerViewModel : ObservableObject
                 StatusDetail = st.ExternalReason ?? "";
                 break;
             default:
-                if ((prev is ServerState.Running or ServerState.Starting || wasLoading) && !_stopRequested)
+                if ((prev is ServerState.Running or ServerState.Starting || wasLoading) && !_stopRequested && !WatchedElsewhere)
                     OnStoppedUnexpectedly();
                 if (State == ServerState.Stopped) ShowStopped();
                 break;
@@ -854,15 +869,15 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         if (_host.PauseAutoRestart) return;
         _crashed = true;
-        _stopReason = StopReasons.ExplainLog(LogFile);
+        _stopReason = StopReasons.ExplainLog(LogFile, IsOtherEngine ? EngineDef?.Name ?? "The engine" : null);
         if (!Profile.RestartOnCrash)
         {
-            _host.RaiseNotify("Gufo server stopped", $"{Name} stopped by itself. {StopReasons.Describe(_stopReason)}", problem: true, page: Pages.Server);
+            _host.RaiseNotify(ServerNoun + " stopped", $"{Name} stopped by itself. {StopReasons.Describe(_stopReason)}", problem: true, page: Pages.Server);
             return;
         }
         if (!_crashGuard.TryRestart(DateTime.UtcNow))
         {
-            _host.RaiseNotify("Gufo server keeps stopping",
+            _host.RaiseNotify(ServerNoun + " keeps stopping",
                 $"{Name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. {StopReasons.Describe(_stopReason)}", problem: true, page: Pages.Server);
             return;
         }
@@ -871,10 +886,10 @@ public sealed partial class ServerViewModel : ObservableObject
         {
             _crashed = false; CrashCheckOffered = false;
             ShowStarting("Restarting after an unexpected stop.");
-            _host.RaiseNotify("Gufo server restarted",
+            _host.RaiseNotify(ServerNoun + " restarted",
                 $"{Name} stopped unexpectedly and was started again. {_stopReason.Cause}", problem: true, page: Pages.Server);
         }
-        else _host.RaiseNotify("Gufo server stopped", $"{Name} stopped and couldn't be restarted: {err}", problem: true, page: Pages.Server);
+        else _host.RaiseNotify(ServerNoun + " stopped", $"{Name} stopped and couldn't be restarted: {err}", problem: true, page: Pages.Server);
     }
 
     public void RefreshLog()

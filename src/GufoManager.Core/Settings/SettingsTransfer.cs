@@ -16,6 +16,18 @@ public static class SettingsTransfer
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
 
+    /// <summary>
+    /// 0.36.0: the export for a report about Gufo (Copy diagnostics): servers run by other engines and the engines
+    /// themselves are left out, so their problems never read as Gufo's.
+    /// </summary>
+    public static string ExportGufoOnly(AppSettings s)
+    {
+        var copy = JsonSerializer.Deserialize<AppSettings>(Export(s), SettingsStore.Json)!;
+        copy.Servers.RemoveAll(p => p.IsOtherEngine);
+        copy.Engines.Clear();
+        return JsonSerializer.Serialize(copy, SettingsStore.Json);
+    }
+
     /// <summary>Reads an exported file. Throws <see cref="InvalidDataException"/> with a plain message if it isn't one.</summary>
     public static AppSettings Read(string json)
     {

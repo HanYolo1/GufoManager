@@ -55,6 +55,20 @@ public sealed class ServerProfile
     /// <summary>An installed model id, a Hugging Face repository, or a path to a GGUF file.</summary>
     public string Model { get; set; } = "";
 
+    /// <summary>
+    /// The other engine that runs this server (an <see cref="EngineDef.Id"/>), or null for Gufo. Such a server runs the
+    /// engine's command line instead of `gufo serve`, and Gufo's own options (speed-up, prompt cache...) don't apply.
+    /// </summary>
+    public string? Engine { get; set; }
+
+    /// <summary>Run by another engine, not Gufo.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsOtherEngine => !string.IsNullOrEmpty(Engine);
+
+    /// <summary>Where the server's OpenAI-style API answers: "/v1" for Gufo, the engine's path otherwise.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string ApiPath => IsOtherEngine ? Engines.Find(Engine)?.ApiPath is { Length: > 0 } a ? "/" + a.Trim('/') : "/v1" : "/v1";
+
     /// <summary>Bind address; empty uses Gufo's default (127.0.0.1).</summary>
     public string Host { get; set; } = "";
     public int Port { get; set; } = 8080;

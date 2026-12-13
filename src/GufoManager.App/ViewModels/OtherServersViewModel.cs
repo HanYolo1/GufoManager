@@ -43,8 +43,14 @@ public sealed partial class OtherServerRow : ObservableObject
     public bool CanStart => IsManaged && !IsRunning;
     public StatusTone Tone => IsRunning ? StatusTone.Good : StatusTone.Off;
     public string Title => $"{Kind.DisplayName()}  ·  port {Port}";
-    public string BaseUrl => $"http://127.0.0.1:{Port}/v1";
-    public string KindTitle => Kind.DisplayName();
+    public string BaseUrl => $"http://127.0.0.1:{Port}{Profile?.ApiPath ?? "/v1"}";
+    public string KindTitle => Profile?.IsOtherEngine == true
+        ? (Core.Servers.Engines.Find(Profile.Engine)?.Name ?? "engine not registered") is var engine && engine == Profile.Name
+            ? $"Text  ·  {engine}" : $"{Profile.Name}  ·  {engine}"
+        : Kind.DisplayName();
+    /// <summary>0.36.0: "not a Gufo model" on the card of a server another engine runs.</summary>
+    public bool IsOtherEngine => Profile?.IsOtherEngine == true;
+    public void EngineChanged() { OnPropertyChanged(nameof(KindTitle)); OnPropertyChanged(nameof(BaseUrl)); OnPropertyChanged(nameof(CardLine1)); }
     public string Detail => string.Join("  ·  ", new[]
     {
         ModelDisplay,
@@ -54,10 +60,12 @@ public sealed partial class OtherServerRow : ObservableObject
 
     /// <summary>The model for people: a GGUF file by its name, an experimental one by its name and "(experimental)".</summary>
     public string ModelDisplay => Core.Models.ExperimentalModels.ForFileName(Model) is { } x ? x.Name + " (experimental)"
-        : Core.Servers.ServerArgs.IsGgufPath(Model) ? Path.GetFileNameWithoutExtension(Model.Trim()) : Model;
+        : Core.Servers.ServerArgs.IsGgufPath(Model) ? Path.GetFileNameWithoutExtension(Model.Trim())
+        : IsOtherEngine && Path.IsPathFullyQualified(Model.Trim()) ? Path.GetFileName(Model.Trim().TrimEnd('\\', '/'))
+        : Model;
 
     /// <summary>Card, first line: "qwen3-asr  ·  port 8081  ·  6.4 GB".</summary>
-    public string CardLine1 => string.Join("  ·  ", new[] { ModelDisplay, $"port {Port}", GpuText.Replace(" GPU memory", "") }.Where(x => x.Length > 0));
+    public string CardLine1 => string.Join("  ·  ", new[] { ModelDisplay, $"port {Port}", IsOtherEngine ? "not a Gufo model" : "", GpuText.Replace(" GPU memory", "") }.Where(x => x.Length > 0));
 
     /// <summary>Card, second line: who uses it, else why it's stopped, else who started it; and whether it answers.</summary>
     public string CardLine2
@@ -134,6 +142,9 @@ public sealed partial class OtherServersViewModel : ObservableObject
     /// <summary>Ports other servers use (for the text server's port check).</summary>
     public IReadOnlyCollection<int> Ports => Rows.Select(r => r.Port).ToList();
 
+    /// <summary>The engines changed in Settings: cards of servers they run show the new names.</summary>
+    public void EnginesChanged() { foreach (var r in Rows) r.EngineChanged(); }
+
     public OtherServersViewModel(AppHost host, Func<ServerProfile> textServer)
     {
         _host = host;
@@ -201,7 +212,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
             if (!r.IsRunning) { r.Health = ""; _checkedAt.Remove(r.Port); continue; }
             if (_checkedAt.TryGetValue(r.Port, out var at) && now - at < ServerManager.RecheckRunningAfter) continue;
             _checkedAt[r.Port] = now;
-            var (models, _) = await ServerManager.QueryModelsAsync(r.Port, r.Kind);
+            var (models, _) = await ServerManager.QueryModelsAsync(r.Port, r.Kind, r.Profile?.ApiPath ?? "/v1");
             r.Health = models is null ? $"not answering ({now:HH:mm})" : $"answering ({now:HH:mm})";
         }
     }
@@ -249,7 +260,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         var what = IdleStop.Describe(p.StopWhenIdleMinutes).ToLowerInvariant();
         await _host.Servers.StopAsync(p);
         r.IdleNote = $"stopped {what} ({now:HH:mm})";
-        _host.RaiseNotify("Gufo server stopped", $"The {r.Kind.DisplayName()} server on port {r.Port} was stopped {what}, to free its memory.", page: Pages.Server);
+        _host.RaiseNotify(p.IsOtherEngine ? "Server stopped" : "Gufo server stopped", $"The {r.Kind.DisplayName()} server on port {r.Port} was stopped {what}, to free its memory.", page: Pages.Server);
     }
 
     [RelayCommand]
@@ -317,17 +328,18 @@ public sealed partial class OtherServersViewModel : ObservableObject
     private void OnStoppedUnexpectedly(OtherServerRow r)
     {
         if (_host.PauseAutoRestart || r.Profile is not { } p) return;
-        var name = $"{r.Kind.DisplayName()} server (port {r.Port})";
-        var why = StopReasons.ExplainLog(_host.Settings.LogFileFor(p));
-        if (!p.RestartOnCrash) { _host.RaiseNotify("Gufo server stopped", $"The {name} stopped by itself. {StopReasons.Describe(why)}", problem: true, page: Pages.Server); return; }
+        var name = p.IsOtherEngine ? $"{p.Name} server (port {r.Port})" : $"{r.Kind.DisplayName()} server (port {r.Port})";
+        var noun = p.IsOtherEngine ? "Server" : "Gufo server";   // 0.36.0: another engine's stop isn't Gufo's
+        var why = StopReasons.ExplainLog(_host.Settings.LogFileFor(p), p.IsOtherEngine ? Engines.Find(p.Engine)?.Name ?? "The engine" : null);
+        if (!p.RestartOnCrash) { _host.RaiseNotify(noun + " stopped", $"The {name} stopped by itself. {StopReasons.Describe(why)}", problem: true, page: Pages.Server); return; }
         if (!r.Guard.TryRestart(DateTime.UtcNow))
         {
-            _host.RaiseNotify("Gufo server keeps stopping",
+            _host.RaiseNotify(noun + " keeps stopping",
                 $"The {name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. {StopReasons.Describe(why)}", problem: true, page: Pages.Server);
             return;
         }
         var err = _host.Servers.Start(p);
-        _host.RaiseNotify(err is null ? "Gufo server restarted" : "Gufo server stopped",
+        _host.RaiseNotify(err is null ? noun + " restarted" : noun + " stopped",
             err is null ? $"The {name} stopped unexpectedly and was started again. {why.Cause}" : $"The {name} stopped and couldn't be restarted: {err}", problem: true, page: Pages.Server);
     }
 

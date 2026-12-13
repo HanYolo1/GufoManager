@@ -87,7 +87,9 @@ public sealed partial class MainViewModel
         if (_memory is null || DateTime.Now - _memoryAt > TimeSpan.FromSeconds(15))
             ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
         if (_memory is not { } plan) return true;
-        var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, Models.FileBytes(p.Model));
+        // 0.36.0: another engine's model is a file or folder of GGUF files; its size is the estimate until it ran here.
+        var files = p.IsOtherEngine ? Core.Servers.Engines.ModelBytes(p.Model) is > 0 and var b ? b : (long?)null : Models.FileBytes(p.Model);
+        var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, files);
         var what = p == TextServer.Profile ? $"the text server ({TextServer.ModelName})" : $"the {p.Kind.DisplayName()} server ({p.Model})";
         var question = plan.StartWarning(what, estimate);
         return question is null || Shell.ConfirmRisky(question, "Start server: GPU memory");
