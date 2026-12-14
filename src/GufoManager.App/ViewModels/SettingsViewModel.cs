@@ -46,6 +46,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _mcpEnabled = true;
     [ObservableProperty] private int _mcpPort = GufoManager.Core.Mcp.McpSettings.DefaultPort;
     [ObservableProperty] private bool _mcpControl;
+    /// <summary>0.44.0: ask for the MCP token before the control tools act; turned on with them.</summary>
+    [ObservableProperty] private bool _mcpTokenRequired;
 
     /// <summary>Raised after settings were saved.</summary>
     public event Action? Saved;
@@ -69,7 +71,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         nameof(StartWithWindows), nameof(LoginStartDelaySeconds), nameof(LoginStartOnlyOnPower), nameof(CloseToTray), nameof(StopServersOnExit),
         nameof(CheckForUpdatesOnStart), nameof(CheckForAppUpdates), nameof(CheckSpeedAfterGufoUpdate), nameof(IncludePrereleases),
         nameof(KeepBackups), nameof(ReleaseRepo), nameof(GpuWarnPercent), nameof(KeepAwakeIndex), nameof(ShowNotifications), nameof(NotifyProblems),
-        nameof(McpEnabled), nameof(McpPort), nameof(McpControl),
+        nameof(McpEnabled), nameof(McpPort), nameof(McpControl), nameof(McpTokenRequired),
     };
     private bool _loading;
     private System.Windows.Threading.DispatcherTimer? _saveTimer;
@@ -95,6 +97,16 @@ public sealed partial class SettingsViewModel : ObservableObject
                 "Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would take GPU memory past your warning. " +
                 "Each time an agent does one of these, a notification says so (when notifications are on).", "Agent control"))
             McpControl = false;
+        else McpTokenRequired = true; // 0.44.0: protected by a token from the start; the user may turn it off
+    }
+
+    /// <summary>0.44.0: copies the MCP token, for an app set up by hand ("Authorization: Bearer ...").</summary>
+    [RelayCommand]
+    private void CopyMcpToken()
+    {
+        if (_host.Settings.McpTokenInUse is not { } t) { Shell.Info("No token is asked for now."); return; }
+        Shell.Copy(t);
+        SavedText = "Token copied. Send it as the header \"Authorization: Bearer <token>\"; apps set up from Connect apps already have it.";
     }
 
     public void Load()
@@ -115,7 +127,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         KeepBackups = s.KeepBackups; ReleaseRepo = s.ReleaseRepo;
         GpuWarnPercent = s.GpuWarnPercent; KeepAwakeIndex = (int)s.KeepAwake;
         ShowNotifications = s.ShowNotifications; NotifyProblems = !s.HideProblemNotices;
-        McpEnabled = s.McpEnabled; McpPort = s.McpPort; McpControl = s.McpControl;
+        McpEnabled = s.McpEnabled; McpPort = s.McpPort; McpControl = s.McpControl; McpTokenRequired = s.McpTokenRequired;
         RefreshEnvironment();
         RefreshBackups();
     }
@@ -210,8 +222,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.GpuWarnPercent = GpuWarnPercent = MemoryPlan.ClampWarn(GpuWarnPercent);
         s.KeepAwake = Enum.IsDefined((KeepAwakeMode)KeepAwakeIndex) ? (KeepAwakeMode)KeepAwakeIndex : KeepAwakeMode.Off;
         s.ShowNotifications = ShowNotifications; s.HideProblemNotices = !NotifyProblems;
-        bool mcpChanged = s.McpEnabled != McpEnabled || s.McpPort != McpPort || s.McpControl != McpControl;
-        s.McpEnabled = McpEnabled; s.McpPort = McpPort; s.McpControl = McpControl;
+        bool mcpChanged = s.McpEnabled != McpEnabled || s.McpPort != McpPort || s.McpControl != McpControl || s.McpTokenRequired != McpTokenRequired;
+        s.McpEnabled = McpEnabled; s.McpPort = McpPort; s.McpControl = McpControl; s.McpTokenRequired = McpTokenRequired;
+        if (s.McpTokenRequired && string.IsNullOrEmpty(s.McpToken)) s.McpToken = AppSettings.NewMcpToken();
         bool autostartChanged = s.StartWithWindows != StartWithWindows || Autostart.IsEnabled() != StartWithWindows;
         s.StartWithWindows = StartWithWindows;
         if (autostartChanged)

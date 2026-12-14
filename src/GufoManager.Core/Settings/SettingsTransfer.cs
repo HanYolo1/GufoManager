@@ -16,6 +16,7 @@ public static class SettingsTransfer
         var copy = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(s, SettingsStore.Json), SettingsStore.Json)!;
         copy.Window = null;
         copy.Move = move;
+        copy.McpToken = null; // 0.44.0: a secret; the PC that loads the file makes its own
         copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.ScheduledUpdate = null; copy.LastGpuDriver = null; // about this PC, not settings
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
@@ -62,7 +63,7 @@ public static class SettingsTransfer
         CopyProperties(imported, target, nameof(AppSettings.Servers), nameof(AppSettings.Window),
             nameof(AppSettings.HardwareProblem), nameof(AppSettings.HardwareCheckedFor),
             nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.ScheduledUpdate),
-            nameof(AppSettings.Move));
+            nameof(AppSettings.Move), nameof(AppSettings.McpToken));
         foreach (var p in imported.Servers)
         {
             if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);

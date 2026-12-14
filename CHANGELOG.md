@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.44.0
+
+MCP token for the control tools.
+
+- Settings, Agent tools: when "Let them start and stop servers and switch profiles" is turned on, a new
+  "Only for apps with the token" box turns on with it. Gufo Manager then makes a random token and the control
+  tools (start_server, stop_server, switch_profile) refuse requests without "Authorization: Bearer <token>".
+  The reading tools stay open on 127.0.0.1.
+- Connect apps, Agent tools: the settings it copies or writes for Claude Code, VS Code (Copilot), Hermes,
+  LM Studio and Continue carry the token as a header. Apps that start Gufo Manager with --mcp need nothing:
+  it reads the token itself. "Copy token" is beside the setting, for an app set up by hand.
+- The token is never in a saved settings file (Help, Save to a file) or in diagnostics.
+- If control was already on before this version, nothing changes until you tick the new box.
+
 ## 0.43.0
 
 Power and heat (AMD GPUs; tuned for the ROG Flow Z13).

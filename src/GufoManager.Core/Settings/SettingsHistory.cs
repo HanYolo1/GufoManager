@@ -19,6 +19,7 @@ public static class SettingsHistory
         nameof(AppSettings.NewKindsSeen), nameof(AppSettings.DismissedGufoChanges), nameof(AppSettings.HardwareProblem),
         nameof(AppSettings.HardwareCheckedFor), nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes),
         nameof(AppSettings.ScheduledUpdate), nameof(AppSettings.LastGpuDriver),
+        nameof(AppSettings.McpToken), // a secret: never written to Activity
     };
 
     private static readonly Dictionary<string, string> Labels = new(StringComparer.OrdinalIgnoreCase)
@@ -49,6 +50,7 @@ public static class SettingsHistory
         [nameof(AppSettings.McpEnabled)] = "agent tools (MCP)",
         [nameof(AppSettings.McpPort)] = "agent tools port",
         [nameof(AppSettings.McpControl)] = "agent tools can start and stop servers",
+        [nameof(AppSettings.McpTokenRequired)] = "agent control only with the token",
         [nameof(ServerProfile.Name)] = "name",
         [nameof(ServerProfile.Kind)] = "type",
         [nameof(ServerProfile.Model)] = "model",

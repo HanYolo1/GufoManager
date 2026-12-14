@@ -140,6 +140,21 @@ public sealed class AppSettings
 
     /// <summary>Let agents start and stop servers and switch task profiles through MCP (off until the user turns it on).</summary>
     public bool McpControl { get; set; }
+    /// <summary>
+    /// 0.44.0: ask for <see cref="McpToken"/> before the control tools act (turned on with them; the user may turn it
+    /// off). The reading tools never need it.
+    /// </summary>
+    public bool McpTokenRequired { get; set; }
+    /// <summary>0.44.0: the MCP token, made when first needed. Left out of saved settings files and diagnostics.</summary>
+    public string? McpToken { get; set; }
+
+    /// <summary>The token to ask for now, or null when none is asked for.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? McpTokenInUse => McpControl && McpTokenRequired && !string.IsNullOrEmpty(McpToken) ? McpToken : null;
+
+    /// <summary>A new random token (32 bytes, URL-safe base64).</summary>
+    public static string NewMcpToken() =>
+        Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <summary>
     /// 0.42.0: only in a saved settings file: the PC it came from and its Gufo models, for setting up another PC.

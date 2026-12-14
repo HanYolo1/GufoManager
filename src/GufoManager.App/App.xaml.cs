@@ -67,7 +67,8 @@ public partial class App : Application
             var utf8 = new System.Text.UTF8Encoding(false);
             using var input = new StreamReader(Console.OpenStandardInput(), utf8);
             using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { NewLine = "\n" };
-            var bridge = new GufoManager.Core.Mcp.McpBridge(GufoManager.Core.Mcp.McpBridge.EndpointFrom(store.FilePath), fallback, http);
+            var bridge = new GufoManager.Core.Mcp.McpBridge(GufoManager.Core.Mcp.McpBridge.EndpointFrom(store.FilePath), fallback, http,
+                GufoManager.Core.Mcp.McpBridge.TokenFrom(store.FilePath));
             Task.Run(() => bridge.RunAsync(input, output)).GetAwaiter().GetResult();
             return 0;
         }

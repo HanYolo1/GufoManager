@@ -6,9 +6,13 @@ using GufoManager.Core.Settings;
 namespace GufoManager.Core.Mcp;
 
 /// <summary>How a harness reaches Gufo Manager's MCP server: the local HTTP endpoint, or the program over stdio.</summary>
-public sealed record McpConnection(bool Http, string Url, string ExePath)
+/// <param name="Token">0.44.0: the MCP token when the user asks for one; HTTP settings then send it as a header
+/// (stdio needs none: the program reads it from settings.json).</param>
+public sealed record McpConnection(bool Http, string Url, string ExePath, string? Token = null)
 {
     public const string StdioFlag = "--mcp";
+    public bool SendsToken => Http && !string.IsNullOrEmpty(Token);
+    public string Bearer => "Bearer " + Token;
 }
 
 /// <summary>
@@ -65,12 +69,18 @@ public static class McpClientConfig
     private static string Sq(string s) => "'" + s.Replace("'", "''") + "'";
 
     public static string ClaudeCode(McpConnection c) => c.Http
-        ? $"claude mcp add --transport http --scope user {Key} {c.Url}"
+        ? $"claude mcp add --transport http --scope user {Key} {c.Url}" + (c.SendsToken ? $" --header \"Authorization: {c.Bearer}\"" : "")
         : $"claude mcp add --transport stdio --scope user {Key} -- {Arg(c.ExePath)} {McpConnection.StdioFlag}";
 
     public static JsonObject CopilotEntry(McpConnection c) => c.Http
-        ? new JsonObject { ["type"] = "http", ["url"] = c.Url, ["tools"] = new JsonArray("*") }
+        ? WithHeader(new JsonObject { ["type"] = "http", ["url"] = c.Url, ["tools"] = new JsonArray("*") }, c)
         : new JsonObject { ["type"] = "stdio", ["command"] = c.ExePath, ["args"] = new JsonArray(McpConnection.StdioFlag), ["tools"] = new JsonArray("*") };
+
+    private static JsonObject WithHeader(JsonObject entry, McpConnection c)
+    {
+        if (c.SendsToken) entry["headers"] = new JsonObject { ["Authorization"] = c.Bearer };
+        return entry;
+    }
 
     public static string Copilot(McpConnection c) =>
         new JsonObject { ["mcpServers"] = new JsonObject { [Key] = CopilotEntry(c) } }.ToJsonString(McpJson.Indented);
@@ -96,7 +106,7 @@ public static class McpClientConfig
     }
 
     public static string HermesBlock(McpConnection c) => string.Join("\n", c.Http
-        ? new[] { "mcp_servers:", $"  {Key}:", $"    url: {Sq(c.Url)}" }
+        ? new[] { "mcp_servers:", $"  {Key}:", $"    url: {Sq(c.Url)}" }.Concat(c.SendsToken ? new[] { "    headers:", $"      Authorization: {Sq(c.Bearer)}" } : Array.Empty<string>()).ToArray()
         : new[] { "mcp_servers:", $"  {Key}:", $"    command: {Sq(c.ExePath)}", $"    args: [{Sq(McpConnection.StdioFlag)}]" });
 
     public static string Hermes(McpConnection c) =>
@@ -155,7 +165,7 @@ public static class McpClientConfig
             ["mcpServers"] = new JsonObject
             {
                 [Key] = c.Http
-                    ? new JsonObject { ["url"] = c.Url }
+                    ? WithHeader(new JsonObject { ["url"] = c.Url }, c)
                     : new JsonObject { ["command"] = c.ExePath, ["args"] = new JsonArray(McpConnection.StdioFlag) },
             },
         }.ToJsonString(McpJson.Indented);
@@ -172,7 +182,11 @@ public static class McpClientConfig
             "mcpServers:",
             "  - name: Gufo Manager",
         };
-        if (c.Http) { lines.Add("    type: streamable-http"); lines.Add($"    url: {Sq(c.Url)}"); }
+        if (c.Http)
+        {
+            lines.Add("    type: streamable-http"); lines.Add($"    url: {Sq(c.Url)}");
+            if (c.SendsToken) { lines.Add("    requestOptions:"); lines.Add("      headers:"); lines.Add($"        Authorization: {Sq(c.Bearer)}"); }
+        }
         else { lines.Add("    type: stdio"); lines.Add($"    command: {Sq(c.ExePath)}"); lines.Add("    args:"); lines.Add($"      - {Sq(McpConnection.StdioFlag)}"); }
         return string.Join("\n", lines);
     }

@@ -39,7 +39,9 @@ public sealed partial class MainViewModel
         StopMcp();
         var s = _host.Settings;
         _mcp ??= new McpServer(new LiveMcpTools(this, Dispatcher.CurrentDispatcher), AppVersion.Replace("Gufo Manager ", ""), McpInstructions);
-        var control = s.McpControl ? "Starting, stopping and profile switches are on." : "Starting, stopping and profile switches are off (turn them on in Settings).";
+        var control = !s.McpControl ? "Starting, stopping and profile switches are off (turn them on in Settings)."
+            : s.McpTokenInUse is not null ? "Starting, stopping and profile switches are on, for apps with the token."
+            : "Starting, stopping and profile switches are on.";
         if (!s.McpEnabled)
         {
             McpOn = false;
@@ -47,7 +49,7 @@ public sealed partial class MainViewModel
             return;
         }
         var server = _mcp;
-        var host = new McpHttpHost(s.McpPort, (text, ct) => server.HandleTextAsync(text, ct));
+        var host = new McpHttpHost(s.McpPort, (text, authorized, ct) => server.HandleTextAsync(text, authorized, ct), () => _host.Settings.McpTokenInUse);
         try
         {
             host.Start();
@@ -370,7 +372,7 @@ public sealed partial class MainViewModel
     }
 
     // ---- Connect apps: MCP settings for each harness
-    private McpConnection McpConnectionNow => new(McpUseHttp, McpUrl, AppHost.ExePath);
+    private McpConnection McpConnectionNow => new(McpUseHttp, McpUrl, AppHost.ExePath, _host.Settings.McpTokenInUse);
 
     /// <summary>False (with a note) when the settings would point at an endpoint that's turned off.</summary>
     private bool McpHttpUsable()

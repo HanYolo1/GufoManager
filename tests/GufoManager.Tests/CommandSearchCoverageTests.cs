@@ -18,6 +18,7 @@ public class CommandSearchCoverageTests
         // Rows, cards and items.
         ["UpdateProfile"] = Row, ["RenameProfile"] = Row, ["DeleteProfile"] = Row,
         ["StartFromSettings"] = "the picked server's Start on its Settings page; the Overview cards start servers",
+        ["CopyMcpToken"] = "a secret: copied only from beside its setting (Settings, Agent tools), never from search",
         ["GetSelectedModel"] = "the Download beside that Start when the model isn't downloaded; Models has the download",
         ["SelectServer"] = Row, ["OpenSettingsFor"] = Row, ["OpenLogFor"] = Row, ["CopyUrl"] = Row,
         ["AddServer"] = "takes the kind of server, picked from the Add a server menu",

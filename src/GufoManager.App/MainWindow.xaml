@@ -2542,6 +2542,16 @@
                                             <Button Style="{StaticResource Info}" AutomationProperties.Name="About letting agent tools control servers" Margin="0,-12,0,-12"
                                                     ToolTip="Off by default. When on, Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would pass your GPU memory warning."/>
                                         </WrapPanel>
+                                        <!-- 0.44.0: the token, only while control is on -->
+                                        <WrapPanel Margin="28,0,0,1" Visibility="{Binding McpControl, Converter={StaticResource BoolToVis}}">
+                                            <CheckBox IsChecked="{Binding McpTokenRequired}" MinWidth="0" VerticalAlignment="Center">
+                                                <TextBlock Text="Only for apps with the token" TextWrapping="Wrap"/>
+                                            </CheckBox>
+                                            <Button Style="{StaticResource Info}" AutomationProperties.Name="About the MCP token" Margin="0,-12,0,-12"
+                                                    ToolTip="On by default. Apps set up from Connect apps get the token; others can still read but can't start, stop or switch. For an app set up by hand, copy the token and send it as &quot;Authorization: Bearer &lt;token&gt;&quot;."/>
+                                            <Button Content="Copy token" Command="{Binding CopyMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
+                                        </WrapPanel>
                                         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
                                                    Text="{Binding DataContext.McpStatus, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                     </StackPanel>
