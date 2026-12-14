@@ -52,7 +52,7 @@ public sealed partial class MainViewModel
             Act($"Connect {app}", "Write the text server into its settings (shows the change first, with Undo)", () =>
             {
                 if (TextServer.ConnectForCommand.CanExecute(id)) TextServer.ConnectForCommand.Execute(id);
-                else Shell.Info(TextServer.ConnectTip, $"Connect {app}");
+                else Services.Shell.Info(TextServer.ConnectTip, $"Connect {app}");
             });
         Act("Find duplicate models...", "Gufo's models folder, the GGUF folder, LM Studio", () => FindDuplicateModelsCommand.Execute(null));
         Act("Bring your own model", "Models page: your own GGUF models, with engine, speed-up and samplers", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; });
