@@ -95,6 +95,7 @@ public sealed class AppHost
         if (!Store.IsNew && Store.CorruptCopy is null && !backupFailed && Settings.LastVersion != Version) Save();
         ApplyExtensionKinds();
         Core.Servers.Engines.Source = () => Settings.Engines;
+        Core.Models.OwnModels.Source = () => Settings.OwnModels;
         Cli = new GufoCli(() => Settings);
         Servers = new ServerManager(() => Settings, Cli);
         Updates = new UpdateService(() => Settings, Cli, Servers);

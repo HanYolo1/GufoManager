@@ -61,6 +61,12 @@ public sealed class ServerProfile
     /// </summary>
     public string? Engine { get; set; }
 
+    /// <summary>
+    /// 0.41.0: the <see cref="Models.OwnModel"/> this server runs (Bring your own model), or null. Its speed-up,
+    /// vision part and sampler settings are read from it at each start.
+    /// </summary>
+    public string? OwnModel { get; set; }
+
     /// <summary>Run by another engine, not Gufo.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsOtherEngine => !string.IsNullOrEmpty(Engine);

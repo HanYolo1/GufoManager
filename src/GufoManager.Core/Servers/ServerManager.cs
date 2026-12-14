@@ -240,6 +240,8 @@ public sealed class ServerManager
     public ServerArgs.Draft? DraftFor(ServerProfile p)
     {
         EnsureServeHelp();
+        // 0.41.0: the user's own model says which speed-up it uses (its MTP block, or a DFlash2 drafter).
+        if (p.Kind == ServerKind.Llm && Models.OwnModels.Find(p.OwnModel) is { } own) return Models.OwnModels.Draft(own);
         var mtp = MtpFileFor(p);
         if (mtp is not null) return ServerArgs.Draft.Mtp(mtp);
         if (p.Kind != ServerKind.Llm || ServerArgs.IsGgufPath(p.Model) || !ServerArgs.WantsDraft(p, Catalog)) return null;
@@ -272,7 +274,7 @@ public sealed class ServerManager
     public List<string> ArgumentsFor(ServerProfile p) =>
         p.IsOtherEngine
             ? Engines.Find(p.Engine) is { } e ? Engines.Arguments(e, p) : new List<string>()
-            : ServerArgs.Build(p, DraftFor(p), p.DiskCache ? DiskCacheDirFor(p) : null);
+            : ServerArgs.Build(p, DraftFor(p), p.DiskCache ? DiskCacheDirFor(p) : null, Models.OwnModels.Find(p.OwnModel));
 
     /// <summary>
     /// Where a profile's draft model comes from (MTP file, main weights' MTP part, DFlash2...),
