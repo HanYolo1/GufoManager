@@ -52,6 +52,17 @@
         <DataTemplate x:Key="ServerSettingsTemplate" DataType="{x:Type vm:ServerViewModel}">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <StackPanel Margin="20,4,20,16">
+                    <!-- 0.40.1: a stopped server starts from here (a new server opens on this page); Start goes back to the Overview -->
+                    <Border Style="{StaticResource Card}" Padding="14,6" Margin="0,0,0,8"
+                            Visibility="{Binding DataContext.SelectedStopped, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Left" Content="Start" Style="{StaticResource Primary}" MinWidth="76" Margin="0,0,10,0"
+                                    Command="{Binding DataContext.StartFromSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    AutomationProperties.Name="Start this server"
+                                    ToolTip="Starts the server with the settings below and goes back to the Overview"/>
+                            <TextBlock Text="Stopped. Changes save as you make them; start it when it's set up." VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </DockPanel>
+                    </Border>
                     <!-- A restart is needed for saved changes to apply -->
                     <Border Style="{StaticResource Card}" Padding="14,6" Margin="0,0,0,8" Visibility="{Binding PendingRestart, Converter={StaticResource BoolToVis}}"
                             Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">

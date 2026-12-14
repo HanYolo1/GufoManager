@@ -87,7 +87,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
     partial void OnSelectedServerChanged(ServerViewModel value)
     {
-        OnPropertyChanged(nameof(SelectedTitle)); MarkSelection();
+        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(SelectedStopped)); MarkSelection();
         if (value != TextServer) value.RefreshLog();
         if (ServerPage == ServerPage.Benchmarks) value.LoadBenchmarks();
     }
@@ -202,6 +202,24 @@ public sealed partial class MainViewModel : ObservableObject
         var usual = ServerPorts.Default(kind);
         if (p.Port != usual && !taken.Contains(usual) && PortHolder.Who(usual) is { } who)
             Shell.Info($"Port {usual}, the usual one for {kind.DisplayName().ToLowerInvariant()}, is held by {who}, so the new server got port {p.Port}.");
+    }
+
+    /// <summary>
+    /// 0.40.1: the picked server is stopped, so its Settings page offers Start at the top (a new server opens on its
+    /// Settings page; starting it shouldn't need a trip back to the Overview).
+    /// </summary>
+    public bool SelectedStopped => SelectedServer == TextServer
+        ? TextServer.State == ServerState.Stopped
+        : !OtherServers.IsRunning(SelectedServer.Profile);
+
+    /// <summary>Start on a server's Settings page: starts it with the saved settings and goes back to the Overview to watch it load.</summary>
+    [RelayCommand]
+    private async Task StartFromSettingsAsync()
+    {
+        if (SelectedServer == TextServer) { if (TextServer.State == ServerState.Stopped) await TextServer.ToggleAsync(); }
+        else OtherServers.StartSaved(SelectedServer.Profile);
+        ServerPage = ServerPage.Overview;
+        OnPropertyChanged(nameof(SelectedStopped));
     }
 
     /// <summary>0.36.0: a server's "Add an engine..." opens Settings > Other engines; an engine switch updates the cards.</summary>
@@ -458,6 +476,7 @@ public sealed partial class MainViewModel : ObservableObject
         TextServer.OtherPorts = () => OtherServers.Ports;
         TextServer.CompareSources = RunningTextServers;
         WireEngines(TextServer);
+        TextServer.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ServerViewModel.State)) OnPropertyChanged(nameof(SelectedStopped)); };
         _selectedServer = TextServer;
         TextServer.IsSelected = true;
         Models = new ModelsViewModel(host);
@@ -584,6 +603,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
             await TrackStartersAndUsersAsync(procs);
             OtherServers.Update(procs, gpu);
+            OnPropertyChanged(nameof(SelectedStopped));
             if (gpu is not null) ApplyMemory(adapterUsed, gpu);
             if (gpu is not null && gpuUse is not null) await ApplyOtherGpuUsersAsync(gpuUse, gpu);
             OtherServers.StopIdle(procs, DateTime.Now);

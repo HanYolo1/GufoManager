@@ -48,6 +48,7 @@ they're busy the servers answer more slowly.
 - **Add a server...** adds one of a kind you have a model for, on that kind's usual port (8080 text, 8081
   speech to text, 8082 text to speech, 8083 embeddings, 8084 reranker, 8085 image), or a free one from 8090.
   When the usual port is taken, it names the program holding it.
+  The new server's Settings page opens; **Start** at its top starts it and goes back to the Overview.
 - **Settings** for a server: model, port, context, sessions and speed-up (MTP, DFlash2). A new server uses
   Gufo's recommended setup; anything you change shows "changed · reset". Rare options are under Advanced.
 - **Log**: Gufo's log for that server, coloured by level. Search it (any case; a request id such as `r21`
