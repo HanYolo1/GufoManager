@@ -279,6 +279,9 @@ VS Code, Continue, Hermes and other OpenAI-compatible tools. Open an app's row f
   it uses and whether anything no longer matches: a port with no server, a model name the server doesn't serve
   (Gufo refuses it), a context larger than the server's, or Gufo Manager's tools on an old port. It only reads
   the files, checks every 30 minutes and notifies you when something stops matching.
+  - **From Gufo 0.42.0** a server answers only to its served name (for example `Qwen4-35B-A3B`), not the
+    catalog id. An app you set up by hand with the catalog id now gets an error: this check lists it as "a model
+    name the server doesn't serve"; copy the app's settings again from this page.
 - **Connected now** lists programs with a connection open to your servers; **Seen earlier today** the ones that
   left. Connections are checked every 2 seconds, so a very short one can be missed.
 - **servers.json** (path on this page) lists every server with its kind, address, model, whether it runs and the
@@ -373,6 +376,22 @@ is slowed down or stopped because of heat.
   0.35.0 each settings change, in words).
 
 ![The Settings page: startup and closing, GPU memory and sleep, and agent tools (MCP)](screenshots/settings.png)
+
+## Moving to a new PC
+
+1. On the old PC: **Help, Save settings to a file...** Your settings, servers and folders are always saved. You
+   can also include which apps are connected (ticked). The file lists your models but holds no model files, no
+   paths of apps' own files and no MCP token.
+2. On the new PC: install Gufo and Gufo Manager, then **Help, Load settings from a file...** Before anything
+   changes, a window shows:
+   - **Models the other PC had**, ticked to download, with the total. The button says how much it will download
+     ("Load and download 77.7 GB"); untick models to load the settings only. Models you added yourself are looked
+     for again in this PC's folders.
+   - **What changes** in the settings, and **folders that aren't on this PC** (they keep this PC's folder; pick
+     another if your files are elsewhere).
+   - **To do by hand**: apps to set up again on Connect apps, and anything else Gufo Manager can't do for you.
+3. Your current settings are saved first (Settings, Restore a backup... goes back to them), and the load is
+   written to Activity. Agent tools (MCP) and agent control keep this PC's switches: a file never turns them on.
 
 ## Finding things
 
