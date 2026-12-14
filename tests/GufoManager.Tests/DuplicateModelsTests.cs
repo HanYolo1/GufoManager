@@ -67,4 +67,29 @@ public sealed class DuplicateModelsTests : IDisposable
         Assert.True(DuplicateModels.InUse(@"C:\m\big-00002-of-00003.gguf", set));
         Assert.False(DuplicateModels.InUse(@"C:\other\big-00002-of-00003.gguf", set));
     }
+
+    private static GgufInfo Info(string arch, int layers, int fileType, string basename) =>
+        new(arch, basename + " Instruct", layers, 256, 262144, 0, fileType, new Dictionary<string, double>(),
+            new Dictionary<string, string> { ["general.basename"] = basename }, 4096);
+
+    [Fact]
+    public void The_same_model_in_two_quants_is_listed_for_information()
+    {
+        var q8 = File("gguf", "qwen-q8.gguf", 1, sizeMb: 110);
+        var ud = File("gufo/qwen", "model.gguf", 1, sizeMb: 120);
+        File("lmstudio", "other.gguf", 1, sizeMb: 105);
+        var infos = new Dictionary<string, GgufInfo>(StringComparer.OrdinalIgnoreCase)
+        {
+            [Path.GetFullPath(q8)] = Info("qwen4moe", 40, 7, "Qwen4-35B-A3B"),
+            [Path.GetFullPath(ud)] = Info("qwen4moe", 40, 15, "Qwen4-35B-A3B"),
+        };
+        var groups = DuplicateModels.Variants(Roots(), p => p.Contains("gufo", StringComparison.OrdinalIgnoreCase) ? "Text server" : null,
+            p => infos.TryGetValue(p, out var i) ? i : Info("llama", 32, 7, "Other"));
+        var g = Assert.Single(groups);
+        Assert.Equal(2, g.Variants.Count);
+        Assert.Equal(Path.GetFullPath(ud), g.Variants[0].Path);
+        Assert.Equal("Text server", g.Variants[0].UsedBy);
+        Assert.Contains("Qwen4-35B-A3B", g.Model);
+        Assert.Contains("not used", Assert.Single(DuplicateModels.Describe(groups)).Text);
+    }
 }

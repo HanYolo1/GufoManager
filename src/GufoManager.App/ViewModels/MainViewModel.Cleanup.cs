@@ -55,23 +55,62 @@ public sealed partial class MainViewModel
         if (ShowCleanup is null || FindingCleanup) return;
         FindingCleanup = true;
         List<CleanupItem> items;
-        try { items = await Task.Run(() => DiskCleanup.DuplicateModels(FindDuplicates()).ToList()); }
-        finally { FindingCleanup = false; }
-        if (items.Count == 0)
+        List<Core.Models.VariantGroup> variants;
+        try
         {
-            Shell.Info("No model file is in more than one place (Gufo's models folder, the GGUF folder and LM Studio's models folder were checked).");
+            (items, variants) = await Task.Run(() => (DiskCleanup.DuplicateModels(FindDuplicates()).ToList(), Core.Models.DuplicateModels.Variants(DuplicateRoots(), UsedByName())));
+        }
+        finally { FindingCleanup = false; }
+        if (items.Count == 0 && variants.Count == 0)
+        {
+            Shell.Info("No model is in more than one place or version (Gufo's models folder, the GGUF folder and LM Studio's models folder were checked).");
             return;
         }
-        await DeleteChosenAsync(ShowCleanup(items));
+        // 0.55.0: the same model in other versions: information only, nothing to tick.
+        if (variants.Count > 0)
+            ShowSummary("Same model, different versions",
+                [.. Core.Models.DuplicateModels.Describe(variants),
+                 new SummarySection("Nothing is removed here",
+                     "These are different files of the same model, so none is ticked or deleted. To free the space, remove the one you don't use: " +
+                     "Gufo's own models on the Models page, a file you added under Models > Bring your own model, or a file in LM Studio from LM Studio." +
+                     (items.Count > 0 ? "\n\nExact copies come next, in the clean-up list." : ""))]);
+        if (items.Count > 0) await DeleteChosenAsync(ShowCleanup(items));
+    }
+
+    private List<Core.Models.ModelRoot> DuplicateRoots()
+    {
+        var s = _host.Settings;
+        var roots = new List<Core.Models.ModelRoot> { new(s.ModelsDir, "Gufo's models folder", Protected: true) };
+        foreach (var f in Core.Models.OwnModels.SearchFolders(s.GgufDir, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))
+            roots.Add(new(f, f.Contains(".lmstudio", StringComparison.OrdinalIgnoreCase) ? "LM Studio's models folder" : "the GGUF folder"));
+        return roots;
+    }
+
+    /// <summary>Which servers or own models use a model file (by its first part), for "Same model, different versions".</summary>
+    private Func<string, string?> UsedByName()
+    {
+        var s = _host.Settings;
+        var map = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        void Use(string? path, string name)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !ServerArgs.IsGgufPath(path)) return;
+            var key = Path.GetFullPath(GgufFiles.FirstPart(path));
+            if (!map.TryGetValue(key, out var l)) map[key] = l = new();
+            if (!l.Contains(name)) l.Add(name);
+        }
+        foreach (var m in s.OwnModels) Use(m.Path, $"your model {m.Name}");
+        foreach (var p in s.Servers) Use(p.Model, p.Name);
+        var installed = InstalledManifest.Load(s.ModelsDir);
+        foreach (var p in s.Servers.Where(p => !ServerArgs.IsGgufPath(p.Model)))
+            if (installed?.WeightsPath(s.ModelsDir, p.Model) is { } w) Use(w, p.Name);
+        return path => map.TryGetValue(path, out var l) ? string.Join(", ", l) : null;
     }
 
     /// <summary>Copies of the same model file in Gufo's models folder (kept: Gufo manages them), the GGUF folder and LM Studio's.</summary>
     private List<Core.Models.DuplicateGroup> FindDuplicates()
     {
         var s = _host.Settings;
-        var roots = new List<Core.Models.ModelRoot> { new(s.ModelsDir, "Gufo's models folder", Protected: true) };
-        foreach (var f in Core.Models.OwnModels.SearchFolders(s.GgufDir, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))
-            roots.Add(new(f, f.Contains(".lmstudio", StringComparison.OrdinalIgnoreCase) ? "LM Studio's models folder" : "the GGUF folder"));
+        var roots = DuplicateRoots();
         var inUse = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Use(string? p) { if (!string.IsNullOrWhiteSpace(p) && File.Exists(p)) inUse.Add(Path.GetFullPath(p)); }
         foreach (var m in s.OwnModels) { Use(m.Path); Use(m.Drafter); Use(m.Mmproj); }

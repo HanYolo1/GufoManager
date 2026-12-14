@@ -10,6 +10,12 @@ public sealed record ModelRoot(string Folder, string Where, bool Protected = fal
 /// <summary>One copy of a model file.</summary>
 public sealed record ModelCopy(string Path, string Where, long Bytes, bool Keep, string? Why);
 
+/// <summary>One version of a model: its file, where, its size (all parts), its quantization and what uses it.</summary>
+public sealed record ModelVariant(string Path, string Where, long Bytes, string Quant, string? UsedBy);
+
+/// <summary>0.55.0: the same model in different versions (quantizations): information only.</summary>
+public sealed record VariantGroup(string Model, IReadOnlyList<ModelVariant> Variants);
+
 /// <summary>Copies of the same file: one or more kept, the rest can go.</summary>
 public sealed record DuplicateGroup(string Name, long Bytes, IReadOnlyList<ModelCopy> Copies)
 {
@@ -57,6 +63,50 @@ public static partial class DuplicateModels
         }
         return groups.Where(g => g.Extra.Any()).OrderByDescending(g => g.Bytes * g.Extra.Count()).ToList();
     }
+
+    /// <summary>
+    /// 0.55.0: the same model in more than one version, such as a Q8_0 in the GGUF folder and Gufo's UD-Q8_K_XL. Read
+    /// from each file's header: the same architecture, layers, experts, trained context and width, and the same name
+    /// or base model where the file gives one. Drafters, vision parts and MTP-only files are left out, as are groups
+    /// whose files are all the same size (byte copies are <see cref="Find"/>'s). Nothing is offered for removal.
+    /// </summary>
+    /// <param name="usedBy">Which server or own model uses a file (null: none).</param>
+    /// <param name="read">The header reader (GgufHeader.Read; replaced in tests).</param>
+    public static List<VariantGroup> Variants(IReadOnlyList<ModelRoot> roots, Func<string, string?> usedBy, Func<string, GgufInfo>? read = null, int depth = 6)
+    {
+        read ??= GgufHeader.Read;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var found = new List<(string Key, string Model, ModelVariant V)>();
+        foreach (var root in roots)
+            foreach (var f in Ggufs(root.Folder, depth))
+            {
+                var path = Full(f.FullName);
+                if (Servers.GgufFiles.FirstPart(path) != path || Servers.GgufFiles.IsMmproj(path) || OwnModels.IsMtpOnly(path) || !seen.Add(path)) continue;
+                var parts = Servers.GgufFiles.AllParts(path);
+                long bytes = parts.Sum(p => { try { return new FileInfo(p).Length; } catch (IOException) { return 0L; } });
+                if (bytes < MinBytes) continue;
+                GgufInfo info;
+                try { info = read(path); }
+                catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { continue; }
+                if (OwnModels.IsVisionPart(info) || OwnModels.IsDrafter(info) || info.Layers <= 0) continue;
+                var name = new[] { "general.basename", "general.base_model.0.name" }.Select(k => info.Values.GetValueOrDefault(k)).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))
+                           ?? info.Name;
+                var key = string.Join("|", info.Architecture, info.Layers, info.Experts, info.ContextLength, info.EmbeddingLength, name.Trim().ToLowerInvariant());
+                var label = (name.Length > 0 ? name.Trim() + " · " : "") + info.Shape;
+                found.Add((key, label, new ModelVariant(path, root.Where, bytes, info.Quant.Length > 0 ? info.Quant : "unknown quantization", usedBy(path))));
+            }
+        return found.GroupBy(x => x.Key)
+            .Where(g => g.Count() > 1 && g.Select(x => x.V.Bytes).Distinct().Count() > 1)
+            .Select(g => new VariantGroup(g.First().Model, g.Select(x => x.V).OrderByDescending(v => v.Bytes).ToList()))
+            .OrderByDescending(g => g.Variants.Sum(v => v.Bytes))
+            .ToList();
+    }
+
+    /// <summary>The sections for the information window: one per model, one line per version.</summary>
+    public static List<Util.SummarySection> Describe(IEnumerable<VariantGroup> groups) =>
+        groups.Select(g => new Util.SummarySection(g.Model, string.Join("\n", g.Variants.Select(v =>
+            $"{v.Quant}, {Util.Format.Size(v.Bytes)}, in {v.Where}" + (v.UsedBy is { } u ? $" (used by {u})" : " (not used by a server or your models)") + $"\n   {v.Path}"))))
+        .ToList();
 
     /// <summary>Whether a file is in use: listed itself, or another part of a split model that is.</summary>
     public static bool InUse(string path, IReadOnlySet<string> inUse)

@@ -268,6 +268,11 @@ model uses, or the first one found are kept and never offered. The others are li
 nothing ticked; removing asks first, and each copy is compared byte for byte with the kept one before it goes (if
 they differ, it stays). LM Studio no longer lists a copy removed from its folder.
 
+It also lists the **same model in different versions** (for example a Q8_0 in the GGUF folder and Gufo's
+UD-Q8_K_XL), matched from each file's header: architecture, layers, experts, trained context and the model's name
+or base model. That list is information only: sizes, folders and which servers use each. Nothing is ticked or
+removed there; remove the one you don't use the usual way (Models page, Bring your own model, or LM Studio).
+
 ## Connect apps
 
 ![Connect apps: an app connected to the text server now, the connection details, and ready-made settings for VS Code, Continue, Hermes and other tools](screenshots/connect-apps.png)
