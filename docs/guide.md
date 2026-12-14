@@ -304,7 +304,12 @@ model, changing only the model name to the one that server answers to.
   names the server that answered.
 - It listens on this PC only and stores nothing that's asked or answered. The page lists the last 30 requests
   (names and times only) until Gufo Manager closes. Quitting while requests are being answered asks first.
-- The port (41100) can be changed under **Port**. Servers' own addresses keep working.
+- The port (41100) can be changed beside **Port**; while requests are being answered it asks first, and the move
+  is written to Activity. Servers' own addresses keep working.
+- A server that stops while answering ends that answer early; Recent requests shows it as "stopped while
+  answering". Requests from web pages, and to another Host, are refused before their body is read.
+- An app should keep its connection open until the answer ends: closing its sending side early counts as hanging
+  up, which cancels the request (common SDKs don't do this).
 
 ## Agent tools (MCP)
 

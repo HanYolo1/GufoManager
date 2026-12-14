@@ -131,6 +131,8 @@ public class GatewayTests
         public List<(string Head, string Body)> Requests { get; } = new();
         public TaskCompletionSource HungUp { get; } = new();
         public bool Hold { get; set; }
+        /// <summary>Drops the connection after the first chunk, as a server that crashes mid-answer.</summary>
+        public bool Crash { get; set; }
         public int Port => ((IPEndPoint)_l.LocalEndpoint).Port;
 
         public FakeGufo() { _l.Start(); _ = Task.Run(LoopAsync); }
@@ -172,6 +174,11 @@ public class GatewayTests
                             await s.FlushAsync();
                         }
                         await Chunk("data: {\"model\":\"Qwen4-35B-A3B\",\"n\":1}\n\n");
+                        if (Crash)
+                        {
+                            c.Client.LingerState = new LingerOption(true, 0);   // closes with a reset, mid-answer
+                            return;
+                        }
                         if (Hold)
                         {
                             try { while (await s.ReadAsync(buf) > 0) { } } catch (IOException) { }
@@ -252,6 +259,51 @@ public class GatewayTests
         }
         var done = await Task.WhenAny(gufo.HungUp.Task, Task.Delay(5000));
         Assert.Same(gufo.HungUp.Task, done);
+    }
+
+    [Fact]
+    public async Task A_server_stopping_mid_answer_is_recorded()
+    {
+        using var gufo = new FakeGufo { Crash = true };
+        var now = Now(null, Text(port: gufo.Port));
+        var records = new List<GatewayRecord>();
+        using var gw = new GatewayHost(0, _ => Task.FromResult(now));
+        gw.Served += r => { lock (records) records.Add(r); };
+        gw.Start();
+        using var http = new HttpClient();
+        try
+        {
+            using var res = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions",
+                new StringContent("""{"model":"Qwen4-35B-A3B","stream":true}""", Encoding.UTF8, "application/json"));
+            await res.Content.ReadAsStringAsync();
+        }
+        catch (HttpRequestException) { /* the answer ends without its last chunk: the app sees a broken answer */ }
+        catch (IOException) { }
+        for (int i = 0; i < 50 && records.Count == 0; i++) await Task.Delay(50);
+        lock (records)
+        {
+            var r = Assert.Single(records);
+            Assert.Equal(502, r.Status);
+            Assert.Equal("Text model", r.ServedBy);
+            Assert.Equal("Text model stopped while answering.", r.Error);
+        }
+        Assert.Equal(0, gw.InFlight);
+    }
+
+    [Fact]
+    public async Task A_web_page_is_refused_before_its_body_is_read()
+    {
+        using var gw = new GatewayHost(0, _ => Task.FromResult(Now(null)));
+        gw.Start();
+        using var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, gw.Port);
+        var s = tcp.GetStream();
+        // Says 50 MB is coming but sends none of it: the refusal must come anyway.
+        await s.WriteAsync(Encoding.ASCII.GetBytes($"POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1:{gw.Port}\r\nOrigin: https://evil.example\r\nContent-Length: 52428800\r\n\r\n"));
+        var buf = new byte[4096];
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        int n = await s.ReadAsync(buf, cts.Token);
+        Assert.StartsWith("HTTP/1.1 403", Encoding.ASCII.GetString(buf, 0, n));
     }
 
     [Fact]

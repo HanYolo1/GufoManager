@@ -115,6 +115,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>The Server page's Overview (from an empty state elsewhere, such as the Gateway's names).</summary>
+    [RelayCommand] private void OpenServers() { SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; }
     [RelayCommand] private void OpenSettingsFor(object? card) { SelectServer(card); ServerPage = ServerPage.Settings; }
     [RelayCommand] private void OpenLogFor(object? card) { SelectServer(card); ServerPage = ServerPage.Log; }
 

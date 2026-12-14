@@ -31,6 +31,7 @@ public sealed class GatewayHost : IDisposable
 
     private readonly Func<CancellationToken, Task<GatewaySnapshot>> _snapshot;
     private readonly HttpClient _http;
+    private readonly bool _ownsHttp;
     private readonly CancellationTokenSource _cts = new();
     private TcpListener? _listener;
     private int _inFlight;
@@ -47,6 +48,7 @@ public sealed class GatewayHost : IDisposable
     {
         Port = port;
         _snapshot = snapshot;
+        _ownsHttp = http is null;
         _http = http ?? new HttpClient(new SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(5) })
             { Timeout = Timeout.InfiniteTimeSpan };
     }
@@ -80,26 +82,33 @@ public sealed class GatewayHost : IDisposable
             var started = Stopwatch.StartNew();
             int clientPort = (client.Client.RemoteEndPoint as IPEndPoint)?.Port ?? 0;
             McpHttpHost.Head? head = null;
+            // Kept out here so a failure later still records what was asked and which server was used.
+            string asked = "";
+            GatewayRoute? route = null;
+            var progress = new Progress();
+            NetworkStream? stream = null;
             try
             {
-                var stream = client.GetStream();
+                stream = client.GetStream();
                 var reader = new McpHttpHost.Reader(stream, MaxBody);
                 using var idle = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
                 idle.CancelAfter(TimeSpan.FromSeconds(30));
                 head = await reader.ReadHeadAsync(idle.Token);
                 if (head is null) return;
+
+                // Host and Origin first, before reading a body of up to 100 MB.
+                if (Refusal(head, Port) is { } r)
+                {
+                    await WriteErrorAsync(stream, r.Status, r.Text, _cts.Token, "forbidden", null);
+                    Record(clientPort, head, "", null, null, r.Status, started, null, r.Text);
+                    return;
+                }
+
                 byte[] body;
                 try { body = await reader.ReadBodyAsync(head, idle.Token); }
                 catch (InvalidDataException e)
                 {
                     await WriteErrorAsync(stream, e.Message.Contains("large", StringComparison.Ordinal) ? 413 : 400, e.Message, _cts.Token);
-                    return;
-                }
-
-                if (Refusal(head, Port) is { } r)
-                {
-                    await WriteErrorAsync(stream, r.Status, r.Text, _cts.Token, "forbidden", null);
-                    Record(clientPort, head, "", null, null, r.Status, started, null, r.Text);
                     return;
                 }
 
@@ -115,33 +124,51 @@ public sealed class GatewayHost : IDisposable
                     return;
                 }
 
-                var asked = ModelOf(head, body);
-                var route = GatewayRouter.Resolve(asked, await _snapshot(call.Token));
+                var model = ModelOf(head, body);
+                asked = model ?? "";
+                route = GatewayRouter.Resolve(model, await _snapshot(call.Token));
                 if (!route.Ok)
                 {
                     await WriteErrorAsync(stream, route.Status, route.Error!, call.Token);
-                    Record(clientPort, head, asked ?? "", route.Alias, null, route.Status, started, null, route.Error);
+                    Record(clientPort, head, asked, route.Alias, null, route.Status, started, null, route.Error);
                     return;
                 }
 
                 Interlocked.Increment(ref _inFlight);
                 try
                 {
-                    var (status, firstByte) = await ForwardAsync(stream, head, body, asked, route, started, call.Token);
-                    Record(clientPort, head, asked ?? "", route.Alias, route.Server!.Name, status, started, firstByte, null, route.Model);
+                    var (status, firstByte) = await ForwardAsync(stream, head, body, model, route, started, progress, call.Token);
+                    Record(clientPort, head, asked, route.Alias, route.Server!.Name, status, started, firstByte, null, route.Model);
                 }
-                catch (HttpRequestException e)
+                catch (HttpRequestException e) when (!progress.HeadSent)
                 {
                     var text = $"{route.Server!.Name} didn't answer: {e.Message}";
                     await WriteErrorAsync(stream, 502, text, call.Token, "server_error", null);
-                    Record(clientPort, head, asked ?? "", route.Alias, route.Server.Name, 502, started, null, text, route.Model);
+                    Record(clientPort, head, asked, route.Alias, route.Server.Name, 502, started, null, text, route.Model);
+                }
+                catch (Exception e) when (e is HttpIOException or HttpRequestException && progress.HeadSent)
+                {
+                    // The server stopped while answering (it crashed or was stopped). The app sees the answer end
+                    // without its last chunk; Recent requests says what happened.
+                    Record(clientPort, head, asked, route.Alias, route.Server!.Name, 502, started, progress.FirstByte,
+                        $"{route.Server.Name} stopped while answering.", route.Model);
                 }
                 finally { Interlocked.Decrement(ref _inFlight); }
             }
             catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or InvalidDataException or ObjectDisposedException)
             {
                 if (head is not null && e is OperationCanceledException && !_cts.IsCancellationRequested)
-                    Record(clientPort, head, "", null, null, 499, started, null, "The app hung up before the answer finished.");
+                    Record(clientPort, head, asked, route?.Alias, route?.Server?.Name, 499, started, progress.FirstByte,
+                        "The app hung up before the answer finished.", route?.Model);
+            }
+            catch (Exception e)
+            {
+                // Anything else (a bug): answer 500 if nothing was sent yet, and record it, rather than just closing.
+                if (stream is not null && !progress.HeadSent)
+                    try { await WriteErrorAsync(stream, 500, "Gufo Manager's Gateway failed: " + e.Message, _cts.Token, "server_error", null); }
+                    catch (Exception w) when (w is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
+                if (head is not null)
+                    Record(clientPort, head, asked, route?.Alias, route?.Server?.Name, 500, started, null, "The Gateway failed: " + e.Message, route?.Model);
             }
         }
     }
@@ -229,8 +256,15 @@ public sealed class GatewayHost : IDisposable
         "proxy-connection", "te", "trailer",
     };
 
+    /// <summary>How far a forwarded answer got: whether its head went to the app, and when its first byte came.</summary>
+    private sealed class Progress
+    {
+        public bool HeadSent;
+        public long? FirstByte;
+    }
+
     private async Task<(int Status, long? FirstByte)> ForwardAsync(NetworkStream stream, McpHttpHost.Head head, byte[] body, string? asked,
-        GatewayRoute route, Stopwatch started, CancellationToken ct)
+        GatewayRoute route, Stopwatch started, Progress progress, CancellationToken ct)
     {
         var target = route.Server!;
         var query = head.Target.Contains('?') ? head.Target[head.Target.IndexOf('?')..] : "";
@@ -253,8 +287,21 @@ public sealed class GatewayHost : IDisposable
                 foreach (var v in values) sb.Append(name).Append(": ").Append(v).Append("\r\n");
         sb.Append(ServedByHeader).Append(": ").Append(Ascii(target.Name)).Append(" (").Append(Ascii(route.Model ?? "")).Append(")\r\n");
         if (!res.Headers.Contains("Cache-Control")) sb.Append("Cache-Control: no-store\r\n");
+        // HEAD, 204 and 304 answers have no body: no chunked framing (clients would misread the next bytes).
+        int code = (int)res.StatusCode;
+        bool noBody = head.Method == "HEAD" || code is 204 or 304 || code < 200;
+        if (noBody)
+        {
+            if (head.Method == "HEAD" && res.Content.Headers.ContentLength is { } len) sb.Append(CultureInfo.InvariantCulture, $"Content-Length: {len}\r\n");
+            sb.Append("Connection: close\r\n\r\n");
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(sb.ToString()), ct);
+            progress.HeadSent = true;
+            await stream.FlushAsync(ct);
+            return (code, firstByte);
+        }
         sb.Append("Connection: close\r\nTransfer-Encoding: chunked\r\n\r\n");
         await stream.WriteAsync(Encoding.ASCII.GetBytes(sb.ToString()), ct);
+        progress.HeadSent = true;
 
         await using var from = await res.Content.ReadAsStreamAsync(ct);
         var buf = new byte[16384];
@@ -262,7 +309,7 @@ public sealed class GatewayHost : IDisposable
         bool first = true;
         while ((n = await from.ReadAsync(buf, ct)) > 0)
         {
-            if (first) { firstByte = started.ElapsedMilliseconds; first = false; }
+            if (first) { firstByte = started.ElapsedMilliseconds; progress.FirstByte = firstByte; first = false; }
             await stream.WriteAsync(Encoding.ASCII.GetBytes(n.ToString("x", CultureInfo.InvariantCulture) + "\r\n"), ct);
             await stream.WriteAsync(buf.AsMemory(0, n), ct);
             await stream.WriteAsync("\r\n"u8.ToArray(), ct);
@@ -296,6 +343,7 @@ public sealed class GatewayHost : IDisposable
     {
         _cts.Cancel();
         try { _listener?.Stop(); } catch (SocketException) { }
+        if (_ownsHttp) _http.Dispose();
         _cts.Dispose();
     }
 }

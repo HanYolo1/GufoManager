@@ -69,6 +69,8 @@ public static class SettingsTransfer
             lines.Add("Agent tools (MCP) were on on the other PC. They stay off here: turn them on in Settings if you want them.");
         if (imported.McpControl && !current.McpControl)
             lines.Add("Agent control (start, stop, switch) was on on the other PC. It stays off here: turning it on asks first, in Settings.");
+        if (imported.GatewayEnabled && !current.GatewayEnabled)
+            lines.Add("The Gateway was on on the other PC. It stays off here: turn it on from the Gateway page if you want it.");
         return lines;
     }
 
@@ -79,7 +81,8 @@ public static class SettingsTransfer
             nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.ScheduledUpdate),
             nameof(AppSettings.Move), nameof(AppSettings.McpToken),
             // Agent tools stay as this PC has them: turning them on (control above all) asks first, in Settings.
-            nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpTokenRequired));
+            nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpTokenRequired),
+            nameof(AppSettings.GatewayEnabled), nameof(AppSettings.GatewayPort));
         target.EnsureMcpToken();
         foreach (var p in imported.Servers)
         {

@@ -60,6 +60,8 @@ public sealed partial class GatewayViewModel : ObservableObject
     public ObservableCollection<ServerChoice> ProfileServers { get; } = new();
     public bool HasProfiles => Profiles.Count > 0;
     public bool HasRecent => Recent.Count > 0;
+    /// <summary>Review fix: no names yet (no server running): the page says what to do instead of an empty list.</summary>
+    public bool NoNames => Names.Count == 0;
 
     public GatewayViewModel(AppHost host, Func<GatewaySnapshot> snapshot)
     {
@@ -83,7 +85,7 @@ public sealed partial class GatewayViewModel : ObservableObject
             gw.Start();
             _gateway = gw;
             IsOn = true;
-            Status = $"On at {Address} (this PC only).";
+            Status = "On, for apps on this PC only.";
         }
         catch (SocketException)
         {
@@ -125,9 +127,14 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (!int.TryParse(PortText, NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port is < 1024 or > 65535)
         { Status = "The port must be a number from 1024 to 65535."; return; }
         if (port == _host.Settings.GatewayPort) return;
+        // Moving restarts the Gateway: requests being answered would lose their answers, so ask first.
+        if (InFlight > 0 && !Shell.ConfirmRisky($"{InFlight} request(s) are being answered through the Gateway. Move it to port {port} anyway? Those apps lose their answers.", "Gateway"))
+            return;
+        int old = _host.Settings.GatewayPort;
         _host.Settings.GatewayPort = port;
         _host.Save();
         Apply();
+        _host.Activity.Record($"Gateway moved from port {old} to {port}; apps using the old address need the new one");
     }
 
     [RelayCommand] private void CopyAddress() { Shell.Copy(Address); CopiedText = "Copied. Use it as the base URL, and a name below as the model."; }
@@ -149,7 +156,7 @@ public sealed partial class GatewayViewModel : ObservableObject
             : _host.Settings.Profiles.Count == 0 ? "No task profiles: apps use model names." : "No task profile is active (what runs matches none), so aliases don't work now; model names do.";
         var rows = GatewayRouter.Names(now).Select(n => new GatewayNameRow(n.Name,
             n.Alias ? $"alias → {n.Server.Name} ({n.Server.ServedModel})" : n.Server.Name)).ToList();
-        if (!rows.SequenceEqual(Names)) { Names.Clear(); foreach (var r in rows) Names.Add(r); }
+        if (!rows.SequenceEqual(Names)) { Names.Clear(); foreach (var r in rows) Names.Add(r); OnPropertyChanged(nameof(NoNames)); }
     }
 
     private void Add(GatewayRecord r)

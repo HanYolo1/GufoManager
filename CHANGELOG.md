@@ -19,6 +19,21 @@ Gateway, stage 1: one address for all your Gufo servers. Optional and off until 
 - Quitting while requests are being answered through the Gateway asks first.
 - Port 41100, changeable on the page. Servers' own addresses keep working as before.
 
+Review fixes (14 Dec):
+
+- Changing the port asks first while requests are being answered, and is written to Activity.
+- A server that stops mid-answer shows in Recent requests ("stopped while answering"), with the server's name; an
+  app hanging up keeps the request's model and server in the record; an unexpected error answers 500 and is
+  recorded instead of just closing the connection.
+- Requests from web pages or to another Host are refused before their body is read. HEAD, 204 and 304 answers go
+  out without a body. The Gateway's connections are released when it's turned off or moved.
+- Page: with no server running, "Names apps can use now" says so, with "Go to servers". The address shows once,
+  Port is a plain row (not a drop-down), Copy is named for screen readers, and no focus frame surrounds the page
+  after Turn on.
+- Not built yet, kept for later: the `gateway_status` MCP read tool and "Use the Gateway" settings on Connect apps.
+- A loaded settings file never turns the Gateway on; the Load window says when the other PC had it on.
+- README: the Gateway and the MCP token.
+
 ## 0.44.0
 
 MCP token for the control tools.

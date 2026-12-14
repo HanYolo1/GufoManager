@@ -189,11 +189,12 @@ public class SettingsTransferTests
         var here = SettingsStore.CreateDefaults();
         here.McpEnabled = false;
         var other = SettingsStore.CreateDefaults();
-        other.McpEnabled = true; other.McpControl = true; other.McpPort = 41999;
-        Assert.Equal(2, SettingsTransfer.KeptHere(here, other).Count);
+        other.McpEnabled = true; other.McpControl = true; other.McpPort = 41999; other.GatewayEnabled = true;
+        Assert.Equal(3, SettingsTransfer.KeptHere(here, other).Count);
         SettingsTransfer.ApplyInto(here, other);
         Assert.False(here.McpEnabled);
         Assert.False(here.McpControl);
         Assert.NotEqual(41999, here.McpPort);
+        Assert.False(here.GatewayEnabled);
     }
 }
