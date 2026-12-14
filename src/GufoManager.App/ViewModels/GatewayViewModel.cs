@@ -28,6 +28,8 @@ public sealed partial class GatewayAliasRow(string name, string serverId, IReadO
 }
 
 public sealed record ServerChoice(string Id, string Name);
+public sealed record GatewayWait(int Seconds, string Text) { public override string ToString() => Text; }
+public sealed record GatewayIdle(int Minutes, string Text) { public override string ToString() => Text; }
 
 /// <summary>
 /// 0.45.0: the Gateway page. Off: one card that says what it is, with "Turn on". On: the address, the names apps can
@@ -37,6 +39,7 @@ public sealed partial class GatewayViewModel : ObservableObject
 {
     private readonly AppHost _host;
     private readonly Func<GatewaySnapshot> _snapshot;
+    private readonly Func<GatewayServer, int, CancellationToken, Task<string?>> _start;
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private GatewayHost? _gateway;
@@ -61,12 +64,35 @@ public sealed partial class GatewayViewModel : ObservableObject
     public bool HasProfiles => Profiles.Count > 0;
     public bool HasRecent => Recent.Count > 0;
 
-    public GatewayViewModel(AppHost host, Func<GatewaySnapshot> snapshot)
+    public GatewayViewModel(AppHost host, Func<GatewaySnapshot> snapshot, Func<GatewayServer, int, CancellationToken, Task<string?>> start)
     {
-        _host = host; _snapshot = snapshot;
+        _host = host; _snapshot = snapshot; _start = start;
         _timer.Tick += (_, _) => RefreshNames();
         PortText = host.Settings.GatewayPort.ToString(CultureInfo.InvariantCulture);
+        _startOnDemand = host.Settings.GatewayStartOnDemand;
+        _waitChoice = WaitChoices.FirstOrDefault(c => c.Seconds == host.Settings.GatewayWaitSeconds) ?? WaitChoices[1];
+        _idleChoice = IdleChoices.FirstOrDefault(c => c.Minutes == host.Settings.GatewayIdleMinutes) ?? IdleChoices[1];
     }
+
+    /// <summary>After each request, on the UI thread.</summary>
+    public event Action<GatewayRecord>? Served;
+
+    // ---- 0.46.0: when a model isn't running
+    public static GatewayWait[] WaitChoices { get; } = { new(60, "1 minute"), new(120, "2 minutes"), new(300, "5 minutes") };
+    public static GatewayIdle[] IdleChoices { get; } = IdleStop.Choices.Select(m => new GatewayIdle(m, IdleStop.Describe(m))).ToArray();
+
+    [ObservableProperty] private bool _startOnDemand;
+    [ObservableProperty] private GatewayWait _waitChoice;
+    [ObservableProperty] private GatewayIdle _idleChoice;
+
+    partial void OnStartOnDemandChanged(bool value)
+    {
+        _host.Settings.GatewayStartOnDemand = value;
+        _host.Save();
+        if (_gateway is not null) _gateway.StartOnDemand = value ? _start : null;
+    }
+    partial void OnWaitChoiceChanged(GatewayWait value) { _host.Settings.GatewayWaitSeconds = value.Seconds; _host.Save(); }
+    partial void OnIdleChoiceChanged(GatewayIdle value) { _host.Settings.GatewayIdleMinutes = value.Minutes; _host.Save(); }
 
     /// <summary>Starts or stops the Gateway as Settings say (on the UI thread).</summary>
     public void Apply()
@@ -77,7 +103,8 @@ public sealed partial class GatewayViewModel : ObservableObject
         Address = GatewayHost.Url(s.GatewayPort);
         if (!s.GatewayEnabled) { IsOn = false; Status = ""; return; }
         var gw = new GatewayHost(s.GatewayPort, ct => _ui.InvokeAsync(_snapshot, DispatcherPriority.Send, ct).Task);
-        gw.Served += r => _ui.BeginInvoke(() => Add(r));
+        gw.Served += r => _ui.BeginInvoke(() => { Add(r); Served?.Invoke(r); });
+        gw.StartOnDemand = s.GatewayStartOnDemand ? _start : null;
         try
         {
             gw.Start();
@@ -145,7 +172,7 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         var now = _snapshot();
         ActiveText = now.ActiveProfile is { } p
-            ? $"Active task profile: {p.Name}. Its aliases work now."
+            ? $"Task profile: {p.Name}{(p.Id == _host.Settings.LastProfileId ? " (the one you last switched to)" : "")}. Its aliases work now."
             : _host.Settings.Profiles.Count == 0 ? "No task profiles: apps use model names." : "No task profile is active (what runs matches none), so aliases don't work now; model names do.";
         var rows = GatewayRouter.Names(now).Select(n => new GatewayNameRow(n.Name,
             n.Alias ? $"alias → {n.Server.Name} ({n.Server.ServedModel})" : n.Server.Name)).ToList();
@@ -155,7 +182,7 @@ public sealed partial class GatewayViewModel : ObservableObject
     private void Add(GatewayRecord r)
     {
         var app = AppName(r.ClientPort);
-        var answer = r.ServedBy is not null ? $"{r.ServedBy}{(r.Status == 200 ? "" : $" ({r.Status})")}" : $"refused ({r.Status})";
+        var answer = r.ServedBy is not null ? $"{r.ServedBy}{(r.Started ? ", started for it" : "")}{(r.Status == 200 ? "" : $" ({r.Status})")}" : $"refused ({r.Status})";
         var took = r.FirstByteMilliseconds is { } fb ? $"{r.Milliseconds / 1000.0:0.0} s (first part {fb / 1000.0:0.0} s)" : $"{r.Milliseconds / 1000.0:0.0} s";
         Recent.Insert(0, new GatewayRequestRow(r.Time.ToString("HH:mm:ss", CultureInfo.CurrentCulture), app,
             r.Asked.Length == 0 ? r.Path : (r.Alias is null ? r.Asked : r.Asked + " (alias)"), r.Error is null ? answer : $"{answer}: {r.Error}", took, r.Status >= 400));
@@ -164,7 +191,7 @@ public sealed partial class GatewayViewModel : ObservableObject
     }
 
     /// <summary>The program that sent a request, from its TCP port (found once per port).</summary>
-    private string AppName(int clientPort)
+    public string AppName(int clientPort)
     {
         if (clientPort == 0) return "an app";
         if (_apps.TryGetValue(clientPort, out var n)) return n;

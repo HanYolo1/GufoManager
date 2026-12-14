@@ -567,7 +567,8 @@ public sealed partial class MainViewModel : ObservableObject
         Updates = new UpdatesViewModel(host);
         Usage = new UsageViewModel(host);
         Hardware = new HardwareViewModel(host, () => TextServer);
-        Gateway = new GatewayViewModel(host, GatewayNow);
+        Gateway = new GatewayViewModel(host, GatewayNow, GatewayStartAsync);
+        WireGateway();
         Apps = new ConnectedAppsViewModel(host);
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();

@@ -20,6 +20,7 @@ public static class SettingsHistory
         nameof(AppSettings.HardwareCheckedFor), nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes),
         nameof(AppSettings.ScheduledUpdate), nameof(AppSettings.LastGpuDriver),
         nameof(AppSettings.McpToken), // a secret: never written to Activity
+        nameof(AppSettings.LastProfileId),
     };
 
     private static readonly Dictionary<string, string> Labels = new(StringComparer.OrdinalIgnoreCase)
@@ -53,6 +54,9 @@ public static class SettingsHistory
         [nameof(AppSettings.McpTokenRequired)] = "agent control only with the token",
         [nameof(AppSettings.GatewayEnabled)] = "Gateway",
         [nameof(AppSettings.GatewayPort)] = "Gateway port",
+        [nameof(AppSettings.GatewayStartOnDemand)] = "Gateway starts servers apps ask for",
+        [nameof(AppSettings.GatewayWaitSeconds)] = "Gateway wait (s)",
+        [nameof(AppSettings.GatewayIdleMinutes)] = "Gateway stops its servers after (min)",
         [nameof(ServerProfile.Name)] = "name",
         [nameof(ServerProfile.Kind)] = "type",
         [nameof(ServerProfile.Model)] = "model",

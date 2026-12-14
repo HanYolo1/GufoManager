@@ -14,7 +14,7 @@ namespace GufoManager.Core.Gateway;
 /// <param name="Asked">The model name the app sent ("" for none).</param>
 /// <param name="ServedBy">The server that answered, or null when refused.</param>
 public sealed record GatewayRecord(DateTime Time, int ClientPort, string Method, string Path, string Asked, string? Alias,
-    string? ServedBy, string? Model, int Status, long Milliseconds, long? FirstByteMilliseconds, string? Error);
+    string? ServedBy, string? Model, int Status, long Milliseconds, long? FirstByteMilliseconds, string? Error, string? ServerId = null, bool Started = false);
 
 /// <summary>
 /// 0.45.0: the Gateway. One OpenAI-compatible address on 127.0.0.1 that passes each request to the Gufo server
@@ -38,6 +38,14 @@ public sealed class GatewayHost : IDisposable
     public int Port { get; private set; }
     /// <summary>Requests being answered now.</summary>
     public int InFlight => Volatile.Read(ref _inFlight);
+    /// <summary>
+    /// 0.46.0: start on demand. Given a stopped server of the task profile and the app's TCP port, starts it and waits
+    /// until it answers; returns null when it does, or why not. Null (the default): never start anything.
+    /// </summary>
+    public Func<GatewayServer, int, CancellationToken, Task<string?>>? StartOnDemand { get; set; }
+    /// <summary>While a server starts, streaming requests get a comment line this often (so apps don't time out).</summary>
+    public TimeSpan KeepAliveEvery { get; set; } = TimeSpan.FromSeconds(5);
+
     /// <summary>After each request (on a worker thread).</summary>
     public event Action<GatewayRecord>? Served;
 
@@ -77,7 +85,7 @@ public sealed class GatewayHost : IDisposable
     {
         using (client)
         {
-            var started = Stopwatch.StartNew();
+            var clock = Stopwatch.StartNew();
             int clientPort = (client.Client.RemoteEndPoint as IPEndPoint)?.Port ?? 0;
             McpHttpHost.Head? head = null;
             try
@@ -99,7 +107,7 @@ public sealed class GatewayHost : IDisposable
                 if (Refusal(head, Port) is { } r)
                 {
                     await WriteErrorAsync(stream, r.Status, r.Text, _cts.Token, "forbidden", null);
-                    Record(clientPort, head, "", null, null, r.Status, started, null, r.Text);
+                    Record(clientPort, head, "", null, null, r.Status, clock, null, r.Text);
                     return;
                 }
 
@@ -117,31 +125,56 @@ public sealed class GatewayHost : IDisposable
 
                 var asked = ModelOf(head, body);
                 var route = GatewayRouter.Resolve(asked, await _snapshot(call.Token));
+                bool sent = false, started = false;
+                if (!route.Ok && route.Startable is { } wanted && StartOnDemand is { } start)
+                {
+                    // Start it for the app. A streaming request gets its answer's head now and comment lines while it loads.
+                    sent = IsStream(head, body);
+                    if (sent) await WriteHeadAsync(stream, 200, "text/event-stream", wanted.Name, wanted.ServedModel.Length > 0 ? wanted.ServedModel : wanted.ConfiguredModel, call.Token);
+                    var starting = start(wanted, clientPort, call.Token);
+                    while (sent && await Task.WhenAny(starting, Task.Delay(KeepAliveEvery, call.Token)) != starting)
+                        await WriteChunkAsync(stream, Encoding.UTF8.GetBytes($": Gufo Manager is starting {Ascii(wanted.Name)} for this request\n\n"), call.Token);
+                    var why = await starting;
+                    route = why is null ? GatewayRouter.Resolve(asked, await _snapshot(call.Token)) : GatewayRoute.Fail(why, 503);
+                    started = route.Ok;
+                    if (!route.Ok && sent)
+                    {
+                        await WriteChunkAsync(stream, Encoding.UTF8.GetBytes("data: " + GatewayRouter.ErrorBody(route.Error!, "server_error", null) + "\n\n"), call.Token);
+                        await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), call.Token);
+                        Record(clientPort, head, asked ?? "", route.Alias, wanted.Name, 503, clock, null, route.Error, null, wanted.Id);
+                        return;
+                    }
+                }
                 if (!route.Ok)
                 {
                     await WriteErrorAsync(stream, route.Status, route.Error!, call.Token);
-                    Record(clientPort, head, asked ?? "", route.Alias, null, route.Status, started, null, route.Error);
+                    Record(clientPort, head, asked ?? "", route.Alias, null, route.Status, clock, null, route.Error);
                     return;
                 }
 
                 Interlocked.Increment(ref _inFlight);
                 try
                 {
-                    var (status, firstByte) = await ForwardAsync(stream, head, body, asked, route, started, call.Token);
-                    Record(clientPort, head, asked ?? "", route.Alias, route.Server!.Name, status, started, firstByte, null, route.Model);
+                    var (status, firstByte) = await ForwardAsync(stream, head, body, asked, route, clock, sent, call.Token);
+                    Record(clientPort, head, asked ?? "", route.Alias, route.Server!.Name, status, clock, firstByte, null, route.Model, route.Server.Id, started);
                 }
                 catch (HttpRequestException e)
                 {
                     var text = $"{route.Server!.Name} didn't answer: {e.Message}";
-                    await WriteErrorAsync(stream, 502, text, call.Token, "server_error", null);
-                    Record(clientPort, head, asked ?? "", route.Alias, route.Server.Name, 502, started, null, text, route.Model);
+                    if (sent)
+                    {
+                        await WriteChunkAsync(stream, Encoding.UTF8.GetBytes("data: " + GatewayRouter.ErrorBody(text, "server_error", null) + "\n\n"), call.Token);
+                        await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), call.Token);
+                    }
+                    else await WriteErrorAsync(stream, 502, text, call.Token, "server_error", null);
+                    Record(clientPort, head, asked ?? "", route.Alias, route.Server.Name, 502, clock, null, text, route.Model, route.Server.Id, started);
                 }
                 finally { Interlocked.Decrement(ref _inFlight); }
             }
             catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or InvalidDataException or ObjectDisposedException)
             {
                 if (head is not null && e is OperationCanceledException && !_cts.IsCancellationRequested)
-                    Record(clientPort, head, "", null, null, 499, started, null, "The app hung up before the answer finished.");
+                    Record(clientPort, head, "", null, null, 499, clock, null, "The app hung up before the answer finished.");
             }
         }
     }
@@ -157,13 +190,13 @@ public sealed class GatewayHost : IDisposable
         try { call.Cancel(); } catch (ObjectDisposedException) { }
     }
 
-    private void Record(int clientPort, McpHttpHost.Head h, string asked, string? alias, string? servedBy, int status, Stopwatch started,
-        long? firstByte, string? error, string? model = null)
+    private void Record(int clientPort, McpHttpHost.Head h, string asked, string? alias, string? servedBy, int status, Stopwatch clock,
+        long? firstByte, string? error, string? model = null, string? serverId = null, bool started = false)
     {
         try
         {
             Served?.Invoke(new GatewayRecord(DateTime.Now, clientPort, h.Method, h.Target.Split('?')[0], asked, alias, servedBy, model,
-                status, started.ElapsedMilliseconds, firstByte, error));
+                status, clock.ElapsedMilliseconds, firstByte, error, serverId, started));
         }
         catch (Exception) { /* a listener's problem must never break a request */ }
     }
@@ -230,7 +263,7 @@ public sealed class GatewayHost : IDisposable
     };
 
     private async Task<(int Status, long? FirstByte)> ForwardAsync(NetworkStream stream, McpHttpHost.Head head, byte[] body, string? asked,
-        GatewayRoute route, Stopwatch started, CancellationToken ct)
+        GatewayRoute route, Stopwatch started, bool headSent, CancellationToken ct)
     {
         var target = route.Server!;
         var query = head.Target.Contains('?') ? head.Target[head.Target.IndexOf('?')..] : "";
@@ -246,6 +279,18 @@ public sealed class GatewayHost : IDisposable
 
         using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
         long firstByte = started.ElapsedMilliseconds;
+        if (headSent)
+        {
+            // The head went out while the server started: pass the body on, or its error as one event.
+            if (!res.IsSuccessStatusCode)
+            {
+                var err = await res.Content.ReadAsStringAsync(ct);
+                await WriteChunkAsync(stream, Encoding.UTF8.GetBytes("data: " + err.ReplaceLineEndings(" ") + "\n\n"), ct);
+                await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), ct);
+                return ((int)res.StatusCode, firstByte);
+            }
+            return ((int)res.StatusCode, await CopyBodyAsync(stream, res, started, ct) ?? firstByte);
+        }
         var sb = new StringBuilder();
         sb.Append(CultureInfo.InvariantCulture, $"HTTP/1.1 {(int)res.StatusCode} {res.ReasonPhrase ?? "OK"}\r\n");
         foreach (var (name, values) in res.Headers.Concat(res.Content.Headers))
@@ -255,21 +300,43 @@ public sealed class GatewayHost : IDisposable
         if (!res.Headers.Contains("Cache-Control")) sb.Append("Cache-Control: no-store\r\n");
         sb.Append("Connection: close\r\nTransfer-Encoding: chunked\r\n\r\n");
         await stream.WriteAsync(Encoding.ASCII.GetBytes(sb.ToString()), ct);
+        return ((int)res.StatusCode, await CopyBodyAsync(stream, res, started, ct) ?? firstByte);
+    }
 
+    /// <summary>Passes the answer's body on as it comes, in chunks; returns when its first part arrived.</summary>
+    private static async Task<long?> CopyBodyAsync(Stream stream, HttpResponseMessage res, Stopwatch started, CancellationToken ct)
+    {
         await using var from = await res.Content.ReadAsStreamAsync(ct);
         var buf = new byte[16384];
         int n;
-        bool first = true;
+        long? firstByte = null;
         while ((n = await from.ReadAsync(buf, ct)) > 0)
         {
-            if (first) { firstByte = started.ElapsedMilliseconds; first = false; }
-            await stream.WriteAsync(Encoding.ASCII.GetBytes(n.ToString("x", CultureInfo.InvariantCulture) + "\r\n"), ct);
-            await stream.WriteAsync(buf.AsMemory(0, n), ct);
-            await stream.WriteAsync("\r\n"u8.ToArray(), ct);
-            await stream.FlushAsync(ct);
+            firstByte ??= started.ElapsedMilliseconds;
+            await WriteChunkAsync(stream, buf.AsMemory(0, n), ct);
         }
         await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), ct);
-        return ((int)res.StatusCode, firstByte);
+        return firstByte;
+    }
+
+    private static async Task WriteChunkAsync(Stream stream, ReadOnlyMemory<byte> data, CancellationToken ct)
+    {
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(data.Length.ToString("x", CultureInfo.InvariantCulture) + "\r\n"), ct);
+        await stream.WriteAsync(data, ct);
+        await stream.WriteAsync("\r\n"u8.ToArray(), ct);
+        await stream.FlushAsync(ct);
+    }
+
+    private static Task WriteHeadAsync(Stream stream, int status, string type, string server, string model, CancellationToken ct) =>
+        stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {status} OK\r\nContent-Type: {type}\r\n{ServedByHeader}: {Ascii(server)} ({Ascii(model)})\r\n" +
+                                                  "Cache-Control: no-store\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n"), ct).AsTask();
+
+    /// <summary>Whether the app asked for a streamed answer ("stream": true in a JSON body).</summary>
+    public static bool IsStream(McpHttpHost.Head h, byte[] body)
+    {
+        if (body.Length == 0 || (h["content-type"] ?? "").Contains("multipart", StringComparison.OrdinalIgnoreCase)) return false;
+        try { return JsonNode.Parse(body) is JsonObject o && o["stream"] is JsonValue v && v.GetValueKind() == JsonValueKind.True; }
+        catch (JsonException) { return false; }
     }
 
     private static string Ascii(string s) => new(s.Select(c => c is >= ' ' and <= '~' ? c : '?').ToArray());

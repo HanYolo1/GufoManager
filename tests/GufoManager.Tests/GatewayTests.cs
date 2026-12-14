@@ -255,6 +255,82 @@ public class GatewayTests
     }
 
     [Fact]
+    public void Only_a_stopped_server_of_the_task_profile_may_be_started()
+    {
+        var stopped = GatewayRouter.Resolve("fast", Now(Coding(), Text(), Small(running: false)));
+        Assert.Equal("text-2", stopped.Startable?.Id);
+        Assert.Equal("text-2", GatewayRouter.Resolve("qwen4-4b-q4", Now(Coding(), Text(), Small(running: false))).Startable?.Id);
+        var notInProfile = new TaskProfile { Id = "c", Name = "Chat", Servers = { "text" } };
+        Assert.Null(GatewayRouter.Resolve("qwen4-4b-q4", Now(notInProfile, Text(), Small(running: false))).Startable);
+        Assert.Null(GatewayRouter.Resolve("qwen4-4b-q4", Now(null, Text(), Small(running: false))).Startable);
+    }
+
+    private static (GatewayHost Gw, Func<int> Starts) StartingGateway(FakeGufo gufo, string? fail = null)
+    {
+        bool running = false;
+        int starts = 0;
+        var gw = new GatewayHost(0, _ => Task.FromResult(Now(Coding(), Text(running, gufo.Port))))
+        {
+            KeepAliveEvery = TimeSpan.FromMilliseconds(100),
+            StartOnDemand = async (server, _, ct) =>
+            {
+                Interlocked.Increment(ref starts);
+                Assert.Equal("text", server.Id);
+                await Task.Delay(350, ct);
+                if (fail is not null) return fail;
+                running = true;
+                return null;
+            },
+        };
+        gw.Start();
+        return (gw, () => starts);
+    }
+
+    [Fact]
+    public async Task A_stopped_profile_server_is_started_and_a_streaming_app_gets_keep_alive_lines_meanwhile()
+    {
+        using var gufo = new FakeGufo();
+        var (gw, starts) = StartingGateway(gufo);
+        using (gw)
+        {
+            using var http = new HttpClient();
+            var res = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions",
+                new StringContent("""{"model":"best","stream":true}""", Encoding.UTF8, "application/json"));
+            var text = await res.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            Assert.StartsWith(": Gufo Manager is starting Text model for this request", text);
+            Assert.EndsWith("data: [DONE]\n\n", text);
+            Assert.Equal("Qwen4-35B-A3B", (string?)JsonNode.Parse(gufo.Requests.Single().Body)!["model"]);
+
+            // Running now: the next request goes straight through.
+            var plain = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.OK, plain.StatusCode);
+            Assert.Equal(1, starts());
+        }
+    }
+
+    [Fact]
+    public async Task A_start_that_fails_or_is_off_is_a_clear_error()
+    {
+        using var gufo = new FakeGufo();
+        var (gw, _) = StartingGateway(gufo, fail: "Waited 120 s for GPU memory to free up.");
+        using (gw)
+        {
+            using var http = new HttpClient();
+            var plain = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, plain.StatusCode);
+            Assert.Contains("GPU memory", await plain.Content.ReadAsStringAsync());
+            var streamed = await (await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions",
+                new StringContent("""{"model":"best","stream":true}""", Encoding.UTF8, "application/json"))).Content.ReadAsStringAsync();
+            Assert.Contains("data: {\"error\":{\"message\":\"Waited 120 s", streamed);
+            Assert.Empty(gufo.Requests);
+            gw.StartOnDemand = null;
+            var off = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json"));
+            Assert.Contains("isn't running", await off.Content.ReadAsStringAsync());
+        }
+    }
+
+    [Fact]
     public void A_taken_port_throws()
     {
         var holder = new TcpListener(IPAddress.Loopback, 0);

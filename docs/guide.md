@@ -294,7 +294,7 @@ Optional, off until you press **Turn on** on the **Gateway** page. Apps then use
 model, changing only the model name to the one that server answers to.
 
 - It never picks a model on its own: only the model the app names, or an **alias** you set. An unknown or stopped
-  model gets an error listing the names that work now. It doesn't start servers for the app.
+  model gets an error listing the names that work now.
 - **Aliases** (such as `code` or `fast`) belong to a task profile and work while that profile is the active one.
   Edit them on the Gateway page. `GET /v1/models` lists the names that work now.
 - Answers stream back as they come, and an app hanging up cancels its request. The `X-Gufo-Served-By` header
@@ -302,6 +302,10 @@ model, changing only the model name to the one that server answers to.
 - It listens on this PC only and stores nothing that's asked or answered. The page lists the last 30 requests
   (names and times only) until Gufo Manager closes. Quitting while requests are being answered asks first.
 - The port (41100) can be changed under **Port**. Servers' own addresses keep working.
+- **When a model isn't running** (off by default): tick "Start it when an app asks for it" and a request for a
+  stopped server of the task profile (the active one, or the one you last switched to) starts it and waits. If
+  the start would pass your GPU memory warning, the request waits for memory instead, up to the time you set.
+  Servers the Gateway started stop again after the time you set unused; yours are never stopped.
 
 ## Agent tools (MCP)
 

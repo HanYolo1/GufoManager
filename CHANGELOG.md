@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.46.0
+
+Gateway, stage 2: start on demand. Off until you tick it.
+
+- Gateway page, new card "When a model isn't running": "Start it when an app asks for it, if it's in the task
+  profile". Then a request for a stopped server of the task profile starts it, and the request waits.
+  - Only servers of the task profile start: the active one, or the one you last switched to.
+  - Before starting, the GPU memory warning is checked. If the start would pass it, the request waits for memory to
+    free up instead. Nothing is stopped to make room, except the Gateway's own idle servers (below).
+  - Streaming apps get a comment line every 5 s while the model loads, so they don't time out.
+  - "Wait up to" (1, 2 or 5 minutes; default 2) is how long a request waits. After that it gets a clear error.
+  - Two apps asking for the same stopped server share one start.
+- "Stop it again" (default after 15 minutes unused): servers the Gateway started stop again once unused. Servers
+  you started yourself are never stopped. A server with a request open isn't stopped.
+- Every start and stop is in Activity, with the app that caused it ("Gateway: started Text model for Hermes").
+- Aliases now also work when what runs matches no task profile: they use the profile you last switched to.
+
 ## 0.45.0
 
 Gateway, stage 1: one address for all your Gufo servers. Optional and off until you turn it on.

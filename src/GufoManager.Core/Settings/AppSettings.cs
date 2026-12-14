@@ -148,6 +148,14 @@ public sealed class AppSettings
     /// <summary>0.45.0: the Gateway, one local address for every Gufo server (off by default; 127.0.0.1 only).</summary>
     public bool GatewayEnabled { get; set; }
     public int GatewayPort { get; set; } = GufoManager.Core.Gateway.GatewayHost.DefaultPort;
+    /// <summary>0.46.0: start a stopped server of the task profile when an app asks the Gateway for it (off by default).</summary>
+    public bool GatewayStartOnDemand { get; set; }
+    /// <summary>How long a request waits for a start (and for GPU memory), in seconds.</summary>
+    public int GatewayWaitSeconds { get; set; } = 120;
+    /// <summary>Stop servers the Gateway started after this many minutes unused (0: never).</summary>
+    public int GatewayIdleMinutes { get; set; } = 15;
+    /// <summary>0.46.0: the task profile last switched to; the Gateway's profile when what runs matches none.</summary>
+    public string? LastProfileId { get; set; }
     /// <summary>0.44.0: the MCP token, made when first needed. Left out of saved settings files and diagnostics.</summary>
     public string? McpToken { get; set; }
 

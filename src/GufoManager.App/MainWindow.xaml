@@ -2094,6 +2094,25 @@
 
                         <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
+                                <TextBlock Text="When a model isn't running" Style="{StaticResource Section}"/>
+                                <WrapPanel>
+                                    <CheckBox IsChecked="{Binding StartOnDemand}" MinWidth="0" VerticalAlignment="Center">
+                                        <TextBlock Text="Start it when an app asks for it, if it's in the task profile" TextWrapping="Wrap"/>
+                                    </CheckBox>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="About starting servers on demand" Margin="0,-12,0,-12"
+                                            ToolTip="Off: the app gets an error saying the model isn't running. On: Gufo Manager starts that server (only one in the task profile) and the request waits. If starting it would pass your GPU memory warning, the request waits for memory to free up. Streaming apps get a keep-alive line every few seconds. Every start and stop is listed under Activity on the Help page."/>
+                                </WrapPanel>
+                                <WrapPanel Margin="28,6,0,0" Visibility="{Binding StartOnDemand, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="Wait up to" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                    <ComboBox ItemsSource="{Binding WaitChoices}" SelectedItem="{Binding WaitChoice}" MinWidth="120" Margin="0,0,16,8" AutomationProperties.Name="How long a request waits"/>
+                                    <TextBlock Text="Stop it again" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                    <ComboBox ItemsSource="{Binding IdleChoices}" SelectedItem="{Binding IdleChoice}" MinWidth="170" Margin="0,0,0,8" AutomationProperties.Name="When to stop servers the Gateway started"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
                                 <TextBlock Text="Aliases" Style="{StaticResource Section}"/>
                                 <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
                                            Text="Short names for a task profile's servers, such as code or fast. Apps keep the same name; switching profile changes the server it goes to."/>

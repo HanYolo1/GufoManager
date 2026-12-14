@@ -49,7 +49,8 @@ public sealed partial class MainViewModel
                 r.BaseUrl, r.Model, r.Profile?.Model ?? "", r.IsRunning));
         var profiles = _host.Settings.Profiles;
         var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
-        var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now));
+        var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now))
+                     ?? profiles.FirstOrDefault(p => p.Id == _host.Settings.LastProfileId);
         return new Core.Gateway.GatewaySnapshot(servers, active, profiles.ToList());
     }
 

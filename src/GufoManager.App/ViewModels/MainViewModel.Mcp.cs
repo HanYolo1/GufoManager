@@ -327,7 +327,7 @@ public sealed partial class MainViewModel
 
     private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
-    private async Task<McpToolResult> McpStopAsync(string id)
+    private async Task<McpToolResult> McpStopAsync(string id, bool notify = true)
     {
         if (id == TextServer.Profile.Id && TextServer.State == ServerState.External)
             return McpToolResult.Error("The server on the text server's port was started outside Gufo Manager; Gufo Manager leaves it alone.");
@@ -341,7 +341,7 @@ public sealed partial class MainViewModel
             await TextServer.StopForSwitchAsync();
         }
         else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id) is { } row) await OtherServers.StopForSwitchAsync(row);
-        McpNotify($"stopped {s.Name}");
+        if (notify) McpNotify($"stopped {s.Name}");
         await PollAsync();
         return new McpToolResult($"Stopped {s.Name}.");
     }

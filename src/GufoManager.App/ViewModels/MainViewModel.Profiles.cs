@@ -130,6 +130,7 @@ public sealed partial class MainViewModel
     private async Task<List<string>> RunSwitchAsync(TaskProfile profile, SwitchPlan plan)
     {
         _host.Activity.Record($"Switched to the profile {profile.Name}");
+        _host.Settings.LastProfileId = profile.Id; // 0.46.0: the Gateway's profile while what runs matches none
         _switching = true;
         var errors = new List<string>();
         try

@@ -20,10 +20,11 @@ public sealed record GatewaySnapshot(IReadOnlyList<GatewayServer> Servers, TaskP
 
 /// <summary>Where a request goes: the server and the model name to send it (the served name), or an error.</summary>
 /// <param name="Alias">The alias the app used, when it used one.</param>
-public sealed record GatewayRoute(GatewayServer? Server, string? Model, string? Alias, string? Error, int Status = 200)
+/// <param name="Startable">0.46.0: when refused because a server of the task profile is stopped, that server (it may be started on demand).</param>
+public sealed record GatewayRoute(GatewayServer? Server, string? Model, string? Alias, string? Error, int Status = 200, GatewayServer? Startable = null)
 {
     public bool Ok => Server is not null;
-    public static GatewayRoute Fail(string error, int status = 404) => new(null, null, null, error, status);
+    public static GatewayRoute Fail(string error, int status = 404, GatewayServer? startable = null) => new(null, null, null, error, status, startable);
 }
 
 /// <summary>
@@ -49,7 +50,8 @@ public static class GatewayRouter
             if (target is null)
                 return GatewayRoute.Fail($"\"{model}\" in task profile \"{active.Name}\" points at a server that no longer exists. Change it on the Gateway page.");
             if (!target.Running)
-                return GatewayRoute.Fail($"\"{model}\" ({target.Name}) isn't running. Start it, or switch to a task profile that runs it.", 503);
+                return GatewayRoute.Fail($"\"{model}\" ({target.Name}) isn't running. Start it, or switch to a task profile that runs it.", 503,
+                    target.Id is not null && active.Servers.Contains(target.Id) ? target : null) with { Alias = model };
             return new GatewayRoute(target, SendAs(target), model, null);
         }
 
@@ -61,7 +63,8 @@ public static class GatewayRouter
         // 3. Not here: say why.
         var stopped = now.Servers.FirstOrDefault(s => !s.Running && (Same(s.ServedModel, model) || Same(s.ConfiguredModel, model)));
         if (stopped is not null)
-            return GatewayRoute.Fail($"Model \"{model}\" ({stopped.Name}) isn't running. Start it in Gufo Manager, or switch to a task profile that runs it.", 503);
+            return GatewayRoute.Fail($"Model \"{model}\" ({stopped.Name}) isn't running. Start it in Gufo Manager, or switch to a task profile that runs it.", 503,
+                stopped.Id is not null && now.ActiveProfile?.Servers.Contains(stopped.Id) == true ? stopped : null);
         var elsewhere = now.AllProfiles.FirstOrDefault(p => p != now.ActiveProfile && FindAlias(p, model) is not null);
         if (elsewhere is not null)
             return GatewayRoute.Fail($"\"{model}\" is an alias in task profile \"{elsewhere.Name}\", which isn't the active one. Switch to it in Gufo Manager.", 503);
