@@ -72,4 +72,39 @@ public class StarterProfilesTests
         Assert.Equal("Chat 2", plan.Profile.Name);
         Assert.Contains("Gufo Manager's suggestion", StarterProfiles.Preview(plan));
     }
+
+    [Fact]
+    public void An_unknown_GPU_gets_the_small_model_and_a_smaller_coding_context()
+    {
+        // A clean PC: nothing measured and nothing read from Windows.
+        Assert.Null(StarterProfiles.ReachableGpuBytes(0, null, 64L << 30));
+        Assert.Equal("qwen27-q4", StarterProfiles.For(null).Single(s => s.Name == "Coding").Parts[0].Model);
+        Assert.Equal(64 * 1024, StarterProfiles.For(null).Single(s => s.Name == "Coding").Parts[0].Context);
+
+        // 32 GB with an 8 GB carve-out: 8 + 24/2 = 20 GB, too little for the 24 GB model.
+        Assert.False(StarterProfiles.BigTextFits(StarterProfiles.ReachableGpuBytes(0, 8L << 30, 24L << 30)));
+        // 64 GB with a 16 GB carve-out: 16 + 48/2 = 40 GB, the big model with 64k for Coding.
+        var mid = StarterProfiles.ReachableGpuBytes(0, 16L << 30, 48L << 30);
+        Assert.Equal("qwen4-35b-a3b-q4", StarterProfiles.For(mid).Single(s => s.Name == "Coding").Parts[0].Model);
+        Assert.Equal(64 * 1024, StarterProfiles.For(mid).Single(s => s.Name == "Coding").Parts[0].Context);
+        // 128 GB with a 96 GB carve-out, or Gufo's own measurement: the big model with 128k.
+        Assert.Equal(128 * 1024, StarterProfiles.For(StarterProfiles.ReachableGpuBytes(0, 96L << 30, 32L << 30)).Single(s => s.Name == "Coding").Parts[0].Context);
+        Assert.Equal(20L << 30, StarterProfiles.ReachableGpuBytes(20L << 30, 96L << 30, 32L << 30));
+    }
+
+    [Fact]
+    public void A_starter_model_missing_from_the_catalog_is_swapped_or_left_out()
+    {
+        var catalog = new List<(string, ServerKind?)> { ("qwen27-q4", ServerKind.Llm), ("qwen3-asr", ServerKind.Asr), ("other-tts", ServerKind.Tts) };
+        var (voice, notes) = StarterProfiles.Available(Get("Voice"), catalog, new HashSet<string>());
+        Assert.Equal(new[] { "qwen27-q4", "qwen3-asr", "other-tts" }, voice.Parts.Select(p => p.Model));
+        Assert.Equal(2, notes.Count);
+
+        var (rag, ragNotes) = StarterProfiles.Available(Get("Search/RAG"), catalog, new HashSet<string> { "embeddinggemma-2" });
+        Assert.Equal(new[] { "qwen27-q4", "embeddinggemma-2" }, rag.Parts.Select(p => p.Model));   // installed counts; no reranker: left out
+        Assert.Contains(ragNotes, n => n.Contains("left out", StringComparison.Ordinal));
+
+        // A catalog not read yet changes nothing.
+        Assert.Same(Get("Art").Parts[0].Model, StarterProfiles.Available(Get("Art"), new List<(string, ServerKind?)>(), new HashSet<string>()).Starter.Parts[0].Model);
+    }
 }
