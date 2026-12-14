@@ -29,6 +29,16 @@ Power and heat (AMD GPUs; tuned for the ROG Flow Z13).
   why, if the numbers show it ("Speed fell 25% since 13 Dec: the GPU was at 96 °C (74 °C then)..."). No alerts,
   no notifications.
 
+Review fixes (14 Dec):
+
+- AMD's monitoring library is only called when it's ADLX 1.x, whose layout Gufo Manager knows; another version
+  shows a note instead of readings (a wrong layout would close the app, which no error handler can catch). Its
+  interfaces are released when the app closes, and an idle GPU shows "0% busy".
+- Hardware: "Start the text server to measure", with a Start button, when Measure is greyed out. The first power
+  mode is labelled as a guess, "Measured with" shows only after a measurement, and a result that can't be saved
+  says so.
+- Guide: "Hardware: power and heat".
+
 ## 0.42.0
 
 Moving to a new PC.
@@ -58,6 +68,15 @@ Moving to a new PC.
     interpolation, 3D objects) with no catalog models, LoRA adapters for text models (`--lora`), and a default
     step count for the image server (`--steps-default`).
   - `gufo eval` still looks for its questions under Program Files (x86); the quality check's fix still applies.
+
+Review fixes (14 Dec):
+
+- Load settings: models come first, and the button shows how much it downloads ("Load and download 77.7 GB").
+- A loaded file never turns agent tools (MCP) or agent control on; the window says when the other PC had them on.
+- Loading a file is written to Activity, with the backup's name.
+- Screen readers hear the folder and model rows by name, with each model's size. The Load button is the main
+  one, and the scrollbar no longer covers the Change... buttons.
+- Guide: "Moving to a new PC".
 
 ## 0.41.1: second GUI review
 

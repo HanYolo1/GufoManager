@@ -2136,9 +2136,16 @@
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="About power modes" Margin="2,-12,0,-12"
                                             ToolTip="Gufo Manager never changes the mode. Switch it in Armoury Crate (or with Fn+F5), pick the same mode here, then measure. The text server must be running."/>
                                 </WrapPanel>
+                                <DockPanel Margin="0,0,0,8" Visibility="{Binding NeedsServer, Converter={StaticResource BoolToVis}}">
+                                    <Button DockPanel.Dock="Left" Content="Start" Style="{StaticResource Primary}" Command="{Binding StartTextCommand}" MinWidth="76" Margin="0,0,10,0"
+                                            AutomationProperties.Name="Start the text server to measure"/>
+                                    <TextBlock Text="Start the text server to measure." VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                </DockPanel>
                                 <WrapPanel>
                                     <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" MinWidth="160" Margin="0,0,8,8" AutomationProperties.Name="Power mode now"/>
                                     <Button Content="Measure this mode" Command="{Binding MeasureModeCommand}" Margin="0,0,8,8"/>
+                                    <TextBlock Text="{Binding ModeNote}" Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,8"
+                                               Visibility="{Binding ModeNote, Converter={StaticResource TextToVisible}}"/>
                                 </WrapPanel>
                                 <TextBlock Text="{Binding MeasureText}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding MeasureText, Converter={StaticResource TextToVisible}}"/>
                                 <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">

@@ -182,4 +182,18 @@ public class SettingsTransferTests
         Assert.Equal(new WindowBounds(1, 2, 3, 4), current.Window);
         Assert.Equal(2, current.Servers.Count);
     }
+
+    [Fact]
+    public void A_loaded_file_never_turns_agent_tools_on_here()
+    {
+        var here = SettingsStore.CreateDefaults();
+        here.McpEnabled = false;
+        var other = SettingsStore.CreateDefaults();
+        other.McpEnabled = true; other.McpControl = true; other.McpPort = 41999;
+        Assert.Equal(2, SettingsTransfer.KeptHere(here, other).Count);
+        SettingsTransfer.ApplyInto(here, other);
+        Assert.False(here.McpEnabled);
+        Assert.False(here.McpControl);
+        Assert.NotEqual(41999, here.McpPort);
+    }
 }

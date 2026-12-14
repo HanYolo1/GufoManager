@@ -16,6 +16,7 @@ public class CommandSearchCoverageTests
     private static readonly Dictionary<string, string> NotInSearch = new()
     {
         // Rows, cards and items.
+        ["StartText"] = "the Start button beside \"Start the text server to measure\" on the Hardware page; the server starts from its card too",
         ["UpdateProfile"] = Row, ["RenameProfile"] = Row, ["DeleteProfile"] = Row,
         ["StartFromSettings"] = "the picked server's Start on its Settings page; the Overview cards start servers",
         ["CopyMcpToken"] = "a secret: copied only from beside its setting (Settings, Agent tools), never from search",

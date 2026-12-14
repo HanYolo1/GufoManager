@@ -349,6 +349,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 if (file.Sections.TryGetValue(section.Key, out var node))
                     extra.AddRange(section.Preview(node, here).Where(l => !l.EndsWith("already set up on this PC.", StringComparison.Ordinal)));
             extra.AddRange(file.Notes);
+            extra.AddRange(SettingsTransfer.KeptHere(_host.Settings, imported));
         }
         catch (InvalidDataException e) { Shell.Error(e.Message); return; }
         catch (Exception e) { Shell.Error("Couldn't read the file: " + ErrorHints.Explain(e)); return; }
@@ -365,6 +366,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _host.Save();
         Load();
         var n = choice.Downloads.Count;
+        _host.Activity.Record($"Loaded settings from {Path.GetFileName(path)}" +
+                              (n > 0 ? $", downloading {n} {(n == 1 ? "model" : "models")}" : "") + $"; previous settings saved as {Path.GetFileName(backup)}");
         if (n > 0) GetModels?.Invoke(choice.Downloads);
         SavedText = $"Loaded at {DateTime.Now:HH:mm:ss}" +
                     (n > 0 ? $"; {n} {(n == 1 ? "model is" : "models are")} downloading (Models page)" : "") +

@@ -10,14 +10,35 @@
         </StackPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button x:Name="LoadButton" Content="Load settings" Click="Load_Click" MinWidth="120" Margin="0,0,8,0" IsDefault="True"/>
+                <Button x:Name="LoadButton" Content="Load settings" Click="Load_Click" MinWidth="120" Margin="0,0,8,0" IsDefault="True" Style="{StaticResource Primary}"/>
                 <Button Content="Cancel" IsCancel="True" MinWidth="96"/>
             </StackPanel>
             <TextBlock x:Name="Footer" VerticalAlignment="Center" TextWrapping="Wrap" Opacity="0.85" Margin="0,0,12,0"
                        Text="Your current settings are saved first, so you can go back to them."/>
         </DockPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel>
+            <!-- room on the right for the scrollbar, so it doesn't cover the Change... buttons -->
+            <StackPanel Margin="0,0,18,0">
+                <!-- The other PC's models that aren't here -->
+                <StackPanel x:Name="ModelsBox" Margin="0,4,0,12">
+                    <TextBlock x:Name="ModelsTitle" Text="Models to download" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ModelsHint" Opacity="0.75" TextWrapping="Wrap" Margin="0,2,0,6"/>
+                    <ItemsControl x:Name="Models" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding Model.CanGet}" Margin="0,0,0,6" AutomationProperties.Name="{Binding SpokenName}">
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap"><Run Text="{Binding Model.Id, Mode=OneWay}"/><Run Text="{Binding PartsText, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding SizeText, Mode=OneWay}" FontWeight="SemiBold"/></TextBlock>
+                                        <TextBlock Text="{Binding Model.Note}" TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                                                   Visibility="{Binding Model.Note, Converter={StaticResource TextToVisible}}"/>
+                                    </StackPanel>
+                                </CheckBox>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="ModelsTotal" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </StackPanel>
+
                 <!-- What changes: closed, a count in its header -->
                 <Expander x:Name="ChangesBox" AutomationProperties.Name="What changes" Margin="0,4,0,0" HorizontalContentAlignment="Stretch">
                     <ItemsControl x:Name="Changes" Margin="20,4,0,0" Focusable="False">
@@ -46,26 +67,6 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </StackPanel>
-
-                <!-- The other PC's models that aren't here -->
-                <StackPanel x:Name="ModelsBox" Margin="0,16,0,0">
-                    <TextBlock x:Name="ModelsTitle" Text="Models to download" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="ModelsHint" Opacity="0.75" TextWrapping="Wrap" Margin="0,2,0,6"/>
-                    <ItemsControl x:Name="Models" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding Model.CanGet}" Margin="0,0,0,6" AutomationProperties.Name="{Binding Model.Id}">
-                                    <StackPanel>
-                                        <TextBlock TextWrapping="Wrap"><Run Text="{Binding Model.Id, Mode=OneWay}"/><Run Text="{Binding PartsText, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding SizeText, Mode=OneWay}" FontWeight="SemiBold"/></TextBlock>
-                                        <TextBlock Text="{Binding Model.Note}" TextWrapping="Wrap" Opacity="0.7" FontSize="12"
-                                                   Visibility="{Binding Model.Note, Converter={StaticResource TextToVisible}}"/>
-                                    </StackPanel>
-                                </CheckBox>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock x:Name="ModelsTotal" TextWrapping="Wrap" Margin="0,2,0,0"/>
                 </StackPanel>
 
                 <!-- What the user still has to do by hand -->
