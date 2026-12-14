@@ -90,7 +90,7 @@
   instead of 1.1x, embeddings 159 notes/s instead of 336/s) and it takes 3-9 GB of Windows' memory instead of the
   GPU's, but speech to text beside the text server cut its speed from 26 to 14 tokens/s on the GPU and only to 21 on
   the NPU. Embeddings barely touch the text server either way.
-- The switch shows only where the installed Gufo offers --npu for that model (Gufo 0.42.0: Qwen3-ASR, Qwen3-TTS and
+- The switch shows only where the installed Gufo offers --npu for that model (Gufo 0.40.0 and later: Qwen3-ASR, Qwen3-TTS and
   EmbeddingGemma 2), and under it Gufo's own NPU check says whether the NPU is ready.
 - New and existing servers run on the GPU until you choose the NPU. The card says
   "on the NPU", and "Changed from Gufo's defaults" lists it.
