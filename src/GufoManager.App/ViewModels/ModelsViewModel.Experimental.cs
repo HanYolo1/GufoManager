@@ -80,12 +80,12 @@ public sealed partial class ExperimentalRowViewModel : ObservableObject
 public sealed partial class ModelsViewModel
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowInstalled), nameof(ShowCatalog), nameof(ShowExperimental))]
+    [NotifyPropertyChangedFor(nameof(ShowInstalled), nameof(ShowCatalog), nameof(ShowExperimental), nameof(ShowOwn))]
     private ModelsView _view = ModelsView.Installed;
     partial void OnViewChanged(ModelsView value)
     {
         _viewChosen = true;
-        if (value == ModelsView.Experimental) RefreshExperimental();
+        if (value == ModelsView.Experimental) { RefreshExperimental(); _ = RefreshOwnAsync(); }
     }
 
     /// <summary>The views' radio buttons: setting one to true shows it (an unticked one is ignored).</summary>

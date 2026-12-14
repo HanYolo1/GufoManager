@@ -258,6 +258,36 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
+    /// 0.41.0: a new text server for one of the user's own models (Bring your own model), on a spare port, stopped,
+    /// on the model's engine. Its Settings page opens, with Start at the top.
+    /// </summary>
+    public void AddOwnServer(Core.Models.OwnModel m)
+    {
+        var s = _host.Settings;
+        var taken = s.Servers.Select(p => p.Port).Concat(OtherServers.Ports).Append(ServerPorts.Default(ServerKind.Llm)).ToList();
+        var engine = m.Engine is { } id ? s.Engines.FirstOrDefault(e => e.Id == id) : null;
+        var p = new ServerProfile
+        {
+            Id = ServerProfile.NewId(ServerKind.Llm, s.Servers),
+            Name = m.Name,
+            Kind = ServerKind.Llm,
+            Model = m.Path,
+            Engine = engine?.Id,
+            OwnModel = m.Id,
+            Port = ServerPorts.Suggest(ServerKind.Llm, taken, ServerManager.PortInUse),
+            // Another engine would otherwise take the model's whole trained context (a million tokens for Qwen4).
+            Context = engine is not null ? 131072 : 0,
+        };
+        s.Servers.Add(p);
+        _host.Save();
+        _host.Activity.Record($"Added the server {p.Name} on port {p.Port} for your own model {m.Name}" + (engine is null ? "" : $", run by {engine.Name}"));
+        SelectedTab = Pages.Server;
+        SelectedOutside = null;
+        SelectedServer = ExtraServer(p);
+        ServerPage = ServerPage.Settings;
+    }
+
+    /// <summary>
     /// A new server for a downloaded experimental model (Models page, Experimental view): always a server of its
     /// own on a spare port, never a change to a server that runs a model from Gufo's catalog. Its Settings page opens.
     /// </summary>
@@ -513,6 +543,7 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.McpChanged += StartMcp;
         Models.FreeUpSpace = FreeUpSpaceCommand;
         Models.AddServerFor = AddExperimentalServer;
+        Models.AddOwnServerFor = AddOwnServer;
         // A server card's note (newer model files, Gufo's own build): the Models page shows it, and offers Update.
         host.ModelNoticeActed += n => { SelectedTab = Pages.Models; Models.ActOn(n); };
         // Entries can come from the poll's threads; the Help page updates while it shows.

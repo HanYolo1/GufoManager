@@ -18,13 +18,14 @@ public static class SettingsTransfer
 
     /// <summary>
     /// 0.36.0: the export for a report about Gufo (Copy diagnostics): servers run by other engines and the engines
-    /// themselves are left out, so their problems never read as Gufo's.
+    /// themselves are left out, so their problems never read as Gufo's. 0.41.0: so are the user's own models and their servers.
     /// </summary>
     public static string ExportGufoOnly(AppSettings s)
     {
         var copy = JsonSerializer.Deserialize<AppSettings>(Export(s), SettingsStore.Json)!;
-        copy.Servers.RemoveAll(p => p.IsOtherEngine);
+        copy.Servers.RemoveAll(p => p.IsOtherEngine || !string.IsNullOrEmpty(p.OwnModel));
         copy.Engines.Clear();
+        copy.OwnModels.Clear();
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
 

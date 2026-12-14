@@ -155,7 +155,8 @@ public static partial class ServerArgs
 
     /// <param name="draft">The draft model for speculative decoding, or null to run without.</param>
     /// <param name="diskCacheDir">The --cache-disk folder when the profile keeps its cache on disk.</param>
-    public static List<string> Build(ServerProfile p, Draft? draft, string? diskCacheDir)
+    /// <param name="own">0.41.0: the user's own model this server runs, for its sampler settings and vision part.</param>
+    public static List<string> Build(ServerProfile p, Draft? draft, string? diskCacheDir, Models.OwnModel? own = null)
     {
         var extra = Split(p.ExtraArgs);
         // An option typed under Extra options wins over the same one set by a form field.
@@ -170,7 +171,18 @@ public static partial class ServerArgs
         if (p.Kind == ServerKind.Llm)
         {
             // The caller passes a draft only when one is wanted (the user's choice, or Gufo's recommended setup).
-            if (p.Mtp != false && draft is not null && !Typed("--speculative")) { a.AddRange(new[] { "--speculative", draft.Mode, draft.Option, draft.File }); }
+            if (p.Mtp != false && draft is not null && !Typed("--speculative"))
+            {
+                a.Add("--speculative"); a.Add(draft.Mode);
+                // An MTP block inside the model file needs no draft file (Gufo: "the model then drafts from itself").
+                if (draft.Option.Length > 0) { a.Add(draft.Option); a.Add(draft.File); }
+            }
+            if (own is not null)
+            {
+                a.AddRange(Models.OwnModels.SamplingArgs(own, llamaCpp: false, Typed));
+                // Gufo finds a vision part beside the model itself; one kept elsewhere is passed.
+                if (own.Mmproj.Length > 0 && !Typed("--mmproj") && !SameFolder(own.Mmproj, p.Model)) { a.Add("--mmproj"); a.Add(own.Mmproj); }
+            }
             if (p.Sessions > 0) { a.Add("--sessions"); a.Add(p.Sessions.ToString(CultureInfo.InvariantCulture)); }
             if (p.Context > 0) { a.Add("--context"); a.Add(p.Context.ToString(CultureInfo.InvariantCulture)); }
             if (p.StallTimeout && !Typed("--stall-timeout-ms"))
@@ -194,6 +206,9 @@ public static partial class ServerArgs
         a.AddRange(extra);
         return a;
     }
+
+    private static bool SameFolder(string a, string b) =>
+        string.Equals(Path.GetDirectoryName(Path.GetFullPath(a.Trim())), Path.GetDirectoryName(Path.GetFullPath(b.Trim())), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Whether `gufo serve KIND` takes --sessions: in Gufo 0.40.0 only llm and video do (asr, tts, embedding, rerank,

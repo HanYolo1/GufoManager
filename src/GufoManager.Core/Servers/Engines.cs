@@ -123,7 +123,15 @@ public static partial class Engines
             }
             outArgs.Add(filled);
         }
-        outArgs.AddRange(ServerArgs.Split(p.ExtraArgs));
+        var extra = ServerArgs.Split(p.ExtraArgs);
+        // 0.41.0: the user's own model brings its sampler settings and vision part to llama.cpp too.
+        if (e.Preset == "llama.cpp" && Models.OwnModels.Find(p.OwnModel) is { } own)
+        {
+            bool Typed(string o) => extra.Concat(outArgs).Any(x => x.Equals(o, StringComparison.OrdinalIgnoreCase) || x.StartsWith(o + "=", StringComparison.OrdinalIgnoreCase));
+            outArgs.AddRange(Models.OwnModels.SamplingArgs(own, llamaCpp: true, Typed));
+            if (own.Mmproj.Length > 0 && !Typed("--mmproj")) { outArgs.Add("--mmproj"); outArgs.Add(own.Mmproj); }
+        }
+        outArgs.AddRange(extra);
         return outArgs;
     }
 

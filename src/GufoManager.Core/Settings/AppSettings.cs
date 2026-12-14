@@ -44,6 +44,9 @@ public sealed class AppSettings
     /// <summary>0.36.0: inference engines other than Gufo the user registered (Settings > Other engines).</summary>
     public List<GufoManager.Core.Servers.EngineDef> Engines { get; set; } = new();
 
+    /// <summary>0.41.0: models the user brought (Models > Bring your own model), with their speed-up, vision part and samplers.</summary>
+    public List<GufoManager.Core.Models.OwnModel> OwnModels { get; set; } = new();
+
     /// <summary>Task profiles: named sets of servers to run (Server page, tray menu).</summary>
     public List<TaskProfile> Profiles { get; set; } = new();
 

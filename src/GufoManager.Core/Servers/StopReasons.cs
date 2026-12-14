@@ -28,6 +28,10 @@ public static class StopReasons
         new(new[] { "unexpected argument", "unrecognized subcommand", "invalid value '", "unknown option" },
             "Gufo didn't accept one of its options.",
             "Check \"Extra options\" in this server's settings: an option may be misspelled or not exist in this Gufo version.", StopFix.None),
+        // 0.41.0: Gufo runs some model families (Qwen3.8) only with a chat template it knows; fine-tunes often change it.
+        new(new[] { "chat template sha-256 is not a recognized pinned version" },
+            "Gufo doesn't run this file: its built-in chat template isn't one Gufo knows (fine-tunes often change it).",
+            "Run it on llama.cpp instead: choose the engine on its card in Models > Bring your own model (Settings > Other engines adds one).", StopFix.None),
         new(new[] { "is not installed; run gufo model install", "is neither installed nor offered by an extension" },
             "Its model isn't installed.",
             "Download the model on the Models page, or choose another one in this server's settings.", StopFix.None),
