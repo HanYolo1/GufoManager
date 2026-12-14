@@ -18,6 +18,7 @@ public class CommandSearchCoverageTests
         // Rows, cards and items.
         ["UpdateProfile"] = Row, ["RenameProfile"] = Row, ["DeleteProfile"] = Row,
         ["StartFromSettings"] = "the picked server's Start on its Settings page; the Overview cards start servers",
+        ["OpenStatusItem"] = "a button on each line under the Overview's status line; it opens that line's page",
         ["AddAlias"] = "needs a name and a server typed beside it (Gateway page)",
         ["RemoveAlias"] = "a button on each alias's own row (Gateway page)",
         ["SavePort"] = "needs the port typed beside it (Gateway page, Port)",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.48.0
+
+"Is everything OK?" at the top of the Overview.
+
+- One line: "All good: 2 servers running, 18.0 GB free, no updates." Available updates are named in it.
+- Only when something needs you does it turn amber and list each thing with a button to where it's fixed: GPU
+  memory past your warning, apps whose settings no longer match your servers, models that failed their file
+  check, a nearly full models drive (under 10 GB).
+
 ## 0.47.0
 
 Simple and Advanced views.

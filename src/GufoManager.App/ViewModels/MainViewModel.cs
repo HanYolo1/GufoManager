@@ -733,7 +733,7 @@ public sealed partial class MainViewModel : ObservableObject
             // (the poll runs every 2 seconds), so a step that keeps failing leaves a trace.
             if (_pollErrorsLogged.Add(e.GetType().FullName + ":" + e.TargetSite?.Name)) App.LogError("A status update failed (later ones of this kind aren't logged)", e);
         }
-        finally { _polling = false; }
+        finally { _polling = false; if (SelectedTab == Pages.Server) RefreshStatusLine(); }
     }
 
     private readonly HashSet<string> _pollErrorsLogged = new();

@@ -872,6 +872,38 @@
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
                                       Visibility="{Binding ServerPage, Converter={StaticResource EnumToVisible}, ConverterParameter=Overview}">
                             <StackPanel Margin="24,0,24,20">
+                                <!-- 0.48.0: is everything OK? One line; a short list only when something needs the user -->
+                                <StackPanel Margin="0,0,0,12" Visibility="{Binding StatusLineText, Converter={StaticResource TextToVisible}}">
+                                    <WrapPanel>
+                                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                   AutomationProperties.Name="Status">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="&#xE73E;"/>
+                                                    <Setter Property="Foreground" Value="#2E9E5B"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding StatusAllGood}" Value="False">
+                                                            <Setter Property="Text" Value="&#xE7BA;"/>
+                                                            <Setter Property="Foreground" Value="#C98A00"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding StatusLineText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="Is everything OK"/>
+                                    </WrapPanel>
+                                    <ItemsControl ItemsSource="{Binding StatusItems}" Focusable="False" Margin="22,4,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <WrapPanel Margin="0,2">
+                                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                    <Button Content="{Binding Button}" AutomationProperties.Name="{Binding Button}"
+                                                            Command="{Binding DataContext.OpenStatusItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                                </WrapPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                                 <!-- Task profiles: one click switches which servers run -->
                                 <WrapPanel Margin="0,0,0,10">
                                     <TextBlock Text="Profiles" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,12,4"
