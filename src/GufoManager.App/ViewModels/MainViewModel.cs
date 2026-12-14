@@ -561,6 +561,7 @@ public sealed partial class MainViewModel : ObservableObject
         OtherServers = new OtherServersViewModel(host, () => TextServer.Profile);
         TextServer.OtherPorts = () => OtherServers.Ports;
         TextServer.CompareSources = RunningTextServers;
+        TextServer.Connected = () => _ = RunAppCheckAsync(notify: false);
         WireEngines(TextServer);
         TextServer.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ServerViewModel.State) or nameof(ServerViewModel.Model)) NotifySelectedStart(); };
         _selectedServer = TextServer;
@@ -643,7 +644,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedTabChanged(int value)
     {
         if (value == Pages.Models && !Models.Jobs.IsBusy) _ = Models.RefreshAsync();
-        if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); _ = RunAppCheckAsync(notify: false); }
+        if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); TextServer.RefreshInstalledApps(); _ = RunAppCheckAsync(notify: false); }
         if (value == Pages.Usage) Usage.Refresh();
         Hardware.Shown(value == Pages.Hardware);
         Gateway.Shown(value == Pages.Gateway);

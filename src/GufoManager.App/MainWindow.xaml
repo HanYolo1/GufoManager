@@ -1978,6 +1978,9 @@
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="copilot" AutomationProperties.Name="Copy for GitHub Copilot" ToolTip="providers.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="copilot" Content="Connect" Margin="8,0,0,0" Style="{StaticResource Primary}"
+                                                Visibility="{Binding CopilotInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect GitHub Copilot"
+                                                ToolTip="Adds this server to GitHub Copilot's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo"/>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -1991,6 +1994,9 @@
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="opencode" AutomationProperties.Name="Copy for OpenCode" ToolTip="opencode.json: Gufo as an OpenAI-compatible provider, with the model's context and reply limits"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="opencode" Content="Connect" Margin="8,0,0,0" Style="{StaticResource Primary}"
+                                                Visibility="{Binding OpenCodeInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect OpenCode"
+                                                ToolTip="Adds this server to OpenCode's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo"/>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -2004,6 +2010,9 @@
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="cline" AutomationProperties.Name="Copy for Cline" ToolTip="models.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="cline" Content="Connect" Margin="8,0,0,0" Style="{StaticResource Primary}"
+                                                Visibility="{Binding ClineInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect Cline"
+                                                ToolTip="Adds this server to Cline's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo"/>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -2017,6 +2026,9 @@
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="openclaw" AutomationProperties.Name="Copy for OpenClaw" ToolTip="A models.providers entry for openclaw.json, with the model's limits and reasoning sent back"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="openclaw" Content="Connect" Margin="8,0,0,0" Style="{StaticResource Primary}"
+                                                Visibility="{Binding OpenClawInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect OpenClaw"
+                                                ToolTip="Adds this server to OpenClaw's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo"/>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -2069,7 +2081,7 @@
                                     <WrapPanel VerticalAlignment="Center">
                                         <TextBlock Text="Apps' saved settings" Style="{StaticResource Section}" Margin="0"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About the apps' saved settings check" Margin="2,-12,0,-12"
-                                                ToolTip="Gufo Manager reads the settings files of the apps on this page (VS Code, GitHub Copilot, Continue, Hermes, OpenCode, Cline, OpenClaw, LM Studio) and checks each Gufo address in them: is there still a server on that port, does the app name the model it serves (Gufo refuses any other), was it told a context no larger than the server's, and do Gufo Manager's tools point at the right port. It only reads them. It checks a minute after start and every 30 minutes, and notifies you when something stops matching."/>
+                                                ToolTip="Gufo Manager reads the settings files of the apps on this page (VS Code, GitHub Copilot, Continue, Hermes, OpenCode, Cline, OpenClaw, LM Studio) and checks each Gufo address in them: is there still a server on that port, does the app name the model it serves (Gufo refuses any other), was it told a context no larger than the server's, and do Gufo Manager's tools point at the right port. The check only reads them; Fix (for Copilot, OpenCode, Cline and OpenClaw) writes the entry again, after showing the change. It checks a minute after start and every 30 minutes, and notifies you when something stops matching."/>
                                     </WrapPanel>
                                 </DockPanel>
                                 <TextBlock Text="{Binding AppCheckStatus}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
@@ -2083,6 +2095,11 @@
                                                         <Style.Triggers><DataTrigger Binding="{Binding Problem}" Value="True"><Setter Property="Text" Value="&#xE7BA;"/><Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/></DataTrigger></Style.Triggers>
                                                     </Style></TextBlock.Style>
                                                 </TextBlock>
+                                                <!-- 0.55.0: Fix writes the app's entry again through Connect (preview, backup, Undo). -->
+                                                <Button DockPanel.Dock="Right" Content="Fix..." Margin="8,0,0,0" VerticalAlignment="Top"
+                                                        Visibility="{Binding CanFix, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding App, StringFormat='Fix {0}'}"
+                                                        Command="{Binding DataContext.FixAppFindingCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                        ToolTip="Writes the text server's entry into this app's settings again: shows the change first, keeps a copy, offers Undo"/>
                                                 <TextBlock Text="{Binding Line}" TextWrapping="Wrap"/>
                                             </DockPanel>
                                         </DataTemplate>

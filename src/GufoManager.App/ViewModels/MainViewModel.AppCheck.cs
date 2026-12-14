@@ -35,6 +35,13 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task CheckAppsAsync() => await RunAppCheckAsync(notify: false);
 
+    /// <summary>0.55.0: Fix on a finding: Connect for that app again, with the text server (its usual preview and Undo).</summary>
+    [RelayCommand]
+    private void FixAppFinding(AppFinding? f)
+    {
+        if (f?.FixApp is { } id) TextServer.ConnectForCommand.Execute(id);
+    }
+
     private async Task RunAppCheckAsync(bool notify)
     {
         var servers = CheckServers();

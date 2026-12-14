@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.55.0
+
+One-click Connect.
+
+- Connect apps: GitHub Copilot, OpenCode, Cline and OpenClaw get a **Connect** button next to Copy when they're
+  installed. It shows the entry and the file first, keeps a copy of the file beside it, adds or replaces only
+  Gufo's own entry (everything else stays exactly as it was; a change that would touch more is refused), records
+  it in Activity and offers Undo, which puts the file back unless the app changed it since.
+- Files with comments or an unexpected shape are left alone; the settings go to the clipboard instead.
+- Apps' saved settings: a problem in one of those four apps' files has **Fix...**, which runs the same Connect
+  with the text server.
+
 ## 0.54.0
 
 Blind A/B test in Test chat.

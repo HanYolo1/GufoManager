@@ -12,6 +12,9 @@ public sealed record AppConfigFile(string App, string Path);
 public sealed record AppFinding(string App, string Path, bool Problem, string Text)
 {
     public string Line => $"{App}: {Text}";
+    /// <summary>0.55.0: the app one-click Connect can fix, for a problem in a file it writes (else null).</summary>
+    public string? FixApp => Problem && !Text.StartsWith("Gufo Manager's tools", StringComparison.Ordinal) ? AppConnect.IdForCheckedApp(App) : null;
+    public bool CanFix => FixApp is not null;
 }
 
 /// <summary>
@@ -19,7 +22,7 @@ public sealed record AppFinding(string App, string Path, bool Problem, string Te
 /// addresses in it and checks each against the servers: is there still a Gufo server on that port, does the file name
 /// the model it serves (Gufo refuses requests for any other model: "model '...' is not served by this process"), is
 /// the context the app was told no larger than the server's, and do Gufo Manager's tools (MCP) point at the port the
-/// endpoint uses now. Read only: Gufo Manager never changes these files here.
+/// endpoint uses now. Read only: the check never changes these files (0.55.0: Fix goes through one-click Connect).
 /// </summary>
 public static class AppSettingsCheck
 {

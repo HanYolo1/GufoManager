@@ -279,12 +279,18 @@ VS Code, Continue, Hermes and other OpenAI-compatible tools. Open an app's row f
   its models in, with the server's real context and a reply limit (a quarter of the context, at most 32,768
   tokens), so the app compacts the conversation before it's full. Copilot needs no GitHub sign-in or plan for
   your own models. OpenClaw's entry also sends the model's earlier reasoning back to it.
+  - **Connect** (0.55.0) appears next to Copy when the app is installed (its settings folder exists). It shows the
+    entry it will write and where, keeps a copy of the file beside it (`.gufo-backup-<date>`), then adds or
+    replaces only Gufo's own entry: other providers, models and settings stay exactly as they were. A file with
+    comments, or a shape Gufo Manager doesn't expect, is left alone and the settings go to the clipboard instead.
+    The Undo bar puts the file back (unless the app changed it since). Each Connect is in Activity.
 - **Copy for Hermes, all roles** and **Copy for Continue, all roles** give a model per role (main model, side
   tasks, embeddings, reranker, speech to text) from the servers running now or from a task profile.
 - **Apps' saved settings** (0.34.0) reads the settings files of the apps above and says, per app, which server
   it uses and whether anything no longer matches: a port with no server, a model name the server doesn't serve
   (Gufo refuses it), a context larger than the server's, or Gufo Manager's tools on an old port. It only reads
-  the files, checks every 30 minutes and notifies you when something stops matching.
+  the files, checks every 30 minutes and notifies you when something stops matching. For Copilot, OpenCode, Cline
+  and OpenClaw a problem has **Fix...**: Connect with the text server again, with the same preview, copy and Undo.
   - **From Gufo 0.42.0** a server answers only to its served name (for example `Qwen4-35B-A3B`), not the
     catalog id. An app you set up by hand with the catalog id now gets an error: this check lists it as "a model
     name the server doesn't serve"; copy the app's settings again from this page.
