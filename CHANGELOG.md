@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Checked against Gufo 0.42.0: nothing Gufo Manager reads changed. Notes from the check:
+  - Gufo 0.42.0 refuses a chat request whose model name isn't the one it serves (for example "Qwen4-35B-A3B").
+    Gufo Manager's own requests and the app setups on Connect apps already use that name; other apps set up by
+    hand with the catalog id (qwen4-35b-a3b-q4) need the served name.
+  - Qwen4's MTP works with or without `--mtp-model` pointing at the model's own file; Gufo Manager keeps passing
+    it, so Gufo 0.40.0 and 0.41.0 still work.
+  - New in Gufo, not used by Gufo Manager yet: experimental server kinds (audio generation, frame upscaling and
+    interpolation, 3D objects) with no catalog models, LoRA adapters for text models (`--lora`), and a default
+    step count for the image server (`--steps-default`).
+  - `gufo eval` still looks for its questions under Program Files (x86); the quality check's fix still applies.
+
 ## 0.41.1: second GUI review
 
 - Screen readers: Ctrl+K lines read their title and kind (not the item's type name); each server card's Start, Stop

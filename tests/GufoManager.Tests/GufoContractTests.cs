@@ -13,7 +13,7 @@ namespace GufoManager.Tests;
 /// </summary>
 public class GufoContractTests
 {
-    public static readonly TheoryData<string> Versions = new() { "0.40.0", "0.41.0" };
+    public static readonly TheoryData<string> Versions = new() { "0.40.0", "0.41.0", "0.42.0" };
 
     private static string Dir(string version) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "gufo-" + version);
     private static string Read(string version, string file) => File.ReadAllText(Path.Combine(Dir(version), file)).ReplaceLineEndings("\n");
