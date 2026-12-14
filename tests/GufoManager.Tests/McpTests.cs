@@ -425,4 +425,63 @@ public class McpTests
         }
         finally { Directory.Delete(dir, true); }
     }
+    [Fact]
+    public void LM_Studio_gets_an_entry_and_an_old_one_is_brought_up_to_date()
+    {
+        var added = McpAppFiles.PlanLmStudio("{\n  \"mcpServers\": {}\n}", Http);
+        Assert.Equal(McpClientConfig.HermesChange.Added, added.Change);
+        Assert.Equal("http://127.0.0.1:41180/mcp", (string?)JsonNode.Parse(added.Text!)!["mcpServers"]!["gufo-manager"]!["url"]);
+        Assert.Equal(McpClientConfig.HermesChange.Added, McpAppFiles.PlanLmStudio(null, Http).Change);
+        Assert.Equal(McpClientConfig.HermesChange.AlreadyThere, McpAppFiles.PlanLmStudio(added.Text, Http).Change);
+
+        // An old entry: other servers and the entry's own settings stay; the token is added, and hidden in the preview.
+        var old = """{ "mcpServers": { "other": { "command": "npx" }, "gufo-manager": { "url": "http://127.0.0.1:41180/mcp", "disabled": false } } }""";
+        var plan = McpAppFiles.PlanLmStudio(old, Http with { Token = "secret-token-1234" });
+        Assert.Equal(McpClientConfig.HermesChange.Updated, plan.Change);
+        var entry = JsonNode.Parse(plan.Text!)!["mcpServers"]!;
+        Assert.Equal("npx", (string?)entry["other"]!["command"]);
+        Assert.Equal("Bearer secret-token-1234", (string?)entry["gufo-manager"]!["headers"]!["Authorization"]);
+        Assert.False((bool)entry["gufo-manager"]!["disabled"]!);
+        Assert.DoesNotContain("secret-token", plan.NewEntry);
+
+        foreach (var odd in new[] { "{ broken", "[]", """{ "mcpServers": [] }""", """{ "mcpServers": { "gufo-manager": { "url": "x", "headers": { "X-Other": "1" } } } }""", """{ "mcpServers": {}, "mcpServers": {} }""" })
+            Assert.Equal(McpClientConfig.HermesChange.CantMerge, McpAppFiles.PlanLmStudio(odd, Http).Change);
+    }
+
+    [Fact]
+    public void LM_Studio_folder_follows_its_home_pointer()
+    {
+        Assert.Equal(@"D:\lms", McpAppFiles.LmStudioHome(@"C:\Users\me", _ => " D:\\lms \n"));
+        Assert.Equal(@"C:\Users\me\.lmstudio", McpAppFiles.LmStudioHome(@"C:\Users\me", _ => null));
+        Assert.Equal(@"C:\Users\me\.lmstudio", McpAppFiles.LmStudioHome(@"C:\Users\me", _ => "relative\\path"));
+    }
+
+    [Fact]
+    public void Continue_gets_an_item_in_its_mcpServers_list()
+    {
+        var yaml = "name: Local\nversion: 1.0.0\nschema: v1\nmodels:\n  - name: qwen\n    provider: openai\nmcpServers:\n  - name: GitHub\n    type: stdio\n    command: npx\ncontext:\n  - provider: code\n";
+        var plan = McpAppFiles.PlanContinue(yaml, Http);
+        Assert.Equal(McpClientConfig.HermesChange.Added, plan.Change);
+        Assert.Equal("name: Local\nversion: 1.0.0\nschema: v1\nmodels:\n  - name: qwen\n    provider: openai\nmcpServers:\n  - name: GitHub\n    type: stdio\n    command: npx\n  - name: Gufo Manager\n    type: streamable-http\n    url: 'http://127.0.0.1:41180/mcp'\ncontext:\n  - provider: code\n", plan.Text);
+        Assert.Equal(McpClientConfig.HermesChange.AlreadyThere, McpAppFiles.PlanContinue(plan.Text!, Http).Change);
+
+        // No list yet: one at the end. A list at the left edge keeps that layout.
+        Assert.EndsWith("mcpServers:\n  - name: Gufo Manager\n    type: streamable-http\n    url: 'http://127.0.0.1:41180/mcp'\n", McpAppFiles.PlanContinue("name: Local\n", Http).Text);
+        var flush = McpAppFiles.PlanContinue("mcpServers:\n- name: GitHub\n  command: npx\n", Http).Text!;
+        Assert.Equal("mcpServers:\n- name: GitHub\n  command: npx\n- name: Gufo Manager\n  type: streamable-http\n  url: 'http://127.0.0.1:41180/mcp'\n", flush);
+    }
+
+    [Fact]
+    public void An_old_Continue_item_is_updated_and_keeps_its_other_settings()
+    {
+        var yaml = "mcpServers:\r\n  - name: Gufo Manager\r\n    type: streamable-http\r\n    url: http://127.0.0.1:9999/mcp\r\n    connectionTimeout: 30\r\n  - name: GitHub\r\n    command: npx\r\n";
+        var plan = McpAppFiles.PlanContinue(yaml, Http with { Token = "secret-token-1234" });
+        Assert.Equal(McpClientConfig.HermesChange.Updated, plan.Change);
+        Assert.Equal("mcpServers:\r\n  - name: Gufo Manager\r\n    type: streamable-http\r\n    url: 'http://127.0.0.1:41180/mcp'\r\n    requestOptions:\r\n      headers:\r\n        Authorization: 'Bearer secret-token-1234'\r\n    connectionTimeout: 30\r\n  - name: GitHub\r\n    command: npx\r\n", plan.Text);
+        Assert.DoesNotContain("secret-token", plan.NewEntry);
+        Assert.Contains("url: http://127.0.0.1:9999/mcp", plan.OldEntry);
+
+        foreach (var odd in new[] { "mcpServers: []\n", "mcpServers:\n  github:\n    command: npx\n", "mcpServers:\n\t- name: x\n", "mcpServers:\n  - a\nmcpServers:\n  - b\n" })
+            Assert.Equal(McpClientConfig.HermesChange.CantMerge, McpAppFiles.PlanContinue(odd, Http).Change);
+    }
 }

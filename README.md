@@ -117,7 +117,8 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - An MCP server (`http://127.0.0.1:41180/mcp` or `GufoManager.exe --mcp`) for Claude Code, Copilot, Hermes,
   Continue and LM Studio. Read tools (servers, recent errors, benchmark results, model updates, settings advice)
   are always on; start, stop and profile switching stay off until you turn them on, and then only for apps with
-  the MCP token.
+  the MCP token. **Add to** writes it into Copilot, Hermes, Continue or LM Studio in one click (after showing the
+  change, with Undo), and brings an older entry up to date.
 - **Gateway** (optional, off by default): one address, `http://127.0.0.1:41100/v1`, for all your servers. Apps name
   a model or one of your aliases (`code`, `fast`) and the request goes to the server running it. It never picks a
   model on its own and listens on this PC only.

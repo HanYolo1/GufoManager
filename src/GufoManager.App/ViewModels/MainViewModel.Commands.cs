@@ -89,6 +89,8 @@ public sealed partial class MainViewModel
         Cmd("Copy the MCP setting for LM Studio", "Connect apps, agent tools", Pages.Connect, CopyMcpLmStudioCommand);
         Cmd("Add Gufo Manager to Copilot...", "Connect apps, asks first", Pages.Connect, WriteMcpVsCodeCommand);
         Cmd("Add Gufo Manager to Hermes...", "Connect apps, asks first", Pages.Connect, WriteMcpHermesCommand);
+        Cmd("Add Gufo Manager to Continue...", "Connect apps, asks first", Pages.Connect, WriteMcpContinueCommand);
+        Cmd("Add Gufo Manager to LM Studio...", "Connect apps, asks first", Pages.Connect, WriteMcpLmStudioCommand);
         Cmd("Clear usage counts...", "Usage page, asks first", Pages.Usage, Usage.ClearCommand);
         Cmd("Measure a power mode...", "Hardware page: speed and power in Silent, Performance or Turbo", Pages.Hardware, Hardware.MeasureModeCommand);
         Act("Profile rules...", "Suggest or switch profiles by time or power", () => EditProfileRulesCommand.Execute(null));

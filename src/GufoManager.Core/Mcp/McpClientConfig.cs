@@ -116,7 +116,7 @@ public static class McpClientConfig
     public enum HermesChange { Added, AlreadyThere, Updated, CantMerge }
 
     /// <summary>What adding or updating Gufo Manager's Hermes entry would do: the new file text and the entry before and after (tokens hidden).</summary>
-    public sealed record HermesPlan(HermesChange Change, string? Text, string? OldEntry, string? NewEntry);
+    public sealed record McpFilePlan(HermesChange Change, string? Text, string? OldEntry, string? NewEntry);
 
     /// <summary>The settings Gufo Manager writes in its own entry; anything else in it (enabled, timeout...) is Hermes's or yours, and kept.</summary>
     private static readonly string[] OwnedKeys = { "url", "command", "args", "headers" };
@@ -145,7 +145,7 @@ public static class McpClientConfig
     /// differs from what Gufo Manager uses now, only those settings are replaced (Updated); its other settings, such as
     /// Hermes's "enabled", stay. An entry written on one line, or with headers other than Authorization, is CantMerge.
     /// </summary>
-    public static HermesPlan PlanHermes(string existing, McpConnection c)
+    public static McpFilePlan PlanHermes(string existing, McpConnection c)
     {
         var nl = existing.Contains("\r\n") ? "\r\n" : "\n";
         var block = HermesBlock(c).Split('\n');
@@ -236,15 +236,12 @@ public static class McpClientConfig
     /// itself. LM Studio can't use Gufo's models, only Gufo Manager's tools.
     /// </summary>
     public static string LmStudio(McpConnection c) =>
-        new JsonObject
-        {
-            ["mcpServers"] = new JsonObject
-            {
-                [Key] = c.Http
-                    ? WithHeader(new JsonObject { ["url"] = c.Url }, c)
-                    : new JsonObject { ["command"] = c.ExePath, ["args"] = new JsonArray(McpConnection.StdioFlag) },
-            },
-        }.ToJsonString(McpJson.Indented);
+        new JsonObject { ["mcpServers"] = new JsonObject { [Key] = LmStudioEntry(c) } }.ToJsonString(McpJson.Indented);
+
+    /// <summary>Gufo Manager's entry in LM Studio's mcp.json.</summary>
+    public static JsonObject LmStudioEntry(McpConnection c) => c.Http
+        ? WithHeader(new JsonObject { ["url"] = c.Url }, c)
+        : new JsonObject { ["command"] = c.ExePath, ["args"] = new JsonArray(McpConnection.StdioFlag) };
 
     public static string Continue(McpConnection c)
     {

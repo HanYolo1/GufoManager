@@ -50,6 +50,8 @@ From the GUI review of 0.55.0:
 - Add to Hermes updates an entry from an older Gufo Manager: when its address, MCP token or command differs, it
   shows the entry now and after (tokens hidden), changes only those settings (Hermes's "enabled" stays), keeps a
   copy and offers Undo. An entry that matches says Hermes is already connected, instead of "left it as it is".
+- Add to also has Continue... (the mcpServers list in ~/.continue/config.yaml) and LM Studio... (mcp.json in LM
+  Studio's folder, following its home pointer), with the same preview, update, copy and Undo; Ctrl+K has both.
 
 ## 0.54.0
 

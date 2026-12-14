@@ -2139,7 +2139,11 @@
                                         <Button Command="{Binding WriteMcpVsCodeCommand}" Content="Copilot..." Margin="0,0,6,6" AutomationProperties.Name="Add the MCP server to Copilot's settings"
                                                 ToolTip="Adds Gufo Manager to ~/.copilot/mcp-config.json after asking: VS Code, the GitHub Copilot app and Copilot CLI all read it. Other servers are kept, and a copy of the file is saved first."/>
                                         <Button Command="{Binding WriteMcpHermesCommand}" Content="Hermes..." Margin="0,0,6,6" AutomationProperties.Name="Add the MCP server to Hermes's settings"
-                                                ToolTip="Adds Gufo Manager to Hermes's config.yaml (on Windows in %LOCALAPPDATA%\hermes) after asking. Other servers are kept, and a copy of the file is saved first."/>
+                                                ToolTip="Adds Gufo Manager to Hermes's config.yaml (on Windows in %LOCALAPPDATA%\hermes), or brings an older entry up to date, after showing the change. Other servers are kept, a copy of the file is saved first, and Undo puts it back."/>
+                                        <Button Command="{Binding WriteMcpContinueCommand}" Content="Continue..." Margin="0,0,6,6" AutomationProperties.Name="Add the MCP server to Continue's settings"
+                                                ToolTip="Adds Gufo Manager to the mcpServers list in Continue's config.yaml (~/.continue), or brings it up to date, after showing the change. Other servers are kept, a copy of the file is saved first, and Undo puts it back."/>
+                                        <Button Command="{Binding WriteMcpLmStudioCommand}" Content="LM Studio..." Margin="0,0,6,6" AutomationProperties.Name="Add the MCP server to LM Studio's settings"
+                                                ToolTip="Adds Gufo Manager's tools to LM Studio's mcp.json (~/.lmstudio), for the models LM Studio runs, after showing the change. Other servers are kept, a copy of the file is saved first, and Undo puts it back."/>
                                     </StackPanel>
                                 </WrapPanel>
                             </StackPanel>
