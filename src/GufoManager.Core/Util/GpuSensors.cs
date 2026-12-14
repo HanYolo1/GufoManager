@@ -15,11 +15,15 @@ public sealed record GpuReading(DateTime Time, double? Temperature, double? Hots
 /// <summary>
 /// 0.43.0: reads the AMD GPU's temperature, power, clock and use through AMD's ADLX library (amdadlx64.dll, which the
 /// AMD driver installs), read-only. ADLX's interfaces are C++ vtables; the slot numbers below follow the C vtables in
-/// the ADLX SDK headers (ISystem.h, IPerformanceMonitoring.h). Any failure makes it unavailable, never throws.
+/// the ADLX SDK headers (ISystem.h, IPerformanceMonitoring.h), which only ever add slots at the end within ADLX 1.x.
+/// Any failure it can see makes it unavailable. A wrong slot would crash the process (.NET doesn't deliver access
+/// violations to catch blocks), so the guard is the version check: only ADLX 1.x is called at all.
 /// </summary>
 public sealed class GpuSensors : IDisposable
 {
     private const int OK = 0;
+    /// <summary>The ADLX major version the slots below come from (ADLX keeps 1.x vtables append-only).</summary>
+    public const ulong KnownMajor = 1;
     // IADLXSystem: GetHybridGraphicsType, GetGPUs, QueryInterface, GetDisplaysServices, GetDesktopsServices,
     // GetGPUsChangedHandling, EnableLog, Get3DSettingsServices, GetGPUTuningServices, GetPerformanceMonitoringServices
     private const int SysGetGpus = 1, SysGetPerfServices = 9;
@@ -58,7 +62,7 @@ public sealed class GpuSensors : IDisposable
     {
         var s = new GpuSensors();
         try { s.Init(); }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or SEHException or AccessViolationException or InvalidOperationException)
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or SEHException or InvalidOperationException)
         {
             s.Problem = "AMD's monitoring library didn't answer (" + e.GetType().Name + ").";
             s._gpu = IntPtr.Zero;
@@ -73,6 +77,7 @@ public sealed class GpuSensors : IDisposable
         var init = Fn<InitializeFn>(NativeLibrary.GetExport(_lib, "ADLXInitialize"));
         _terminate = Fn<TerminateFn>(NativeLibrary.GetExport(_lib, "ADLXTerminate"));
         if (query(out var version) != OK) { Problem = "AMD's monitoring library didn't give its version."; return; }
+        if (!KnownVersion(version)) { Problem = $"AMD's monitoring library is version {VersionText(version)}, which Gufo Manager doesn't know yet, so it isn't read."; return; }
         if (init(version, out var system) != OK || system == IntPtr.Zero) { Problem = "AMD's monitoring library didn't start."; return; }
         if (Slot<GetPtrFn>(system, SysGetPerfServices)(system, out _pms) != OK || _pms == IntPtr.Zero) { Problem = "The AMD driver has no performance monitoring."; return; }
         if (Slot<GetPtrFn>(system, SysGetGpus)(system, out var list) != OK || list == IntPtr.Zero) { Problem = "The AMD driver listed no GPU."; return; }
@@ -97,11 +102,13 @@ public sealed class GpuSensors : IDisposable
                 {
                     double? D(int slot) => Slot<DoubleFn>(m, slot)(m, out var v) == OK && v > 0 && v < 10000 ? Math.Round(v, 1) : null;
                     int? I(int slot) => Slot<IntFn>(m, slot)(m, out var v) == OK && v > 0 ? v : null;
-                    return new GpuReading(DateTime.Now, D(MetTemp), D(MetHotspot), D(MetPower), D(MetBoardPower), I(MetClock), D(MetUsage));
+                    // Use may be 0 (an idle GPU); the others are 0 only when not reported.
+                    double? U() => Slot<DoubleFn>(m, MetUsage)(m, out var v) == OK && v >= 0 && v <= 100 ? Math.Round(v, 1) : null;
+                    return new GpuReading(DateTime.Now, D(MetTemp), D(MetHotspot), D(MetPower), D(MetBoardPower), I(MetClock), U());
                 }
                 finally { Slot<ReleaseFn>(m, MetRelease)(m); }
             }
-            catch (Exception e) when (e is SEHException or AccessViolationException) { _gpu = IntPtr.Zero; Problem = "AMD's monitoring library stopped answering."; return null; }
+            catch (SEHException) { _gpu = IntPtr.Zero; Problem = "AMD's monitoring library stopped answering."; return null; }
         }
     }
 
@@ -110,11 +117,23 @@ public sealed class GpuSensors : IDisposable
         lock (_lock)
         {
             if (_lib == IntPtr.Zero) return;
+            try
+            {
+                if (_gpu != IntPtr.Zero) Slot<ReleaseFn>(_gpu, ListRelease)(_gpu);   // IADLXInterface: Release is slot 1
+                if (_pms != IntPtr.Zero) Slot<ReleaseFn>(_pms, ListRelease)(_pms);
+            }
+            catch (SEHException) { }
             _gpu = IntPtr.Zero; _pms = IntPtr.Zero;
             try { _terminate?.Invoke(); } catch (SEHException) { }
             NativeLibrary.Free(_lib); _lib = IntPtr.Zero;
         }
     }
+
+    /// <summary>ADLX packs its version as major &lt;&lt; 48 | minor &lt;&lt; 32 | release &lt;&lt; 16 | build.</summary>
+    public static bool KnownVersion(ulong version) => version >> 48 == KnownMajor;
+
+    public static string VersionText(ulong version) =>
+        $"{version >> 48}.{(version >> 32) & 0xFFFF}.{(version >> 16) & 0xFFFF}.{version & 0xFFFF}";
 
     private static T Fn<T>(IntPtr p) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(p);
     private static T Slot<T>(IntPtr obj, int slot) where T : Delegate =>

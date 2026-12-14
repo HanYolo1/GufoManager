@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -29,10 +30,21 @@ public sealed partial class HardwareViewModel : ObservableObject
     [ObservableProperty] private string _measureText = "";
     [ObservableProperty] private string _suggestion = "";
     [ObservableProperty] private string _modesFor = "";
+    /// <summary>Review fix: why "Measure this mode" is greyed out (the text server isn't running), with a Start button.</summary>
+    [ObservableProperty] private bool _needsServer;
+    /// <summary>Review fix: the mode picked from Windows' power mode is a guess until the user picks one.</summary>
+    [ObservableProperty] private string _modeNote = "";
+    private bool _guessing;
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(MeasureModeCommand))] private bool _measuring;
 
     public string[] Modes => PowerModes.Names;
     public ObservableCollection<PowerModeRow> Rows { get; } = new();
+
+    partial void OnModeChanged(string value) { if (!_guessing) ModeNote = ""; }
+
+    /// <summary>Starts the text server, from the "Start the text server to measure" line.</summary>
+    [RelayCommand]
+    private void StartText() { if (_text().ToggleCommand.CanExecute(null)) _text().ToggleCommand.Execute(null); }
 
     public HardwareViewModel(AppHost host, Func<ServerViewModel> text)
     {
@@ -45,7 +57,8 @@ public sealed partial class HardwareViewModel : ObservableObject
     {
         if (!visible) { _timer.Stop(); return; }
         ReadNow();
-        Mode = PowerModes.Guess(WindowsPower);
+        _guessing = true; Mode = PowerModes.Guess(WindowsPower); _guessing = false;
+        ModeNote = $"A guess from Windows' power mode ({WindowsPower}). Pick the mode Armoury Crate shows.";
         RefreshModes();
         _timer.Start();
     }
@@ -54,6 +67,7 @@ public sealed partial class HardwareViewModel : ObservableObject
     {
         WindowsPower = PowerState.Current();
         MeasureModeCommand.NotifyCanExecuteChanged(); // the text server may have started or stopped
+        NeedsServer = !Measuring && !(_text().State == ServerState.Running && _text().IsText && _text().ServedModel.Length > 0);
         var g = _host.Gpu.Value;
         if (g.Read() is not { } r)
         {
@@ -84,7 +98,12 @@ public sealed partial class HardwareViewModel : ObservableObject
         {
             var result = await text.MeasureForPowerModeAsync(s => MeasureText = s);
             if (result is null) return;
-            _host.PowerModes.Save(new PowerModeResult(result.Time, Mode, result.Model, result.TokensPerSecond, result.GpuWatts, result.GpuTempC, result.Power));
+            try { _host.PowerModes.Save(new PowerModeResult(result.Time, Mode, result.Model, result.TokensPerSecond, result.GpuWatts, result.GpuTempC, result.Power)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                MeasureText = "Measured, but the result couldn't be saved: " + ErrorHints.Explain(e);
+                return;
+            }
             MeasureText = $"{Mode}: {result.TokensPerSecond:N1} tokens/s" + (HeatNote.Gpu(result) is { Length: > 0 } g ? $", {g}" : "") + ".";
             RefreshModes();
         }
@@ -95,8 +114,8 @@ public sealed partial class HardwareViewModel : ObservableObject
     {
         var text = _text();
         var model = text.ServedModel.Length > 0 ? text.ServedModel : text.Profile.Model;
-        ModesFor = $"Measured with {text.Profile.Name} ({model}).";
         var latest = PowerModes.Latest(_host.PowerModes.Load(), model);
+        ModesFor = latest.Count > 0 ? $"Measured with {text.Profile.Name} ({model})." : $"Measures {text.Profile.Name} ({model}).";
         var suggest = PowerModes.Suggest(latest);
         Rows.Clear();
         foreach (var name in PowerModes.Names)

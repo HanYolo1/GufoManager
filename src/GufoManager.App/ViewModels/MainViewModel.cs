@@ -115,6 +115,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>The Server page's Overview (from an empty state elsewhere, such as the Gateway's names).</summary>
+    [RelayCommand] private void OpenServers() { SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; }
     [RelayCommand] private void OpenSettingsFor(object? card) { SelectServer(card); ServerPage = ServerPage.Settings; }
     [RelayCommand] private void OpenLogFor(object? card) { SelectServer(card); ServerPage = ServerPage.Log; }
 
@@ -570,6 +572,8 @@ public sealed partial class MainViewModel : ObservableObject
         Gateway = new GatewayViewModel(host, GatewayNow, GatewayStartAsync);
         WireGateway();
         Apps = new ConnectedAppsViewModel(host);
+        // A required MCP token that's missing (settings.json edited by hand) is made now; until then control is refused.
+        if (host.Settings.EnsureMcpToken()) host.Save();
         // 0.47.0: a new install starts in Simple view; an existing one keeps everything it showed (Advanced).
         if (host.Settings.AdvancedView is null) { host.Settings.AdvancedView = !host.Store.IsNew; host.Save(); }
         Services.ViewMode.Instance.Advanced = host.Settings.AdvancedView.Value;
