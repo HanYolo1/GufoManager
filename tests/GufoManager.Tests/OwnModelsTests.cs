@@ -236,6 +236,43 @@ public class OwnModelsTests : IDisposable
     }
 
     [Fact]
+    public void A_changed_chat_template_in_a_pinned_family_is_flagged_before_gufo_refuses_it()
+    {
+        static GgufInfo Info(string arch, string template) => GgufHeader.Build(
+            new Dictionary<string, object> { ["general.architecture"] = arch, ["tokenizer.chat_template"] = template }, Array.Empty<string>());
+        var official = Info("qwen35", "{{ official }}");
+        var finetune = Info("qwen35", "{{ changed }}");
+        var exe = Path.Combine(_dir, "gufo.exe");
+        File.WriteAllBytes(exe, Encoding.ASCII.GetBytes("MZ\0junk" + official.ChatTemplateSha256 + "\0more" + new string('a', 70) + "\0"));
+        var known = OwnModels.KnownTemplates(exe);
+        Assert.Contains(official.ChatTemplateSha256, known);
+        Assert.Null(OwnModels.GufoTemplateProblem(official, known));
+        Assert.Contains("chat template", OwnModels.GufoTemplateProblem(finetune, known));
+        Assert.Null(OwnModels.GufoTemplateProblem(Info("qwen4exp", "{{ changed }}"), known));   // Qwen4 isn't pinned
+        Assert.Null(OwnModels.GufoTemplateProblem(finetune, new HashSet<string>()));            // gufo.exe unreadable: no guess
+    }
+
+    [Fact]
+    public void Hashes_the_template_the_way_gufo_does()
+    {
+        var info = GgufHeader.Build(new Dictionary<string, object> { ["general.architecture"] = "qwen35", ["tokenizer.chat_template"] = "abc" }, Array.Empty<string>());
+        Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", info.ChatTemplateSha256);
+    }
+
+    [Fact]
+    public void Explains_gufo_refusing_a_changed_chat_template()
+    {
+        var why = StopReasons.Explain(new[]
+        {
+            "==== 2026-12-13 20:10:16  gufo serve --port 8091 llm --model x.gguf",
+            "Error loading model 'x.gguf': Failed to create GPU model: Qwen3.8 GGUF chat template SHA-256 is not a recognized pinned version: 514d5304",
+            "2026-12-13 20:10:16 [ERROR] [loader] event=load_failed kind=text",
+        });
+        Assert.Contains("chat template", why!.Cause);
+        Assert.Contains("llama.cpp", why.Fix);
+    }
+
+    [Fact]
     public void Describes_sampler_settings()
     {
         Assert.Equal("Temperature 1 · Top K 20 · Top P 0.95", OwnModels.DescribeSampling(new Dictionary<string, double> { ["--top-p"] = 0.95, ["--temperature"] = 1, ["--top-k"] = 20 }));

@@ -22,6 +22,11 @@ public sealed record GgufInfo(
     IReadOnlyDictionary<string, double> Sampling, IReadOnlyDictionary<string, string> Values, long EmbeddingLength = 0)
 {
     public bool HasMtp => MtpLayers > 0;
+
+    /// <summary>SHA-256 (hex) of the built-in chat template (tokenizer.chat_template), as Gufo computes it; empty when there's none.</summary>
+    public string ChatTemplateSha256 => Values.TryGetValue("tokenizer.chat_template", out var t) && t.Length > 0
+        ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(t))).ToLowerInvariant()
+        : "";
     public bool IsMoe => Experts > 0;
 
     /// <summary>"qwen4moe · 40 layers · 256 experts": the shape a drafter must match.</summary>

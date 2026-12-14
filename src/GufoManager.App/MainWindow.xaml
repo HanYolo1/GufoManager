@@ -1421,6 +1421,8 @@
                                                            Visibility="{Binding Added, Converter={StaticResource BoolToVis}}"/>
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Found.Path}"/>
+                                                    <TextBlock Text="{Binding GufoProblem}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                               Visibility="{Binding GufoProblem, Converter={StaticResource TextToVisible}}"/>
                                                     <TextBlock Style="{StaticResource Hint}" FontSize="12.5" TextWrapping="Wrap">
                                                         <Run Text="{Binding Facts, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding Folder, Mode=OneWay}"/>
                                                     </TextBlock>
@@ -1482,6 +1484,9 @@
                                                     <TextBlock Text="Engine" Style="{StaticResource Label}" VerticalAlignment="Top" Margin="0,6,12,8"/>
                                                     <StackPanel Grid.Column="1" Margin="0,0,0,8">
                                                         <ComboBox ItemsSource="{Binding EngineChoices}" SelectedItem="{Binding Engine}" MinWidth="220" HorizontalAlignment="Left" AutomationProperties.Name="Engine"/>
+                                                        <TextBlock Text="{Binding GufoProblemText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,0" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                                   Visibility="{Binding ShowGufoProblem, Converter={StaticResource BoolToVis}}"/>
                                                         <TextBlock Text="{Binding EngineNote}" Style="{StaticResource Hint}" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                                     </StackPanel>
 

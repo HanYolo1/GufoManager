@@ -94,6 +94,45 @@ public static class OwnModels
 
     private static long SafeLength(string f) { try { return new FileInfo(f).Length; } catch (IOException) { return 0; } }
 
+    /// <summary>
+    /// Architectures Gufo runs only with a chat template it knows (seen with Gufo 0.42.0: "Qwen3.8 GGUF chat template
+    /// SHA-256 is not a recognized pinned version"). Qwen4 fine-tunes with another template load.
+    /// </summary>
+    public static readonly IReadOnlySet<string> TemplatePinned = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "qwen35" };
+
+    /// <summary>The 64-digit hex strings in gufo.exe: the template versions it accepts are among them. Read once per file version.</summary>
+    public static IReadOnlySet<string> KnownTemplates(string gufoExe)
+    {
+        try
+        {
+            var stamp = File.GetLastWriteTimeUtc(gufoExe);
+            lock (TemplateCache)
+            {
+                if (TemplateCache.TryGetValue(gufoExe, out var c) && c.Stamp == stamp) return c.Hashes;
+                var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var bytes = File.ReadAllBytes(gufoExe);
+                int run = 0;
+                for (int i = 0; i <= bytes.Length; i++)
+                {
+                    bool hex = i < bytes.Length && (bytes[i] is >= (byte)'0' and <= (byte)'9' or >= (byte)'a' and <= (byte)'f');
+                    if (hex) { run++; continue; }
+                    if (run == 64) set.Add(System.Text.Encoding.ASCII.GetString(bytes, i - 64, 64));
+                    run = 0;
+                }
+                TemplateCache[gufoExe] = (stamp, set);
+                return set;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new HashSet<string>(); }
+    }
+    private static readonly Dictionary<string, (DateTime Stamp, IReadOnlySet<string> Hashes)> TemplateCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Why Gufo would refuse this file before loading it, or null: a pinned family whose template Gufo doesn't list.</summary>
+    public static string? GufoTemplateProblem(GgufInfo info, IReadOnlySet<string> known) =>
+        TemplatePinned.Contains(info.Architecture) && known.Count > 0 && info.ChatTemplateSha256.Length > 0 && !known.Contains(info.ChatTemplateSha256)
+            ? "Gufo won't run this file: its built-in chat template was changed (fine-tunes often do), and Gufo runs this model family only with a template it knows. llama.cpp runs it."
+            : null;
+
     /// <summary>A vision part (mmproj): its header's architecture is "clip".</summary>
     public static bool IsVisionPart(GgufInfo info) => info.Architecture is "clip" || info.Values.ContainsKey("clip.has_vision_encoder");
 

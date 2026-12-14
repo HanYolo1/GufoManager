@@ -20,6 +20,9 @@
 - Your models and their servers are left out of Gufo bug reports (Copy diagnostics), like other engines.
 - The tested downloads of the old Experimental view are a section below, shown while there's one to offer.
 - Vision parts named "…-mmproj.gguf" (not only "mmproj-…") are recognised beside a model.
+- Gufo runs Qwen3.8 GGUFs only with a chat template it knows, and fine-tunes often change it. Such a file is flagged
+  in the list and on its card ("Gufo won't run this file... llama.cpp runs it"), is added on your first other engine
+  when you have one, and a server that fails this way says why instead of "The model didn't load".
 
 ## 0.40.1: start a new server where you set it up
 

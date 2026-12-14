@@ -41,9 +41,9 @@ public sealed partial class OwnModelRowViewModel : ObservableObject
     private readonly Action _save;
     private bool _loading = true;
 
-    public OwnModelRowViewModel(OwnModel model, GgufInfo? info, IReadOnlyList<OwnChoice> engines, IReadOnlyList<FoundGguf> drafters, Action save)
+    public OwnModelRowViewModel(OwnModel model, GgufInfo? info, IReadOnlyList<OwnChoice> engines, IReadOnlyList<FoundGguf> drafters, Action save, string? gufoProblem = null)
     {
-        Model = model; Info = info; _save = save;
+        Model = model; Info = info; _save = save; GufoProblem = gufoProblem;
         EngineChoices = engines;
         _engine = engines.FirstOrDefault(e => e.Value == (model.Engine ?? "")) ?? engines[0];
         _name = model.Name;
@@ -93,10 +93,15 @@ public sealed partial class OwnModelRowViewModel : ObservableObject
     partial void OnEngineChanged(OwnChoice value)
     {
         Model.Engine = value.Value.Length == 0 ? null : value.Value;
-        OnPropertyChanged(nameof(EngineNote));
+        OnPropertyChanged(nameof(EngineNote)); OnPropertyChanged(nameof(OnGufo)); OnPropertyChanged(nameof(ShowGufoProblem));
         Save();
     }
     public bool OnGufo => Model.Engine is null;
+
+    /// <summary>Why Gufo won't run this file (a changed chat template), or null; shown while the engine is Gufo.</summary>
+    public string? GufoProblem { get; }
+    public bool ShowGufoProblem => GufoProblem is not null && OnGufo;
+    public string GufoProblemText => GufoProblem + (EngineChoices.Count > 1 ? " Choose it as the engine above." : " Add it in Settings > Other engines, then choose it above.");
     public string EngineNote => OnGufo
         ? "New servers for it run on Gufo."
         : "New servers for it run on " + Engine.Text + ". It ignores the speed-up below (llama.cpp doesn't draft with MTP or DFlash2); the samplers and vision part still apply.";
@@ -173,7 +178,9 @@ public sealed partial class OwnModelRowViewModel : ObservableObject
 /// <summary>A model found by "Find models on this PC", not added yet.</summary>
 public sealed partial class FoundModelRowViewModel : ObservableObject
 {
-    public FoundModelRowViewModel(FoundGguf found, bool added) { Found = found; _added = added; }
+    public FoundModelRowViewModel(FoundGguf found, bool added, string? gufoProblem = null) { Found = found; _added = added; GufoProblem = gufoProblem; }
+    /// <summary>Why Gufo won't run it, or null.</summary>
+    public string? GufoProblem { get; }
     public FoundGguf Found { get; }
     public string FileName => Found.FileName;
     /// <summary>For screen readers: WPF drops a single underscore ("Q8_0" would read "Q80").</summary>
@@ -226,9 +233,11 @@ public sealed partial class ModelsViewModel
         }
         var engines = EngineChoiceList();
         var infos = await Task.Run(() => _host.Settings.OwnModels.ToDictionary(m => m.Id, m => TryRead(m.Path)));
+        var known = await Task.Run(() => OwnModels.KnownTemplates(_host.Settings.GufoExe));
         OwnRows.Clear();
         foreach (var m in _host.Settings.OwnModels)
-            OwnRows.Add(new OwnModelRowViewModel(m, infos.GetValueOrDefault(m.Id), engines, _drafters, () => _host.Save()));
+            OwnRows.Add(new OwnModelRowViewModel(m, infos.GetValueOrDefault(m.Id), engines, _drafters, () => _host.Save(),
+                infos.GetValueOrDefault(m.Id) is { } i ? OwnModels.GufoTemplateProblem(i, known) : null));
         RefreshOwnUsedBy();
         foreach (var f in FoundRows) f.Added = _host.Settings.OwnModels.Any(m => string.Equals(m.Path, f.Found.Path, StringComparison.OrdinalIgnoreCase));
         OnPropertyChanged(nameof(HasOwnRows));
@@ -256,10 +265,12 @@ public sealed partial class ModelsViewModel
         {
             if (folders.Count == 0) return;
             var scan = await Task.Run(() => OwnModels.Scan(folders));
+            var known = await Task.Run(() => OwnModels.KnownTemplates(_host.Settings.GufoExe));
             if (scan.Drafters.Count > 0) _drafters = _drafters.Concat(scan.Drafters).DistinctBy(d => d.Path, StringComparer.OrdinalIgnoreCase).ToList();
             FoundRows.Clear();
             foreach (var f in scan.Models.OrderBy(f => f.FileName, StringComparer.OrdinalIgnoreCase))
-                FoundRows.Add(new FoundModelRowViewModel(f, _host.Settings.OwnModels.Any(m => string.Equals(m.Path, f.Path, StringComparison.OrdinalIgnoreCase))));
+                FoundRows.Add(new FoundModelRowViewModel(f, _host.Settings.OwnModels.Any(m => string.Equals(m.Path, f.Path, StringComparison.OrdinalIgnoreCase)),
+                    OwnModels.GufoTemplateProblem(f.Info, known)));
             FindStatus = (scan.Models.Count == 0 ? "No GGUF models found" : $"Found {scan.Models.Count} GGUF model{(scan.Models.Count == 1 ? "" : "s")}")
                 + $" in {string.Join(" and ", folders)}."
                 + (scan.Unreadable.Count > 0 ? $" {scan.Unreadable.Count} file{(scan.Unreadable.Count == 1 ? "" : "s")} couldn't be read (incomplete downloads?)." : "");
@@ -296,6 +307,9 @@ public sealed partial class ModelsViewModel
     private async Task AddOwnAsync(FoundGguf f)
     {
         var m = OwnModels.FromFile(f, _host.Settings.OwnModels);
+        // Gufo won't run it (a changed chat template): start it on the first other engine, when there is one.
+        if (OwnModels.GufoTemplateProblem(f.Info, OwnModels.KnownTemplates(_host.Settings.GufoExe)) is not null && _host.Settings.Engines.FirstOrDefault() is { } e)
+            m.Engine = e.Id;
         // A DFlash2 drafter of the same shape, when the file has no MTP block of its own.
         if (!f.Info.HasMtp && _drafters.FirstOrDefault(d => OwnModels.DrafterFits(f.Info, d.Info)) is { } d)
         { m.SpeedUp = OwnModels.DFlash2; m.Drafter = d.Path; }

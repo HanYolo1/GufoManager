@@ -233,6 +233,9 @@ out of Gufo bug reports.
 3. **Add a server** makes a stopped text server of its own on a spare port and opens its Settings, with Start at
    the top. Changes on the card apply when the server next starts.
 
+Gufo runs Qwen3.8 GGUFs only with a chat template it knows. Fine-tunes often change the template; such a file is
+flagged "Gufo won't run this file". Run it on llama.cpp instead (Settings > Other engines, then its card's Engine).
+
 "Take it off the list" (the "..." menu) leaves the files where they are.
 
 #### Tested downloads
