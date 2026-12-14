@@ -337,6 +337,21 @@ the Updates page checks for both Gufo and Gufo Manager (0.31.1 and later). "Down
 install" checks the setup against its published SHA-256, then upgrades in place; servers keep running and
 settings are backed up first. It never installs anything without asking.
 
+## Hardware: power and heat
+
+The **Hardware** page reads the AMD GPU's temperature, power, clock and use through AMD's own monitoring library
+(ADLX, installed with the AMD driver), read-only, every 2 seconds while the page shows. If the library is missing
+or a version Gufo Manager doesn't know, the page says so and shows no readings.
+
+**Power modes**: Gufo Manager never changes the power mode. Switch it in Armoury Crate (or with Fn+F5), pick the
+same mode on the page (the first pick is a guess from Windows' power mode, and says so), then **Measure this
+mode**: the text server answers the speed test's short prompt 4 times (about 20 seconds). Measure two or more
+modes to see what each one costs in power and heat, and which one gives the most tokens per watt. The text server
+must be running; the page has a Start button when it isn't.
+
+During a speed test the GPU's power and heat are recorded too. If the GPU gets hot, the result says so; nothing
+is slowed down or stopped because of heat.
+
 ## Settings and Help
 
 - **Settings**: folders, starting with Windows, closing to the notification area, notifications, the GPU memory
