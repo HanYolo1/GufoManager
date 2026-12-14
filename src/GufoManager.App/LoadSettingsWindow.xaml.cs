@@ -16,6 +16,8 @@ public sealed partial class MoveFolderRow(MoveFolder folder) : ObservableObject
     public string FromText => $"The other PC used {Folder.FromFile}";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(UsedText))] private string _used = folder.Here;
     public string UsedText => Used.Length > 0 ? Used : Name == "Prompt cache folder" ? "beside the models folder" : "not set";
+    /// <summary>What a screen reader says for the row (not the class name).</summary>
+    public override string ToString() => $"{Name}: {UsedText}";
 }
 
 /// <summary>A model the other PC had: ticked to download after loading.</summary>
@@ -25,6 +27,9 @@ public sealed partial class MoveModelRow(MoveModel model, bool isChecked) : Obse
     public string PartsText => Model.Parts.Count > 0 ? " + " + string.Join(", ", Model.Parts.Select(ModelParts.Describe)) : "";
     public string SizeText => Model.Bytes > 0 ? Format.Size(Model.Bytes) : "";
     [ObservableProperty] private bool _isChecked = isChecked;
+    /// <summary>The checkbox's name for screen readers: the model and its size.</summary>
+    public string SpokenName => SizeText.Length > 0 ? $"{Model.Id}, {SizeText}" : Model.Id;
+    public override string ToString() => SpokenName;
 }
 
 /// <summary>
@@ -108,7 +113,8 @@ public partial class LoadSettingsWindow : Window
             ? "Nothing ticked: you can download them later on the Models page." + room
             : $"Ticked: {ticked.Count} ({Format.Size(bytes)})." + room +
               (free is { } f2 && bytes + DiskSpace.Margin > f2 ? " That's more than there's room for: untick some." : "");
-        LoadButton.Content = ticked.Count == 0 ? "Load settings" : "Load and download";
+        // The download size is on the button itself, so nobody starts a big download without seeing it.
+        LoadButton.Content = ticked.Count == 0 ? "Load settings" : $"Load and download {Format.Size(bytes)}";
     }
 
     private void ChangeFolder_Click(object sender, RoutedEventArgs e)

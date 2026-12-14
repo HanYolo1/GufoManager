@@ -40,7 +40,7 @@ public sealed partial class MainViewModel
         var s = _host.Settings;
         _mcp ??= new McpServer(new LiveMcpTools(this, Dispatcher.CurrentDispatcher), AppVersion.Replace("Gufo Manager ", ""), McpInstructions);
         var control = !s.McpControl ? "Starting, stopping and profile switches are off (turn them on in Settings)."
-            : s.McpTokenInUse is not null ? "Starting, stopping and profile switches are on, for apps with the token."
+            : s.McpTokenAsked ? "Starting, stopping and profile switches are on, for apps with the token."
             : "Starting, stopping and profile switches are on.";
         if (!s.McpEnabled)
         {
@@ -49,7 +49,7 @@ public sealed partial class MainViewModel
             return;
         }
         var server = _mcp;
-        var host = new McpHttpHost(s.McpPort, (text, authorized, ct) => server.HandleTextAsync(text, authorized, ct), () => _host.Settings.McpTokenInUse);
+        var host = new McpHttpHost(s.McpPort, (text, authorized, ct) => server.HandleTextAsync(text, authorized, ct), () => _host.Settings.McpTokenToCheck);
         try
         {
             host.Start();

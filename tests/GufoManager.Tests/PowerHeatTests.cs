@@ -97,4 +97,13 @@ public class PowerHeatTests
         Assert.Equal("Turbo", PowerModes.Guess("plugged in, best performance"));
         Assert.Equal("Performance", PowerModes.Guess("plugged in, balanced"));
     }
+
+    [Fact]
+    public void Only_ADLX_1_is_called()
+    {
+        Assert.True(GpuSensors.KnownVersion((1UL << 48) | (4UL << 32) | 7));
+        Assert.False(GpuSensors.KnownVersion(2UL << 48));
+        Assert.False(GpuSensors.KnownVersion(0));
+        Assert.Equal("1.4.0.7", GpuSensors.VersionText((1UL << 48) | (4UL << 32) | 7));
+    }
 }
