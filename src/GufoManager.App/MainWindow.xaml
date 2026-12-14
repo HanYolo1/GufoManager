@@ -1067,6 +1067,11 @@
                                                 <Button Content="{Binding ModelNoticeAction}" Command="{Binding ActOnModelNoticeCommand}" VerticalAlignment="Center"
                                                         AutomationProperties.HelpText="{Binding ModelNoticeDetail}" ToolTip="{Binding ModelNoticeDetail}"/>
                                             </WrapPanel>
+                                            <!-- 0.52.0: the guide's section for this cause. -->
+                                            <TextBlock Margin="18,4,0,0" FontSize="12" Visibility="{Binding HasStopGuide, Converter={StaticResource BoolToVis}}">
+                                                <Hyperlink Command="{Binding OpenStopGuideCommand}" ToolTip="{Binding StopGuideUrl}"
+                                                           AutomationProperties.Name="What this means, in the guide (opens in the browser)">What this means</Hyperlink>
+                                            </TextBlock>
                                             <Button Content="Check the model's files" Command="{Binding CheckModelFilesCommand}" HorizontalAlignment="Left" Margin="18,8,0,0"
                                                     Visibility="{Binding CrashCheckOffered, Converter={StaticResource BoolToVis}}"
                                                     ToolTip="Damaged files can make a model crash: gufo model verify checks them against Gufo's SHA-256 sums"/>

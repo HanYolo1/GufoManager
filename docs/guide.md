@@ -483,3 +483,57 @@ check this PC, copy diagnostics and more. Enter runs it; actions still ask first
   tokens are already replaced.
 - **Trying things safely.** Start a copy with `GUFOMANAGER_TEST_ROOT` set to an empty folder: its settings and
   logs go there, and your real setup is left alone.
+
+### Why a server stopped
+
+When a server stops by itself, its card names the cause and has a **What this means** link to the matching part
+below. Pointing at the card's text shows the log line the cause was read from.
+
+#### Its port is in use
+
+Another program (often another server, or a second copy of one) holds the port. Change the port in the server's
+settings, or stop the program that holds it: Overview > Other servers lists servers Gufo Manager can see.
+
+#### Gufo didn't accept an option
+
+An option in the server's **Extra options** is misspelled or doesn't exist in the installed Gufo. Updates > "..." >
+**Check server options** names the ones the installed Gufo doesn't know. Removing them from Extra options fixes it.
+
+#### Gufo doesn't run this file
+
+Some model families (Qwen3.8) run on Gufo only with a chat template Gufo knows, and fine-tunes often change it. Run
+the file on llama.cpp instead: choose the engine on its card in Models > Bring your own model (Settings > Other
+engines adds one). Gufo Manager doesn't download or install engines itself.
+
+#### Its model is missing or damaged
+
+The model isn't installed, or one of its files is missing or doesn't match Gufo's checksum (an interrupted copy or
+download). **Check the model's files** on the card runs `gufo model verify`; a damaged part is downloaded again.
+A model that isn't installed can be downloaded on the Models page, or the server pointed at another model.
+
+#### The graphics driver reset the GPU
+
+Windows reset the GPU while the model was working (a driver timeout or fault). Start the server again. If it keeps
+happening, update the AMD graphics driver, or go back to the one that worked; Hardware shows the driver version
+and the GPU's heat, which can also lead to resets.
+
+#### The GPU ran out of memory
+
+The model, its context and its sessions didn't fit in the GPU's memory next to what else was using it. Stop
+another server, or lower the context or sessions in the server's settings. The GPU memory card shows what uses it,
+and **Why is it slow?** on the Benchmarks tab shows memory that spilled into shared memory.
+
+#### Gufo stopped with an internal error
+
+Gufo hit a bug it couldn't recover from. Start it again. If it keeps happening, check the Updates page for a newer
+Gufo, and Help > Copy diagnostics gives what an issue report needs.
+
+#### Something asked it to shut down
+
+Another program or a command typed elsewhere stopped it. If that's expected, untick **Restart it if it stops
+unexpectedly** in the server's settings so it isn't treated as a crash.
+
+#### It ended without a reason
+
+The log has no cause, or only an error Gufo Manager doesn't recognize (the card quotes it). Windows may have
+stopped it, for example when the PC was low on memory. Start it again; the server's Log page shows its last lines.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.52.0
+
+Stop reasons link to the guide.
+
+- When a server stops by itself, its card now has a **What this means** link under the cause. It opens the
+  matching section of the guide (on GitHub, in your browser): the port in use, an option Gufo didn't accept, a file
+  Gufo doesn't run, a missing or damaged model, a driver reset, GPU memory, an internal error, a shutdown request,
+  or no reason in the log. The address shows when you point at the link.
+- The guide's Troubleshooting has a new "Why a server stopped" part with what each cause means and what to do.
+
 ## 0.51.0
 
 Find duplicate models.

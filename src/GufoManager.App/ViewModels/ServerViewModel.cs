@@ -85,6 +85,16 @@ public sealed partial class ServerViewModel : ObservableObject
     [ObservableProperty] private string _statusDetail = "";
     /// <summary>The log line a crash explanation came from, as the status line's tooltip (null for none).</summary>
     [ObservableProperty] private string? _statusDetailTip;
+    /// <summary>0.52.0: the guide section explaining why it stopped, or null when it didn't crash.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasStopGuide), nameof(StopGuideUrl))] private string? _stopGuide;
+    public bool HasStopGuide => StopGuide is not null;
+    public string? StopGuideUrl => StopGuide is null ? null : StopReasons.GuideUrl(StopGuide);
+
+    [RelayCommand]
+    private void OpenStopGuide()
+    {
+        if (StopGuideUrl is { } url) Shell.OpenUrl(url);
+    }
     [ObservableProperty] private string _servedModel = "";
     [ObservableProperty] private int? _servedContext;
     [ObservableProperty] private bool _busy;
@@ -778,12 +788,14 @@ public sealed partial class ServerViewModel : ObservableObject
             var why = _stopReason ?? StopReasons.ExplainLog(LogFile, IsOtherEngine ? EngineDef?.Name ?? "The engine" : null);
             StatusDetail = "It stopped by itself. " + StopReasons.Describe(why);
             StatusDetailTip = why.Evidence.Length > 0 ? "From its log: " + why.Evidence : null;
+            StopGuide = why.Guide;
             CrashCheckOffered = why.Action == StopFix.CheckFiles && !ServerArgs.IsGgufPath(Profile.Model);
         }
         else
         {
             CrashCheckOffered = false;
             StatusDetailTip = null;
+            StopGuide = null;
             StateLabel = "Stopped"; StateTone = StatusTone.Off;
             StatusDetail = "Press Start to load the model.";
         }

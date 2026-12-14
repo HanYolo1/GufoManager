@@ -40,7 +40,7 @@ public sealed class DuplicateModelsTests : IDisposable
         var groups = DuplicateModels.Find(Roots(), new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(mineCopy) });
 
         var q = Assert.Single(groups, g => g.Kept.Path == Path.GetFullPath(gufo));
-        Assert.Equal(Path.GetFullPath(lm), Assert.Single(q.Extra.Where(e => e.Path == Path.GetFullPath(lm))).Path);
+        Assert.Single(q.Extra, e => e.Path == Path.GetFullPath(lm));
         var m = Assert.Single(groups, g => g.Copies.Any(c => c.Path == Path.GetFullPath(mine)));
         Assert.Equal(Path.GetFullPath(mineCopy), m.Kept.Path);
         Assert.Equal(Path.GetFullPath(mine), Assert.Single(m.Extra).Path);
