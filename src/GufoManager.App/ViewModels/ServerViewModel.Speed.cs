@@ -23,7 +23,10 @@ public sealed partial class ServerViewModel
         int? ctx = ServedContext ?? (Profile.Context > 0 ? Profile.Context : null);
         double? share = last?.PromptTokens is { } p && ctx is > 0 ? (double)(p + (last.GeneratedTokens ?? 0)) / ctx.Value : null;
         var history = _speedTest.History().Where(r => r.Model == ServedModel || r.Model == Profile.Model).OrderBy(r => r.Time).ToList();
-        string? note = history.Count > 0 ? HeatNote.Explain(history[^1], HeatNote.Previous(history, history[^1])) : null;
+        // Only a recent measurement (30 days) counts as a reason now, with its date.
+        string? note = history.Count > 0 && DateTime.Now - history[^1].Time < TimeSpan.FromDays(30)
+                       && HeatNote.Explain(history[^1], HeatNote.Previous(history, history[^1])) is { Length: > 0 } n
+            ? $"{n} (measured {history[^1].Time.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)})" : null;
         var lastDriver = history.LastOrDefault(r => r.GpuDriver is not null);
         return (share, State == ServerState.Running ? GufoLog.OpenRequests(_allLines).Count : 0, note, lastDriver?.GpuDriver, lastDriver?.Time);
     }

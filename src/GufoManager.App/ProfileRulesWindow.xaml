@@ -37,7 +37,7 @@
                                         <TextBox Text="{Binding To, UpdateSourceTrigger=PropertyChanged}" Width="64" Margin="0,0,8,4" AutomationProperties.Name="To (hours:minutes)"/>
                                         <ComboBox ItemsSource="{Binding DayChoicesList}" SelectedIndex="{Binding DaysIndex}" MinWidth="120" Margin="0,0,8,4" AutomationProperties.Name="Days"/>
                                     </StackPanel>
-                                    <CheckBox Content="Switch on its own" IsChecked="{Binding SwitchOnItsOwn}" VerticalAlignment="Center" Margin="0,0,8,4"
+                                    <CheckBox Content="Switch on its own" IsChecked="{Binding SwitchOnItsOwn}" AutomationProperties.Name="Switch on its own" VerticalAlignment="Center" Margin="0,0,8,4"
                                               ToolTip="Off (the default): the profile is suggested and you decide. On: this rule switches without asking, unless that would stop a server in use"/>
                                     <Button Content="Remove" Click="Remove_Click" Margin="0,0,0,4" AutomationProperties.Name="Remove this rule"/>
                                 </WrapPanel>

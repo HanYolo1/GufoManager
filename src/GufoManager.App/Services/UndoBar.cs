@@ -25,7 +25,8 @@ public sealed partial class UndoBar : ObservableObject
     /// <summary>Whether to ask first instead (Settings).</summary>
     public Func<bool>? AskFirst { get; set; }
 
-    private Action? _undo;
+    private Func<bool>? _undo;
+    private bool _automatic;
     private DispatcherTimer? _timer;
 
     /// <summary>
@@ -35,8 +36,20 @@ public sealed partial class UndoBar : ObservableObject
     public bool Proceed(string question, string title) => AskFirst?.Invoke() != true || Shell.Confirm(question, title);
 
     /// <summary>After a reversible change: says what changed, with Undo. A newer change replaces an older offer.</summary>
-    public void Offer(string done, Action undo)
+    public void Offer(string done, Action undo) => Offer(done, () => { undo(); return true; });
+
+    /// <summary>
+    /// The same, for an undo that can decline (it returns false after saying why): "Undone" is recorded only when it
+    /// returns true. <paramref name="automatic"/> offers (a rule's switch) never replace one the user is still waiting on.
+    /// </summary>
+    public void Offer(string done, Func<bool> undo, bool automatic = false)
     {
+        if (automatic && IsShown && !_automatic)
+        {
+            Record?.Invoke(done.TrimEnd('.'));
+            return;
+        }
+        _automatic = automatic;
         _undo = undo;
         Text = done;
         IsShown = true;
@@ -61,8 +74,8 @@ public sealed partial class UndoBar : ObservableObject
         Dismiss();
         try
         {
-            undo();
-            Record?.Invoke("Undone: " + what);
+            if (undo()) Record?.Invoke("Undone: " + what);
+            else Record?.Invoke("Not undone: " + what);
         }
         catch (Exception e) { Shell.Error("Couldn't undo it: " + e.Message); }
     }

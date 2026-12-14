@@ -10,7 +10,7 @@
         </StackPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="Check again" Click="Again_Click" MinWidth="110" Margin="0,0,8,0"/>
+                <Button Content="Check again" Click="Again_Click" AutomationProperties.Name="Check again" MinWidth="110" Margin="0,0,8,0"/>
                 <Button Content="Close" IsDefault="True" IsCancel="True" Click="Close_Click" MinWidth="96" Style="{StaticResource Primary}"/>
             </StackPanel>
             <TextBlock Text="Read just now. Nothing was changed." Opacity="0.7" VerticalAlignment="Center" TextWrapping="Wrap"/>

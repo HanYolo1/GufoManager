@@ -49,4 +49,14 @@ public sealed class AppConnectTests
         Assert.Throws<InvalidDataException>(() => AppConnect.Plan(App("openclaw"), """{ "models": [1, 2] }""", snippet));
         Assert.Throws<InvalidDataException>(() => AppConnect.Plan(App("openclaw"), "[]", snippet));
     }
+
+    [Fact]
+    public void A_key_written_twice_is_refused_and_the_old_entry_is_shown()
+    {
+        var snippet = AgentApps.OpenCode("http://127.0.0.1:8080/v1", "qwen4", 65536);
+        Assert.Contains("twice", Assert.Throws<InvalidDataException>(() => AppConnect.Plan(App("opencode"), """{ "a": 1, "a": 2 }""", snippet)).Message);
+        var plan = AppConnect.Plan(App("opencode"), """{ "providers": { "gufo": { "name": "mine", "extra": true } } }""", snippet);
+        Assert.Contains("extra", plan.OldEntry);
+        Assert.Equal("", AppConnect.Plan(App("copilot"), """{ "x": 1 }""", AgentApps.Copilot("http://127.0.0.1:8080/v1", "qwen4", 65536)).OldEntry);
+    }
 }

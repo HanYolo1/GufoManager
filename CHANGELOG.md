@@ -12,6 +12,23 @@ One-click Connect.
 - Apps' saved settings: a problem in one of those four apps' files has **Fix...**, which runs the same Connect
   with the text server.
 
+Also in 0.55.0 (follow-ups and a safety review of 0.49 to 0.55):
+
+- "Why is it slow?" names an AMD driver change since the model's last speed measurement, and gives the date of
+  that measurement (one older than 30 days isn't listed as a reason). "Check again" shows read errors.
+- Find duplicate models also lists the **same model in different versions** (quantizations), read from the GGUF
+  header, for information only. One file reached two ways (a linked folder, a hard link) is never offered as a
+  copy of itself, parts of a split model are offered only when every folder has the whole set, and files named in
+  a server's Extra options count as in use.
+- Stop reasons' "What this means" opens the guide of the release you have installed; the tooltip says it opens
+  GitHub in your browser.
+- Connect follows a linked settings file (dotfiles) instead of replacing the link, leaves the file alone if the
+  app saved it while the question was open, shows Gufo's old entry it replaces, and refuses files with a key
+  written twice. Activity says "Not undone" when Undo leaves a file the app changed since.
+- Profile rules: right after Gufo Manager starts, a rule only suggests. After a rule switches on its own, a
+  "Switch back..." stays by the profile buttons until dismissed, and its Undo never replaces one you're waiting on.
+- Ctrl+Z in a text field stays with the field.
+
 ## 0.54.0
 
 Blind A/B test in Test chat.

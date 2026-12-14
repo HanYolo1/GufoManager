@@ -28,6 +28,8 @@ public partial class MainWindow : Window
         {
             if (e.Key != System.Windows.Input.Key.Z || System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control) return;
             if (!Services.UndoBar.Instance.IsShown) return;
+            // In a text field Ctrl+Z belongs to the field, even with nothing left to undo there.
+            if (System.Windows.Input.Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase) return;
             e.Handled = true;
             Services.UndoBar.Instance.Undo();
         };

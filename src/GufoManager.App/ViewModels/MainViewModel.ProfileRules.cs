@@ -22,7 +22,12 @@ public sealed partial class MainViewModel
     /// <summary>"From 9:00 to 18:00 on weekdays: the rule suggests Coding."</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasRuleSuggestion))] private string _ruleSuggestion = "";
     private TaskProfile? _suggested;
+    /// <summary>After a rule switched on its own: the servers that ran before, for "Switch back" (lasts until dismissed).</summary>
+    private List<string>? _switchBack;
+    private bool _rulesStarted;
     public bool HasRuleSuggestion => RuleSuggestion.Length > 0;
+    /// <summary>"Switch..." for a suggestion, "Switch back..." after a rule switched on its own.</summary>
+    [ObservableProperty] private string _ruleAction = "Switch...";
 
     [RelayCommand]
     private void EditProfileRules()
@@ -47,12 +52,14 @@ public sealed partial class MainViewModel
     private async Task AcceptRuleSuggestion()
     {
         var p = _suggested;
+        var back = _switchBack;
         DismissRuleSuggestion();
-        if (p is not null) await SwitchProfile(p);   // the usual preview and question
+        if (back is not null) await SwitchBackAsync(back, ask: true);
+        else if (p is not null) await SwitchProfile(p);   // the usual preview and question
     }
 
     [RelayCommand]
-    private void DismissRuleSuggestion() { RuleSuggestion = ""; _suggested = null; }
+    private void DismissRuleSuggestion() { RuleSuggestion = ""; _suggested = null; _switchBack = null; }
 
     /// <summary>Called from the poll loop: every 30 seconds, whether a rule started to apply.</summary>
     private async Task CheckProfileRulesAsync(DateTime now)
@@ -62,37 +69,50 @@ public sealed partial class MainViewModel
         _rulesAt = now;
         var power = PowerState.Current();
         bool? onBattery = power.StartsWith("on battery", StringComparison.Ordinal) ? true : power.StartsWith("plugged in", StringComparison.Ordinal) ? false : null;
+        // The first check after start only suggests: a rule that already applies when Gufo Manager starts (with
+        // Windows, say) never switches by itself over the servers that start with it.
+        bool atStart = !_rulesStarted;
+        _rulesStarted = true;
         if (ProfileRules.Check(s.ProfileRules, s.Profiles, now, onBattery, _activeRules) is not { } due || _switching) return;
 
         var plan = ProfileSwitch.Plan(due.Profile, ServersNow());
         if (plan.NothingToDo) return;
         var when = char.ToUpperInvariant(due.Why[0]) + due.Why[1..];
         bool overMemory = _memory is { Total: > 0 } m && ProfileSwitch.UsedAfter(plan, Math.Max(m.Used, m.ServersBytes)) * 100.0 / m.Total >= m.WarnPercent;
-        if (due.Rule.SwitchOnItsOwn && !plan.CutsSomethingOff && !overMemory)
+        if (due.Rule.SwitchOnItsOwn && !plan.CutsSomethingOff && !overMemory && !atStart)
         {
             var before = ServersNow(details: false).Where(x => x.Running).Select(x => x.Id).ToList();
             var errors = await RunSwitchAsync(due.Profile, plan);
-            _host.RaiseNotify("Switched profile", $"{when}: switched to \"{due.Profile.Name}\" on its own (a profile rule). Undo switches back." +
+            _host.RaiseNotify("Switched profile", $"{when}: switched to \"{due.Profile.Name}\" on its own (a profile rule). \"Switch back\" by the profile buttons undoes it." +
                 (errors.Count > 0 ? " Some servers didn't start: " + string.Join("; ", errors) : ""), problem: errors.Count > 0);
-            UndoBar.Instance.Offer($"Switched to \"{due.Profile.Name}\" ({due.Why}, a profile rule).", () => _ = SwitchBackAsync(before));
+            // A lasting way back by the profile buttons, and the Undo bar unless the user is waiting on another Undo.
+            _suggested = null;
+            _switchBack = before;
+            RuleAction = "Switch back...";
+            RuleSuggestion = $"{when}: a profile rule switched to \"{due.Profile.Name}\" on its own.";
+            UndoBar.Instance.Offer($"Switched to \"{due.Profile.Name}\" ({due.Why}, a profile rule).", () => { _ = SwitchBackAsync(before, ask: false); return true; }, automatic: true);
             await PollAsync();
             return;
         }
         var why = !due.Rule.SwitchOnItsOwn ? ""
+            : atStart ? " It doesn't switch on its own right after Gufo Manager starts."
             : plan.CutsSomethingOff ? " It didn't switch on its own: that would stop a server in use."
             : " It didn't switch on its own: GPU memory would pass your warning.";
+        _switchBack = null;
+        RuleAction = "Switch...";
         _suggested = due.Profile;
         RuleSuggestion = $"{when}: a profile rule suggests \"{due.Profile.Name}\".{why}";
         _host.RaiseNotify("Profile suggested", RuleSuggestion);
     }
 
     /// <summary>Undo of a rule's switch: runs again the servers that ran before (stopping the ones it started).</summary>
-    private async Task SwitchBackAsync(List<string> ids)
+    private async Task SwitchBackAsync(List<string> ids, bool ask)
     {
         var back = new TaskProfile { Id = "", Name = "what ran before", Servers = ids };
         var plan = ProfileSwitch.Plan(back, ServersNow());
         if (plan.NothingToDo || _switching) return;
-        if (plan.CutsSomethingOff && !Shell.ConfirmRisky(ProfileSwitch.Preview(back.Name, plan, _memory), "Switch back")) return;
+        if (plan.CutsSomethingOff ? !Shell.ConfirmRisky(ProfileSwitch.Preview(back.Name, plan, _memory), "Switch back")
+            : ask && !Shell.Confirm(ProfileSwitch.Preview(back.Name, plan, _memory), "Switch back")) return;
         await RunSwitchAsync(back, plan);
         await PollAsync();
     }

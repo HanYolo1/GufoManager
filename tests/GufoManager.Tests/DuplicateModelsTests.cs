@@ -92,4 +92,28 @@ public sealed class DuplicateModelsTests : IDisposable
         Assert.Contains("Qwen4-35B-A3B", g.Model);
         Assert.Contains("not used", Assert.Single(DuplicateModels.Describe(groups)).Text);
     }
+
+    [Fact]
+    public void Parts_of_a_split_model_missing_elsewhere_are_never_offered()
+    {
+        File("gguf", "big-00001-of-00002.gguf", 4);                 // only part 1 here
+        File("lmstudio", "big-00001-of-00002.gguf", 4);
+        File("lmstudio", "big-00002-of-00002.gguf", 5);
+        Assert.Empty(DuplicateModels.Find(Roots(), new HashSet<string>()));
+    }
+
+    [Fact]
+    public void One_file_reached_through_a_hard_link_is_not_a_duplicate()
+    {
+        var a = File("gguf", "h.gguf", 6);
+        var b = Path.Combine(_root, "lmstudio", "h.gguf");
+        Directory.CreateDirectory(Path.GetDirectoryName(b)!);
+        if (!CreateHardLink(b, a, IntPtr.Zero)) return;              // file system without hard links
+        Assert.Empty(DuplicateModels.Find(Roots(), new HashSet<string>()));
+        Assert.False(DuplicateModels.SameBytes(a, b));
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool CreateHardLink(string link, string existing, IntPtr security);
 }

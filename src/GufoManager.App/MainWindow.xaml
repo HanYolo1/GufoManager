@@ -793,7 +793,7 @@
                             <TextBlock Text="Which is better?" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,10,4"/>
                             <Button Content="A" Command="{Binding VoteBlindCommand}" CommandParameter="A" MinWidth="56" Margin="0,0,8,4" AutomationProperties.Name="Answer A is better"/>
                             <Button Content="B" Command="{Binding VoteBlindCommand}" CommandParameter="B" MinWidth="56" Margin="0,0,8,4" AutomationProperties.Name="Answer B is better"/>
-                            <Button Content="About the same" Command="{Binding VoteBlindCommand}" CommandParameter="same" Margin="0,0,8,4"/>
+                            <Button Content="About the same" Command="{Binding VoteBlindCommand}" CommandParameter="same" Margin="0,0,8,4" AutomationProperties.Name="The answers are about the same"/>
                         </WrapPanel>
                     </StackPanel>
                 </Border>
@@ -989,7 +989,7 @@
                                     </Button>
                                     <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,8,4" VerticalAlignment="Center" IsEnabled="{Binding AnyRunning}"
                                             ToolTip="Stop every server Gufo Manager runs, after one question that lists them; servers other apps started are asked about separately"/>
-                                    <Button Content="Rules..." Command="{Binding EditProfileRulesCommand}" Margin="0,0,8,4" VerticalAlignment="Center"
+                                    <Button Content="Rules..." Command="{Binding EditProfileRulesCommand}" AutomationProperties.Name="Profile rules" Margin="0,0,8,4" VerticalAlignment="Center"
                                             Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}"
                                             ToolTip="Suggest a profile at certain times, on battery or when plugged in; each rule can be allowed to switch on its own"/>
                                     <TextBlock Text="{Binding SwitchText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="4,0,0,4"
@@ -998,7 +998,7 @@
                                 <!-- 0.53.0: a profile rule's suggestion; Switch asks the usual question. -->
                                 <WrapPanel Margin="0,0,0,10" Visibility="{Binding HasRuleSuggestion, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{Binding RuleSuggestion}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,4"/>
-                                    <Button Content="Switch..." Command="{Binding AcceptRuleSuggestionCommand}" Margin="0,0,8,4" AutomationProperties.Name="Switch to the suggested profile"/>
+                                    <Button Content="{Binding RuleAction}" Command="{Binding AcceptRuleSuggestionCommand}" Margin="0,0,8,4" AutomationProperties.Name="{Binding RuleAction}"/>
                                     <Button Content="Not now" Command="{Binding DismissRuleSuggestionCommand}" Margin="0,0,8,4" AutomationProperties.Name="Dismiss the profile suggestion"/>
                                 </WrapPanel>
                                 <!-- The text server: a wide card -->
@@ -1978,7 +1978,7 @@
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="copilot" AutomationProperties.Name="Copy for GitHub Copilot" ToolTip="providers.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="copilot" Content="Connect" Margin="8,0,0,0" Style="{StaticResource Primary}"
+                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="copilot" Content="Connect" Margin="8,0,0,0"
                                                 Visibility="{Binding CopilotInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect GitHub Copilot"
                                                 ToolTip="Adds this server to GitHub Copilot's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo"/>
                                     </WrapPanel>
@@ -1994,7 +1994,7 @@
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="opencode" AutomationProperties.Name="Copy for OpenCode" ToolTip="opencode.json: Gufo as an OpenAI-compatible provider, with the model's context and reply limits"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="opencode" Content="Connect" Margin="8,0,0,0" Style="{StaticResource Primary}"
+                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="opencode" Content="Connect" Margin="8,0,0,0"
                                                 Visibility="{Binding OpenCodeInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect OpenCode"
                                                 ToolTip="Adds this server to OpenCode's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo"/>
                                     </WrapPanel>
@@ -2010,7 +2010,7 @@
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="cline" AutomationProperties.Name="Copy for Cline" ToolTip="models.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="cline" Content="Connect" Margin="8,0,0,0" Style="{StaticResource Primary}"
+                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="cline" Content="Connect" Margin="8,0,0,0"
                                                 Visibility="{Binding ClineInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect Cline"
                                                 ToolTip="Adds this server to Cline's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo"/>
                                     </WrapPanel>
@@ -2026,7 +2026,7 @@
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="openclaw" AutomationProperties.Name="Copy for OpenClaw" ToolTip="A models.providers entry for openclaw.json, with the model's limits and reasoning sent back"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="openclaw" Content="Connect" Margin="8,0,0,0" Style="{StaticResource Primary}"
+                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="openclaw" Content="Connect" Margin="8,0,0,0"
                                                 Visibility="{Binding OpenClawInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect OpenClaw"
                                                 ToolTip="Adds this server to OpenClaw's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo"/>
                                     </WrapPanel>
@@ -2099,7 +2099,7 @@
                                                 <Button DockPanel.Dock="Right" Content="Fix..." Margin="8,0,0,0" VerticalAlignment="Top"
                                                         Visibility="{Binding CanFix, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding App, StringFormat='Fix {0}'}"
                                                         Command="{Binding DataContext.FixAppFindingCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
-                                                        ToolTip="Writes the text server's entry into this app's settings again: shows the change first, keeps a copy, offers Undo"/>
+                                                        ToolTip="Writes the text server's entry (its address and model) into this app's settings again, even if the app used another server before: shows the change first, keeps a copy, offers Undo"/>
                                                 <TextBlock Text="{Binding Line}" TextWrapping="Wrap"/>
                                             </DockPanel>
                                         </DataTemplate>

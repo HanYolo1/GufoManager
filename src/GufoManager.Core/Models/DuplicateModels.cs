@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
@@ -40,9 +41,12 @@ public static partial class DuplicateModels
         sample ??= Sample;
         var files = new List<(string Path, ModelRoot Root, long Bytes)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // The same physical file reached two ways (a folder that is a link or junction to another, a hard link)
+        // counts once: deleting "the other copy" would delete the only one.
+        var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var root in roots)
             foreach (var f in Ggufs(root.Folder, depth))
-                if (seen.Add(Full(f.FullName)) && f.Length >= MinBytes)
+                if (seen.Add(Full(f.FullName)) && f.Length >= MinBytes && (FileId(f.FullName) is not { } id || ids.Add(id)))
                     files.Add((Full(f.FullName), root, f.Length));
 
         var groups = new List<DuplicateGroup>();
@@ -51,6 +55,9 @@ public static partial class DuplicateModels
             foreach (var same in bySize.GroupBy(f => sample(f.Path)).Where(g => g.Key is not null && g.Count() > 1))
             {
                 var list = same.ToList();
+                // A part of a split model whose set isn't complete in its folder: removing any copy could leave no
+                // complete model, so such groups aren't offered.
+                if (list.Any(f => Stem(f.Path) is not null && Servers.GgufFiles.AllParts(f.Path).Count != Servers.GgufFiles.Parts(f.Path))) continue;
                 string? Why((string Path, ModelRoot Root, long Bytes) f) =>
                     f.Root.Protected ? $"{f.Root.Where} (Gufo manages it)"
                     : InUse(f.Path, inUse) ? "used by a server or one of your models" : null;
@@ -152,6 +159,7 @@ public static partial class DuplicateModels
         try
         {
             if (Full(a).Equals(Full(b), StringComparison.OrdinalIgnoreCase)) return false;   // the same file twice is no duplicate
+            if (FileId(a) is { } ia && ia == FileId(b)) return false;                         // nor is one file reached two ways
             using var fa = new FileStream(a, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 20);
             using var fb = new FileStream(b, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 20);
             if (fa.Length != fb.Length) return false;
@@ -178,4 +186,29 @@ public static partial class DuplicateModels
     }
 
     private static string Full(string p) => Path.GetFullPath(p);
+
+    /// <summary>The file's identity on its volume (serial and file index), the same for every path to it; null when Windows won't say.</summary>
+    public static string? FileId(string path)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
+            return GetFileInformationByHandle(fs.SafeFileHandle, out var info)
+                ? $"{info.VolumeSerialNumber:X8}-{info.FileIndexHigh:X8}{info.FileIndexLow:X8}" : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ByHandleFileInformation
+    {
+        public uint FileAttributes;
+        public System.Runtime.InteropServices.ComTypes.FILETIME CreationTime, LastAccessTime, LastWriteTime;
+        public uint VolumeSerialNumber, FileSizeHigh, FileSizeLow, NumberOfLinks, FileIndexHigh, FileIndexLow;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file, out ByHandleFileInformation info);
 }

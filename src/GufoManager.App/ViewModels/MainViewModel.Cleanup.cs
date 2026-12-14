@@ -114,7 +114,14 @@ public sealed partial class MainViewModel
         var inUse = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Use(string? p) { if (!string.IsNullOrWhiteSpace(p) && File.Exists(p)) inUse.Add(Path.GetFullPath(p)); }
         foreach (var m in s.OwnModels) { Use(m.Path); Use(m.Drafter); Use(m.Mmproj); }
-        foreach (var p in s.Servers) { Use(p.Model); Use(p.ExtraArgs); }
+        foreach (var p in s.Servers)
+        {
+            Use(p.Model);
+            // Drafters or vision parts given in Extra options: each .gguf path in them (quoted or not).
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(p.ExtraArgs ?? "", "\"([^\"]+\\.gguf)\"|(\\S+\\.gguf)",
+                         System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                Use(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value);
+        }
         return Core.Models.DuplicateModels.Find(roots, inUse);
     }
 

@@ -10,7 +10,8 @@ public sealed record ConnectApp(string Id, string Name, string Path, string Inst
 }
 
 /// <summary>What Connect would do to one file: the new text, and what to say before writing it.</summary>
-public sealed record ConnectPlan(ConnectApp App, string? Before, string After, bool Replaces, string Entry)
+/// <param name="OldEntry">Gufo's entry as the file had it (empty when there was none), shown in the preview.</param>
+public sealed record ConnectPlan(ConnectApp App, string? Before, string After, bool Replaces, string Entry, string OldEntry = "")
 {
     public bool Creates => Before is null;
     public bool NoChange => Before is not null && Before == After;
@@ -47,7 +48,17 @@ public static class AppConnect
         if (string.IsNullOrWhiteSpace(existing)) root = new JsonObject();
         else
         {
-            try { root = JsonNode.Parse(existing) as JsonObject ?? throw new InvalidDataException("it isn't a JSON object"); }
+            try
+            {
+                root = JsonNode.Parse(existing) as JsonObject ?? throw new InvalidDataException("it isn't a JSON object");
+                // A key written twice: reading keeps one, so rewriting would drop the other. Leave the file alone.
+                using (JsonDocument.Parse(existing, new JsonDocumentOptions { AllowDuplicateProperties = false })) { }
+                _ = root.DeepClone();
+            }
+            catch (Exception e) when (e is ArgumentException || e is JsonException && HasDuplicateKey(existing))
+            {
+                throw new InvalidDataException("it has a key written twice, and rewriting it would drop one");
+            }
             catch (JsonException)
             {
                 bool withComments;
@@ -57,12 +68,27 @@ public static class AppConnect
             }
         }
         var original = root.DeepClone();
+        var oldEntry = root.Count == 0 ? "" : GufoPart(app.Id, root);
         bool replaces = app.Id == "copilot" ? MergeCopilot(root, add) : MergeProvider(root, add);
         if (!OnlyGufoChanged(app.Id, original, root)) throw new InvalidDataException("the change would touch more than Gufo's own entry");
         var after = root.ToJsonString(Mcp.McpJson.Indented);
         if (existing is not null && existing.Contains("\r\n", StringComparison.Ordinal)) after = after.Replace("\n", "\r\n", StringComparison.Ordinal);
         if (existing is not null && SameJson(existing, after)) after = existing;   // already right: no rewrite, no reformat
-        return new ConnectPlan(app, existing, after, replaces, GufoPart(app.Id, root));
+        return new ConnectPlan(app, existing, after, replaces, GufoPart(app.Id, root), oldEntry);
+    }
+
+    private static bool HasDuplicateKey(string text)
+    {
+        try { using var d = JsonDocument.Parse(text); }
+        catch (JsonException) { return false; }   // invalid for another reason
+        return true;
+    }
+
+    /// <summary>The file a path stands for: the target of a symbolic link (dotfile setups), else the path itself.</summary>
+    public static string Resolve(string path)
+    {
+        try { return File.Exists(path) && new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true) is { } t ? t.FullName : path; }
+        catch (IOException) { return path; }
     }
 
     private static bool SameJson(string a, string b)
@@ -157,11 +183,13 @@ public static class AppConnect
     private static string GufoPart(string appId, JsonObject root)
     {
         if (appId == "copilot")
-            return new JsonObject
-            {
-                ["providers"] = new JsonArray(root["providers"]!.AsArray().Where(p => p?["name"]?.ToString() == AgentApps.Provider).Select(p => p!.DeepClone()).ToArray()),
-                ["models"] = new JsonArray(root["models"]!.AsArray().Where(p => p?["provider"]?.ToString() == AgentApps.Provider).Select(p => p!.DeepClone()).ToArray()),
-            }.ToJsonString(Mcp.McpJson.Indented);
+        {
+            JsonNode?[] Gufo(string list, string key) => (root[list] as JsonArray)?.Where(p => p?[key]?.ToString() == AgentApps.Provider).Select(p => p!.DeepClone()).ToArray() ?? [];
+            var providers = Gufo("providers", "name");
+            var models = Gufo("models", "provider");
+            return providers.Length + models.Length == 0 ? ""
+                : new JsonObject { ["providers"] = new JsonArray(providers), ["models"] = new JsonArray(models) }.ToJsonString(Mcp.McpJson.Indented);
+        }
         JsonNode? Find(JsonObject x) => x[AgentApps.Provider] ?? x.Select(kv => kv.Value is JsonObject c ? Find(c) : null).FirstOrDefault(f => f is not null);
         return Find(root)?.ToJsonString(Mcp.McpJson.Indented) ?? "";
     }
