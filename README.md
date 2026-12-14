@@ -26,8 +26,12 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
   automatically when unused (off until you choose a time).
 - **One place for every server**, including ones started by agents such as Hermes: Gufo Manager can take them
   over and restart them if they stop unexpectedly.
+- **Made for Strix Halo.** Speech, voice and embedding servers can run on the Ryzen AI NPU, other programs using
+  the GPU are named, an AMD driver update triggers a speed check, and the GPU memory split gets advice.
+- **Not only Gufo.** Models Gufo doesn't run can use llama.cpp, AMD's Lemonade Server or another engine you
+  point to, with the same server cards.
 - **Ready for agents.** OpenAI-compatible settings to copy, `servers.json`, and an MCP server for Claude Code,
-  VS Code, Hermes and Continue.
+  Copilot, Hermes, LM Studio and others.
 - **Local and private.** No telemetry. Gufo Manager itself only contacts GitHub, to check for and download Gufo
   and Gufo Manager releases; Gufo downloads the models you ask for. The MCP server listens on 127.0.0.1 only,
   and "Copy diagnostics" removes your user name and tokens.
@@ -45,7 +49,8 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
    shows the servers, profile and downloads it would add, with their size, and adds nothing until you say Yes.
    A starter downloads about 20 to 50 GB (Gufo's largest models are over 100 GB), so the first download can take
    a while.
-4. **Connect your app.** On Connect apps, copy the settings for your app (VS Code, Continue, Hermes and others),
+4. **Connect your app.** On Connect apps, copy the settings for your app (Copilot, Continue, Hermes, OpenCode,
+   Cline, OpenClaw and others),
    or connect an agent tool that supports MCP to Gufo Manager itself.
 
 ## Features
@@ -64,6 +69,12 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - **Stop all...** stops every server Gufo Manager runs, after one confirmation. A GPU memory bar shows each
   server's share, and starting a server that would go past your warning level asks first.
 - Servers that other apps started are listed with who started them, and Gufo Manager can take them over.
+- **Other engines**: register llama.cpp's llama-server, AMD's Lemonade Server or any program with an
+  OpenAI-style API (Settings > Other engines; Gufo Manager never downloads or installs one). Their servers get the
+  same card, log, crash restart, Test chat, Connect apps and memory check, are marked "not a Gufo model", and stay
+  out of Gufo bug reports.
+- **Runs on: NPU**: speech to text, text to speech and embedding servers can run on the Ryzen AI NPU instead of
+  the GPU (where Gufo offers it), so they slow the text server less. GPU stays the default.
 
 ### Models
 
@@ -85,16 +96,20 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   version is kept for rollback, and you can stay on a version or schedule the install for tonight.
 - "What changed for you" lists first the release-note lines that mention your servers' options, models or kinds
   of server. After an update, the text server's speed is measured again, with a rollback offer if it got slower.
-- Gufo Manager (0.17.0 and later) checks its own releases once a day (or when you press Check now) and upgrades in place, after checking the
-  setup's SHA-256. It never installs anything without asking.
+- Gufo Manager (0.17.0 and later) checks its own releases once a day (or when you press Check now) and upgrades
+  in place, after checking the setup's SHA-256. It never installs anything without asking.
 
 ### Connect apps and agents
 
-- Each server's OpenAI-compatible base URL, model name and API key, with ready-to-paste settings for VS Code,
-  Continue, Hermes and other tools, and "all roles" settings that give a model per role.
+- Each server's OpenAI-compatible base URL, model name and API key, with ready-to-paste settings for the GitHub
+  Copilot app and CLI (and VS Code), Continue, Hermes, OpenCode, Cline, OpenClaw and other tools, and "all roles"
+  settings that give a model per role. Copy fills in the server's real context, so apps compact in time.
+- **Apps' saved settings** checks the settings files of those apps (it only reads them): is a server still on that
+  port, with that model and a context no larger than the server's? A notification says when one stops matching.
 - `servers.json` lists every server with its kind, address, model and state, for agent tools to read.
-- An MCP server (`http://127.0.0.1:41180/mcp` or `GufoManager.exe --mcp`) for Claude Code, VS Code, Hermes and
-  Continue. Read tools are always on; start, stop and profile switching stay off until you turn them on.
+- An MCP server (`http://127.0.0.1:41180/mcp` or `GufoManager.exe --mcp`) for Claude Code, Copilot, Hermes,
+  Continue and LM Studio. Read tools (servers, recent errors, benchmark results, model updates, settings advice)
+  are always on; start, stop and profile switching stay off until you turn them on.
 - Connect apps shows which programs are connected now; Usage counts requests and tokens per program and server.
 
 ### Safety and backups
@@ -105,8 +120,10 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   normally. "Copy diagnostics" includes it, with your user name and tokens removed.
 - When a server stops by itself, its card says why (out of GPU memory, a driver reset, a missing or damaged
   model, a taken port, a rejected option) and what to try, read from the end of its log.
-- The Activity list (Help page) shows what happened lately: starts, stops, crashes, profile switches, updates
-  and restores.
+- The Activity list (Help page) shows what happened lately: starts, stops, crashes, profile switches, updates,
+  restores and settings changes, in words ("Text model: context 64k → 128k").
+- **Known-good setup** (Updates page): mark a setup that works, and later return to it. It puts back the settings
+  and the Gufo version (when it's still kept), and names any models that changed since.
 - Downloads and updates are verified (SHA-256, `gufo model verify`), and server options are checked against the
   installed Gufo's `--help`.
 - Windows contrast themes, keyboard navigation and screen readers are supported: every control has a name.
@@ -115,8 +132,9 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 
 - An icon in the notification area shows the text server's state; its menu starts and stops each server,
   switches task profiles and has Stop all, without opening the window.
-- Windows notifications when a server is ready or stops on its own, an update is out, or a download finishes.
-  One switch in Settings turns them off, with an option to keep showing problems.
+- Windows notifications when a server is ready or stops on its own, an update is out, or a download finishes;
+  clicking one opens the page it's about. One switch in Settings turns them off, with an option to keep showing
+  problems.
 - It can start when you sign in to Windows; servers that start automatically then wait 60 seconds, and
   optionally until the PC is plugged in. It can also keep the PC awake while servers are working.
 
@@ -132,6 +150,13 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   0.41.0 the quality check needs a one-time fix, because `gufo eval` looks for its questions in the wrong folder on
   Windows; [the guide](docs/guide.md#benchmarks) shows how.
 - "Suggest settings from usage" reads a server's log and suggests a context and number of sessions.
+- **For Strix Halo's shared memory and GPU:**
+  - "Also using the GPU" under the memory bar names other programs busy on the GPU or holding its memory, since
+    they slow the servers down.
+  - **AMD driver watch:** every speed result records the driver. After a driver update the text server is
+    measured again, and a clear slowdown gets a notice with the old and new numbers.
+  - **GPU memory split** (Settings) shows how memory is shared between the GPU and Windows, and advises from what
+    your servers used. Gufo Manager never changes it; it says where it's set.
 - **Free up disk space...** lists old Gufo versions, downloads, unfinished files and caches that can be deleted.
 
 ![The Benchmarks sub-page at the Z13 size: five speed and quality runs in one table, with a Q8_0 and a UD-Q4_K_XL quality check of Qwen4 35B-A3B ticked; the verdict line "Q8_0 vs UD-Q4_K_XL: +1 question (3 gained, 2 lost), same speed, +9.6 GiB"; the metrics table (score 60/75 and 59/75, answers cut off, time and tokens per question, generation and prompt speed, time to first token, draft tokens accepted, GPU memory 43.3 and 33.7 GiB, total time, Gufo version and settings); the five questions graded differently, in green and red; and question 43 open, passed by Q8_0 and cut off at the token limit by UD-Q4_K_XL](docs/screenshots/benchmarks.png)
