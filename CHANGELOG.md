@@ -10,6 +10,8 @@
   share. It never suggests leaving Windows less than 16 GB.
 - Gufo Manager never changes the split, and says where it's set (AMD Software, the BIOS, Armoury Crate). Also in
   Ctrl+K.
+- Fix: a speech, voice or embedding server that was still loading showed "not answering" for a minute. It now
+  reads "loading, not answering yet" and is checked again every 10 s until it answers.
 
 ## 0.39.0: other programs using the GPU
 

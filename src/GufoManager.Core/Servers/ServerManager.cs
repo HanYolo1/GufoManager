@@ -42,6 +42,15 @@ public sealed class ServerManager
     // Every /v1/models request is a line in the server's log, so once a server has answered,
     // ask again only now and then: while the same process is alive it keeps serving the same model.
     public static readonly TimeSpan RecheckRunningAfter = TimeSpan.FromSeconds(60);
+
+    /// <summary>A failed check of an other server is tried again this soon, so one that was still loading doesn't read "not answering" for a minute.</summary>
+    public static readonly TimeSpan RecheckFailedAfter = TimeSpan.FromSeconds(10);
+
+    /// <summary>An other server card's status check text; one that hasn't answered since it started is still loading.</summary>
+    public static string HealthText(bool answered, bool answeredBefore, DateTime now) =>
+        answered ? $"answering ({now:HH:mm})"
+        : answeredBefore ? $"not answering ({now:HH:mm})"
+        : $"loading, not answering yet ({now:HH:mm})";
     private readonly Dictionary<int, (ServerStatus Status, DateTime At)> _lastRunning = new();
 
     public async Task<ServerStatus> GetStatusAsync(ServerProfile p, IReadOnlyList<GufoProcess> processes, CancellationToken ct = default)

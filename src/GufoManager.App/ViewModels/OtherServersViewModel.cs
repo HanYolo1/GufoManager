@@ -203,22 +203,34 @@ public sealed partial class OtherServersViewModel : ObservableObject
     public void Rebuild() => _key = "";
 
     private readonly Dictionary<int, DateTime> _checkedAt = new();
+    private readonly HashSet<int> _answered = new();
 
     /// <summary>
-    /// Asks each running server for its model list, at most once a minute (each check is a line in its log),
-    /// and shows on its card whether it answered.
+    /// Asks each running server for its model list, at most once a minute while it answers (each check is a line in
+    /// its log) and every 10 s while it doesn't, and shows on its card whether it answered. A server that hasn't
+    /// answered since it started is still loading: "not answering yet".
     /// </summary>
     public async Task CheckHealthAsync(DateTime now)
     {
         foreach (var r in Rows.ToList())
         {
-            if (!r.IsRunning) { r.Health = ""; _checkedAt.Remove(r.Port); continue; }
+            if (!r.IsRunning) { r.Health = ""; _checkedAt.Remove(r.Port); _answered.Remove(r.Port); continue; }
             if (_checkedAt.TryGetValue(r.Port, out var at) && now - at < ServerManager.RecheckRunningAfter) continue;
-            _checkedAt[r.Port] = now;
             var (models, _) = await ServerManager.QueryModelsAsync(r.Port, r.Kind, r.Profile?.ApiPath ?? "/v1");
-            r.Health = models is null ? $"not answering ({now:HH:mm})" : $"answering ({now:HH:mm})";
+            if (models is null)
+            {
+                _checkedAt[r.Port] = now - ServerManager.RecheckRunningAfter + ServerManager.RecheckFailedAfter;
+                r.Health = ServerManager.HealthText(false, _answered.Contains(r.Port), now);
+            }
+            else
+            {
+                _checkedAt[r.Port] = now;
+                _answered.Add(r.Port);
+                r.Health = ServerManager.HealthText(true, true, now);
+            }
         }
     }
+
 
     private readonly Dictionary<string, (long Length, DateTime Written, List<GufoLogLine> Lines)> _logs = new(StringComparer.OrdinalIgnoreCase);
 
