@@ -2041,7 +2041,8 @@
 
             <!-- ============================================================ GATEWAY (0.45.0) -->
             <TabItem Header="Gateway" Tag="&#xE8AB;" DataContext="{Binding Gateway}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <!-- not focusable: after Turn on hides itself, focus would frame the whole page -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="{StaticResource PageMargin}">
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
@@ -2058,19 +2059,18 @@
                                     <WrapPanel>
                                         <TextBlock Text="{Binding Address}" FontFamily="{StaticResource Mono}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
                                                    Margin="0,0,12,8" AutomationProperties.Name="Gateway address"/>
-                                        <Button Content="Copy" Command="{Binding CopyAddressCommand}" Margin="0,0,8,8"/>
+                                        <Button Content="Copy" Command="{Binding CopyAddressCommand}" Margin="0,0,8,8" AutomationProperties.Name="Copy the Gateway address"/>
                                         <Button Content="Turn off" Command="{Binding TurnOffCommand}" Margin="0,0,8,8"/>
                                     </WrapPanel>
                                 </StackPanel>
                                 <TextBlock Text="{Binding Status}" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="{Binding Status, Converter={StaticResource TextToVisible}}"/>
                                 <TextBlock Text="{Binding CopiedText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="{Binding CopiedText, Converter={StaticResource TextToVisible}}"/>
-                                <Expander Header="Port" Margin="0,8,0,0" AutomationProperties.Name="Gateway port">
-                                    <WrapPanel Margin="0,6,0,0">
-                                        <TextBox Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}" Width="90" Margin="0,0,8,0" AutomationProperties.Name="Gateway port number"/>
-                                        <Button Content="Use this port" Command="{Binding SavePortCommand}"/>
-                                        <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" Text="default 41100"/>
-                                    </WrapPanel>
-                                </Expander>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <TextBlock Text="Port" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBox Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}" Width="90" Margin="0,0,8,0" AutomationProperties.Name="Gateway port number"/>
+                                    <Button Content="Use this port" Command="{Binding SavePortCommand}"/>
+                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" Text="default 41100"/>
+                                </WrapPanel>
                             </StackPanel>
                         </Border>
 
@@ -2078,6 +2078,12 @@
                             <StackPanel>
                                 <TextBlock Text="Names apps can use now" Style="{StaticResource Section}"/>
                                 <TextBlock Text="{Binding ActiveText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <WrapPanel Visibility="{Binding NoNames, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,4"
+                                               Text="No server is running, so there's no name to use yet. Start one on the Server page and its names show here."/>
+                                    <Button Content="Go to servers" Margin="0,0,0,4"
+                                            Command="{Binding DataContext.OpenServersCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                </WrapPanel>
                                 <ItemsControl ItemsSource="{Binding Names}" Focusable="False">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -2271,9 +2277,16 @@
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="About power modes" Margin="2,-12,0,-12"
                                             ToolTip="Gufo Manager never changes the mode. Switch it in Armoury Crate (or with Fn+F5), pick the same mode here, then measure. The text server must be running."/>
                                 </WrapPanel>
+                                <DockPanel Margin="0,0,0,8" Visibility="{Binding NeedsServer, Converter={StaticResource BoolToVis}}">
+                                    <Button DockPanel.Dock="Left" Content="Start" Style="{StaticResource Primary}" Command="{Binding StartTextCommand}" MinWidth="76" Margin="0,0,10,0"
+                                            AutomationProperties.Name="Start the text server to measure"/>
+                                    <TextBlock Text="Start the text server to measure." VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                </DockPanel>
                                 <WrapPanel>
                                     <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" MinWidth="160" Margin="0,0,8,8" AutomationProperties.Name="Power mode now"/>
                                     <Button Content="Measure this mode" Command="{Binding MeasureModeCommand}" Margin="0,0,8,8"/>
+                                    <TextBlock Text="{Binding ModeNote}" Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,8"
+                                               Visibility="{Binding ModeNote, Converter={StaticResource TextToVisible}}"/>
                                 </WrapPanel>
                                 <TextBlock Text="{Binding MeasureText}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding MeasureText, Converter={StaticResource TextToVisible}}"/>
                                 <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
@@ -2685,6 +2698,9 @@
                                             <Button Style="{StaticResource Info}" AutomationProperties.Name="About the MCP token" Margin="0,-12,0,-12"
                                                     ToolTip="On by default. Apps set up from Connect apps get the token; others can still read but can't start, stop or switch. For an app set up by hand, copy the token and send it as &quot;Authorization: Bearer &lt;token&gt;&quot;."/>
                                             <Button Content="Copy token" Command="{Binding CopyMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
+                                            <Button Content="Make a new token..." Command="{Binding NewMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    ToolTip="Replaces the token: apps with the old one can no longer start, stop or switch servers"
                                                     Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
                                         </WrapPanel>
                                         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"

@@ -36,6 +36,21 @@ Gateway, stage 1: one address for all your Gufo servers. Optional and off until 
 - Quitting while requests are being answered through the Gateway asks first.
 - Port 41100, changeable on the page. Servers' own addresses keep working as before.
 
+Review fixes (14 Dec):
+
+- Changing the port asks first while requests are being answered, and is written to Activity.
+- A server that stops mid-answer shows in Recent requests ("stopped while answering"), with the server's name; an
+  app hanging up keeps the request's model and server in the record; an unexpected error answers 500 and is
+  recorded instead of just closing the connection.
+- Requests from web pages or to another Host are refused before their body is read. HEAD, 204 and 304 answers go
+  out without a body. The Gateway's connections are released when it's turned off or moved.
+- Page: with no server running, "Names apps can use now" says so, with "Go to servers". The address shows once,
+  Port is a plain row (not a drop-down), Copy is named for screen readers, and no focus frame surrounds the page
+  after Turn on.
+- Not built yet, kept for later: the `gateway_status` MCP read tool and "Use the Gateway" settings on Connect apps.
+- A loaded settings file never turns the Gateway on; the Load window says when the other PC had it on.
+- README: the Gateway and the MCP token.
+
 ## 0.44.0
 
 MCP token for the control tools.
@@ -49,6 +64,16 @@ MCP token for the control tools.
   it reads the token itself. "Copy token" is beside the setting, for an app set up by hand.
 - The token is never in a saved settings file (Help, Save to a file) or in diagnostics.
 - If control was already on before this version, nothing changes until you tick the new box.
+
+Review fixes (14 Dec):
+
+- **Security:** when the token is required but missing (a hand-edited settings.json), control is refused instead
+  of allowed, and Gufo Manager makes a new token at start and after loading settings.
+- **Make a new token...** beside Copy token: replaces it, after saying that apps with the old one lose control.
+- The agent-control question says that only apps with the token can control, and that apps set up earlier need
+  setting up again.
+- Turning agent control or its token on or off is written to Activity, in words.
+- Guide: the token, and that it's stored in plain text in settings.json.
 
 ## 0.43.0
 
@@ -64,6 +89,16 @@ Power and heat (AMD GPUs; tuned for the ROG Flow Z13).
   during the runs. When a result is clearly slower than the last one of the same setup, the line under it says
   why, if the numbers show it ("Speed fell 25% since 13 Dec: the GPU was at 96 °C (74 °C then)..."). No alerts,
   no notifications.
+
+Review fixes (14 Dec):
+
+- AMD's monitoring library is only called when it's ADLX 1.x, whose layout Gufo Manager knows; another version
+  shows a note instead of readings (a wrong layout would close the app, which no error handler can catch). Its
+  interfaces are released when the app closes, and an idle GPU shows "0% busy".
+- Hardware: "Start the text server to measure", with a Start button, when Measure is greyed out. The first power
+  mode is labelled as a guess, "Measured with" shows only after a measurement, and a result that can't be saved
+  says so.
+- Guide: "Hardware: power and heat".
 
 ## 0.42.0
 
@@ -94,6 +129,15 @@ Moving to a new PC.
     interpolation, 3D objects) with no catalog models, LoRA adapters for text models (`--lora`), and a default
     step count for the image server (`--steps-default`).
   - `gufo eval` still looks for its questions under Program Files (x86); the quality check's fix still applies.
+
+Review fixes (14 Dec):
+
+- Load settings: models come first, and the button shows how much it downloads ("Load and download 77.7 GB").
+- A loaded file never turns agent tools (MCP) or agent control on; the window says when the other PC had them on.
+- Loading a file is written to Activity, with the backup's name.
+- Screen readers hear the folder and model rows by name, with each model's size. The Load button is the main
+  one, and the scrollbar no longer covers the Change... buttons.
+- Guide: "Moving to a new PC".
 
 ## 0.41.1: second GUI review
 

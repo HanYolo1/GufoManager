@@ -119,4 +119,41 @@ public class McpTokenTests
         SettingsTransfer.ApplyInto(target, SettingsTransfer.Read(SettingsTransfer.Export(s)));
         Assert.Equal("keep", target.McpToken);
     }
+
+    [Fact]
+    public void A_required_token_that_is_missing_refuses_control()
+    {
+        var s = new AppSettings { McpControl = true, McpTokenRequired = true, McpToken = null };
+        Assert.Equal("", s.McpTokenToCheck);
+        Assert.False(McpHttpHost.Authorized(H(), s.McpTokenToCheck));
+        Assert.False(McpHttpHost.Authorized(H(("Authorization", "Bearer ")), s.McpTokenToCheck));
+        Assert.True(s.EnsureMcpToken());
+        Assert.Equal(43, s.McpToken!.Length);
+        Assert.False(s.EnsureMcpToken());
+        Assert.Null(new AppSettings { McpControl = false, McpTokenRequired = true }.McpTokenToCheck);
+    }
+
+    [Fact]
+    public async Task The_endpoint_refuses_control_when_the_token_is_missing()
+    {
+        var tools = new FakeTools();
+        var s = new McpServer(tools, "x");
+        using var host = new McpHttpHost(0, (text, ok, ct) => s.HandleTextAsync(text, ok, ct), () => "");
+        host.Start();
+        using var http = new HttpClient();
+        var answer = await (await http.PostAsync(McpHttpHost.Url(host.Port), new StringContent(Call("start_server"), Encoding.UTF8, "application/json"))).Content.ReadAsStringAsync();
+        Assert.Contains("MCP token", answer);
+        Assert.Empty(tools.Calls);
+    }
+
+    [Fact]
+    public void Loading_a_file_keeps_control_as_it_is_here_and_leaves_a_token_when_one_is_required()
+    {
+        var here = new AppSettings { McpControl = true, McpTokenRequired = true, McpToken = null };
+        var other = new AppSettings { McpControl = false, McpTokenRequired = false };
+        SettingsTransfer.ApplyInto(here, other);
+        Assert.True(here.McpControl);
+        Assert.True(here.McpTokenRequired);
+        Assert.False(string.IsNullOrEmpty(here.McpToken));
+    }
 }

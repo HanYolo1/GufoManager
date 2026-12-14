@@ -38,10 +38,14 @@ public sealed class McpHttpHost : IDisposable
         _token = token;
     }
 
-    /// <summary>Whether a request brought the token (always true when none is asked for). Compared in constant time.</summary>
+    /// <summary>
+    /// Whether a request brought the token: always true when none is asked for (null), never when one is asked for
+    /// but there is none (""). Compared in constant time.
+    /// </summary>
     public static bool Authorized(Head h, string? token)
     {
-        if (string.IsNullOrEmpty(token)) return true;
+        if (token is null) return true;
+        if (token.Length == 0) return false;
         var sent = h["authorization"] is { } a && a.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? a[7..].Trim() : "";
         return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(sent), Encoding.UTF8.GetBytes(token));
