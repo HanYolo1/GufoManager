@@ -174,7 +174,10 @@ public sealed partial class ModelsViewModel : ObservableObject
     public ObservableCollection<string> Kinds { get; } = new() { ModelBrowse.AllKinds };
     [ObservableProperty] private string _kind = ModelBrowse.AllKinds;
     partial void OnKindChanged(string value) => FilterCatalog();
-    public string InstalledTitle => $"Installed ({InstalledRows.Count})";
+    /// <summary>0.41.1: models whose files are missing don't count as installed; the title says how many need files.</summary>
+    public string InstalledTitle => InstalledRows.Count(r => r.Missing.Count > 0) is var missing and > 0
+        ? $"Installed ({InstalledRows.Count - missing}, {missing} need files)"
+        : $"Installed ({InstalledRows.Count})";
     /// <summary>Under the Installed view's header: updates, problems and when the files were last checked.</summary>
     [ObservableProperty] private string _installedSummary = "";
     /// <summary>The Get models view when nothing matches.</summary>

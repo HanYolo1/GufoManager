@@ -51,6 +51,7 @@ public static class Accessible
         ("HeaderButtonPressed", () => SystemColors.WindowBrush),
         ("WarnLine", () => SystemColors.HighlightBrush),
         ("UsedByBackground", () => SystemColors.WindowBrush),
+        ("UsedByText", () => SystemColors.WindowTextBrush),
     };
 
     private static Dictionary<string, object>? _original;

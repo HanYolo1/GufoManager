@@ -41,7 +41,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _environmentNeedsFix;
     /// <summary>0.34.2: the one line Help shows; the details fold away under it.</summary>
     [ObservableProperty] private string _environmentLine = "";
-    [ObservableProperty] private string _savedText = "";
+    [ObservableProperty] private string _savedText = "Changes save as you make them.";
     /// <summary>0.13.0: the MCP endpoint for agent tools, its port, and whether agents may start, stop and switch.</summary>
     [ObservableProperty] private bool _mcpEnabled = true;
     [ObservableProperty] private int _mcpPort = GufoManager.Core.Mcp.McpSettings.DefaultPort;
@@ -61,7 +61,49 @@ public sealed partial class SettingsViewModel : ObservableObject
         Load();
     }
 
+    // 0.41.1: the page saves as you change it, like a server's settings. Text boxes update on leaving them, number boxes
+    // as you type, so a short pause gathers the keys of one number into one save.
+    private static readonly HashSet<string> AutoSaved = new()
+    {
+        nameof(GufoDir), nameof(ModelsDir), nameof(GgufDir), nameof(HfHome), nameof(LogDir), nameof(CacheDir),
+        nameof(StartWithWindows), nameof(LoginStartDelaySeconds), nameof(LoginStartOnlyOnPower), nameof(CloseToTray), nameof(StopServersOnExit),
+        nameof(CheckForUpdatesOnStart), nameof(CheckForAppUpdates), nameof(CheckSpeedAfterGufoUpdate), nameof(IncludePrereleases),
+        nameof(KeepBackups), nameof(ReleaseRepo), nameof(GpuWarnPercent), nameof(KeepAwakeIndex), nameof(ShowNotifications), nameof(NotifyProblems),
+        nameof(McpEnabled), nameof(McpPort), nameof(McpControl),
+    };
+    private bool _loading;
+    private System.Windows.Threading.DispatcherTimer? _saveTimer;
+
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (_loading || e.PropertyName is null || !AutoSaved.Contains(e.PropertyName) || System.Windows.Application.Current is null) return;
+        _saveTimer ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(800), System.Windows.Threading.DispatcherPriority.Background,
+            (_, _) => { _saveTimer!.Stop(); Save(quiet: true); }, System.Windows.Application.Current.Dispatcher);
+        _saveTimer.Stop(); _saveTimer.Start();
+        SavedText = "Saving...";
+    }
+
+    /// <summary>Saves a change still waiting for its pause (the app is closing).</summary>
+    public void SaveNow() { if (_saveTimer is { IsEnabled: true }) { _saveTimer.Stop(); Save(quiet: true); } }
+
+    // Agent control asks once, when it's switched on.
+    partial void OnMcpControlChanged(bool value)
+    {
+        if (_loading || !value || _host.Settings.McpControl) return;
+        if (!Shell.ConfirmRisky("Let agent tools connected through MCP start and stop Gufo servers and switch task profiles?\n\n" +
+                "Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would take GPU memory past your warning. " +
+                "Each time an agent does one of these, a notification says so (when notifications are on).", "Agent control"))
+            McpControl = false;
+    }
+
     public void Load()
+    {
+        _loading = true;
+        try { LoadValues(); } finally { _loading = false; }
+    }
+
+    private void LoadValues()
     {
         var s = _host.Settings;
         GufoDir = s.GufoDir; ModelsDir = s.ModelsDir; GgufDir = s.GgufDir; HfHome = s.HfHome; LogDir = s.LogDir;
@@ -132,18 +174,30 @@ public sealed partial class SettingsViewModel : ObservableObject
                   : $"   {c.Name} = {c.Wanted}   (now {(string.IsNullOrEmpty(c.Current) ? "not set" : c.Current)}; {c.Description})"));
     }
 
-    [RelayCommand]
-    private void Save()
+    /// <summary>Why the page can't be saved as it is, or null.</summary>
+    private string? Problem()
     {
-        if (new[] { GufoDir, ModelsDir, GgufDir, HfHome, LogDir, CacheDir }.Any(string.IsNullOrWhiteSpace)) { Shell.Info("The folders can't be empty."); return; }
-        if (!Path.IsPathFullyQualified(CacheDir.Trim())) { Shell.Info("The prompt cache folder must be a full path, for example D:\\gufo-cache."); return; }
-        if (!System.Text.RegularExpressions.Regex.IsMatch(ReleaseRepo.Trim(), @"^[\w.-]+/[\w.-]+$")) { Shell.Info("The release repository must look like owner/name, for example gufo-org/gufo."); return; }
-        if (!GufoManager.Core.Mcp.McpSettings.ValidPort(McpPort)) { Shell.Info("The MCP port must be between 1024 and 65535."); return; }
-        if (McpControl && !_host.Settings.McpControl &&
-            !Shell.ConfirmRisky("Let agent tools connected through MCP start and stop Gufo servers and switch task profiles?\n\n" +
-                "Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would take GPU memory past your warning. " +
-                "Each time an agent does one of these, a notification says so (when notifications are on).", "Agent control")) McpControl = false;
+        if (new[] { GufoDir, ModelsDir, GgufDir, HfHome, LogDir, CacheDir }.Any(string.IsNullOrWhiteSpace)) return "The folders can't be empty.";
+        if (!Path.IsPathFullyQualified(CacheDir.Trim())) return "The prompt cache folder must be a full path, for example D:\\gufo-cache.";
+        if (!System.Text.RegularExpressions.Regex.IsMatch(ReleaseRepo.Trim(), @"^[\w.-]+/[\w.-]+$")) return "The release repository must look like owner/name, for example gufo-org/gufo.";
+        if (!GufoManager.Core.Mcp.McpSettings.ValidPort(McpPort)) return "The MCP port must be between 1024 and 65535.";
+        return null;
+    }
+
+    [RelayCommand]
+    private void Save() => Save(quiet: false);
+
+    /// <summary>Saves the page; quiet (as you go) shows a problem on the page instead of in a message box.</summary>
+    private void Save(bool quiet)
+    {
+        if (Problem() is { } problem)
+        {
+            if (quiet) SavedText = "Not saved: " + problem; else Shell.Info(problem);
+            return;
+        }
         var s = _host.Settings;
+        // Folders and the release source make the other pages look again; other options don't need that.
+        var before = (s.GufoDir, s.ModelsDir, s.GgufDir, s.HfHome, s.LogDir, s.CacheDir, s.ReleaseRepo, s.IncludePrereleases);
         s.GufoDir = GufoDir.Trim().TrimEnd('\\'); s.ModelsDir = ModelsDir.Trim(); s.GgufDir = GgufDir.Trim(); s.HfHome = HfHome.Trim(); s.LogDir = LogDir.Trim();
         // Settings from before the prompt cache option keep "cache beside the models folder" until it's changed here.
         var cache = CacheDir.Trim();
@@ -158,13 +212,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.ShowNotifications = ShowNotifications; s.HideProblemNotices = !NotifyProblems;
         bool mcpChanged = s.McpEnabled != McpEnabled || s.McpPort != McpPort || s.McpControl != McpControl;
         s.McpEnabled = McpEnabled; s.McpPort = McpPort; s.McpControl = McpControl;
+        bool autostartChanged = s.StartWithWindows != StartWithWindows || Autostart.IsEnabled() != StartWithWindows;
         s.StartWithWindows = StartWithWindows;
-        try { Autostart.Set(StartWithWindows, AppHost.ExePath); }
-        catch (Exception e) { Shell.Error("Couldn't change starting with Windows: " + ErrorHints.Explain(e)); }
+        if (autostartChanged)
+            try { Autostart.Set(StartWithWindows, AppHost.ExePath); }
+            catch (Exception e) { Shell.Error("Couldn't change starting with Windows: " + ErrorHints.Explain(e)); }
         _host.Save();
         RefreshEnvironment();
         SavedText = $"Saved at {DateTime.Now:HH:mm:ss}.";
-        Saved?.Invoke();
+        if (!quiet || before != (s.GufoDir, s.ModelsDir, s.GgufDir, s.HfHome, s.LogDir, s.CacheDir, s.ReleaseRepo, s.IncludePrereleases)) Saved?.Invoke();
         if (mcpChanged) McpChanged?.Invoke();
     }
 

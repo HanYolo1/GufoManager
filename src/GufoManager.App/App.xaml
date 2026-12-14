@@ -43,6 +43,7 @@
         <!-- The GPU memory warning line, and the "used by" pill on Models. -->
         <SolidColorBrush x:Key="WarnLine" Color="#E5484D"/>
         <SolidColorBrush x:Key="UsedByBackground" Color="#2E3FB950"/>
+        <SolidColorBrush x:Key="UsedByText" Color="#6CCB5F"/>
         <!-- The brushes above are swapped for Windows' own colours while a contrast theme is on (Services/Contrast.cs);
              use them with DynamicResource so the swap reaches them. -->
 

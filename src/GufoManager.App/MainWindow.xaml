@@ -58,9 +58,15 @@
                         <DockPanel>
                             <Button DockPanel.Dock="Left" Content="Start" Style="{StaticResource Primary}" MinWidth="76" Margin="0,0,10,0"
                                     Command="{Binding DataContext.StartFromSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    IsEnabled="{Binding DataContext.SelectedCanStart, RelativeSource={RelativeSource AncestorType=Window}}"
                                     AutomationProperties.Name="Start this server"
                                     ToolTip="Starts the server with the settings below and goes back to the Overview"/>
-                            <TextBlock Text="Stopped. Changes save as you make them; start it when it's set up." VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            <!-- 0.41.1: a model that isn't downloaded can't start: say so, with the way to get it. -->
+                            <Button DockPanel.Dock="Left" Content="Download..." MinWidth="76" Margin="0,0,10,0"
+                                    Command="{Binding DataContext.GetSelectedModelCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    Visibility="{Binding DataContext.SelectedNeedsDownload, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"
+                                    ToolTip="Opens the model on the Models page"/>
+                            <TextBlock Text="{Binding DataContext.SelectedStartText, RelativeSource={RelativeSource AncestorType=Window}}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                         </DockPanel>
                     </Border>
                     <!-- A restart is needed for saved changes to apply -->
@@ -83,7 +89,8 @@
                                 <StackPanel VerticalAlignment="Center">
                                     <WrapPanel>
                                         <TextBlock Text="Settings" Style="{StaticResource Section}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="saved as you change them" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="saved as you change them" Style="{StaticResource Hint}" VerticalAlignment="Center"
+                                                   Visibility="{Binding DataContext.SelectedStopped, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource FalseToVisible}}"/>
                                     </WrapPanel>
                                     <TextBlock Text="{Binding ChangedText}" Style="{StaticResource Hint}"/>
                                     <TextBlock Text="{Binding RunningWithText}" Style="{StaticResource Hint}" Margin="0,2,0,0"
@@ -429,6 +436,12 @@
                 <!-- Run a benchmark -->
                 <Border Style="{StaticResource Card}" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
+                        <!-- 0.41.1: say why the buttons are greyed out while the server is stopped, with a way to start it (as Test chat does). -->
+                        <DockPanel Margin="0,0,0,8" Visibility="{Binding IsRunning, Converter={StaticResource FalseToVisible}}">
+                            <Button DockPanel.Dock="Left" Content="Start" Style="{StaticResource Primary}" Command="{Binding ToggleCommand}" MinWidth="76" Margin="0,0,10,0"
+                                    AutomationProperties.Name="Start the text server to measure it"/>
+                            <TextBlock Text="Start the text server to measure it." VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </DockPanel>
                         <WrapPanel Visibility="{Binding BenchIdle, Converter={StaticResource BoolToVis}}">
                             <Button Content="Measure speed" Command="{Binding MeasureSpeedCommand}" Margin="0,0,8,6"
                                     ToolTip="About a minute: the same short coding prompt 4 times; saves generation and prompt speed, time to first token and draft acceptance"/>
@@ -439,7 +452,7 @@
                                       ToolTip="The first 20 of Gufo's questions, or all 75"/>
                             <CheckBox Content="Same answer every run (greedy)" IsChecked="{Binding QualityGreedy}" VerticalAlignment="Center" Margin="0,0,8,6" MinWidth="0" Visibility="{Binding IsGufoServer, Converter={StaticResource BoolToVis}}"
                                       ToolTip="Sends temperature 0 so two runs differ only by what you changed. Off: the server's own temperature"/>
-                            <Button Content="More" Margin="0,0,0,6" ui:MenuButton.IsEnabled="True" AutomationProperties.Name="More actions" ToolTip="More actions: import a result, open the files, suggest settings">
+                            <Button Content="More..." Margin="0,0,0,6" ui:MenuButton.IsEnabled="True" AutomationProperties.Name="More benchmark actions" ToolTip="Import a result, open the files, suggest settings">
                                 <Button.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Import a gufo eval result..." Command="{Binding PlacementTarget.DataContext.QualityImportCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
@@ -702,7 +715,16 @@
                 <Border Style="{StaticResource Card}" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="New chat" Command="{Binding NewChatCommand}"/>
+                            <Button DockPanel.Dock="Right" Content="New chat" Command="{Binding NewChatCommand}">
+                                <!-- 0.41.1: nothing to clear in an empty chat. -->
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ChatLines.Count}" Value="0"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
                             <TextBlock Text="Test chat" Style="{StaticResource Section}"/>
                         </DockPanel>
                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
@@ -733,11 +755,16 @@
                             <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopChatCommand}" Margin="8,0,0,0"
                                     Visibility="{Binding ChatBusy, Converter={StaticResource BoolToVis}}"/>
                             <Button DockPanel.Dock="Right" Content="Send" Style="{StaticResource Primary}" Command="{Binding SendChatCommand}" Margin="8,0,0,0" IsDefault="False"/>
-                            <TextBox Text="{Binding ChatInput, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Message to the server" AcceptsReturn="False" ToolTip="Enter sends">
-                                <TextBox.InputBindings>
-                                    <KeyBinding Key="Return" Command="{Binding SendChatCommand}"/>
-                                </TextBox.InputBindings>
-                            </TextBox>
+                            <Grid>
+                                <TextBox Text="{Binding ChatInput, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Message to the server" AcceptsReturn="False" ToolTip="Enter sends">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Return" Command="{Binding SendChatCommand}"/>
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                                <!-- 0.41.1: a placeholder while the box is empty. -->
+                                <TextBlock Text="Ask something" Style="{StaticResource Hint}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                           Visibility="{Binding ChatInput, Converter={StaticResource TextToVisible}, ConverterParameter=invert}"/>
+                            </Grid>
                         </DockPanel>
                         <DockPanel Margin="0,8,0,0" Visibility="{Binding CanCompare, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="Compare with" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -772,7 +799,8 @@
         <!-- Header: the text server at a glance, and what apps need to reach it -->
         <!-- 0.34.2: one compact line (it was two, about 70 units tall on every page). -->
         <Border Background="{DynamicResource HeaderBackground}" Padding="20,6,20,6" DataContext="{Binding TextServer}"
-                BorderBrush="{DynamicResource HeaderLine}" BorderThickness="0,0,0,1">
+                BorderBrush="{DynamicResource HeaderLine}" BorderThickness="0,0,0,1"
+                Visibility="{Binding DataContext.ShowHeader, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
             <StackPanel>
                 <WrapPanel>
                     <Ellipse Style="{StaticResource Dot}" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
@@ -888,7 +916,7 @@
                                             </ContextMenu>
                                         </Button.ContextMenu>
                                     </Button>
-                                    <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,8,4" VerticalAlignment="Center"
+                                    <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,8,4" VerticalAlignment="Center" IsEnabled="{Binding AnyRunning}"
                                             ToolTip="Stop every server Gufo Manager runs, after one question that lists them; servers other apps started are asked about separately"/>
                                     <TextBlock Text="{Binding SwitchText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="4,0,0,4"
                                                Visibility="{Binding SwitchText, Converter={StaticResource TextToVisible}}"/>
@@ -915,9 +943,12 @@
                                             <Button Content="Apply now" Command="{Binding RestartCommand}" Margin="0,0,8,0"
                                                     Visibility="{Binding PendingRestart, Converter={StaticResource BoolToVis}}"
                                                     ToolTip="Saved settings apply after a restart: restart it now"/>
-                                            <Button Content="{Binding ToggleText}" Style="{StaticResource Primary}" Command="{Binding ToggleCommand}" MinWidth="88"/>
-                                            <Button Content="..." Margin="8,0,0,0" MinWidth="44" AutomationProperties.Name="More actions" ToolTip="More actions"
+                                            <Button Content="{Binding ToggleText}" Style="{StaticResource Primary}" Command="{Binding ToggleCommand}" MinWidth="88">
+                                                <AutomationProperties.Name><MultiBinding StringFormat="{}{0} {1}"><Binding Path="ToggleText"/><Binding Path="Name"/></MultiBinding></AutomationProperties.Name>
+                                            </Button>
+                                            <Button Content="..." Margin="8,0,0,0" MinWidth="44" ToolTip="More actions"
                                                     ui:MenuButton.IsEnabled="True" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                <AutomationProperties.Name><MultiBinding StringFormat="More actions for {0}"><Binding Path="Name"/></MultiBinding></AutomationProperties.Name>
                                                 <Button.ContextMenu>
                                                     <ContextMenu>
                                                         <MenuItem Header="Restart" Command="{Binding RestartCommand}"/>
@@ -1033,6 +1064,7 @@
                                     </StackPanel>
                                 </Border>
                                 <TextBlock Text="{Binding MemoryNote}" Style="{StaticResource Hint}" Margin="0,10,0,0" TextWrapping="Wrap"
+                                           ToolTip="Gufo Manager learns the GPU's size from Gufo's log after a Gufo server loads a model, or from a registered llama.cpp engine."
                                            Visibility="{Binding HasMemory, Converter={StaticResource FalseToVisible}}"/>
                                 <!-- 0.39.0: other programs competing for the GPU -->
                                 <TextBlock Text="{Binding OtherGpuText}" Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
@@ -1078,11 +1110,16 @@
                                                                 ToolTip="Stopped just now: start it again with the same settings"
                                                                 Command="{Binding DataContext.OtherServers.UndoCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
                                                         <Button Content="Start" MinWidth="76" Visibility="{Binding ShowStart, Converter={StaticResource BoolToVis}}"
-                                                                Command="{Binding DataContext.OtherServers.StartCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                                                Command="{Binding DataContext.OtherServers.StartCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                            <AutomationProperties.Name><MultiBinding StringFormat="Start {0}, port {1}"><Binding Path="KindTitle"/><Binding Path="Port"/></MultiBinding></AutomationProperties.Name>
+                                                        </Button>
                                                         <Button Content="Stop" MinWidth="76" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
-                                                                Command="{Binding DataContext.OtherServers.StopCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
-                                                        <Button Content="..." Margin="8,0,0,0" MinWidth="44" AutomationProperties.Name="More actions" ToolTip="More actions"
+                                                                Command="{Binding DataContext.OtherServers.StopCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                            <AutomationProperties.Name><MultiBinding StringFormat="Stop {0}, port {1}"><Binding Path="KindTitle"/><Binding Path="Port"/></MultiBinding></AutomationProperties.Name>
+                                                        </Button>
+                                                        <Button Content="..." Margin="8,0,0,0" MinWidth="44" ToolTip="More actions"
                                                                 ui:MenuButton.IsEnabled="True" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                            <AutomationProperties.Name><MultiBinding StringFormat="More actions for {0}, port {1}"><Binding Path="KindTitle"/><Binding Path="Port"/></MultiBinding></AutomationProperties.Name>
                                                             <Button.ContextMenu>
                                                                 <ContextMenu>
                                                                     <MenuItem Header="Settings" Visibility="{Binding IsManaged, Converter={StaticResource BoolToVis}}"
@@ -1231,7 +1268,7 @@
                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding Id}"/>
                                                             <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" Background="{DynamicResource UsedByBackground}" VerticalAlignment="Center"
                                                                     Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}">
-                                                                <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                                <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource UsedByText}"/>
                                                             </Border>
                                                             <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" VerticalAlignment="Center" Background="{DynamicResource AccentFillColorDefaultBrush}"
                                                                     Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}" ToolTip="{Binding UpdateText}">
@@ -1240,10 +1277,11 @@
                                                             <TextBlock FontSize="12.5" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                                                                        Text="Files damaged" ToolTip="{Binding CheckTip}"
                                                                        Visibility="{Binding CheckFailed, Converter={StaticResource BoolToVis}}"/>
-                                                            <TextBlock FontSize="12.5" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                                                       Text="{Binding MissingText}" TextWrapping="Wrap"
-                                                                       Visibility="{Binding MissingText, Converter={StaticResource TextToVisible}}"/>
                                                         </WrapPanel>
+                                                        <!-- 0.41.1: always on its own line under the name. -->
+                                                        <TextBlock FontSize="12.5" Margin="0,1,0,0" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                                   Text="{Binding MissingText}" TextWrapping="Wrap"
+                                                                   Visibility="{Binding MissingText, Converter={StaticResource TextToVisible}}"/>
                                                         <!-- One line of details: size and files, the last check, the quality report -->
                                                         <WrapPanel Margin="0,1,0,0">
                                                             <TextBlock Text="{Binding Details}" Style="{StaticResource Hint}" Margin="0,0,12,0" ToolTip="{Binding SizeTip}" TextWrapping="Wrap"/>
@@ -1464,7 +1502,7 @@
                                                                      AutomationProperties.Name="Name" ToolTip="Its name in Gufo Manager; new servers for it take this name"/>
                                                             <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" Background="{DynamicResource UsedByBackground}" VerticalAlignment="Center"
                                                                     Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}">
-                                                                <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                                <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource UsedByText}"/>
                                                             </Border>
                                                         </WrapPanel>
                                                         <TextBlock Text="{Binding Facts}" Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"/>
@@ -1561,7 +1599,7 @@
                                                             </Border>
                                                             <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" Background="{DynamicResource UsedByBackground}" VerticalAlignment="Center"
                                                                     Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}">
-                                                                <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                                <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource UsedByText}"/>
                                                             </Border>
                                                         </WrapPanel>
                                                         <TextBlock Text="{Binding Description}" Margin="0,3,0,0" TextWrapping="Wrap"/>
@@ -1623,9 +1661,18 @@
                             <ProgressBar Width="160" Height="6" Value="{Binding ProgressValue}" Margin="12,0,0,0"
                                          Visibility="{Binding ProgressVisible, Converter={StaticResource BoolToVis}}"/>
                         </StackPanel>
-                        <TextBlock Text="{Binding DiskText}" Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                   ToolTip="The files in blobs are the same files as in the model folders (hardlinks): deleting either by hand can break a model, and frees nothing until both are gone."
-                                   Visibility="{Binding DiskText, Converter={StaticResource TextToVisible}}"/>
+                        <!-- 0.41.1: on the Installed view only. -->
+                        <TextBlock Text="{Binding DiskText}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                   ToolTip="The files in blobs are the same files as in the model folders (hardlinks): deleting either by hand can break a model, and frees nothing until both are gone.">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding DiskText}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding ShowInstalled}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
 
                     <!-- Task output: only once a task has run; stays until hidden so its result can be read -->
@@ -1659,7 +1706,7 @@
                                                 ToolTip="Checked every 2 seconds while Gufo Manager runs: an app that connects only for a moment may be missed. Requests are counted for the servers Gufo Manager runs (more on the Usage page)."/>
                                     </StackPanel>
                                     <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                               Text="No app has a connection open to a Gufo server right now."
+                                               Text="No app has a connection open to a Gufo server right now. To connect one, see Set up an app on this page."
                                                Visibility="{Binding HasNow, Converter={StaticResource FalseToVisible}}"/>
                                     <ItemsControl ItemsSource="{Binding Now}" Focusable="False">
                                         <ItemsControl.ItemTemplate>
@@ -1733,6 +1780,14 @@
                                             </TextBox.Style>
                                         </TextBox>
                                         <Button Grid.Row="1" Grid.Column="2" Command="{Binding CopyModelNameCommand}" Margin="6,2,0,2" AutomationProperties.Name="Copy the model name">
+                                            <!-- 0.41.1: nothing to copy while it shows the placeholder. -->
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ServedModel}" Value=""><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
                                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
                                         </Button>
                                         <TextBlock Grid.Row="2" Text="API key" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -1750,7 +1805,7 @@
                             <StackPanel Grid.IsSharedSizeScope="True">
                                 <DockPanel Margin="0,0,0,4">
                                     <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                                        <TextBlock Text="&quot;All roles&quot; from" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock Text="Fill &quot;All roles&quot; with" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                         <ComboBox ItemsSource="{Binding DataContext.SetupSources, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding DataContext.SetupSource, RelativeSource={RelativeSource AncestorType=Window}}"
                                                   MinWidth="180" AutomationProperties.Name="All roles settings from"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About all roles" Margin="2,-12,0,-12"
@@ -1793,7 +1848,7 @@
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
                                         <Button Command="{Binding CopyForCommand}" CommandParameter="continue" AutomationProperties.Name="Copy for Continue" Margin="0,0,6,0" ToolTip="A model entry for config.yaml: provider openai, apiBase, model, apiKey"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                        <Button Command="{Binding DataContext.CopyContinueRolesCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Copy Continue settings for all roles" ToolTip="A models: list with a model per role: chat, edit and apply on the text servers, embed on the embeddings server, rerank on the reranker (Cohere format, which Gufo answers). From the servers chosen under &quot;All roles&quot; from."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="All roles"/></StackPanel></Button>
+                                        <Button Command="{Binding DataContext.CopyContinueRolesCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Copy Continue settings for all roles" ToolTip="A models: list with a model per role: chat, edit and apply on the text servers, embed on the embeddings server, rerank on the reranker (Cohere format, which Gufo answers). From the servers chosen under Fill &quot;All roles&quot; with."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="All roles"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -1987,7 +2042,7 @@
             <!-- ============================================================ USAGE -->
             <TabItem Header="Usage" Tag="&#xE9D2;" DataContext="{Binding Usage}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="24,20,24,24" MaxWidth="860" HorizontalAlignment="Left">
+                    <StackPanel Margin="{StaticResource PageMargin}">
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <DockPanel>
@@ -1997,8 +2052,13 @@
                                     </StackPanel>
                                     <TextBlock Text="Use by app" Style="{StaticResource Section}" VerticalAlignment="Center"/>
                                 </DockPanel>
-                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,10"
-                                           Text="Requests and tokens for the servers Gufo Manager runs, counted from Gufo's log while Gufo Manager runs. Gufo doesn't log who sent a request, so each one goes to the program connected to that server while it ran: &quot;Shared&quot; when two or more were, &quot;Not seen&quot; when it came and went between two checks."/>
+                                <!-- 0.41.1: one sentence; how requests are matched to programs is in the tip. -->
+                                <WrapPanel Margin="0,4,0,10">
+                                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Text="Requests and tokens for the servers Gufo Manager runs, counted from Gufo's log."/>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="About how requests are counted" Margin="2,-12,0,-12"
+                                            ToolTip="Counted while Gufo Manager runs. Gufo doesn't log who sent a request, so each one goes to the program connected to that server while it ran: &quot;Shared&quot; when two or more were, &quot;Not seen&quot; when it came and went between two checks."/>
+                                </WrapPanel>
                                 <TextBlock Text="Nothing counted yet. Requests show here once an app uses a server." Style="{StaticResource Hint}"
                                            Visibility="{Binding HasLines, Converter={StaticResource FalseToVisible}}"/>
                                 <Grid Visibility="{Binding HasLines, Converter={StaticResource BoolToVis}}" Margin="0,0,0,4">
@@ -2329,6 +2389,14 @@
                                         <TextBlock Text="Start when I sign in to Windows (in the notification area)" TextWrapping="Wrap"/>
                                     </CheckBox>
                                     <StackPanel Margin="26,2,0,4" IsEnabled="{Binding StartWithWindows}">
+                                        <!-- 0.41.1: text and number boxes don't grey out by themselves: dim the whole group with its parent. -->
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
                                         <WrapPanel Margin="0,1">
                                             <TextBlock Text="Wait" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                             <TextBox Width="64" Text="{Binding LoginStartDelaySeconds, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Seconds to wait before starting servers after signing in"/>
@@ -2353,10 +2421,10 @@
                                                 ToolTip="A server ready, an update found, a download finished..."/>
                                     </WrapPanel>
                                     <WrapPanel Margin="28,1,0,1">
-                                        <CheckBox Content="Including problems" IsChecked="{Binding NotifyProblems}" MinWidth="0" VerticalAlignment="Center"
+                                        <CheckBox Content="Still show problems when notifications are off" IsChecked="{Binding NotifyProblems}" MinWidth="0" VerticalAlignment="Center"
                                                   IsEnabled="{Binding ProblemsChoiceEnabled}"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About problem notifications" Margin="0,-12,0,-12"
-                                                ToolTip="A server that stops by itself, keeps stopping or can't start. With notifications off, problems are still shown unless you untick this."/>
+                                                ToolTip="A server that stops by itself, keeps stopping or can't start. Only matters while Show notifications is off."/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
@@ -2552,10 +2620,22 @@
                                     <StackPanel Margin="0,4,0,4">
                                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
                                                    Text="Point to a program already on this PC; Gufo Manager never downloads or installs an engine. Then add a server on it from the Server page (Add a server). Each server gets its own port, and its problems stay out of Gufo's bug reports."/>
+                                        <!-- 0.41.1: say when none is added yet, and label the type list, so it doesn't read as an engine already added. -->
+                                        <TextBlock Text="No other engines yet." FontWeight="SemiBold" Margin="0,0,0,6">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding EngineRows.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                         <WrapPanel Margin="0,0,0,8">
+                                            <TextBlock Text="Type:" VerticalAlignment="Center" Margin="0,0,8,4"/>
                                             <ComboBox ItemsSource="{Binding EnginePresets}" SelectedItem="{Binding SelectedPreset}" DisplayMemberPath="Name" MinWidth="240" Margin="0,0,8,4"
-                                                      AutomationProperties.Name="Engine to add"/>
-                                            <Button Content="Add engine..." Command="{Binding AddEngineCommand}" Margin="0,0,0,4" ToolTip="Choose the engine's program (.exe)"/>
+                                                      AutomationProperties.Name="Type of engine to add"/>
+                                            <Button Content="Add an engine..." Command="{Binding AddEngineCommand}" Margin="0,0,0,4" ToolTip="Choose the engine's program (.exe)"/>
                                         </WrapPanel>
                                         <ItemsControl ItemsSource="{Binding EngineRows}" Focusable="False">
                                             <ItemsControl.ItemTemplate>
@@ -2613,15 +2693,21 @@
                                     <StackPanel Margin="0,4,0,4">
                                         <TextBlock Text="{Binding SplitCurrent}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                                         <TextBlock Text="{Binding SplitVerdict}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding SplitVerdict, Converter={StaticResource TextToVisible}}"/>
-                                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                                   Text="Gufo Manager never changes the split. It's set in AMD Software (Variable Graphics Memory), the BIOS (UMA Frame Buffer Size) or, on ASUS ROG laptops, Armoury Crate, and takes effect after a restart. Advice comes from what each server used when it last ran here. Reports that a small GPU share is faster come from Linux, where the GPU can borrow nearly all memory; on Windows it can borrow at most half of Windows' share, so a small GPU share leaves big models short."/>
+                                        <!-- 0.41.1: the how-to and the Linux note fold away. -->
+                                        <Expander Header="How to change it" AutomationProperties.Name="How to change the GPU memory split" Margin="0,0,0,2">
+                                            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                       Text="Gufo Manager never changes the split. It's set in AMD Software (Variable Graphics Memory), the BIOS (UMA Frame Buffer Size) or, on ASUS ROG laptops, Armoury Crate, and takes effect after a restart. The advice comes from what each server used when it last ran here."/>
+                                        </Expander>
+                                        <Expander Header="Why not a small GPU share?" AutomationProperties.Name="Why not a small GPU share">
+                                            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                       Text="Reports that a small GPU share is faster come from Linux, where the GPU can borrow nearly all memory. On Windows it can borrow at most half of Windows' share, so a small GPU share leaves big models short."/>
+                                        </Expander>
                                     </StackPanel>
                                 </Expander>
                             </StackPanel>
                         </Border>
 
                         <WrapPanel Margin="0,12,0,0">
-                            <Button Content="Save settings" Style="{StaticResource Primary}" Command="{Binding SaveCommand}" MinWidth="130" Margin="0,0,8,4"/>
                             <Button Content="Reset to defaults..." Command="{Binding ResetToDefaultsCommand}" Margin="0,0,12,4"
                                     ToolTip="Put this page's options back to their defaults; a copy of your current settings is saved first"/>
                             <TextBlock Text="{Binding SavedText}" Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
@@ -2633,7 +2719,7 @@
             <!-- ============================================================ HELP -->
             <TabItem Header="Help" Tag="&#xE897;" DataContext="{Binding Settings}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="24,20,24,24" MaxWidth="820" HorizontalAlignment="Left">
+                    <StackPanel Margin="{StaticResource PageMargin}">
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="This PC" Style="{StaticResource Section}"/>
@@ -2671,7 +2757,7 @@
                                 <TextBlock Text="Activity" Style="{StaticResource Section}"/>
                                 <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"
                                            Text="Starts, stops, crashes, updates, profile switches, restores and apps connecting, newest first. Copy diagnostics includes the latest 40."/>
-                                <TextBox Text="{Binding ActivityText, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="12"
+                                <TextBox Text="{Binding ActivityText, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap" FontSize="12.5" FontWeight="Normal"
                                          MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Activity"/>
                             </StackPanel>
                         </Border>

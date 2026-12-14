@@ -58,7 +58,9 @@ public sealed partial class MainViewModel : ObservableObject
     public ConnectedAppsViewModel Apps { get; }
     private DateTime _lastGpuLook;
 
-    [ObservableProperty] private int _selectedTab;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowHeader))] private int _selectedTab;
+    /// <summary>0.41.1: the text server's status line shows above every page but the Server page, whose card says the same.</summary>
+    public bool ShowHeader => SelectedTab != Pages.Server;
 
     // ---- Server page: sub-page, and the server picked on the Overview for Settings and Log
     [ObservableProperty] private ServerPage _serverPage = ServerPage.Overview;
@@ -87,7 +89,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
     partial void OnSelectedServerChanged(ServerViewModel value)
     {
-        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(SelectedStopped)); MarkSelection();
+        OnPropertyChanged(nameof(SelectedTitle)); NotifySelectedStart(); MarkSelection();
         if (value != TextServer) value.RefreshLog();
         if (ServerPage == ServerPage.Benchmarks) value.LoadBenchmarks();
     }
@@ -164,8 +166,10 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var kind in Enum.GetValues<ServerKind>())
         {
             int n = man?.ServableBy(kind).Count() ?? 0;
+            // 0.41.1: a model the Models page lists whose files are gone says so, rather than "no model installed".
+            bool missing = n == 0 && Models.InstalledRows.Any(r => r.Missing.Count > 0 && ModelKinds.ServerKindOf(r.Model.Extension) == kind);
             AddChoices.Add(new AddServerChoice(kind, n == 0
-                ? $"{kind.DisplayName()}  (no model installed)"
+                ? $"{kind.DisplayName()}  ({(missing ? "files missing: see Models" : "no model installed")})"
                 : $"{kind.DisplayName()}  ({n} model{(n == 1 ? "" : "s")} installed)", n > 0));
         }
         // 0.36.0: a text server on each registered engine, and the way to register one.
@@ -212,6 +216,49 @@ public sealed partial class MainViewModel : ObservableObject
         ? TextServer.State == ServerState.Stopped
         : !OtherServers.IsRunning(SelectedServer.Profile);
 
+    /// <summary>
+    /// 0.41.1: why the picked server can't start yet: no model chosen, or its Gufo model isn't downloaded.
+    /// Empty when it can start, and for GGUF files and other engines, whose files Gufo Manager doesn't track.
+    /// </summary>
+    public string SelectedStartBlock
+    {
+        get
+        {
+            var p = SelectedServer.Profile;
+            if (p.IsOtherEngine || ServerArgs.IsGgufPath(p.Model)) return "";
+            if (p.Model.Length == 0) return "Choose a model below first.";
+            if (Models.Rows.Count == 0) return "";      // Gufo's list isn't read yet: don't guess
+            var row = Models.Rows.FirstOrDefault(r => r.Id == p.Model);
+            return row is { Installed: true } ? "" : $"{p.Model} isn't downloaded yet: download it first.";
+        }
+    }
+
+    /// <summary>An installed Gufo model with files missing (often an optional part such as a drafter): a warning, Start stays.</summary>
+    private string SelectedMissing =>
+        SelectedServer.Profile is { IsOtherEngine: false } p && Models.Rows.FirstOrDefault(r => r.Id == p.Model) is { Installed: true, Missing.Count: > 0 } row
+            ? row.MissingText + ". It may not start until it's downloaded again." : "";
+    public bool SelectedCanStart => SelectedStartBlock.Length == 0;
+    public bool SelectedNeedsDownload => SelectedStartBlock.Length > 0 && SelectedServer.Profile.Model.Length > 0 || SelectedMissing.Length > 0;
+    public string SelectedStartText => !SelectedCanStart ? SelectedStartBlock
+        : SelectedMissing.Length > 0 ? "Stopped. " + SelectedMissing
+        : "Stopped. Changes save as you make them; start it when it's set up.";
+
+    private void NotifySelectedStart()
+    {
+        OnPropertyChanged(nameof(SelectedStopped)); OnPropertyChanged(nameof(SelectedStartBlock)); OnPropertyChanged(nameof(SelectedCanStart));
+        OnPropertyChanged(nameof(SelectedNeedsDownload)); OnPropertyChanged(nameof(SelectedStartText));
+    }
+
+    /// <summary>The Start bar's Download: the model on the Models page (Installed to download lost files again, else Get models).</summary>
+    [RelayCommand]
+    private void GetSelectedModel()
+    {
+        var id = SelectedServer.Profile.Model;
+        SelectedTab = Pages.Models;
+        if (Models.Rows.FirstOrDefault(r => r.Id == id) is { Installed: true }) Models.View = ModelsView.Installed;
+        else { Models.View = ModelsView.Catalog; Models.Search = id; }
+    }
+
     /// <summary>Start on a server's Settings page: starts it with the saved settings and goes back to the Overview to watch it load.</summary>
     [RelayCommand]
     private async Task StartFromSettingsAsync()
@@ -219,7 +266,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (SelectedServer == TextServer) { if (TextServer.State == ServerState.Stopped) await TextServer.ToggleAsync(); }
         else OtherServers.StartSaved(SelectedServer.Profile);
         ServerPage = ServerPage.Overview;
-        OnPropertyChanged(nameof(SelectedStopped));
+        NotifySelectedStart();
     }
 
     /// <summary>0.36.0: a server's "Add an engine..." opens Settings > Other engines; an engine switch updates the cards.</summary>
@@ -414,6 +461,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private StatusTone _statusTone = StatusTone.Off;
     /// <summary>The servers part alone ("2 of 3 servers running"), for the tray icon's tooltip.</summary>
     public string ServersSummary { get; private set; } = "";
+    /// <summary>0.41.1: any server runs (Gufo Manager's or another app's): "Stop all..." is greyed out otherwise.</summary>
+    [ObservableProperty] private bool _anyRunning;
 
     private void UpdateStatusLine()
     {
@@ -427,6 +476,7 @@ public sealed partial class MainViewModel : ObservableObject
             : $"{running} of {total} servers running";
         if (elsewhere > 0) servers += $", {elsewhere} started elsewhere";
         ServersSummary = servers;
+        AnyRunning = running + elsewhere > 0 || TextServer.State != ServerState.Stopped;
         var gpuPart = _memory is { } m ? $"GPU {MemoryPlan.Gb(Math.Max(m.Used, m.ServersBytes))} / {MemoryPlan.Gb(m.Total)}" : TextServer.GpuText;
         StatusLine = string.Join("  ·  ", new[] { servers, gpuPart, KeepingAwake ? "keeping the PC awake" : "", Updates.StatusShort }.Where(x => x.Length > 0));
         StatusTone = TextServer.StateTone == StatusTone.Bad ? StatusTone.Bad
@@ -506,7 +556,7 @@ public sealed partial class MainViewModel : ObservableObject
         TextServer.OtherPorts = () => OtherServers.Ports;
         TextServer.CompareSources = RunningTextServers;
         WireEngines(TextServer);
-        TextServer.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ServerViewModel.State)) OnPropertyChanged(nameof(SelectedStopped)); };
+        TextServer.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ServerViewModel.State) or nameof(ServerViewModel.Model)) NotifySelectedStart(); };
         _selectedServer = TextServer;
         TextServer.IsSelected = true;
         Models = new ModelsViewModel(host);
@@ -531,7 +581,7 @@ public sealed partial class MainViewModel : ObservableObject
             OtherServers.EnginesChanged();
         };
 
-        Models.ModelsChanged += () => { TextServer.FillModelChoices(); RefreshAddChoices(); };
+        Models.ModelsChanged += () => { TextServer.FillModelChoices(); RefreshAddChoices(); NotifySelectedStart(); };
         TextServer.AddPartRequested += (id, role) => Models.AddPartById(id, role);
         TextServer.CheckModelRequested += id => Models.CheckModel(id);
         Models.CatalogChanged += () => TextServer.CatalogChanged();
@@ -634,7 +684,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
             await TrackStartersAndUsersAsync(procs);
             OtherServers.Update(procs, gpu);
-            OnPropertyChanged(nameof(SelectedStopped));
+            NotifySelectedStart();
             if (gpu is not null) ApplyMemory(adapterUsed, gpu);
             if (gpu is not null && gpuUse is not null) await ApplyOtherGpuUsersAsync(gpuUse, gpu);
             OtherServers.StopIdle(procs, DateTime.Now);

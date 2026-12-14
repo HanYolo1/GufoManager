@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.41.1: second GUI review
+
+- Screen readers: Ctrl+K lines read their title and kind (not the item's type name); each server card's Start, Stop
+  and "More actions" say which server they belong to.
+- Light theme: secondary text and the "Used by" badge are darker (4.5:1 or more on the tinted window), and the top
+  and bottom bars take light colours instead of staying near-black.
+- The **Settings** page saves as you change it, like a server's settings; the Save button is gone. A value that
+  can't be saved (an empty folder, a bad port) says so beside "Reset to defaults...".
+- The Models page's **Installed** count leaves out models whose files are missing ("Installed (0, 7 need files)"),
+  "Missing:" sits on its own line, and **Add a server** says "files missing" instead of "no model installed".
+- A stopped server's Settings page doesn't offer **Start** for a Gufo model that isn't downloaded: it says so, with
+  **Download...**.
+- **Benchmarks** says why Measure speed is greyed out while the server is stopped, with a Start button.
+- **Other engines** says "No other engines yet" and labels the type list; "Add an engine..." is one wording.
+- Less repetition: the text server's status line is hidden on the Server page (its card says the same), the GPU
+  memory split's how-to and Linux note fold away, the Usage and GPU memory notes are one sentence, a card with no
+  model says "no model chosen", and "Stop all..." is greyed out when nothing runs.
+- Smaller fixes: "servers haven't run here yet" grammar; Help and Usage use the full width; placeholders in Ctrl+K
+  and Test chat; New chat and Copy (model name) are greyed out with nothing to act on; Ctrl+K's close button is the
+  normal one; clearer wording for problem notifications, "Fill 'All roles' with" and the Gufo options check.
+
 ## 0.41.0: bring your own model
 
 - The Models page's **Experimental** view is now **Bring your own model**: GGUF models that aren't in Gufo's

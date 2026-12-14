@@ -137,7 +137,7 @@ are asked about separately, so "No" keeps them running. The tray menu has the sa
 Gufo Manager can also run models with another program: llama.cpp's llama-server, AMD's Lemonade Server, or any
 program with an OpenAI-style API. It never downloads or installs one: you point to a program already on the PC.
 
-1. Settings > **Other engines**: pick llama.cpp, Lemonade or "Custom command", press **Add engine...** and choose
+1. Settings > **Other engines**: pick llama.cpp, Lemonade or "Custom command", press **Add an engine...** and choose
    its .exe. The command line has `{model}`, `{port}`, `{context}` and `{host}`, filled in for each server; it
    must have `{port}`. An option whose value is left empty (context at the engine's default) is left out.
 2. Server page > **Add a server** > "On llama.cpp" (or your engine's name), or switch an existing text server's
@@ -340,7 +340,8 @@ settings are backed up first. It never installs anything without asking.
 ## Settings and Help
 
 - **Settings**: folders, starting with Windows, closing to the notification area, notifications, the GPU memory
-  warning, keeping the PC awake, update checks, the MCP server and its control tools.
+  warning, keeping the PC awake, update checks, the MCP server and its control tools. Changes save as you make
+  them (0.41.1).
   - **GPU memory split** (PCs with unified memory, such as Strix Halo) shows how memory is shared between the GPU
     and Windows, and whether that suits your servers, from what each used when it last ran here. It may suggest a
     smaller GPU share to give Windows more, or a larger one when servers spill into Windows' share. Gufo Manager

@@ -154,6 +154,7 @@ public partial class App : Application
         AddTouchTargets();
         AddTouchScrolling();
         Accessible.Watch(Resources);      // a Windows contrast theme: its colours instead of the app's own
+        ThemeColors.Watch(Resources);     // light mode: light bars, darker secondary text
         Accessible.EscClosesDialogs();
         Accessible.NameExpanderToggles();
         bool background = e.Args.Contains(Autostart.BackgroundFlag, StringComparer.OrdinalIgnoreCase);
@@ -428,6 +429,7 @@ public partial class App : Application
     {
         if (_quitting) return;
         _quitting = true;
+        _vm?.Settings.SaveNow();
         _vm?.StopPolling();
         _vm?.StopMcp();
         if (stopServers && _host?.Settings.StopServersOnExit == true)

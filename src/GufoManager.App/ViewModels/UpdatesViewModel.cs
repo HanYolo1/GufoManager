@@ -355,7 +355,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         var version = _installedVersion is null ? "this Gufo" : $"Gufo {_installedVersion}";
         OptionsProblem = problems.Count > 0;
         OptionsText = problems.Count == 0
-            ? $"Server options checked against {version} ({DateTime.Now:HH:mm}): all listed in its --help."
+            ? $"All your servers' options work with {version} (checked {DateTime.Now:HH:mm})."
             : $"{version} doesn't list these options your servers use, so they may not start:\n{UpdatePolicy.Describe(problems)}\n" +
               "Change them on each server's Settings page (Extra options), or roll back.";
         if (notify && problems.Count > 0) _host.RaiseNotify("Check your server options", $"{version} doesn't list some options your servers use. See the Updates page.", problem: true, page: Pages.Updates);
