@@ -12,6 +12,12 @@ Moving to a new PC.
     the drive), and download one at a time after loading.
   - What's left by hand is listed: own models whose files aren't here, other engines whose program isn't here.
   - "What changes" (the list the old confirmation showed) is folded away with a count.
+- The file now has parts. Your settings are always in it. "Which apps are connected" is optional and asked
+  when saving (ticked by default): it lists the apps on this PC set up for Gufo and what they use, never paths or
+  their files. Loading lists those apps under what's left by hand ("set it up on Connect apps"); no app's files
+  are changed.
+- A part this version doesn't know (from a newer Gufo Manager) is skipped with a note, so versions read each
+  other's files.
 - The old Export and Import buttons are these two, renamed; files saved by older versions still load.
 - Checked against Gufo 0.42.0: nothing Gufo Manager reads changed. Notes from the check:
   - Gufo 0.42.0 refuses a chat request whose model name isn't the one it serves (for example "Qwen4-35B-A3B").

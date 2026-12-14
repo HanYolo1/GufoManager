@@ -63,6 +63,24 @@ public static class AppSettingsCheck
         return !EntryStart.IsMatch(text[(key + Mcp.McpServer.Name.Length)..at]);
     }
 
+    /// <summary>
+    /// 0.42.0 (move file): what an app's settings file uses Gufo for, as short names ("Text model", "Gufo Manager's
+    /// tools"): the servers whose ports it names, and Gufo Manager's MCP entry. No paths, no other content.
+    /// </summary>
+    public static List<string> Uses(string text, IReadOnlyList<CheckServer> servers, int mcpPort)
+    {
+        var uses = new List<string>();
+        foreach (Match m in LocalUrl.Matches(text))
+        {
+            int port = int.Parse(m.Groups["port"].Value, System.Globalization.CultureInfo.InvariantCulture);
+            string? use = m.Groups["path"].Value.StartsWith("/mcp", StringComparison.OrdinalIgnoreCase)
+                ? (InGufoManagerEntry(text, m.Index) ? "Gufo Manager's tools" : null)
+                : servers.FirstOrDefault(sv => sv.Port == port)?.Name;
+            if (use is not null && !uses.Contains(use)) uses.Add(use);
+        }
+        return uses;
+    }
+
     public static List<AppFinding> Check(AppConfigFile file, string text, IReadOnlyList<CheckServer> servers, int mcpPort)
     {
         var found = new List<AppFinding>();
