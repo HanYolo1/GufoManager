@@ -3,7 +3,12 @@ using GufoManager.Core.Settings;
 namespace GufoManager.App.ViewModels;
 
 /// <summary>One entry of the Ctrl+K command search: what it says, a grey hint, and what it does.</summary>
-public sealed record PaletteCommand(string Title, string Hint, Action Run);
+public sealed record PaletteCommand(string Title, string Hint, Action Run)
+{
+    /// <summary>What a screen reader says for the line: its title and its kind.</summary>
+    public string Spoken => Hint.Length > 0 ? $"{Title}, {Hint}" : Title;
+    public override string ToString() => Spoken;
+}
 
 /// <summary>Ctrl+K: pages, servers, actions (Stop all among them) and settings, found by typing.</summary>
 public sealed partial class MainViewModel

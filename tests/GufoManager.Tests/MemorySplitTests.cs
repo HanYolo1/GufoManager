@@ -40,7 +40,14 @@ public class MemorySplitTests
         var a = MemorySplit.Advise(32 * GB, 96 * GB, new[] { ("Text", 57 * GB) }, 1);
         Assert.Equal(96 * GB, a.SuggestBytes);   // 57 + 15% = 65.6, so 96 (64 is too small)
         Assert.Contains("A 96.0 GB GPU share fits them", a.Verdict);
-        Assert.Contains("1 server that hasn't run here yet is left out", a.Verdict);
+        Assert.Contains("1 server hasn't run here yet, so it's left out", a.Verdict);
+    }
+
+    [Fact]
+    public void Says_servers_not_yet_measured_in_plain_words()
+    {
+        var a = MemorySplit.Advise(32 * GB, 96 * GB, new[] { ("Text", 57 * GB) }, 3);
+        Assert.Contains("3 servers haven't run here yet, so they're left out", a.Verdict);
     }
 
     [Fact]

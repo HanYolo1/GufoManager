@@ -115,7 +115,7 @@ public sealed partial class MainViewModel
         if (used is null || s.GpuTotalBytes <= 0)
         {
             _memory = null; HasMemory = false; MemorySegments.Clear();
-            MemoryNote = used is null ? "" : "The GPU memory bar appears once Gufo Manager knows the GPU's size: from Gufo's log after a Gufo server loads a model, or from a registered llama.cpp engine.";
+            MemoryNote = used is null ? "" : "GPU memory shows here after a server's first start.";
             return;
         }
         var plan = _memory = new MemoryPlan(s.GpuTotalBytes, used.Value, servers.Select(x => x.Use), s.GpuWarnPercent);

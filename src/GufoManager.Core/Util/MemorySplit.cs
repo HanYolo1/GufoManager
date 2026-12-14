@@ -55,7 +55,8 @@ public static class MemorySplit
         var borrow = windows / 2;
         var current = $"The GPU has {Gb(dedicated)} to itself and can borrow up to {Gb(borrow)} more from Windows, which has {Gb(windows)}.";
         var need = needs.Sum(n => n.Bytes);
-        var left = unmeasured > 0 ? $" ({unmeasured} server{(unmeasured == 1 ? "" : "s")} that hasn't run here yet {(unmeasured == 1 ? "is" : "are")} left out.)" : "";
+        var left = unmeasured == 1 ? " (1 server hasn't run here yet, so it's left out.)"
+                 : unmeasured > 1 ? $" ({unmeasured} servers haven't run here yet, so they're left out.)" : "";
         if (need <= 0)
             return new(current, "Once your servers have run, Gufo Manager can say whether this split suits them." + left, null);
 

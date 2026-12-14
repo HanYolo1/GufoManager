@@ -119,7 +119,7 @@ public class SmokeTests(AppUnderTest app)
         { "Connect apps", "About connected apps" },
         { "Usage", "Clear..." },
         { "Updates", "Check now" },
-        { "Settings", "Save settings" },
+        { "Settings", "Reset to defaults..." },
         { "Help", "Copy diagnostics" },
     };
 
