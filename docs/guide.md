@@ -372,6 +372,20 @@ the Updates page checks for both Gufo and Gufo Manager (0.31.1 and later). "Down
 install" checks the setup against its published SHA-256, then upgrades in place; servers keep running and
 settings are backed up first. It never installs anything without asking.
 
+## Why is it slow?
+
+On a text server's **Benchmarks** tab (or its card's **...** menu, or Ctrl+K), **Why is it slow?** reads what's
+going on now and lists likely reasons, most likely first, each with what to do:
+
+- the GPU is hot (90 °C or more) and slows itself down; the PC is on battery or set to best power efficiency;
+- other programs are keeping the GPU busy;
+- the server holds more memory than the GPU has to itself, so part of it sits in slower shared memory; GPU memory
+  is past your warning;
+- it's answering several requests at once; the last request filled most of the context;
+- the model's speed-up is off; the last speed measurement was slower because of heat or power.
+
+"What was checked" lists every reading, including the AMD driver version. It only reads: nothing is changed.
+
 ## Hardware: power and heat
 
 The **Hardware** page reads the AMD GPU's temperature, power, clock and use through AMD's own monitoring library

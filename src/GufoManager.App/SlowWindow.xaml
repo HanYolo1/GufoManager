@@ -1,0 +1,48 @@
+<Window x:Class="GufoManager.App.SlowWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Why is it slow?" Width="620" SizeToContent="Height" ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="Summary" TextWrapping="Wrap" Opacity="0.85" Margin="0,4,0,0"/>
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Check again" Click="Again_Click" MinWidth="110" Margin="0,0,8,0"/>
+                <Button Content="Close" IsDefault="True" IsCancel="True" Click="Close_Click" MinWidth="96" Style="{StaticResource Primary}"/>
+            </StackPanel>
+            <TextBlock Text="Read just now. Nothing was changed." Opacity="0.7" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="0,0,16,0">
+                <ItemsControl x:Name="Reasons" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource HeaderLine}" BorderThickness="0,0,0,1" Padding="0,0,0,10" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Opacity="0.85" Margin="0,2,0,0"/>
+                                    <DockPanel Margin="0,4,0,0" Visibility="{Binding Fix, Converter={StaticResource TextToVisible}}">
+                                        <Button DockPanel.Dock="Right" Content="{Binding Page, StringFormat='Open {0}'}" Click="Open_Click" Margin="8,0,0,0"
+                                                Visibility="{Binding Page, Converter={StaticResource TextToVisible}}"
+                                                AutomationProperties.Name="{Binding Page, StringFormat='Open the {0} page'}"/>
+                                        <TextBlock TextWrapping="Wrap" VerticalAlignment="Center"><Run Text="What to do: " FontWeight="SemiBold"/><Run Text="{Binding Fix, Mode=OneWay}"/></TextBlock>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Expander Header="What was checked" AutomationProperties.Name="What was checked" Margin="0,4,0,0">
+                    <ItemsControl x:Name="Checked" Margin="20,4,0,0" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1"/></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -456,6 +456,9 @@
                         <WrapPanel Visibility="{Binding BenchIdle, Converter={StaticResource BoolToVis}}">
                             <Button Content="Measure speed" Command="{Binding MeasureSpeedCommand}" Margin="0,0,8,6"
                                     ToolTip="About a minute: the same short coding prompt 4 times; saves generation and prompt speed, time to first token and draft acceptance"/>
+                            <Button Content="Why is it slow?" Margin="0,0,8,6"
+                                    Command="{Binding DataContext.WhySlowCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                    ToolTip="Reads the GPU's heat and power, Windows' power mode, other programs on the GPU, memory and context now, and lists likely reasons. Changes nothing"/>
                             <Button Content="Quality check..." Command="{Binding QualityRunCommand}" Margin="0,0,8,6" Visibility="{Binding IsGufoServer, Converter={StaticResource BoolToVis}}"
                                     ToolTip="Runs Gufo's gufo eval: Gufo's DS4 capability questions, graded. Asks first, with how long it takes"/>
                             <ComboBox ItemsSource="{Binding QualityQuestionChoices}" SelectedItem="{Binding QualityQuestions}" ItemStringFormat="{}{0} questions"
@@ -1016,6 +1019,8 @@
                                                         <MenuItem Header="Settings" Command="{Binding PlacementTarget.Tag.OpenSettingsForCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                         <MenuItem Header="Log" Command="{Binding PlacementTarget.Tag.OpenLogForCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                         <MenuItem Header="Open log file" Command="{Binding OpenLogCommand}"/>
+                                                        <MenuItem Header="Why is it slow?" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}"
+                                                                  Command="{Binding PlacementTarget.Tag.WhySlowCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                     </ContextMenu>
                                                 </Button.ContextMenu>
                                             </Button>

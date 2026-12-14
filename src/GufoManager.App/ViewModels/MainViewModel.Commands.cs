@@ -84,6 +84,7 @@ public sealed partial class MainViewModel
         Cmd("Add Gufo Manager to Hermes...", "Connect apps, asks first", Pages.Connect, WriteMcpHermesCommand);
         Cmd("Clear usage counts...", "Usage page, asks first", Pages.Usage, Usage.ClearCommand);
         Cmd("Measure a power mode...", "Hardware page: speed and power in Silent, Performance or Turbo", Pages.Hardware, Hardware.MeasureModeCommand);
+        Act("Why is it slow?", "The text server: heat, power, other programs on the GPU, memory, context", () => WhySlowCommand.Execute(TextServer));
         Act("Undo the last change", "Ctrl+Z, while the Undo bar shows", () => Services.UndoBar.Instance.Undo());
         Cmd("Show all options (Advanced view)", "Settings, View: speed-up modes, sessions, extra options...", Pages.Settings, Settings.ShowAdvancedCommand);
         Cmd("Turn the Gateway on", "Gateway page: one address for every Gufo server", Pages.Gateway, Gateway.TurnOnCommand);

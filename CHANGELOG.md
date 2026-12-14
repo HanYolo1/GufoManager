@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.50.0
+
+"Why is it slow?"
+
+- On a text server's Benchmarks tab, in its card's "..." menu and in Ctrl+K. It reads, once, what Gufo Manager
+  already watches: the GPU's heat and power, Windows' power state, other programs on the GPU, the server's GPU
+  memory against the GPU's own, GPU memory past your warning, requests being answered at once, the context the last
+  request filled, the speed-up, and whether the last speed measurement was slower because of heat or power.
+- It lists the likely reasons, most likely first, each with what to do and a button to the page where it's done,
+  plus what was checked (so "nothing stands out" is believable). It changes nothing.
+
 ## 0.49.0
 
 Undo instead of questions, for changes that can be taken back exactly.
