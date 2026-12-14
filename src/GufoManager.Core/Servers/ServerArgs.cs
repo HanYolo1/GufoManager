@@ -86,7 +86,42 @@ public static partial class ServerArgs
     /// <summary>
     /// The modes in `gufo serve llm --help`'s "--speculative &lt;MODE&gt;  HTTP draft backend: dspark, dflash2, mtp, or off".
     /// </summary>
-    public static IReadOnlyList<string> ParseSpeculativeModes(string help)
+    public static IReadOnlyList<string> ParseSpeculativeModes(string help) => ParseModes(help);
+
+    /// <summary>
+    /// 0.37.0: the server kinds the installed Gufo can run on the XDNA NPU, each with the models its --npu names (Gufo
+    /// 0.42.0: "--npu[=&lt;BOOL&gt;]  Transcribe on the XDNA NPU instead of the GPU (qwen3-asr)"; asr, tts and
+    /// embedding have it, llm doesn't). An empty list means any model. Null until Gufo's help has been read.
+    /// </summary>
+    public static IReadOnlyDictionary<ServerKind, IReadOnlyList<string>>? NpuHelp
+    {
+        get => _npuHelp;
+        set { _npuHelp = value; NpuHelpChanged?.Invoke(); }
+    }
+    private static volatile IReadOnlyDictionary<ServerKind, IReadOnlyList<string>>? _npuHelp;
+    public static event Action? NpuHelpChanged;
+
+    /// <summary>The models one server kind's --npu names; null when its help has no --npu.</summary>
+    public static IReadOnlyList<string>? ParseNpuModels(string help)
+    {
+        var line = help.Split('\n').FirstOrDefault(l => Regex.IsMatch(l, @"^\s*--npu(\[|=|\s|$)"));
+        if (line is null) return null;
+        var m = Regex.Match(line.TrimEnd(), @"\(([^()]*)\)$");
+        return m.Success
+            ? m.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Where(x => Regex.IsMatch(x, @"^[A-Za-z0-9][\w.\-]*$")).ToList()
+            : Array.Empty<string>();
+    }
+
+    /// <summary>Whether this server's model can run on the NPU, as the installed Gufo's help says.</summary>
+    public static bool CanRunOnNpu(ServerProfile p, IReadOnlyDictionary<ServerKind, IReadOnlyList<string>>? help = null)
+    {
+        help ??= NpuHelp;
+        if (p.IsOtherEngine || p.Kind == ServerKind.Llm || help is null || !help.TryGetValue(p.Kind, out var models)) return false;
+        return models.Count == 0 || models.Contains(p.Model.Trim(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static IReadOnlyList<string> ParseModes(string help)
     {
         var line = help.Split('\n').FirstOrDefault(l => l.TrimStart().StartsWith("--speculative", StringComparison.Ordinal));
         if (line is null) return Array.Empty<string>();
@@ -153,6 +188,9 @@ public static partial class ServerArgs
         {
             a.Add("--sessions"); a.Add(p.Sessions.ToString(CultureInfo.InvariantCulture));
         }
+        // 0.37.0: the NPU, when chosen. Before Gufo's help has been read it's passed as saved; after, only where Gufo
+        // lists --npu for this model, so a later Gufo without it doesn't stop the server.
+        if (p.Kind != ServerKind.Llm && p.Npu && !Typed("--npu") && (NpuHelp is null || CanRunOnNpu(p))) a.Add("--npu");
         a.AddRange(extra);
         return a;
     }

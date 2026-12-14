@@ -12,7 +12,19 @@ public static class SettingsTransfer
     {
         var copy = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(s, SettingsStore.Json), SettingsStore.Json)!;
         copy.Window = null;
-        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.ScheduledUpdate = null; // about this PC, not settings
+        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.ScheduledUpdate = null; copy.LastGpuDriver = null; // about this PC, not settings
+        return JsonSerializer.Serialize(copy, SettingsStore.Json);
+    }
+
+    /// <summary>
+    /// 0.36.0: the export for a report about Gufo (Copy diagnostics): servers run by other engines and the engines
+    /// themselves are left out, so their problems never read as Gufo's.
+    /// </summary>
+    public static string ExportGufoOnly(AppSettings s)
+    {
+        var copy = JsonSerializer.Deserialize<AppSettings>(Export(s), SettingsStore.Json)!;
+        copy.Servers.RemoveAll(p => p.IsOtherEngine);
+        copy.Engines.Clear();
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
 

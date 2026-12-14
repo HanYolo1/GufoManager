@@ -27,7 +27,7 @@ public static class OutsideServers
         var list = new List<OutsideServer>();
         foreach (var p in processes)
         {
-            if (!p.CanRead || ServerArgs.ParseServe(p.CommandLine) is not { } info || ports.Contains(info.Port)) continue;
+            if (!p.CanRead || p.Serve is not { } info || ports.Contains(info.Port)) continue;
             list.Add(new OutsideServer(p.Pid, p.ParentPid, info.Port, info.Kind, info.Model, p.CommandLine));
         }
         return list.OrderBy(o => o.Port).ToList();

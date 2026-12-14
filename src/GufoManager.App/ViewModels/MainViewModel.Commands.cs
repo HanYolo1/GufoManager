@@ -84,6 +84,8 @@ public sealed partial class MainViewModel
         if (Updates.CanScheduleTonight) Cmd("Install the Gufo update tonight...", "Updates page", Pages.Updates, Updates.ScheduleTonightCommand);
         if (Updates.CanPin) Cmd(Updates.PinButtonText, "Updates page", Pages.Updates, Updates.PinCommand);
         Cmd("Check server options", "Updates page, against the installed Gufo", Pages.Updates, Updates.CheckOptionsCommand);
+        Cmd("Add another engine (llama.cpp, Lemonade, a custom program)...", "Settings page: Other engines; picks a program already on this PC", Pages.Settings, Settings.AddEngineCommand);
+        Cmd("GPU memory split (GPU and Windows)", "Settings page: whether the split suits your servers", Pages.Settings, Settings.ShowMemorySplitCommand);
         Cmd("Mark the setup as known good", "Updates page: settings, Gufo version and model files", Pages.Updates, Updates.MarkKnownGoodCommand);
         if (Updates.HasKnownGood) Cmd("Return to the known-good setup...", "Updates page", Pages.Updates, Updates.ReturnToKnownGoodCommand);
         Cmd("Install Gufo from a ZIP...", "Updates page", Pages.Updates, Updates.InstallFromZipCommand);

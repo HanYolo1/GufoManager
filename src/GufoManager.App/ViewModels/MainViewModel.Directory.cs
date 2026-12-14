@@ -26,12 +26,12 @@ public sealed partial class MainViewModel
         var servers = new List<DirectoryServer>
         {
             new(t.State == ServerState.External ? null : t.Profile.Id, t.Profile.Name, t.Profile.Kind.Subcommand(), t.Profile.Kind.DisplayName(),
-                t.Profile.Port, ServerDirectory.BaseUrl(t.Profile.Port), t.ServedModel.Length > 0 ? t.ServedModel : t.Profile.Model,
+                t.Profile.Port, t.BaseUrl, t.ServedModel.Length > 0 ? t.ServedModel : t.Profile.Model,
                 t.State is ServerState.Running or ServerState.Starting or ServerState.External, t.State == ServerState.External),
         };
         foreach (var r in OtherServers.Rows.ToList())
             servers.Add(new DirectoryServer(r.Profile?.Id, r.Profile?.Name ?? $"{r.KindTitle} (started elsewhere)", r.Kind.Subcommand(), r.KindTitle,
-                r.Port, ServerDirectory.BaseUrl(r.Port), r.Model.Length > 0 ? r.Model : r.Profile?.Model ?? "", r.IsRunning, !r.IsManaged));
+                r.Port, r.BaseUrl, r.Model.Length > 0 ? r.Model : r.Profile?.Model ?? "", r.IsRunning, !r.IsManaged));
         return servers;
     }
 

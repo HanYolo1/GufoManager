@@ -45,7 +45,7 @@ public sealed partial class ServerViewModel
     }
 
     // ---- Running ------------------------------------------------------------------------
-    private bool CanRunQuality() => !QualityRuns.Running && !Measuring && !Busy && State == ServerState.Running && IsText && ServedModel.Length > 0;
+    private bool CanRunQuality() => !QualityRuns.Running && !Measuring && !Busy && State == ServerState.Running && IsText && !IsOtherEngine && ServedModel.Length > 0;
 
     [RelayCommand(CanExecute = nameof(CanRunQuality))]
     private async Task QualityRunAsync()

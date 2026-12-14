@@ -538,7 +538,7 @@ public sealed partial class ModelsViewModel : ObservableObject
             return;
         }
         var procs = await Task.Run(GufoProcesses.List);
-        if (procs.Any(p => Core.Servers.ServerArgs.ParseServe(p.CommandLine) is not null))
+        if (procs.Any(p => p.Serve is not null))
         {
             if (!Shell.Confirm("Updating can replace files a running server is using. Stop all Gufo servers first?")) return;
             foreach (var p in _host.Settings.Servers) await _host.Servers.StopAsync(p);

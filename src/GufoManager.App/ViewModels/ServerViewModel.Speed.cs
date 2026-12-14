@@ -68,6 +68,10 @@ public sealed partial class ServerViewModel
     public Task<SpeedResult?> MeasureAfterUpdateAsync() =>
         CanMeasure() ? MeasureAsync("Speed check after the Gufo update: ") : Task.FromResult<SpeedResult?>(null);
 
+    /// <summary>0.38.0: the same check after an AMD driver update (same setting).</summary>
+    public Task<SpeedResult?> MeasureAfterDriverUpdateAsync() =>
+        CanMeasure() ? MeasureAsync("Speed check after the AMD driver update: ") : Task.FromResult<SpeedResult?>(null);
+
     private async Task<SpeedResult?> MeasureAsync(string label)
     {
         Measuring = true;

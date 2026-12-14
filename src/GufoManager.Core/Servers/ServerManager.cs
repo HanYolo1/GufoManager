@@ -34,11 +34,23 @@ public sealed class ServerManager
 
     /// <summary>The running gufo server on this profile's port, if any.</summary>
     public static GufoProcess? FindProcess(ServerProfile p, IEnumerable<GufoProcess> processes) =>
-        processes.FirstOrDefault(x => ServerArgs.ParseServe(x.CommandLine)?.Port == p.Port);
+        p.IsOtherEngine
+            ? processes.FirstOrDefault(x => !x.IsGufo && Engines.Find(p.Engine) is { } e &&
+                                            string.Equals(x.ExePath, e.Exe, StringComparison.OrdinalIgnoreCase) && Engines.ServesPort(x.CommandLine, p.Port))
+            : processes.FirstOrDefault(x => x.Serve?.Port == p.Port);
 
     // Every /v1/models request is a line in the server's log, so once a server has answered,
     // ask again only now and then: while the same process is alive it keeps serving the same model.
     public static readonly TimeSpan RecheckRunningAfter = TimeSpan.FromSeconds(60);
+
+    /// <summary>A failed check of an other server is tried again this soon, so one that was still loading doesn't read "not answering" for a minute.</summary>
+    public static readonly TimeSpan RecheckFailedAfter = TimeSpan.FromSeconds(10);
+
+    /// <summary>An other server card's status check text; one that hasn't answered since it started is still loading.</summary>
+    public static string HealthText(bool answered, bool answeredBefore, DateTime now) =>
+        answered ? $"answering ({now:HH:mm})"
+        : answeredBefore ? $"not answering ({now:HH:mm})"
+        : $"loading, not answering yet ({now:HH:mm})";
     private readonly Dictionary<int, (ServerStatus Status, DateTime At)> _lastRunning = new();
 
     public async Task<ServerStatus> GetStatusAsync(ServerProfile p, IReadOnlyList<GufoProcess> processes, CancellationToken ct = default)
@@ -48,7 +60,7 @@ public sealed class ServerManager
         {
             lock (_lastRunning) _lastRunning.Remove(p.Port);
             if (!PortInUse(p.Port)) return ServerStatus.Stopped;
-            var (m, c) = await QueryModelsAsync(p.Port, p.Kind, ct).ConfigureAwait(false);
+            var (m, c) = await QueryModelsAsync(p.Port, p.Kind, p.ApiPath, ct).ConfigureAwait(false);
             return new ServerStatus(ServerState.External, null, null, m ?? (IReadOnlyList<string>)Array.Empty<string>(), c,
                 ExternalReasonFor(p.Port, processes));
         }
@@ -58,7 +70,7 @@ public sealed class ServerManager
                 && DateTime.UtcNow - last.At < RecheckRunningAfter)
                 return last.Status;
         }
-        var (models, ctx) = await QueryModelsAsync(p.Port, p.Kind, ct).ConfigureAwait(false);
+        var (models, ctx) = await QueryModelsAsync(p.Port, p.Kind, p.ApiPath, ct).ConfigureAwait(false);
         var state = models is null ? ServerState.Starting : ServerState.Running;
         var status = new ServerStatus(state, proc.Pid, proc.CommandLine, models ?? (IReadOnlyList<string>)Array.Empty<string>(), ctx);
         lock (_lastRunning)
@@ -97,11 +109,11 @@ public sealed class ServerManager
     }
 
     /// <summary>Asks the server what it serves; null while it isn't answering yet.</summary>
-    public static async Task<(List<string>? Models, int? Context)> QueryModelsAsync(int port, ServerKind kind, CancellationToken ct = default)
+    public static async Task<(List<string>? Models, int? Context)> QueryModelsAsync(int port, ServerKind kind, string apiPath = "/v1", CancellationToken ct = default)
     {
         try
         {
-            using var resp = await Http.GetAsync($"http://127.0.0.1:{port}/v1/models", ct).ConfigureAwait(false);
+            using var resp = await Http.GetAsync($"http://127.0.0.1:{port}{apiPath}/models", ct).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
                 // Servers without a model list still answer once they are up.
@@ -180,6 +192,14 @@ public sealed class ServerManager
             _helpFor = stamp;
             var r = _cli.RunAsync(new[] { "serve", "llm", "--help" }, null).GetAwaiter().GetResult();
             if (r.Ok) ServerArgs.HelpModes = ServerArgs.ParseSpeculativeModes(r.Output);
+            // 0.37.0: which other kinds take --npu, and for which models.
+            var npu = new Dictionary<ServerKind, IReadOnlyList<string>>();
+            foreach (var k in Enum.GetValues<ServerKind>().Where(k => k != ServerKind.Llm))
+            {
+                var h = _cli.RunAsync(new[] { "serve", k.Subcommand(), "--help" }, null).GetAwaiter().GetResult();
+                if (h.Ok && ServerArgs.ParseNpuModels(h.Output) is { } models) npu[k] = models;
+            }
+            ServerArgs.NpuHelp = npu;
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException) { }
         finally { _refreshing.Release(); }
@@ -250,7 +270,9 @@ public sealed class ServerManager
     }
 
     public List<string> ArgumentsFor(ServerProfile p) =>
-        ServerArgs.Build(p, DraftFor(p), p.DiskCache ? DiskCacheDirFor(p) : null);
+        p.IsOtherEngine
+            ? Engines.Find(p.Engine) is { } e ? Engines.Arguments(e, p) : new List<string>()
+            : ServerArgs.Build(p, DraftFor(p), p.DiskCache ? DiskCacheDirFor(p) : null);
 
     /// <summary>
     /// Where a profile's draft model comes from (MTP file, main weights' MTP part, DFlash2...),
@@ -289,6 +311,7 @@ public sealed class ServerManager
     /// </summary>
     public string? Start(ServerProfile p)
     {
+        if (p.IsOtherEngine) return StartEngine(p);
         var s = _settings();
         if (!File.Exists(s.GufoExe)) return $"gufo.exe isn't at {s.GufoExe}. Install Gufo on the Updates page, or pick its folder in Settings.";
         if (s.HardwareProblem is { } hw) return hw;
@@ -329,12 +352,51 @@ public sealed class ServerManager
         return proc is null ? "Couldn't start cmd.exe." : null;
     }
 
+    /// <summary>
+    /// 0.36.0: starts a server run by another engine: the engine's program with its command line filled in, output to
+    /// the server's log as for Gufo. Nothing of Gufo's (its folder, its environment) is used.
+    /// </summary>
+    private string? StartEngine(ServerProfile p)
+    {
+        var s = _settings();
+        if (Engines.Find(p.Engine) is not { } e) return "This server's engine isn't registered any more. Pick one in its settings, or add it under Settings > Other engines.";
+        if (Engines.Problem(e) is { } problem) return $"{e.Name}: {problem}";
+        if (Engines.NeedsModel(e) && string.IsNullOrWhiteSpace(p.Model)) return "Choose a model first.";
+        var procs = GufoProcesses.List();
+        if (FindProcess(p, procs) is not null) return $"Something is already serving on port {p.Port}.";
+        if (PortInUse(p.Port)) return ExternalReasonFor(p.Port, procs);
+
+        var log = s.LogFileFor(p);
+        try { Directory.CreateDirectory(Path.GetDirectoryName(log)!); }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException)
+        { return $"Couldn't create the log folder {Path.GetDirectoryName(log)}: {Util.ErrorHints.Explain(x)}"; }
+        var args = Engines.Arguments(e, p);
+        foreach (var a in args)
+            if (!CmdLaunch.SafeArgument(a))
+                return $"This option can't be passed safely: {a}";
+        if (!CmdLaunch.SafePath(log)) return $"The log folder has a % or \" in its path, which cmd.exe can't take: {log}";
+        var cmd = CmdLaunch.Arguments(e.Exe, ServerArgs.Join(args), log)!;
+
+        Util.LogRotation.RollIfLarge(log);
+        AppendHeader(log, $"{e.Name}: {Path.GetFileName(e.Exe)} {ServerArgs.Join(args)}");
+        var psi = new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe", cmd)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = Path.GetDirectoryName(e.Exe)!,
+        };
+        using var proc = Process.Start(psi);
+        return proc is null ? "Couldn't start cmd.exe." : null;
+    }
+
     /// <summary>Stops the server on this profile's port and waits until it has released the GPU and its log.</summary>
     public async Task StopAsync(ServerProfile p)
     {
         // WMI off the caller's thread: a UI thread must never block.
         var all = await Task.Run(GufoProcesses.List).ConfigureAwait(false);
-        var procs = all.Where(x => ServerArgs.ParseServe(x.CommandLine)?.Port == p.Port).ToList();
+        var procs = p.IsOtherEngine
+            ? all.Where(x => FindProcess(p, new[] { x }) is not null).ToList()
+            : all.Where(x => x.Serve?.Port == p.Port).ToList();
         if (procs.Count == 0) return;
         await GufoProcesses.KillAndWaitAsync(procs.Select(x => x.Pid), procs.Select(x => x.ParentPid)).ConfigureAwait(false);
     }

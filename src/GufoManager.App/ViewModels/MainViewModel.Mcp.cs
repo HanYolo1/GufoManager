@@ -131,7 +131,7 @@ public sealed partial class MainViewModel
             var o = new JsonObject { ["id"] = p.Id, ["name"] = p.Name, ["running"] = running, ["log"] = file };
             if (!running && lines.Any(l => l.Length > 0))
             {
-                var why = StopReasons.Explain(lines);
+                var why = p.IsOtherEngine ? StopReasons.ExplainEngine(lines, Core.Servers.Engines.Find(p.Engine)?.Name ?? "The engine") : StopReasons.Explain(lines);
                 o["stoppedBecause"] = why.Cause;
                 if (why.Fix.Length > 0) o["whatToTry"] = why.Fix;
                 if (why.Evidence.Length > 0) o["fromLogLine"] = why.Evidence;

@@ -55,6 +55,20 @@ public sealed class ServerProfile
     /// <summary>An installed model id, a Hugging Face repository, or a path to a GGUF file.</summary>
     public string Model { get; set; } = "";
 
+    /// <summary>
+    /// The other engine that runs this server (an <see cref="EngineDef.Id"/>), or null for Gufo. Such a server runs the
+    /// engine's command line instead of `gufo serve`, and Gufo's own options (speed-up, prompt cache...) don't apply.
+    /// </summary>
+    public string? Engine { get; set; }
+
+    /// <summary>Run by another engine, not Gufo.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsOtherEngine => !string.IsNullOrEmpty(Engine);
+
+    /// <summary>Where the server's OpenAI-style API answers: "/v1" for Gufo, the engine's path otherwise.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string ApiPath => IsOtherEngine ? Engines.Find(Engine)?.ApiPath is { Length: > 0 } a ? "/" + a.Trim('/') : "/v1" : "/v1";
+
     /// <summary>Bind address; empty uses Gufo's default (127.0.0.1).</summary>
     public string Host { get; set; } = "";
     public int Port { get; set; } = 8080;
@@ -101,6 +115,12 @@ public sealed class ServerProfile
     public string DiskCacheDir { get; set; } = "";
     /// <summary>Most disk space the cache may use, in GB (Gufo's default is 8 GiB).</summary>
     public int DiskCacheGb { get; set; } = 8;
+
+    /// <summary>
+    /// 0.37.0: speech, voice and embedding servers: run on the XDNA NPU (Gufo's --npu) instead of the GPU, where Gufo
+    /// supports it for the model. Off in Gufo; Gufo Manager turns it on for new servers that can use it.
+    /// </summary>
+    public bool Npu { get; set; }
 
     /// <summary>Any further `gufo serve` options, as typed on a command line.</summary>
     public string ExtraArgs { get; set; } = "";
@@ -156,6 +176,7 @@ public sealed class ServerProfile
         if (Kind == ServerKind.Llm && UseSeparateMtpFile) c.Add("separate MTP file");
         if (Kind == ServerKind.Llm && StallTimeout) c.Add($"stop if it hangs {StallTimeoutSeconds} s");
         if (Kind == ServerKind.Llm && DiskCache) c.Add("prompt cache on disk");
+        if (Kind != ServerKind.Llm && Npu) c.Add("on the NPU");
         if (!string.IsNullOrWhiteSpace(ExtraArgs)) c.Add("extra options");
         return c;
     }

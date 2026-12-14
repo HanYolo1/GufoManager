@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.40.0: GPU memory split advisor
+
+- New in Settings, **GPU memory split**: how memory is shared between the GPU and Windows on a PC with unified
+  memory (Strix Halo), read from Windows: "The GPU has 96.0 GB to itself and can borrow up to 15.8 GB more from
+  Windows, which has 31.6 GB."
+- Under it, advice from what the servers used when they last ran: whether the split suits them, a smaller GPU share
+  that gives Windows more room when the servers need much less, or a larger one when they spill into Windows'
+  share. It never suggests leaving Windows less than 16 GB.
+- Gufo Manager never changes the split, and says where it's set (AMD Software, the BIOS, Armoury Crate). Also in
+  Ctrl+K.
+- Fix: a speech, voice or embedding server that was still loading showed "not answering" for a minute. It now
+  reads "loading, not answering yet" and is checked again every 10 s until it answers.
+
+## 0.39.0: other programs using the GPU
+
+- The Server page names other programs using the GPU, under the memory bar: "Also using the GPU: llama-server
+  100% · 67.7 GB". It lists programs busy on the GPU 5% of the time or more, or holding 1 GB or more of its memory;
+  the servers themselves and Windows' desktop are left out.
+- When one of them is busy (20% or more), it adds that the servers answer more slowly meanwhile: they all share the
+  GPU's memory bandwidth.
+
+## 0.38.0: AMD driver watch
+
+- Every speed measurement now records the AMD driver (AMD Software's version and the driver's own). Benchmarks shows
+  it, and comparing two runs on different drivers says "not like for like".
+- When the driver changes, Activity says so. If the text server was measured on this Gufo with the old driver, it's
+  measured again once it runs, and a clear slowdown (more than 15%) gets a notice with the old and new numbers.
+  The setting is the existing "Check the text server's speed after a Gufo or AMD driver update".
+- The check after a Gufo update no longer compares with a run on another driver, so a driver change isn't blamed on
+  Gufo.
+
+## 0.37.0: speech, voice and embedding servers on the NPU
+
+- Speech, voice and embedding servers can run on the Ryzen AI NPU instead of the GPU: choose **Runs on: NPU** in the
+  server's Settings (Gufo's --npu). GPU stays the default; it's the user's choice. Measured on a Strix Halo with a
+  Qwen4 35B text server: on the NPU each job is slower (speech to text 8x real time instead of 10-21x, speech 0.8x
+  instead of 1.1x, embeddings 159 notes/s instead of 336/s) and it takes 3-9 GB of Windows' memory instead of the
+  GPU's, but speech to text beside the text server cut its speed from 26 to 14 tokens/s on the GPU and only to 21 on
+  the NPU. Embeddings barely touch the text server either way.
+- The switch shows only where the installed Gufo offers --npu for that model (Gufo 0.42.0: Qwen3-ASR, Qwen3-TTS and
+  EmbeddingGemma 2), and under it Gufo's own NPU check says whether the NPU is ready.
+- New and existing servers run on the GPU until you choose the NPU. The card says
+  "on the NPU", and "Changed from Gufo's defaults" lists it.
+
+## 0.36.0: other engines
+
+- Gufo Manager can now run models with other programs too: llama.cpp's llama-server, AMD's Lemonade Server, or
+  any program with an OpenAI-style API (a custom command). Register one under Settings > **Other engines** by
+  pointing to its .exe; Gufo Manager never downloads or installs an engine.
+- Then **Add a server** on the Server page offers "On llama.cpp" (and each engine you registered), and every text
+  server's Settings has an **Engine** choice at the top (Gufo or a registered engine, with "Add an engine...").
+  Its model can be any GGUF file or model folder, or a Lemonade model name.
+- Split GGUF models: picking any part uses the first one (the engine loads the rest), and the memory check counts
+  every part. Picking a vision part (mmproj) uses the model beside it, and for llama.cpp can add it with --mmproj.
+- These servers get Gufo's server card: Start/Stop, log, status check, crash restart with its limit, "why it
+  stopped", stop when unused, Test chat, Connect apps and the GPU memory check. The card says "not a Gufo model".
+- Gufo-only options (speed-up, sessions, hang timeout, prompt cache, quality check) are hidden for them, and
+  their problems stay out of "Copy diagnostics" and Gufo's notifications.
+- llama.cpp servers pass `--alias`, so apps see a short model name instead of the file's path. While one loads, the
+  card says a large model can take a few minutes.
+- When no Gufo server has reported the GPU's size yet, a registered llama.cpp engine is asked (`--list-devices`), so
+  the GPU memory bar and the check before starting work on their own.
+
 ## 0.35.0: settings history and a known-good setup
 
 - Settings changes now show in the Activity list (Help), in words: "Settings changed: Text model: context 64k →

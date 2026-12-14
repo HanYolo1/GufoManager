@@ -6,12 +6,12 @@ namespace GufoManager.Core.Servers;
 
 /// <summary>
 /// One saved speed measurement. 0.28.0 added the quantization, prompt speed, time to first token and GPU memory
-/// (null in older lines).
+/// (null in older lines); 0.38.0 the AMD driver (<see cref="Util.GpuDriver"/>).
 /// </summary>
 public sealed record SpeedResult(
     DateTime Time, string Model, string MtpSource, string? GufoVersion, int Context, int Sessions,
     double TokensPerSecond, int Tokens, int? DraftTokens, int? DraftAccepted, string? Power = null,
-    string? Quantization = null, double? PromptPerSecond = null, double? TtftMs = null, int? GpuUsedMiB = null)
+    string? Quantization = null, double? PromptPerSecond = null, double? TtftMs = null, int? GpuUsedMiB = null, string? GpuDriver = null)
 {
     [JsonIgnore] public double? AcceptedShare => DraftTokens is > 0 && DraftAccepted is { } a ? (double)a / DraftTokens.Value : null;
 
@@ -100,7 +100,7 @@ public sealed class SpeedTest
         }
         var result = new SpeedResult(DateTime.Now, model, mtpSource, gufoVersion, context, sessions,
             Math.Round(Median(speeds), 1), last.Tokens, last.DraftTokens, last.DraftAccepted, Util.PowerState.Current(),
-            quantization, prompts.Count > 0 ? Math.Round(Median(prompts)) : null, ttfts.Count > 0 ? Math.Round(Median(ttfts)) : null, gpuUsedMiB);
+            quantization, prompts.Count > 0 ? Math.Round(Median(prompts)) : null, ttfts.Count > 0 ? Math.Round(Median(ttfts)) : null, gpuUsedMiB, Util.GpuDriver.Current());
         Save(result);
         return result;
     }

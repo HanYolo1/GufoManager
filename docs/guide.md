@@ -38,6 +38,9 @@ The **Server** page has a card for each server: the text (LLM) server first, the
 text to speech, embeddings, reranker, image, video). Each card says what the server is doing: "Loading",
 "Working on 1 request · 45 s", or its last answer's tokens and speed. A text server's card also shows how much of
 its context the last request filled ("Last request: 41k of 128k context (32%)"), in the caution colour from 85%.
+Under the GPU memory bar, "Also using the GPU" names other programs that keep the GPU busy or hold 1 GB or more of
+its memory (for example LM Studio's llama-server or a game). They share the GPU's memory bandwidth, so while
+they're busy the servers answer more slowly.
 
 - **Start, Stop, Restart.** Stopping a server that's answering a request or used by an app says so first.
   Stopping one nothing uses offers "Undo" for 10 seconds instead of asking. Restarting the text server can wait
@@ -52,6 +55,26 @@ its context the last request filled ("Last request: 41k of 128k context (32%)"),
   saves what you see.
 - **Test chat** (text servers) asks the server something. With a second text server running, **Compare with**
   sends one message to both at once and shows both answers with their tokens, time and tokens per second.
+
+### On the NPU
+
+Speech, voice and embedding servers can run on the Ryzen AI NPU (with the CPU) instead of the GPU: set **Runs on**
+to NPU in the server's Settings. GPU is Gufo's default and stays the default. Measured on a Strix Halo with a Qwen4
+35B text server:
+
+| | GPU | NPU |
+|---|---|---|
+| Speech to text (81 s clip) | 4-8 s | 10-11 s |
+| Speech (7 s of audio) | 6.8 s | 8.5 s |
+| Embeddings (64 notes) | 0.19 s | 0.40 s |
+| Memory | 1-7 GB of the GPU's | 3-9 GB of Windows' |
+| Text server while speech to text runs | 26 → 14 tokens/s | 26 → 21 tokens/s |
+| Text server while embeddings run | 26 → 25 tokens/s | 26 → 25 tokens/s |
+
+So the NPU is worth it for speech to text that runs while you chat with the text model, or when the GPU's memory is
+full; embeddings are fast and light on the GPU either way. The choice shows only for models the installed Gufo can
+run there (Gufo 0.42.0: Qwen3-ASR, Qwen3-TTS and EmbeddingGemma 2); under it, Gufo's own NPU check says whether the
+NPU is ready. A change takes effect when the server next starts.
 
 ### Benchmarks
 
@@ -107,6 +130,27 @@ can start with Gufo Manager, restart if it stops unexpectedly, and stop when not
 
 **Stop all...** stops every server Gufo Manager runs after one question listing them. Servers other apps started
 are asked about separately, so "No" keeps them running. The tray menu has the same.
+
+### Other engines
+
+Gufo Manager can also run models with another program: llama.cpp's llama-server, AMD's Lemonade Server, or any
+program with an OpenAI-style API. It never downloads or installs one: you point to a program already on the PC.
+
+1. Settings > **Other engines**: pick llama.cpp, Lemonade or "Custom command", press **Add engine...** and choose
+   its .exe. The command line has `{model}`, `{port}`, `{context}` and `{host}`, filled in for each server; it
+   must have `{port}`. An option whose value is left empty (context at the engine's default) is left out.
+2. Server page > **Add a server** > "On llama.cpp" (or your engine's name), or switch an existing text server's
+   **Engine** at the top of its Settings (while it's stopped; "Add an engine..." beside it opens step 1). Its
+   model can be a GGUF file, a model folder, or for Lemonade a model name from Lemonade's own list. For a split
+   model pick any of its parts; picking its vision part (mmproj-*.gguf) uses the model beside it, and for
+   llama.cpp the vision part can go along with --mmproj.
+
+The server gets a card like Gufo's: Start/Stop, its log, the status check, restart if it stops unexpectedly,
+stop when unused, Test chat and Connect apps. Before it starts, Gufo Manager checks that its port is free and
+that the model fits in free GPU memory beside Gufo's servers. The card says "not a Gufo model". Gufo's own
+options (speed-up, sessions, hang timeout, prompt cache, quality check) don't apply: put the engine's own
+options in its command line or the server's "Extra options". Its problems stay out of "Copy diagnostics", which
+is for reports about Gufo, and usage counts from Gufo's logs don't cover it.
 
 ## Task profiles
 
@@ -244,6 +288,10 @@ in a staging folder, then swapped in; servers restart afterwards. The previous v
 - **Stay on this version** pins Gufo; **Install tonight...** installs at 3:00 once nothing uses the servers.
 - **After an update**, Gufo Manager measures the text server's speed again (Settings > Updates, on by
   default). If it got clearly slower with the same setup, a banner offers to roll back.
+- **After an AMD driver update**, the same check runs once the text server is running (if it was measured on this
+  Gufo with the old driver). The change goes into Activity, and a clear slowdown gets a notice with the old and new
+  numbers. Gufo Manager can't put the old driver back; AMD's website has it. Every speed measurement records the
+  driver (Benchmarks shows it, and comparing two runs on different drivers says so).
 - **What changed from Gufo X to Y**: after Gufo is updated, by Gufo Manager or any other way, the page
   compares the new Gufo's model list and server help with the version before. It lists new and removed models,
   new model types, new draft methods and new or removed server options. An option your servers pass that the
@@ -265,6 +313,11 @@ settings are backed up first. It never installs anything without asking.
 
 - **Settings**: folders, starting with Windows, closing to the notification area, notifications, the GPU memory
   warning, keeping the PC awake, update checks, the MCP server and its control tools.
+  - **GPU memory split** (PCs with unified memory, such as Strix Halo) shows how memory is shared between the GPU
+    and Windows, and whether that suits your servers, from what each used when it last ran here. It may suggest a
+    smaller GPU share to give Windows more, or a larger one when servers spill into Windows' share. Gufo Manager
+    never changes it: that's AMD Software, the BIOS or Armoury Crate, after a restart. Reports that a small GPU
+    share is faster come from Linux; on Windows the GPU can borrow only half of Windows' share.
   - **Start when I sign in to Windows** starts Gufo Manager in the notification area. The servers that start
     automatically then wait 60 seconds (0 to 600), so signing in isn't slowed down. With **Only when plugged
     in**, on battery they wait until the PC is plugged in. Starting a server by hand is never held back.

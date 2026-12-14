@@ -25,7 +25,7 @@ public sealed partial class MainViewModel
         {
             var s = _host.Settings;
             var procs = await Task.Run(GufoProcesses.List);
-            bool downloading = Models.Jobs.IsBusy || procs.Any(p => Core.Models.DownloadMonitor.ParseInstallTarget(p.CommandLine) is not null);
+            bool downloading = Models.Jobs.IsBusy || procs.Any(p => p.IsGufo && Core.Models.DownloadMonitor.ParseInstallTarget(p.CommandLine) is not null);
             var running = s.Servers.Where(p => ServerManager.FindProcess(p, procs) is not null).ToHashSet();
             bool updating = Updates.Busy;
             items = await Task.Run(() =>
