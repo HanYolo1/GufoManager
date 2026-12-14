@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.43.0
+
+Power and heat (AMD GPUs; tuned for the ROG Flow Z13).
+
+- New Hardware page (side bar, between Usage and Updates):
+  - GPU now: temperature, power, clock and how busy it is, read every 2 seconds through AMD's ADLX library
+    (installed with the AMD driver), plus Windows' power mode.
+  - Power modes: measure the text server once in Silent, Performance and Turbo (switch the mode in Armoury
+    Crate or with Fn+F5 first; Gufo Manager never changes it). The table shows speed, watts, temperature and
+    speed per watt, and suggests the quietest mode within 10% of the fastest for while a server is busy.
+- Heat watch, as an explanation only: Measure speed now records the GPU's hottest temperature and average power
+  during the runs. When a result is clearly slower than the last one of the same setup, the line under it says
+  why, if the numbers show it ("Speed fell 25% since 13 Dec: the GPU was at 96 °C (74 °C then)..."). No alerts,
+  no notifications.
+
 ## 0.42.0
 
 Moving to a new PC.

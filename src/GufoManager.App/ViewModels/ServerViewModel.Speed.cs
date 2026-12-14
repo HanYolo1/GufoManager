@@ -72,7 +72,11 @@ public sealed partial class ServerViewModel
     public Task<SpeedResult?> MeasureAfterDriverUpdateAsync() =>
         CanMeasure() ? MeasureAsync("Speed check after the AMD driver update: ") : Task.FromResult<SpeedResult?>(null);
 
-    private async Task<SpeedResult?> MeasureAsync(string label)
+    /// <summary>0.43.0: the same measurement for the Hardware page's power modes (it asks the user itself).</summary>
+    public Task<SpeedResult?> MeasureForPowerModeAsync(Action<string> report) =>
+        CanMeasure() ? MeasureAsync("Measuring: ", report) : Task.FromResult<SpeedResult?>(null);
+
+    private async Task<SpeedResult?> MeasureAsync(string label, Action<string>? report = null)
     {
         Measuring = true;
         MeasureSpeedCommand.NotifyCanExecuteChanged();
@@ -80,13 +84,22 @@ public sealed partial class ServerViewModel
         try
         {
             var version = (await _host.Cli.GetVersionAsync())?.Version;
-            var progress = new Progress<string>(s => SpeedText = label + s);
+            var progress = new Progress<string>(s => { SpeedText = label + s; report?.Invoke(label + s); });
             _host.Usage.OwnBusy(Profile.Port);
             SpeedResult result;
             var (quant, gpu) = LoadedModel();
-            try { result = await _speedTest.RunAsync(BaseUrl, ServedModel, RunningDraftName(), version, ServedContext ?? Profile.Context, Profile.Sessions, progress, quant, gpu); }
+            var history = _speedTest.History();
+            try
+            {
+                result = await _speedTest.RunAsync(BaseUrl, ServedModel, RunningDraftName(), version, ServedContext ?? Profile.Context, Profile.Sessions, progress, quant, gpu,
+                    gpu: () => _host.Gpu.Value.Read());
+            }
             finally { _host.Usage.OwnDone(Profile.Port); }
-            SpeedText = $"Measured: {result.Describe()}. It's ticked in the table below.";
+            // 0.43.0, heat watch: the GPU's temperature and power next to the speed, and why it's slower when they explain it.
+            var heat = HeatNote.Explain(result, HeatNote.Previous(history, result));
+            SpeedText = $"Measured: {result.Describe()}" + (HeatNote.Gpu(result) is { Length: > 0 } g ? $", {g}" : "") + ". It's ticked in the table below." +
+                        (heat is null ? "" : "\n" + heat);
+            report?.Invoke(SpeedText);
             PickOnly(Benchmarks.SpeedId(result));
             return result;
         }

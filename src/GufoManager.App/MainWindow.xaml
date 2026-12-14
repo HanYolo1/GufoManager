@@ -2111,6 +2111,74 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- ============================================================ HARDWARE (0.43.0) -->
+            <TabItem Header="Hardware" Tag="&#xE950;" DataContext="{Binding Hardware}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="{StaticResource PageMargin}">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="GPU now" Style="{StaticResource Section}"/>
+                                <TextBlock Text="{Binding GpuNow}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.Name="GPU now"/>
+                                <TextBlock Text="{Binding GpuProblem}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Visibility="{Binding GpuProblem, Converter={StaticResource TextToVisible}}"/>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0">
+                                    <Run Text="Windows power mode: "/><Run Text="{Binding WindowsPower, Mode=OneWay}"/>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Power modes" Style="{StaticResource Section}"/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Text="Measure the text server once in each mode to see what speed each one costs in power and heat."/>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="About power modes" Margin="2,-12,0,-12"
+                                            ToolTip="Gufo Manager never changes the mode. Switch it in Armoury Crate (or with Fn+F5), pick the same mode here, then measure. The text server must be running."/>
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" MinWidth="160" Margin="0,0,8,8" AutomationProperties.Name="Power mode now"/>
+                                    <Button Content="Measure this mode" Command="{Binding MeasureModeCommand}" Margin="0,0,8,8"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding MeasureText}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding MeasureText, Converter={StaticResource TextToVisible}}"/>
+                                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,3">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="150"/>
+                                                    <ColumnDefinition Width="80"/>
+                                                    <ColumnDefinition Width="80"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Mode}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsSuggested}" Value="True"><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Grid.Column="1" Text="{Binding Speed}"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Watts}"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding Temp}"/>
+                                                <TextBlock Grid.Column="4" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Efficiency, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding When, Mode=OneWay}"/>
+                                                </TextBlock>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding Suggestion}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                <TextBlock Text="{Binding ModesFor}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- ============================================================ UPDATES -->
             <TabItem Header="Updates" Tag="&#xE895;" DataContext="{Binding Updates}">
                 <!-- Fills the page, but never shorter than 560: below that the page scrolls, so the release notes keep room. -->

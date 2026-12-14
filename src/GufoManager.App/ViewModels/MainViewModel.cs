@@ -15,7 +15,7 @@ public enum ServerPage { Overview, Settings, Log, Benchmarks, Chat }
 /// <summary>The sidebar pages, in their order in MainWindow.xaml.</summary>
 public static class Pages
 {
-    public const int Server = 0, Models = 1, Connect = 2, Usage = 3, Updates = 4, Settings = 5, Help = 6;
+    public const int Server = 0, Models = 1, Connect = 2, Usage = 3, Hardware = 4, Updates = 5, Settings = 6, Help = 7;
 }
 
 /// <summary>An entry of the "Add a server" menu.</summary>
@@ -55,6 +55,8 @@ public sealed partial class MainViewModel : ObservableObject
     public OtherServersViewModel OtherServers { get; }
     /// <summary>Requests and tokens per program (Connect apps page).</summary>
     public UsageViewModel Usage { get; }
+    /// <summary>0.43.0: the Hardware page (the GPU now, power modes).</summary>
+    public HardwareViewModel Hardware { get; }
     public ConnectedAppsViewModel Apps { get; }
     private DateTime _lastGpuLook;
 
@@ -562,6 +564,7 @@ public sealed partial class MainViewModel : ObservableObject
         Models = new ModelsViewModel(host);
         Updates = new UpdatesViewModel(host);
         Usage = new UsageViewModel(host);
+        Hardware = new HardwareViewModel(host, () => TextServer);
         Apps = new ConnectedAppsViewModel(host);
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();
@@ -624,6 +627,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (value == Pages.Models && !Models.Jobs.IsBusy) _ = Models.RefreshAsync();
         if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); _ = RunAppCheckAsync(notify: false); }
         if (value == Pages.Usage) Usage.Refresh();
+        Hardware.Shown(value == Pages.Hardware);
         if (value == Pages.Help) { Settings.RefreshEnvironment(); RefreshActivity(); }
     }
 

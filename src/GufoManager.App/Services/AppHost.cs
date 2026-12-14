@@ -31,6 +31,10 @@ public sealed class AppHost
     public UsageBook UsageBook { get; }
     /// <summary>Speed measurements (speed-history.jsonl in the app's data folder).</summary>
     public SpeedTest Speed { get; }
+    /// <summary>0.43.0: the AMD GPU's temperature and power (ADLX), opened the first time it's read.</summary>
+    public Lazy<GpuSensors> Gpu { get; } = new(GpuSensors.Open);
+    /// <summary>0.43.0: the text server measured in each power mode (power-modes.jsonl in the app's data folder).</summary>
+    public PowerModes PowerModes { get; }
     /// <summary>Saved quality checks (gufo eval results) in quality-checks in the app's data folder.</summary>
     public QualityStore Quality { get; }
     public ActivityLog Activity { get; }
@@ -103,6 +107,7 @@ public sealed class AppHost
         Checks = new ModelCheckHistory(Path.Combine(Store.Machine.AppData, "checks.json"));
         UsageBook = new UsageBook(Path.Combine(Store.Machine.AppData, "usage.json"));
         Speed = new SpeedTest(Path.Combine(Store.Machine.AppData, "speed-history.jsonl"));
+        PowerModes = new PowerModes(Path.Combine(Store.Machine.AppData, "power-modes.jsonl"));
         Quality = new QualityStore(Path.Combine(Store.Machine.AppData, "quality-checks"));
         Quality.CleanTemp();
         Activity = new ActivityLog(Path.Combine(Store.Machine.AppData, "activity.jsonl"));

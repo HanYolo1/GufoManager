@@ -22,7 +22,7 @@ public sealed partial class MainViewModel
     {
         var list = new List<PaletteCommand>();
         void Go(string page, int tab, string hint = "Page") => list.Add(new($"Go to {page}", hint, () => SelectedTab = tab));
-        Go("Server", Pages.Server); Go("Models", Pages.Models); Go("Connect apps", Pages.Connect); Go("Usage", Pages.Usage);
+        Go("Server", Pages.Server); Go("Models", Pages.Models); Go("Connect apps", Pages.Connect); Go("Usage", Pages.Usage); Go("Hardware", Pages.Hardware);
         Go("Updates", Pages.Updates); Go("Settings", Pages.Settings); Go("Help", Pages.Help);
 
         foreach (var s in TrayServers(showWindow))
@@ -83,6 +83,7 @@ public sealed partial class MainViewModel
         Cmd("Add Gufo Manager to Copilot...", "Connect apps, asks first", Pages.Connect, WriteMcpVsCodeCommand);
         Cmd("Add Gufo Manager to Hermes...", "Connect apps, asks first", Pages.Connect, WriteMcpHermesCommand);
         Cmd("Clear usage counts...", "Usage page, asks first", Pages.Usage, Usage.ClearCommand);
+        Cmd("Measure a power mode...", "Hardware page: speed and power in Silent, Performance or Turbo", Pages.Hardware, Hardware.MeasureModeCommand);
         Cmd("Update all models", "Models page", Pages.Models, Models.UpdateAllCommand);
         Cmd("Refresh the model list", "Models page", Pages.Models, Models.RefreshCommand);
         Cmd("Open the models folder", "Models page", Pages.Models, Models.OpenFolderCommand);
