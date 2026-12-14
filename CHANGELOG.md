@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.54.0
+
+Blind A/B test in Test chat.
+
+- Tick **Blind** next to Compare. The two answers come back together as "Answer A" and "Answer B" in a random
+  order, without who answered, tokens or time. Pick **A**, **B** or **About the same**: both answers then show who
+  gave them and their numbers, and Test chat keeps a count ("Blind votes so far: ...") for this session.
+- Sending another message before voting shows the names without counting a vote. Nothing is saved or sent anywhere.
+
 ## 0.53.0
 
 Profile rules: by time or power.

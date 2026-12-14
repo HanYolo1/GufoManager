@@ -378,6 +378,13 @@ the Updates page checks for both Gufo and Gufo Manager (0.31.1 and later). "Down
 install" checks the setup against its published SHA-256, then upgrades in place; servers keep running and
 settings are backed up first. It never installs anything without asking.
 
+## Blind A/B test
+
+In Test chat, when two text servers run, tick **Blind** next to **Compare**. Both answers arrive at the same time
+as "Answer A" and "Answer B", in a random order and without names, tokens or time, so only the text can be judged.
+Pick **A**, **B** or **About the same** to see which server gave which; Test chat counts the votes for this
+session. A model that shows its reasoning and one that doesn't can still be told apart by that.
+
 ## Profile rules
 
 **Rules...** next to the profile buttons (Server page) sets when a profile fits: a time window ("from 9:00 to

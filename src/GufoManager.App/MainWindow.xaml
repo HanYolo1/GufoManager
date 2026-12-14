@@ -784,8 +784,17 @@
                             <TextBlock Text="Compare with" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <Button DockPanel.Dock="Right" Content="Compare" Command="{Binding CompareChatCommand}" Margin="8,0,0,0"
                                     ToolTip="Sends the message to this server and the one picked at the same time, as a one-off question, and shows both answers with tokens/s and time"/>
+                            <CheckBox DockPanel.Dock="Right" Content="Blind" IsChecked="{Binding BlindCompare}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                      ToolTip="Shows the two answers as A and B in a random order, without who answered or how fast; pick the better one to see which was which. Votes are counted for this session only"/>
                             <ComboBox ItemsSource="{Binding CompareTargets}" SelectedItem="{Binding CompareWith}" AutomationProperties.Name="Compare with" MinWidth="220" HorizontalAlignment="Left"/>
                         </DockPanel>
+                        <!-- 0.54.0: the blind vote; picking reveals who gave which answer. -->
+                        <WrapPanel Margin="0,8,0,0" Visibility="{Binding BlindVoteOpen, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Which is better?" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,10,4"/>
+                            <Button Content="A" Command="{Binding VoteBlindCommand}" CommandParameter="A" MinWidth="56" Margin="0,0,8,4" AutomationProperties.Name="Answer A is better"/>
+                            <Button Content="B" Command="{Binding VoteBlindCommand}" CommandParameter="B" MinWidth="56" Margin="0,0,8,4" AutomationProperties.Name="Answer B is better"/>
+                            <Button Content="About the same" Command="{Binding VoteBlindCommand}" CommandParameter="same" Margin="0,0,8,4"/>
+                        </WrapPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>

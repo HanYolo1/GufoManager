@@ -61,6 +61,8 @@ public sealed partial class ServerViewModel
     private void NewChat()
     {
         _chatCancel?.Cancel();
+        _blind = null;
+        BlindVoteOpen = false;
         _chat.Messages.Clear();
         ChatLines.Clear();
         ChatStatus = "";
@@ -88,6 +90,35 @@ public sealed partial class ServerViewModel
 
     private bool CanCompareChat() => CanSendChat() && CompareWith is not null;
 
+    // ---- 0.54.0: blind A/B: the answers as "A" and "B", who and how fast hidden until a vote ----
+    /// <summary>Compare blind: answers shown as A and B in a random order, names and speed hidden until you pick one.</summary>
+    [ObservableProperty] private bool _blindCompare;
+    [ObservableProperty] private bool _blindVoteOpen;
+    private readonly BlindTally _blindTally = new();
+    /// <summary>The waiting vote: the two placeholder lines and the named answers they stand for (A first).</summary>
+    private (ChatLine LineA, ChatLine LineB, ChatLine A, ChatLine B, string NameA, string NameB)? _blind;
+
+    [RelayCommand]
+    private void VoteBlind(string? choice)
+    {
+        if (_blind is not { } b) return;
+        _blindTally.Vote(choice ?? "same", b.NameA, b.NameB);
+        Reveal();
+        var picked = choice switch { "A" => $"You picked A: {b.NameA}.", "B" => $"You picked B: {b.NameB}.", _ => "You found them about the same." };
+        ChatStatus = $"{picked} {_blindTally.Summary()}";
+    }
+
+    /// <summary>Puts the names and numbers back on the two answers ("A: Coding (qwen4...)").</summary>
+    private void Reveal()
+    {
+        if (_blind is not { } b) return;
+        _blind = null;
+        BlindVoteOpen = false;
+        int ia = ChatLines.IndexOf(b.LineA), ib = ChatLines.IndexOf(b.LineB);
+        if (ia >= 0) ChatLines[ia] = b.A with { Who = "A: " + b.A.Who };
+        if (ib >= 0) ChatLines[ib] = b.B with { Who = "B: " + b.B.Who };
+    }
+
     /// <summary>
     /// Sends the message to both servers at the same time, as a one-off question (not part of the chat so far), and
     /// shows both answers with their tokens, time and tokens/s.
@@ -99,7 +130,10 @@ public sealed partial class ServerViewModel
         var self = new CompareTarget(Profile.Name, BaseUrl, ServedModel.Length > 0 ? ServedModel : "", Profile.Port);
         var text = ChatInput.Trim();
         ChatInput = "";
-        ChatLines.Add(new ChatLine("You, to both", text, "A one-off question: neither server sees the chat so far"));
+        Reveal();   // an earlier blind pair nobody voted on is shown, not counted
+        bool blind = BlindCompare;
+        ChatLines.Add(new ChatLine("You, to both", text, "A one-off question: neither server sees the chat so far" +
+                                                         (blind ? ". Blind: the answers come back as A and B" : "")));
         ChatBusy = true;
         ChatStatus = $"Waiting for {self.Name} and {other.Name}...";
         _chatCancel = new CancellationTokenSource();
@@ -109,8 +143,25 @@ public sealed partial class ServerViewModel
         try
         {
             var answers = await Task.WhenAll(AskOnceAsync(self, text, ct), AskOnceAsync(other, text, ct));
-            foreach (var a in answers) ChatLines.Add(a);
-            ChatStatus = "";
+            if (blind)
+            {
+                bool selfFirst = BlindTally.FirstIsA();
+                var (a, b) = selfFirst ? (answers[0], answers[1]) : (answers[1], answers[0]);
+                var (nameA, nameB) = selfFirst ? (self.Name, other.Name) : (other.Name, self.Name);
+                // Both arrive together (WhenAll) and without tokens or time, so nothing but the text gives them away.
+                var lineA = new ChatLine("Answer A", a.Text, "", a.Reasoning);
+                var lineB = new ChatLine("Answer B", b.Text, "", b.Reasoning);
+                ChatLines.Add(lineA);
+                ChatLines.Add(lineB);
+                _blind = (lineA, lineB, a, b, nameA, nameB);
+                BlindVoteOpen = true;
+                ChatStatus = "Which answer is better? Pick one to see who gave which.";
+            }
+            else
+            {
+                foreach (var a in answers) ChatLines.Add(a);
+                ChatStatus = "";
+            }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { ChatStatus = "Stopped. (The servers may finish their answers anyway.)"; }
         finally
