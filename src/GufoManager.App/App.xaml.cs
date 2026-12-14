@@ -435,10 +435,16 @@ public partial class App : Application
     private async Task QuitAsync(bool stopServers = true)
     {
         if (_quitting) return;
+        // 0.45.0: apps waiting on the Gateway lose their answers when it closes; ask first (not when Windows or an update closes the app).
+        if (stopServers && _vm?.Gateway.InFlight is > 0 and var n &&
+            !Shell.ConfirmRisky($"{n} request(s) through the Gateway are still being answered. Quit anyway? Those apps lose their answers; " +
+                                "apps using a server's own address keep working.", "Quit Gufo Manager"))
+            return;
         _quitting = true;
         _vm?.Settings.SaveNow();
         _vm?.StopPolling();
         _vm?.StopMcp();
+        _vm?.Gateway.Stop();
         if (stopServers && _host?.Settings.StopServersOnExit == true)
             foreach (var p in _host.Settings.Servers) await _host.Servers.StopAsync(p);
         _vm?.WriteServerDirectory(managerRunning: false);

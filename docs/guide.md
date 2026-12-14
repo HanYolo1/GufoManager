@@ -282,10 +282,26 @@ VS Code, Continue, Hermes and other OpenAI-compatible tools. Open an app's row f
 - **Connected now** lists programs with a connection open to your servers; **Seen earlier today** the ones that
   left. Connections are checked every 2 seconds, so a very short one can be missed.
 - **servers.json** (path on this page) lists every server with its kind, address, model, whether it runs and the
-  task profiles. Agent tools can read it to choose a model themselves; Gufo Manager never routes requests.
+  task profiles. Agent tools can read it to choose a model themselves. To give apps one address instead, see Gateway.
 
 The **Usage** page shows requests and tokens per program and server, over a day to 90 days. Gufo's log doesn't
 say who sent a request, so each one counts for the program connected to that server at the time.
+
+## Gateway
+
+Optional, off until you press **Turn on** on the **Gateway** page. Apps then use one base URL,
+`http://127.0.0.1:41100/v1`, and name a model. Gufo Manager passes each request to the Gufo server running that
+model, changing only the model name to the one that server answers to.
+
+- It never picks a model on its own: only the model the app names, or an **alias** you set. An unknown or stopped
+  model gets an error listing the names that work now. It doesn't start servers for the app.
+- **Aliases** (such as `code` or `fast`) belong to a task profile and work while that profile is the active one.
+  Edit them on the Gateway page. `GET /v1/models` lists the names that work now.
+- Answers stream back as they come, and an app hanging up cancels its request. The `X-Gufo-Served-By` header
+  names the server that answered.
+- It listens on this PC only and stores nothing that's asked or answered. The page lists the last 30 requests
+  (names and times only) until Gufo Manager closes. Quitting while requests are being answered asks first.
+- The port (41100) can be changed under **Port**. Servers' own addresses keep working.
 
 ## Agent tools (MCP)
 

@@ -1,0 +1,238 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Net.Sockets;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GufoManager.App.Services;
+using GufoManager.Core.Gateway;
+using GufoManager.Core.Servers;
+using GufoManager.Core.Util;
+
+namespace GufoManager.App.ViewModels;
+
+/// <summary>A name apps can use now, and where it goes.</summary>
+public sealed record GatewayNameRow(string Name, string GoesTo);
+
+/// <summary>One recent request (no content).</summary>
+public sealed record GatewayRequestRow(string Time, string App, string Asked, string Answer, string Took, bool Failed);
+
+/// <summary>One alias of the profile being edited.</summary>
+public sealed partial class GatewayAliasRow(string name, string serverId, IReadOnlyList<ServerChoice> servers) : ObservableObject
+{
+    public string Name { get; } = name;
+    public IReadOnlyList<ServerChoice> Servers { get; } = servers;
+    [ObservableProperty] private string _serverId = serverId;
+    public event Action? Changed;
+    partial void OnServerIdChanged(string value) => Changed?.Invoke();
+}
+
+public sealed record ServerChoice(string Id, string Name);
+
+/// <summary>
+/// 0.45.0: the Gateway page. Off: one card that says what it is, with "Turn on". On: the address, the names apps can
+/// use now, the aliases of each task profile, and the last requests (in memory only, no content).
+/// </summary>
+public sealed partial class GatewayViewModel : ObservableObject
+{
+    private readonly AppHost _host;
+    private readonly Func<GatewaySnapshot> _snapshot;
+    private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private GatewayHost? _gateway;
+    private readonly Dictionary<int, string> _apps = new();
+
+    [ObservableProperty] private bool _isOn;
+    [ObservableProperty] private string _status = "";
+    [ObservableProperty] private string _address = "";
+    [ObservableProperty] private string _activeText = "";
+    [ObservableProperty] private string _portText = "";
+    [ObservableProperty] private string _aliasProfile = "";
+    [ObservableProperty] private string _newAlias = "";
+    [ObservableProperty] private ServerChoice? _newAliasServer;
+    [ObservableProperty] private string _aliasMessage = "";
+    [ObservableProperty] private string _copiedText = "";
+
+    public ObservableCollection<GatewayNameRow> Names { get; } = new();
+    public ObservableCollection<GatewayRequestRow> Recent { get; } = new();
+    public ObservableCollection<string> Profiles { get; } = new();
+    public ObservableCollection<GatewayAliasRow> Aliases { get; } = new();
+    public ObservableCollection<ServerChoice> ProfileServers { get; } = new();
+    public bool HasProfiles => Profiles.Count > 0;
+    public bool HasRecent => Recent.Count > 0;
+
+    public GatewayViewModel(AppHost host, Func<GatewaySnapshot> snapshot)
+    {
+        _host = host; _snapshot = snapshot;
+        _timer.Tick += (_, _) => RefreshNames();
+        PortText = host.Settings.GatewayPort.ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Starts or stops the Gateway as Settings say (on the UI thread).</summary>
+    public void Apply()
+    {
+        _gateway?.Dispose();
+        _gateway = null;
+        var s = _host.Settings;
+        Address = GatewayHost.Url(s.GatewayPort);
+        if (!s.GatewayEnabled) { IsOn = false; Status = ""; return; }
+        var gw = new GatewayHost(s.GatewayPort, ct => _ui.InvokeAsync(_snapshot, DispatcherPriority.Send, ct).Task);
+        gw.Served += r => _ui.BeginInvoke(() => Add(r));
+        try
+        {
+            gw.Start();
+            _gateway = gw;
+            IsOn = true;
+            Status = $"On at {Address} (this PC only).";
+        }
+        catch (SocketException)
+        {
+            gw.Dispose();
+            IsOn = false;
+            Status = $"Couldn't use port {s.GatewayPort}: another program has it. Pick another port below.";
+        }
+        RefreshNames();
+    }
+
+    public void Stop() { _gateway?.Dispose(); _gateway = null; }
+
+    /// <summary>Requests being answered now (asked before Gufo Manager closes).</summary>
+    public int InFlight => _gateway?.InFlight ?? 0;
+
+    [RelayCommand]
+    private void TurnOn()
+    {
+        _host.Settings.GatewayEnabled = true;
+        _host.Save();
+        Apply();
+        _host.Activity.Record($"Gateway turned on at {Address}");
+    }
+
+    [RelayCommand]
+    private void TurnOff()
+    {
+        if (InFlight > 0 && !Shell.ConfirmRisky($"{InFlight} request(s) are being answered through the Gateway. Turn it off anyway? Those apps lose their answers.", "Gateway"))
+            return;
+        _host.Settings.GatewayEnabled = false;
+        _host.Save();
+        Apply();
+        _host.Activity.Record("Gateway turned off");
+    }
+
+    [RelayCommand]
+    private void SavePort()
+    {
+        if (!int.TryParse(PortText, NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port is < 1024 or > 65535)
+        { Status = "The port must be a number from 1024 to 65535."; return; }
+        if (port == _host.Settings.GatewayPort) return;
+        _host.Settings.GatewayPort = port;
+        _host.Save();
+        Apply();
+    }
+
+    [RelayCommand] private void CopyAddress() { Shell.Copy(Address); CopiedText = "Copied. Use it as the base URL, and a name below as the model."; }
+
+    /// <summary>The page shows: refresh what apps can use every 2 seconds until it's left.</summary>
+    public void Shown(bool visible)
+    {
+        if (!visible) { _timer.Stop(); return; }
+        RefreshProfiles();
+        RefreshNames();
+        _timer.Start();
+    }
+
+    private void RefreshNames()
+    {
+        var now = _snapshot();
+        ActiveText = now.ActiveProfile is { } p
+            ? $"Active task profile: {p.Name}. Its aliases work now."
+            : _host.Settings.Profiles.Count == 0 ? "No task profiles: apps use model names." : "No task profile is active (what runs matches none), so aliases don't work now; model names do.";
+        var rows = GatewayRouter.Names(now).Select(n => new GatewayNameRow(n.Name,
+            n.Alias ? $"alias → {n.Server.Name} ({n.Server.ServedModel})" : n.Server.Name)).ToList();
+        if (!rows.SequenceEqual(Names)) { Names.Clear(); foreach (var r in rows) Names.Add(r); }
+    }
+
+    private void Add(GatewayRecord r)
+    {
+        var app = AppName(r.ClientPort);
+        var answer = r.ServedBy is not null ? $"{r.ServedBy}{(r.Status == 200 ? "" : $" ({r.Status})")}" : $"refused ({r.Status})";
+        var took = r.FirstByteMilliseconds is { } fb ? $"{r.Milliseconds / 1000.0:0.0} s (first part {fb / 1000.0:0.0} s)" : $"{r.Milliseconds / 1000.0:0.0} s";
+        Recent.Insert(0, new GatewayRequestRow(r.Time.ToString("HH:mm:ss", CultureInfo.CurrentCulture), app,
+            r.Asked.Length == 0 ? r.Path : (r.Alias is null ? r.Asked : r.Asked + " (alias)"), r.Error is null ? answer : $"{answer}: {r.Error}", took, r.Status >= 400));
+        while (Recent.Count > 30) Recent.RemoveAt(Recent.Count - 1);
+        OnPropertyChanged(nameof(HasRecent));
+    }
+
+    /// <summary>The program that sent a request, from its TCP port (found once per port).</summary>
+    private string AppName(int clientPort)
+    {
+        if (clientPort == 0) return "an app";
+        if (_apps.TryGetValue(clientPort, out var n)) return n;
+        try
+        {
+            var row = TcpTable.Read().FirstOrDefault(t => t.LocalPort == clientPort && t.RemotePort == _host.Settings.GatewayPort);
+            n = row is null ? "an app" : _host.ProgramName(row.Pid);
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { n = "an app"; }
+        if (_apps.Count > 500) _apps.Clear();
+        _apps[clientPort] = n;
+        return n;
+    }
+
+    // ---- Aliases, edited per task profile
+
+    public void RefreshProfiles()
+    {
+        var names = _host.Settings.Profiles.Select(p => p.Name).ToList();
+        if (!names.SequenceEqual(Profiles)) { Profiles.Clear(); foreach (var n in names) Profiles.Add(n); }
+        if (!Profiles.Contains(AliasProfile)) AliasProfile = Profiles.FirstOrDefault() ?? "";
+        else LoadAliases();
+        OnPropertyChanged(nameof(HasProfiles));
+    }
+
+    partial void OnAliasProfileChanged(string value) => LoadAliases();
+
+    private TaskProfile? EditedProfile => _host.Settings.Profiles.FirstOrDefault(p => p.Name == AliasProfile);
+
+    private void LoadAliases()
+    {
+        Aliases.Clear(); ProfileServers.Clear(); AliasMessage = "";
+        if (EditedProfile is not { } p) return;
+        foreach (var id in p.Servers)
+            if (_host.Settings.Servers.FirstOrDefault(s => s.Id == id) is { } sp) ProfileServers.Add(new ServerChoice(sp.Id, sp.Name));
+        foreach (var (alias, id) in p.Aliases.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            var row = new GatewayAliasRow(alias, id, ProfileServers.ToList());
+            row.Changed += () => { if (EditedProfile is { } e) { e.Aliases[row.Name] = row.ServerId; _host.Save(); RefreshNames(); } };
+            Aliases.Add(row);
+        }
+        NewAliasServer = ProfileServers.FirstOrDefault();
+    }
+
+    [RelayCommand]
+    private void AddAlias()
+    {
+        if (EditedProfile is not { } p) return;
+        var name = NewAlias.Trim();
+        if (!GatewayRouter.ValidAlias(name)) { AliasMessage = "Use 1 to 40 letters, digits, \"-\", \"_\" or \".\" (for example code, fast, best)."; return; }
+        if (NewAliasServer is null) { AliasMessage = "This profile runs no servers yet. Add servers to it on the Server page first."; return; }
+        if (p.Aliases.ContainsKey(name)) { AliasMessage = $"\"{name}\" is already an alias here."; return; }
+        if (_host.Settings.Servers.Any(s => string.Equals(s.Model, name, StringComparison.OrdinalIgnoreCase)))
+        { AliasMessage = $"\"{name}\" is a model's own name; pick another, so it's always clear which one an app gets."; return; }
+        p.Aliases[name] = NewAliasServer.Id;
+        _host.Save();
+        NewAlias = "";
+        LoadAliases();
+        RefreshNames();
+    }
+
+    [RelayCommand]
+    private void RemoveAlias(GatewayAliasRow? row)
+    {
+        if (row is null || EditedProfile is not { } p) return;
+        p.Aliases.Remove(row.Name);
+        _host.Save();
+        LoadAliases();
+        RefreshNames();
+    }
+}

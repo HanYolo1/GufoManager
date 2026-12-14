@@ -145,6 +145,9 @@ public sealed class AppSettings
     /// off). The reading tools never need it.
     /// </summary>
     public bool McpTokenRequired { get; set; }
+    /// <summary>0.45.0: the Gateway, one local address for every Gufo server (off by default; 127.0.0.1 only).</summary>
+    public bool GatewayEnabled { get; set; }
+    public int GatewayPort { get; set; } = GufoManager.Core.Gateway.GatewayHost.DefaultPort;
     /// <summary>0.44.0: the MCP token, made when first needed. Left out of saved settings files and diagnostics.</summary>
     public string? McpToken { get; set; }
 

@@ -183,7 +183,8 @@ public sealed class McpHttpHost : IDisposable
     }
 
     /// <summary>Reads request heads and bodies (Content-Length or chunked) from a connection.</summary>
-    private sealed class Reader(Stream s)
+    /// <summary>Reads HTTP/1.1 requests; also used by the Gateway (0.45.0) with a larger body limit.</summary>
+    internal sealed class Reader(Stream s, int maxBody = MaxBody)
     {
         private readonly byte[] _buf = new byte[16384];
         private int _start, _end;
@@ -260,14 +261,14 @@ public sealed class McpHttpHost : IDisposable
                             System.Globalization.CultureInfo.InvariantCulture, out var size) || size < 0)
                         throw new InvalidDataException(BadChunk);
                     if (size == 0) { while ((await ReadLineAsync(ct))?.Length > 0) { } break; }
-                    if (ms.Length + size > MaxBody) throw new InvalidDataException("Request too large");
+                    if (ms.Length + size > maxBody) throw new InvalidDataException("Request too large");
                     ms.Write(await ReadExactAsync(size, ct));
                     await ReadLineAsync(ct);
                 }
                 return ms.ToArray();
             }
             if (!int.TryParse(h["content-length"], out var length) || length <= 0) return Array.Empty<byte>();
-            if (length > MaxBody) throw new InvalidDataException("Request too large");
+            if (length > maxBody) throw new InvalidDataException("Request too large");
             return await ReadExactAsync(length, ct);
         }
     }

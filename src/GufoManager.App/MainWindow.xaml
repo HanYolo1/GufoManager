@@ -2039,6 +2039,122 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- ============================================================ GATEWAY (0.45.0) -->
+            <TabItem Header="Gateway" Tag="&#xE8AB;" DataContext="{Binding Gateway}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="{StaticResource PageMargin}">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="One address for all your servers" Style="{StaticResource Section}"/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Text="Apps send every request to one address and name a model (or an alias). Gufo Manager passes it to the server running it."/>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="About the Gateway" Margin="2,-12,0,-12"
+                                            ToolTip="Optional. Gufo Manager never picks a model on its own: only the model the app names, or your profiles' aliases. It listens on this PC only, stores nothing that's asked or answered, and each answer says which server gave it (X-Gufo-Served-By). Servers' own addresses keep working."/>
+                                </WrapPanel>
+                                <Button Content="Turn on" Style="{StaticResource Primary}" Command="{Binding TurnOnCommand}" HorizontalAlignment="Left"
+                                        Visibility="{Binding IsOn, Converter={StaticResource FalseToVisible}}"/>
+                                <StackPanel Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
+                                    <WrapPanel>
+                                        <TextBlock Text="{Binding Address}" FontFamily="{StaticResource Mono}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                   Margin="0,0,12,8" AutomationProperties.Name="Gateway address"/>
+                                        <Button Content="Copy" Command="{Binding CopyAddressCommand}" Margin="0,0,8,8"/>
+                                        <Button Content="Turn off" Command="{Binding TurnOffCommand}" Margin="0,0,8,8"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                                <TextBlock Text="{Binding Status}" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="{Binding Status, Converter={StaticResource TextToVisible}}"/>
+                                <TextBlock Text="{Binding CopiedText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="{Binding CopiedText, Converter={StaticResource TextToVisible}}"/>
+                                <Expander Header="Port" Margin="0,8,0,0" AutomationProperties.Name="Gateway port">
+                                    <WrapPanel Margin="0,6,0,0">
+                                        <TextBox Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}" Width="90" Margin="0,0,8,0" AutomationProperties.Name="Gateway port number"/>
+                                        <Button Content="Use this port" Command="{Binding SavePortCommand}"/>
+                                        <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" Text="default 41100"/>
+                                    </WrapPanel>
+                                </Expander>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="Names apps can use now" Style="{StaticResource Section}"/>
+                                <TextBlock Text="{Binding ActiveText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <ItemsControl ItemsSource="{Binding Names}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,2">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Mono}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding GoesTo}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="Aliases" Style="{StaticResource Section}"/>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           Text="Short names for a task profile's servers, such as code or fast. Apps keep the same name; switching profile changes the server it goes to."/>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="Make a task profile on the Server page first."
+                                           Visibility="{Binding HasProfiles, Converter={StaticResource FalseToVisible}}"/>
+                                <StackPanel Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}">
+                                    <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding AliasProfile}" MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                              AutomationProperties.Name="Task profile for aliases"/>
+                                    <ItemsControl ItemsSource="{Binding Aliases}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <WrapPanel Margin="0,2">
+                                                    <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Mono}" Width="140" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                    <ComboBox ItemsSource="{Binding Servers}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding ServerId}"
+                                                              MinWidth="200" Margin="0,0,8,0" AutomationProperties.Name="{Binding Name, StringFormat='Server for alias {0}'}"/>
+                                                    <Button Content="Remove" Command="{Binding DataContext.RemoveAliasCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name, StringFormat='Remove alias {0}'}"/>
+                                                </WrapPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <TextBox Text="{Binding NewAlias, UpdateSourceTrigger=PropertyChanged}" Width="140" Margin="0,0,8,0" AutomationProperties.Name="New alias name"/>
+                                        <ComboBox ItemsSource="{Binding ProfileServers}" DisplayMemberPath="Name" SelectedItem="{Binding NewAliasServer}" MinWidth="200" Margin="0,0,8,0"
+                                                  AutomationProperties.Name="Server for the new alias"/>
+                                        <Button Content="Add alias" Command="{Binding AddAliasCommand}"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding AliasMessage}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Visibility="{Binding AliasMessage, Converter={StaticResource TextToVisible}}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasRecent, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="Recent requests" Style="{StaticResource Section}"/>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Text="The last 30, kept until Gufo Manager closes: names and times only, never what was asked or answered."/>
+                                <ItemsControl ItemsSource="{Binding Recent}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="70"/><ColumnDefinition Width="130"/><ColumnDefinition Width="170"/>
+                                                    <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Time}" Style="{StaticResource Hint}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding App}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Asked}" FontFamily="{StaticResource Mono}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding Answer}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Answer}"/>
+                                                <TextBlock Grid.Column="4" Text="{Binding Took}" Style="{StaticResource Hint}" Margin="8,0,0,0"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- ============================================================ USAGE -->
             <TabItem Header="Usage" Tag="&#xE9D2;" DataContext="{Binding Usage}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">

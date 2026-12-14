@@ -35,6 +35,24 @@ public sealed partial class MainViewModel
         return servers;
     }
 
+    /// <summary>0.45.0: what the Gateway may use now (on the UI thread): the servers, and the active task profile.</summary>
+    private Core.Gateway.GatewaySnapshot GatewayNow()
+    {
+        var t = TextServer;
+        var servers = new List<Core.Gateway.GatewayServer>
+        {
+            new(t.State == ServerState.External ? null : t.Profile.Id, t.Profile.Name, t.Profile.Kind.Subcommand(), t.BaseUrl, t.ServedModel,
+                t.Profile.Model, t.State is ServerState.Running or ServerState.External),
+        };
+        foreach (var r in OtherServers.Rows.ToList())
+            servers.Add(new Core.Gateway.GatewayServer(r.Profile?.Id, r.Profile?.Name ?? $"{r.KindTitle} (started elsewhere)", r.Kind.Subcommand(),
+                r.BaseUrl, r.Model, r.Profile?.Model ?? "", r.IsRunning));
+        var profiles = _host.Settings.Profiles;
+        var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
+        var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now));
+        return new Core.Gateway.GatewaySnapshot(servers, active, profiles.ToList());
+    }
+
     // ---- Per-harness setup (Connect apps): role-to-model settings from the running servers or a task profile
     public const string RunningNow = "Servers running now";
     /// <summary>"Servers running now", then each task profile's name.</summary>

@@ -51,6 +51,8 @@ public static class SettingsHistory
         [nameof(AppSettings.McpPort)] = "agent tools port",
         [nameof(AppSettings.McpControl)] = "agent tools can start and stop servers",
         [nameof(AppSettings.McpTokenRequired)] = "agent control only with the token",
+        [nameof(AppSettings.GatewayEnabled)] = "Gateway",
+        [nameof(AppSettings.GatewayPort)] = "Gateway port",
         [nameof(ServerProfile.Name)] = "name",
         [nameof(ServerProfile.Kind)] = "type",
         [nameof(ServerProfile.Model)] = "model",

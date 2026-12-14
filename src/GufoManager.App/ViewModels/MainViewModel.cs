@@ -15,7 +15,7 @@ public enum ServerPage { Overview, Settings, Log, Benchmarks, Chat }
 /// <summary>The sidebar pages, in their order in MainWindow.xaml.</summary>
 public static class Pages
 {
-    public const int Server = 0, Models = 1, Connect = 2, Usage = 3, Hardware = 4, Updates = 5, Settings = 6, Help = 7;
+    public const int Server = 0, Models = 1, Connect = 2, Gateway = 3, Usage = 4, Hardware = 5, Updates = 6, Settings = 7, Help = 8;
 }
 
 /// <summary>An entry of the "Add a server" menu.</summary>
@@ -57,6 +57,8 @@ public sealed partial class MainViewModel : ObservableObject
     public UsageViewModel Usage { get; }
     /// <summary>0.43.0: the Hardware page (the GPU now, power modes).</summary>
     public HardwareViewModel Hardware { get; }
+    /// <summary>0.45.0: the Gateway page.</summary>
+    public GatewayViewModel Gateway { get; }
     public ConnectedAppsViewModel Apps { get; }
     private DateTime _lastGpuLook;
 
@@ -565,6 +567,7 @@ public sealed partial class MainViewModel : ObservableObject
         Updates = new UpdatesViewModel(host);
         Usage = new UsageViewModel(host);
         Hardware = new HardwareViewModel(host, () => TextServer);
+        Gateway = new GatewayViewModel(host, GatewayNow);
         Apps = new ConnectedAppsViewModel(host);
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();
@@ -616,6 +619,7 @@ public sealed partial class MainViewModel : ObservableObject
         await PollAsync();
         _timer.Start();
         StartMcp();
+        Gateway.Apply();
         await Updates.LoadInstalledAsync();
         await Models.RefreshAsync();
         _ = Updates.CheckOptionsAsync(notify: false);
@@ -628,6 +632,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); _ = RunAppCheckAsync(notify: false); }
         if (value == Pages.Usage) Usage.Refresh();
         Hardware.Shown(value == Pages.Hardware);
+        Gateway.Shown(value == Pages.Gateway);
         if (value == Pages.Help) { Settings.RefreshEnvironment(); RefreshActivity(); }
     }
 

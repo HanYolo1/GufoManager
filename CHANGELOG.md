@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.45.0
+
+Gateway, stage 1: one address for all your Gufo servers. Optional and off until you turn it on.
+
+- New **Gateway** side tab (after Connect apps). Off, it's one card with "Turn on". On, apps use
+  `http://127.0.0.1:41100/v1` as their base URL and name a model. Gufo Manager passes each request to the Gufo
+  server running that model, changing only the request's model name to the one that server answers to.
+- **Never picks a model on its own:** only the model the app names, or an alias you set. An unknown or stopped
+  model gets a clear error that lists what's available now. Nothing is started for the app (that's stage 2).
+- **Aliases** per task profile (such as `code` or `fast`), edited on the Gateway page. They work while that profile
+  is the active one, so switching profile changes where an alias goes. `GET /v1/models` lists the names that work
+  now.
+- Answers stream back as they come. When an app hangs up, the request to Gufo is cancelled too. Every answer
+  says who gave it in an `X-Gufo-Served-By` header.
+- Local only (127.0.0.1; requests from web pages are refused). Nothing that's asked or answered is stored. The
+  page shows the last 30 requests (app, name asked, server, time), in memory only.
+- Quitting while requests are being answered through the Gateway asks first.
+- Port 41100, changeable on the page. Servers' own addresses keep working as before.
+
 ## 0.44.0
 
 MCP token for the control tools.
