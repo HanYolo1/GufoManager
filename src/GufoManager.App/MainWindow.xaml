@@ -2558,6 +2558,9 @@
                                                     ToolTip="On by default. Apps set up from Connect apps get the token; others can still read but can't start, stop or switch. For an app set up by hand, copy the token and send it as &quot;Authorization: Bearer &lt;token&gt;&quot;."/>
                                             <Button Content="Copy token" Command="{Binding CopyMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
                                                     Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
+                                            <Button Content="Make a new token..." Command="{Binding NewMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    ToolTip="Replaces the token: apps with the old one can no longer start, stop or switch servers"
+                                                    Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
                                         </WrapPanel>
                                         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
                                                    Text="{Binding DataContext.McpStatus, RelativeSource={RelativeSource AncestorType=Window}}"/>

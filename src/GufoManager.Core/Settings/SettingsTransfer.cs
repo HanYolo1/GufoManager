@@ -80,6 +80,7 @@ public static class SettingsTransfer
             nameof(AppSettings.Move), nameof(AppSettings.McpToken),
             // Agent tools stay as this PC has them: turning them on (control above all) asks first, in Settings.
             nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpTokenRequired));
+        target.EnsureMcpToken();
         foreach (var p in imported.Servers)
         {
             if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);

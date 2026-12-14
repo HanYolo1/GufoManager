@@ -305,6 +305,13 @@ only: it can't load Gufo's models.
 - **Control tools**, off until you turn them on in Settings: `start_server`, `stop_server`, `switch_profile`.
   Even then Gufo Manager refuses servers other apps started, busy servers, and starts that would pass the GPU
   memory warning, and shows a notification when an agent does something.
+- **MCP token** (0.44.0): turning control on also turns on **Only for apps with the token**. Apps set up from
+  Connect apps get the token; others can read but not control. **Copy token** gives it for an app set up by hand
+  (`Authorization: Bearer <token>`); **Make a new token...** replaces it, so apps with the old one lose control
+  until set up again. If the token is required but missing, control is refused until Gufo Manager makes a new one.
+  Turning control or the token on or off is written to Activity. The token is stored in plain text in
+  settings.json, like your other settings: it keeps other apps from controlling servers by accident or from a web
+  page, not from a program already running as you, which could read the file.
 
 ## Updates
 

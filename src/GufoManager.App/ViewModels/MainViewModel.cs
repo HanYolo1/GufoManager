@@ -566,6 +566,8 @@ public sealed partial class MainViewModel : ObservableObject
         Usage = new UsageViewModel(host);
         Hardware = new HardwareViewModel(host, () => TextServer);
         Apps = new ConnectedAppsViewModel(host);
+        // A required MCP token that's missing (settings.json edited by hand) is made now; until then control is refused.
+        if (host.Settings.EnsureMcpToken()) host.Save();
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();
         // 0.37.0: once Gufo's help says which servers can run on the NPU, the switch shows on their Settings pages.

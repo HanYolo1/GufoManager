@@ -14,6 +14,16 @@ MCP token for the control tools.
 - The token is never in a saved settings file (Help, Save to a file) or in diagnostics.
 - If control was already on before this version, nothing changes until you tick the new box.
 
+Review fixes (14 Dec):
+
+- **Security:** when the token is required but missing (a hand-edited settings.json), control is refused instead
+  of allowed, and Gufo Manager makes a new token at start and after loading settings.
+- **Make a new token...** beside Copy token: replaces it, after saying that apps with the old one lose control.
+- The agent-control question says that only apps with the token can control, and that apps set up earlier need
+  setting up again.
+- Turning agent control or its token on or off is written to Activity, in words.
+- Guide: the token, and that it's stored in plain text in settings.json.
+
 ## 0.43.0
 
 Power and heat (AMD GPUs; tuned for the ROG Flow Z13).
