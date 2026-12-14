@@ -30,6 +30,15 @@ Moving to a new PC.
     step count for the image server (`--steps-default`).
   - `gufo eval` still looks for its questions under Program Files (x86); the quality check's fix still applies.
 
+Review fixes (14 Dec):
+
+- Load settings: models come first, and the button shows how much it downloads ("Load and download 77.7 GB").
+- A loaded file never turns agent tools (MCP) or agent control on; the window says when the other PC had them on.
+- Loading a file is written to Activity, with the backup's name.
+- Screen readers hear the folder and model rows by name, with each model's size. The Load button is the main
+  one, and the scrollbar no longer covers the Change... buttons.
+- Guide: "Moving to a new PC".
+
 ## 0.41.1: second GUI review
 
 - Screen readers: Ctrl+K lines read their title and kind (not the item's type name); each server card's Start, Stop
