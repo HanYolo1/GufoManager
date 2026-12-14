@@ -262,6 +262,12 @@ six test prompts showed no quality difference. It loads the same way with Gufo 0
 
 How models are tested before they're added to this list: [experimental-models.md](experimental-models.md).
 
+**Find duplicate models...** (Models page, "..." menu) looks for the same model file in Gufo's models folder, the
+GGUF folder and LM Studio's models folder (size plus three samples). Gufo's own copy, copies a server or your own
+model uses, or the first one found are kept and never offered. The others are listed in the clean-up window with
+nothing ticked; removing asks first, and each copy is compared byte for byte with the kept one before it goes (if
+they differ, it stays). LM Studio no longer lists a copy removed from its folder.
+
 ## Connect apps
 
 ![Connect apps: an app connected to the text server now, the connection details, and ready-made settings for VS Code, Continue, Hermes and other tools](screenshots/connect-apps.png)

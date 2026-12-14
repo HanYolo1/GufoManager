@@ -1298,7 +1298,9 @@
                                         <MenuItem Header="Read Gufo's model list again" Command="{Binding RefreshCommand}"/>
                                         <MenuItem Header="Open models folder" Command="{Binding OpenFolderCommand}" ToolTip="{Binding ModelsDir}"/>
                                         <MenuItem Header="Free up disk space..." Command="{Binding FreeUpSpace}"
-                                                  ToolTip="Old Gufo versions, downloaded release files, unfinished downloads, the Hugging Face cache and prompt caches: sizes shown, nothing deleted unless ticked"/>
+                                                  ToolTip="Old Gufo versions, downloaded release files, unfinished downloads, the Hugging Face cache, prompt caches and duplicate model files: sizes shown, nothing deleted unless ticked"/>
+                                        <MenuItem Header="Find duplicate models..." Command="{Binding FindDuplicates}"
+                                                  ToolTip="The same model file in Gufo's models folder, the GGUF folder and LM Studio's: the extra copies, sizes shown, nothing deleted unless ticked"/>
                                         <MenuItem Header="Diagnose (gufo diagnose)" Command="{Binding DiagnoseCommand}"/>
                                     </ContextMenu>
                                 </Button.ContextMenu>

@@ -40,19 +40,59 @@ public sealed partial class MainViewModel
                 list.AddRange(DiskCleanup.HuggingFaceCache(s.HfHome));
                 list.AddRange(DiskCleanup.PromptCaches(s.Servers.Where(p => p.Kind == ServerKind.Llm)
                     .Select(p => (ServerManager.DiskCacheDirFor(p, s), running.Contains(p)))));
+                list.AddRange(DiskCleanup.DuplicateModels(FindDuplicates()));
                 return list;
             });
         }
         finally { FindingCleanup = false; }
+        await DeleteChosenAsync(ShowCleanup(items));
+    }
 
-        var chosen = ShowCleanup(items);
+    /// <summary>0.51.0: the same list, with only the duplicate model files.</summary>
+    [RelayCommand]
+    private async Task FindDuplicateModelsAsync()
+    {
+        if (ShowCleanup is null || FindingCleanup) return;
+        FindingCleanup = true;
+        List<CleanupItem> items;
+        try { items = await Task.Run(() => DiskCleanup.DuplicateModels(FindDuplicates()).ToList()); }
+        finally { FindingCleanup = false; }
+        if (items.Count == 0)
+        {
+            Shell.Info("No model file is in more than one place (Gufo's models folder, the GGUF folder and LM Studio's models folder were checked).");
+            return;
+        }
+        await DeleteChosenAsync(ShowCleanup(items));
+    }
+
+    /// <summary>Copies of the same model file in Gufo's models folder (kept: Gufo manages them), the GGUF folder and LM Studio's.</summary>
+    private List<Core.Models.DuplicateGroup> FindDuplicates()
+    {
+        var s = _host.Settings;
+        var roots = new List<Core.Models.ModelRoot> { new(s.ModelsDir, "Gufo's models folder", Protected: true) };
+        foreach (var f in Core.Models.OwnModels.SearchFolders(s.GgufDir, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))
+            roots.Add(new(f, f.Contains(".lmstudio", StringComparison.OrdinalIgnoreCase) ? "LM Studio's models folder" : "the GGUF folder"));
+        var inUse = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Use(string? p) { if (!string.IsNullOrWhiteSpace(p) && File.Exists(p)) inUse.Add(Path.GetFullPath(p)); }
+        foreach (var m in s.OwnModels) { Use(m.Path); Use(m.Drafter); Use(m.Mmproj); }
+        foreach (var p in s.Servers) { Use(p.Model); Use(p.ExtraArgs); }
+        return Core.Models.DuplicateModels.Find(roots, inUse);
+    }
+
+    private async Task DeleteChosenAsync(IReadOnlyList<CleanupItem> chosen)
+    {
         if (chosen.Count == 0) return;
         var size = Format.Size(chosen.Sum(i => i.Bytes));
         if (!Shell.ConfirmRisky($"Delete {chosen.Count} item{(chosen.Count == 1 ? "" : "s")} ({size})?\n\n" +
                 string.Join("\n", chosen.Take(12).Select(i => $"   {i.Group}: {i.Label}")) + (chosen.Count > 12 ? $"\n   and {chosen.Count - 12} more" : "") +
                 "\n\nThey're deleted for good, not moved to the Recycle Bin.", "Free up disk space")) return;
-        var errors = await Task.Run(() => chosen.Select(DiskCleanup.Delete).OfType<string>().ToList());
-        _host.Activity.Record($"Freed up disk space: {chosen.Count - errors.Count} item(s), about {size}");
+        bool dupes = chosen.Any(i => i.SameAs is not null);
+        if (dupes) FindingCleanup = true;   // a duplicate is compared in full with the kept copy first: that takes a while
+        List<string> errors;
+        try { errors = await Task.Run(() => chosen.Select(DiskCleanup.Delete).OfType<string>().ToList()); }
+        finally { FindingCleanup = false; }
+        _host.Activity.Record($"Freed up disk space: {chosen.Count - errors.Count} item(s), about {size}" +
+                              (dupes ? $"; duplicate model files removed: {string.Join(", ", chosen.Where(i => i.SameAs is not null && !errors.Any(e => e.StartsWith(i.Label, StringComparison.Ordinal))).Select(i => i.Path))}" : ""));
         await Updates.LoadInstalledAsync();
         if (errors.Count > 0) Shell.Error("Some items couldn't be deleted (in use?):\n\n" + string.Join("\n", errors.Take(10)));
         else Shell.Info($"Deleted {chosen.Count} item{(chosen.Count == 1 ? "" : "s")}, about {size}.");

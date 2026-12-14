@@ -612,6 +612,7 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.MoveHere = () => new Core.Settings.MoveContext(CheckServers(), _host.Settings.McpPort,
             CheckFiles().Where(f => File.Exists(f.Path)).Select(f => { try { return (f.App, File.ReadAllText(f.Path)); } catch (IOException) { return (f.App, ""); } catch (UnauthorizedAccessException) { return (f.App, ""); } }).ToList());
         Models.FreeUpSpace = FreeUpSpaceCommand;
+        Models.FindDuplicates = FindDuplicateModelsCommand;
         Models.AddServerFor = AddExperimentalServer;
         Models.AddOwnServerFor = AddOwnServer;
         // A server card's note (newer model files, Gufo's own build): the Models page shows it, and offers Update.

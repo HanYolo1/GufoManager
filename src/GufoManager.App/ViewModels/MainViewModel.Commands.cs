@@ -48,6 +48,7 @@ public sealed partial class MainViewModel
         Quality("Open the quality check results folder", "Server page, Benchmarks", TextServer.QualityOpenFolderCommand);
         Act("Check for Gufo updates", "Updates page", () => { SelectedTab = Pages.Updates; _ = Updates.CheckForUpdatesAsync(quiet: false); });
         Act("Free up disk space...", "Models page", () => FreeUpSpaceCommand.Execute(null));
+        Act("Find duplicate models...", "Gufo's models folder, the GGUF folder, LM Studio", () => FindDuplicateModelsCommand.Execute(null));
         Act("Bring your own model", "Models page: your own GGUF models, with engine, speed-up and samplers", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; });
         Act("Find models on this PC", "Bring your own model: GGUF folder and LM Studio's models", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; Models.FindOwnModelsCommand.Execute(null); });
         Act("Add a GGUF file...", "Bring your own model", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; Models.AddOwnFileCommand.Execute(null); });

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.51.0
+
+Find duplicate models.
+
+- Models page, "..." menu (and Ctrl+K): **Find duplicate models...** looks for the same model file in Gufo's models
+  folder, the GGUF folder and LM Studio's models folder. Files count as the same when their size and three samples
+  match; nothing is read in full until you remove one.
+- The copy Gufo manages, any copy a server or one of your models uses, or (when none is) the first one found is
+  kept and never listed. The extra copies are listed with their size, nothing ticked, in the usual clean-up window,
+  and removing them asks the usual question.
+- Before a copy is deleted it's compared in full with the kept one; if they differ, it isn't deleted. Removals are
+  written to Activity with their paths. "Free up disk space..." lists duplicates too.
+
 ## 0.50.0
 
 "Why is it slow?"
