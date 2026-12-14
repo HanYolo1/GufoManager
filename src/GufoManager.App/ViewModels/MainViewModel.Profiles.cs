@@ -165,8 +165,10 @@ public sealed partial class MainViewModel
         var profiles = _host.Settings.Profiles;
         if (profiles.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } same)
         {
-            if (!Shell.Confirm($"There's already a profile called \"{same.Name}\". Change it to run what runs now ({what})?", "Save profile")) return;
+            if (!UndoBar.Instance.Proceed($"There's already a profile called \"{same.Name}\". Change it to run what runs now ({what})?", "Save profile")) return;
+            var before = same.Servers.ToList();
             same.Servers = running.Select(x => x.Id).ToList();
+            UndoBar.Instance.Offer($"Profile \"{same.Name}\" now runs {what}.", () => { same.Servers = before; _host.Save(); _chipsKey = ""; RefreshProfileChips(); });
         }
         else profiles.Add(ProfileSwitch.FromRunning(name, now, profiles));
         _host.Save();
@@ -179,9 +181,13 @@ public sealed partial class MainViewModel
     {
         if (chip is null) return;
         var running = ServersNow().Where(x => x.Running).ToList();
-        if (!Shell.Confirm($"Change \"{chip.Name}\" to run what runs now: {(running.Count == 0 ? "no servers" : string.Join(", ", running.Select(x => x.Name)))}?", "Update profile")) return;
-        chip.Profile.Servers = running.Select(x => x.Id).ToList();
+        var what = running.Count == 0 ? "no servers" : string.Join(", ", running.Select(x => x.Name));
+        if (!UndoBar.Instance.Proceed($"Change \"{chip.Name}\" to run what runs now: {what}?", "Update profile")) return;
+        var profile = chip.Profile;
+        var before = profile.Servers.ToList();
+        profile.Servers = running.Select(x => x.Id).ToList();
         _host.Save(); _chipsKey = ""; RefreshProfileChips();
+        UndoBar.Instance.Offer($"Profile \"{profile.Name}\" now runs {what}.", () => { profile.Servers = before; _host.Save(); _chipsKey = ""; RefreshProfileChips(); });
     }
 
     [RelayCommand]
@@ -197,9 +203,17 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void DeleteProfile(ProfileChip? chip)
     {
-        if (chip is null || !Shell.Confirm($"Delete the profile \"{chip.Name}\"? Its servers and their settings stay as they are.", "Delete profile")) return;
-        _host.Settings.Profiles.Remove(chip.Profile);
+        if (chip is null || !UndoBar.Instance.Proceed($"Delete the profile \"{chip.Name}\"? Its servers and their settings stay as they are.", "Delete profile")) return;
+        var profiles = _host.Settings.Profiles;
+        var profile = chip.Profile;
+        int at = profiles.IndexOf(profile);
+        profiles.Remove(profile);
         _host.Save(); _chipsKey = ""; RefreshProfileChips();
+        UndoBar.Instance.Offer($"Deleted the profile \"{profile.Name}\". Its servers are unchanged.", () =>
+        {
+            if (!profiles.Contains(profile)) profiles.Insert(Math.Clamp(at, 0, profiles.Count), profile);
+            _host.Save(); _chipsKey = ""; RefreshProfileChips();
+        });
     }
 
     /// <summary>The tray menu's Profiles submenu.</summary>

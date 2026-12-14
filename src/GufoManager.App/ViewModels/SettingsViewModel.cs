@@ -36,6 +36,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Windows notifications; off still shows problems while <see cref="NotifyProblems"/> is ticked.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ProblemsChoiceEnabled))] private bool _showNotifications = true;
     [ObservableProperty] private bool _notifyProblems = true;
+    /// <summary>0.49.0: ask before changes that can be undone, instead of offering Undo after them.</summary>
+    [ObservableProperty] private bool _askBeforeReversible;
     public bool ProblemsChoiceEnabled => !ShowNotifications;
     [ObservableProperty] private string _environmentText = "";
     [ObservableProperty] private bool _environmentNeedsFix;
@@ -70,7 +72,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         nameof(GufoDir), nameof(ModelsDir), nameof(GgufDir), nameof(HfHome), nameof(LogDir), nameof(CacheDir),
         nameof(StartWithWindows), nameof(LoginStartDelaySeconds), nameof(LoginStartOnlyOnPower), nameof(CloseToTray), nameof(StopServersOnExit),
         nameof(CheckForUpdatesOnStart), nameof(CheckForAppUpdates), nameof(CheckSpeedAfterGufoUpdate), nameof(IncludePrereleases),
-        nameof(KeepBackups), nameof(ReleaseRepo), nameof(GpuWarnPercent), nameof(KeepAwakeIndex), nameof(ShowNotifications), nameof(NotifyProblems),
+        nameof(KeepBackups), nameof(ReleaseRepo), nameof(GpuWarnPercent), nameof(KeepAwakeIndex), nameof(ShowNotifications), nameof(NotifyProblems), nameof(AskBeforeReversible),
         nameof(McpEnabled), nameof(McpPort), nameof(McpControl), nameof(McpTokenRequired),
     };
     private bool _loading;
@@ -160,7 +162,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         CheckForUpdatesOnStart = s.CheckForUpdatesOnStart; IncludePrereleases = s.IncludePrereleases; CheckForAppUpdates = s.CheckForAppUpdates; CheckSpeedAfterGufoUpdate = s.CheckSpeedAfterGufoUpdate;
         KeepBackups = s.KeepBackups; ReleaseRepo = s.ReleaseRepo;
         GpuWarnPercent = s.GpuWarnPercent; KeepAwakeIndex = (int)s.KeepAwake;
-        ShowNotifications = s.ShowNotifications; NotifyProblems = !s.HideProblemNotices;
+        ShowNotifications = s.ShowNotifications; NotifyProblems = !s.HideProblemNotices; AskBeforeReversible = s.AskBeforeReversible;
         McpEnabled = s.McpEnabled; McpPort = s.McpPort; McpControl = s.McpControl; McpTokenRequired = s.McpTokenRequired;
         RefreshEnvironment();
         RefreshBackups();
@@ -255,7 +257,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.KeepBackups = Math.Clamp(KeepBackups, 0, 10); s.ReleaseRepo = ReleaseRepo.Trim();
         s.GpuWarnPercent = GpuWarnPercent = MemoryPlan.ClampWarn(GpuWarnPercent);
         s.KeepAwake = Enum.IsDefined((KeepAwakeMode)KeepAwakeIndex) ? (KeepAwakeMode)KeepAwakeIndex : KeepAwakeMode.Off;
-        s.ShowNotifications = ShowNotifications; s.HideProblemNotices = !NotifyProblems;
+        s.ShowNotifications = ShowNotifications; s.HideProblemNotices = !NotifyProblems; s.AskBeforeReversible = AskBeforeReversible;
         bool mcpChanged = s.McpEnabled != McpEnabled || s.McpPort != McpPort || s.McpControl != McpControl || s.McpTokenRequired != McpTokenRequired;
         // Transparency: switching agent control or its token is written to Activity in words, with who may control.
         if (s.McpControl != McpControl)

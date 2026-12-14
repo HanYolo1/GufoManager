@@ -293,14 +293,23 @@ public sealed partial class ServerViewModel : ObservableObject
     [RelayCommand]
     private void ResetToGufoDefaults()
     {
-        if (!Shell.Confirm("Put this server's options back to Gufo's defaults?\n\n" +
+        if (!UndoBar.Instance.Proceed("Put this server's options back to Gufo's defaults?\n\n" +
                            "Changed now: " + string.Join(", ", Profile.ChangesFromGufoDefaults()) + ".\n\n" +
                            "The model, port and the start and restart options stay. A running server keeps its settings until it restarts.",
                            "Reset to Gufo defaults")) return;
+        var changed = string.Join(", ", Profile.ChangesFromGufoDefaults());
+        var before = Profile.Clone();
         Profile.ResetGufoOptions();
         _host.Save();
         LoadFromProfile();
         UpdatePendingRestart();
+        UndoBar.Instance.Offer($"{Name}: options back to Gufo's defaults (was {changed}).", () =>
+        {
+            Profile.RestoreGufoOptions(before);
+            _host.Save();
+            LoadFromProfile();
+            UpdatePendingRestart();
+        });
     }
 
     /// <summary>Call when the catalog has been (re)read, so MTP and model names follow it.</summary>

@@ -54,9 +54,11 @@ public sealed partial class UsageViewModel : ObservableObject
     [RelayCommand]
     private void Clear()
     {
-        if (!Shell.Confirm("Clear the counted requests and tokens for every program?\n\nCounting goes on from now.", "Clear usage")) return;
+        if (!UndoBar.Instance.Proceed("Clear the counted requests and tokens for every program?\n\nCounting goes on from now.", "Clear usage")) return;
+        var before = _host.UsageBook.Rows.ToList();
         _host.UsageBook.Clear();
         _host.UsageBook.Save(DateTime.Now);
         Refresh();
+        UndoBar.Instance.Offer("Cleared the usage counts.", () => { _host.UsageBook.Restore(before); _host.UsageBook.Save(DateTime.Now); Refresh(); });
     }
 }

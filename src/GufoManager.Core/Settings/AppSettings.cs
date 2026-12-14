@@ -142,6 +142,8 @@ public sealed class AppSettings
     public bool McpControl { get; set; }
     /// <summary>0.47.0: Advanced view (every option) or Simple (expert options hidden). Null until first decided: Simple for a new install, Advanced for an existing one.</summary>
     public bool? AdvancedView { get; set; }
+    /// <summary>0.49.0: ask before reversible changes (deleting a profile, resetting options...) instead of offering Undo after them.</summary>
+    public bool AskBeforeReversible { get; set; }
     /// <summary>
     /// 0.44.0: ask for <see cref="McpToken"/> before the control tools act (turned on with them; the user may turn it
     /// off). The reading tools never need it.

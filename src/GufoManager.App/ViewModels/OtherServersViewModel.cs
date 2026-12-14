@@ -410,11 +410,27 @@ public sealed partial class OtherServersViewModel : ObservableObject
     private void Forget(OtherServerRow? r)
     {
         if (r?.Profile is not { } p) return;
-        if (!Shell.Confirm($"Stop managing the {r.Kind.DisplayName()} server on port {r.Port}? It keeps running if it is; " +
+        if (!UndoBar.Instance.Proceed($"Stop managing the {r.Kind.DisplayName()} server on port {r.Port}? It keeps running if it is; " +
                            "Gufo Manager no longer starts or stops it here; it then shows as started elsewhere.", "Stop managing")) return;
-        _host.Settings.Servers.Remove(p);
+        var servers = _host.Settings.Servers;
+        int at = servers.IndexOf(p);
+        // What Forget takes out of the profiles (memberships and aliases), to put back on Undo.
+        var before = _host.Settings.Profiles.Select(t => (t, Servers: t.Servers.ToList(), Aliases: new Dictionary<string, string>(t.Aliases, StringComparer.OrdinalIgnoreCase))).ToList();
+        servers.Remove(p);
         ProfileSwitch.Forget(_host.Settings.Profiles, p.Id);
         _host.Save();
         _key = "";
+        UndoBar.Instance.Offer($"Gufo Manager no longer manages the {r.Kind.DisplayName()} server on port {r.Port}.", () =>
+        {
+            if (!servers.Contains(p)) servers.Insert(Math.Clamp(at, 0, servers.Count), p);
+            foreach (var (t, s, a) in before)
+            {
+                t.Servers = s;
+                t.Aliases.Clear();
+                foreach (var kv in a) t.Aliases[kv.Key] = kv.Value;
+            }
+            _host.Save();
+            _key = "";
+        });
     }
 }

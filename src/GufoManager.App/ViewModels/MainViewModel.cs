@@ -572,6 +572,9 @@ public sealed partial class MainViewModel : ObservableObject
         Gateway = new GatewayViewModel(host, GatewayNow, GatewayStartAsync);
         WireGateway();
         Apps = new ConnectedAppsViewModel(host);
+        // 0.49.0: Undo instead of a question for changes that can be taken back; both go to Activity.
+        Services.UndoBar.Instance.Record = line => host.Activity.Record(line);
+        Services.UndoBar.Instance.AskFirst = () => host.Settings.AskBeforeReversible;
         // A required MCP token that's missing (settings.json edited by hand) is made now; until then control is refused.
         if (host.Settings.EnsureMcpToken()) host.Save();
         // 0.47.0: a new install starts in Simple view; an existing one keeps everything it showed (Advanced).

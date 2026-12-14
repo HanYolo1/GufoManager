@@ -23,6 +23,14 @@ public partial class MainWindow : Window
             e.Handled = true;
             OpenCommandSearch();
         };
+        // 0.49.0: Ctrl+Z undoes the change the Undo bar offers. A text box handles its own Ctrl+Z first (KeyDown, not Preview).
+        KeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.Z || System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control) return;
+            if (!Services.UndoBar.Instance.IsShown) return;
+            e.Handled = true;
+            Services.UndoBar.Instance.Undo();
+        };
         DataContextChanged += (_, _) => { if (Vm is { } vm) vm.ShowCommandSearch = OpenCommandSearch; };
         // Layout check: GUFOMANAGER_UI_SCALE=1.25 draws everything 25% larger in the same window,
         // a stricter test than Windows' Text size at 125% (which enlarges text only). Below 1 it draws smaller,

@@ -429,6 +429,15 @@ keep their settings and still apply. **Advanced** shows everything. New installs
 3. Your current settings are saved first (Settings, Restore a backup... goes back to them), and the load is
    written to Activity. Agent tools (MCP) and agent control keep this PC's switches: a file never turns them on.
 
+## Undo
+
+Changes that can be taken back exactly happen without a question: deleting or changing a profile, putting a
+server's options back to Gufo's defaults, clearing usage, removing an engine, no longer managing a server. A bar at
+the bottom of the window says what changed, with **Undo** (or Ctrl+Z, when you're not typing in a box) for 15
+seconds; a newer change replaces the offer. Activity lists both the change and the undo. Anything that deletes
+files, downloads, starts or stops servers, or touches other apps still asks first. To be asked every time instead,
+tick **Ask before changes that can be undone** in Settings.
+
 ## Finding things
 
 Press **Ctrl+K** anywhere (or "Find a command (Ctrl+K)..." on the Help page) and type a few letters: a page, a

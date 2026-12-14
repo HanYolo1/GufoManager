@@ -1,0 +1,77 @@
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace GufoManager.App.Services;
+
+/// <summary>
+/// 0.49.0: Undo instead of a confirmation, for changes that can be taken back exactly (deleting or changing a profile,
+/// resetting a server's options, clearing usage, removing an engine or a managed server). The change happens at once;
+/// a bar at the bottom says what changed, with Undo (or Ctrl+Z) for 15 seconds. Deleting files, downloads, starts and
+/// stops still ask first. Both the change and its undo are written to Activity. Settings, "Ask before changes that can
+/// be undone" brings the questions back.
+/// </summary>
+public sealed partial class UndoBar : ObservableObject
+{
+    public static UndoBar Instance { get; } = new();
+
+    public static readonly TimeSpan ShowFor = TimeSpan.FromSeconds(15);
+
+    [ObservableProperty] private string _text = "";
+    [ObservableProperty] private bool _isShown;
+
+    /// <summary>Writes a line to Activity (set by the main view model).</summary>
+    public Action<string>? Record { get; set; }
+    /// <summary>Whether to ask first instead (Settings).</summary>
+    public Func<bool>? AskFirst { get; set; }
+
+    private Action? _undo;
+    private DispatcherTimer? _timer;
+
+    /// <summary>
+    /// Before a reversible change: true to go ahead. Asks only when the user wants questions back; otherwise the change
+    /// goes ahead and <see cref="Offer"/> follows it.
+    /// </summary>
+    public bool Proceed(string question, string title) => AskFirst?.Invoke() != true || Shell.Confirm(question, title);
+
+    /// <summary>After a reversible change: says what changed, with Undo. A newer change replaces an older offer.</summary>
+    public void Offer(string done, Action undo)
+    {
+        _undo = undo;
+        Text = done;
+        IsShown = true;
+        Record?.Invoke(done.TrimEnd('.'));
+        _timer ??= NewTimer();
+        _timer.Stop();
+        _timer.Start();
+    }
+
+    private DispatcherTimer NewTimer()
+    {
+        var t = new DispatcherTimer { Interval = ShowFor };
+        t.Tick += (_, _) => Dismiss();
+        return t;
+    }
+
+    [RelayCommand]
+    public void Undo()
+    {
+        if (_undo is not { } undo) return;
+        var what = Text.TrimEnd('.');
+        Dismiss();
+        try
+        {
+            undo();
+            Record?.Invoke("Undone: " + what);
+        }
+        catch (Exception e) { Shell.Error("Couldn't undo it: " + e.Message); }
+    }
+
+    [RelayCommand]
+    public void Dismiss()
+    {
+        _timer?.Stop();
+        _undo = null;
+        IsShown = false;
+    }
+}

@@ -807,6 +807,22 @@
             </StackPanel>
         </Border>
 
+        <!-- 0.49.0: Undo bar, at the bottom of the page for 15 seconds after a change that can be taken back -->
+        <Border Grid.Row="2" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,16" Padding="16,8,8,8" CornerRadius="8"
+                Background="{DynamicResource HeaderBackground}" BorderBrush="{DynamicResource HeaderLine}" BorderThickness="1" Panel.ZIndex="10"
+                DataContext="{Binding Source={x:Static ui:UndoBar.Instance}}"
+                Visibility="{Binding IsShown, Converter={StaticResource BoolToVis}}" AutomationProperties.LiveSetting="Polite"
+                AutomationProperties.Name="{Binding Text}">
+            <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.25"/></Border.Effect>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560" Margin="0,0,12,0"/>
+                <Button Content="Undo" Style="{StaticResource Primary}" Command="{Binding UndoCommand}" MinWidth="72" Margin="0,0,4,0"
+                        AutomationProperties.Name="Undo" ToolTip="Ctrl+Z"/>
+                <Button Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Command="{Binding DismissCommand}"
+                        AutomationProperties.Name="Close the Undo bar" ToolTip="Close" MinWidth="32"/>
+            </StackPanel>
+        </Border>
+
         <!-- Header: the text server at a glance, and what apps need to reach it -->
         <!-- 0.34.2: one compact line (it was two, about 70 units tall on every page). -->
         <Border Background="{DynamicResource HeaderBackground}" Padding="20,6,20,6" DataContext="{Binding TextServer}"
@@ -2688,6 +2704,11 @@
                                         <CheckBox Content="Show notifications" IsChecked="{Binding ShowNotifications}" MinWidth="0" VerticalAlignment="Center"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About notifications" Margin="0,-12,0,-12"
                                                 ToolTip="A server ready, an update found, a download finished..."/>
+                                    </WrapPanel>
+                                    <WrapPanel Margin="0,6,0,1">
+                                        <CheckBox Content="Ask before changes that can be undone" IsChecked="{Binding AskBeforeReversible}" MinWidth="0" VerticalAlignment="Center"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About Undo" Margin="0,-12,0,-12"
+                                                ToolTip="Off: deleting a profile, resetting a server's options, clearing usage and the like happen at once, with Undo (or Ctrl+Z) at the bottom of the window for 15 seconds. Deleting files, downloads, starts and stops always ask."/>
                                     </WrapPanel>
                                     <WrapPanel Margin="28,1,0,1">
                                         <CheckBox Content="Still show problems when notifications are off" IsChecked="{Binding NotifyProblems}" MinWidth="0" VerticalAlignment="Center"

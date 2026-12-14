@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.49.0
+
+Undo instead of questions, for changes that can be taken back exactly.
+
+- Deleting a profile, changing a profile to run what runs now, putting a server's options back to Gufo's defaults,
+  clearing usage, removing an engine and no longer managing a server now happen at once. A bar at the bottom says
+  what changed, with **Undo** (or Ctrl+Z) for 15 seconds. Both the change and its undo are written to Activity.
+- Deleting files (models, cleanup, a quality check), downloads, starts, stops, updates and anything that reaches
+  other apps still ask first, as before.
+- Settings, "Ask before changes that can be undone" brings the questions back. Ctrl+K: "Undo the last change".
+
 ## 0.48.0
 
 "Is everything OK?" at the top of the Overview.
