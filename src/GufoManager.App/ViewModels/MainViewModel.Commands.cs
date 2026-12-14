@@ -102,8 +102,8 @@ public sealed partial class MainViewModel
         Cmd("Open Gufo's release page", "Updates page", Pages.Updates, Updates.OpenReleasePageCommand);
         if (Updates.AppUpdateAvailable) Cmd("Install the Gufo Manager update...", "Updates page", Pages.Updates, Updates.InstallAppUpdateCommand);
         Cmd("Open Gufo Manager's release page", "Updates page", Pages.Updates, Updates.OpenAppReleasePageCommand);
-        Cmd("Export settings...", "Help page", Pages.Help, Settings.ExportCommand);
-        Cmd("Import settings...", "Help page", Pages.Help, Settings.ImportCommand);
+        Cmd("Save settings to a file...", "Help page: export, or move to another PC", Pages.Help, Settings.ExportCommand);
+        Cmd("Load settings from a file...", "Help page: import, or set up this PC from another", Pages.Help, Settings.ImportCommand);
         Cmd("Restore a settings backup...", "Settings page", Pages.Settings, Settings.RestoreBackupCommand);
         Cmd("Open the settings backups folder", "Settings page", Pages.Settings, Settings.OpenBackupsFolderCommand);
         Cmd("Open the settings folder", "Settings page", Pages.Settings, Settings.OpenSettingsFileCommand);

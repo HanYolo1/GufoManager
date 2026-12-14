@@ -260,6 +260,12 @@ public partial class App : Application
         else if (_host.RestoreError is { } why)
             Shell.Error($"Couldn't restore the backup ({why}). Gufo Manager started with the settings it had.");
         _vm.ShowSummary = (heading, sections) => new SummaryWindow(heading, sections) { Owner = _window }.ShowDialog();
+        _vm.Settings.ShowLoad = (imported, name) =>
+        {
+            var w = new LoadSettingsWindow(_host.Settings, imported, name, _host.Servers.Catalog) { Owner = _window };
+            if (w.NothingToDo) return new LoadChoice(true, w.Imported, Array.Empty<Core.Settings.MoveModel>());
+            return w.ShowDialog() == true ? new LoadChoice(false, w.Imported, w.ToDownload) : null;
+        };
         _vm.ShowCleanup = items => { var w = new CleanupWindow(items) { Owner = _window }; return w.ShowDialog() == true ? w.Chosen : Array.Empty<Core.Util.CleanupItem>(); };
         await _vm.StartAsync();
         if (!background && !File.Exists(_host.Settings.GufoExe)) await SetUpGufoAsync();

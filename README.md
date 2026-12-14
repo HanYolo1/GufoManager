@@ -181,7 +181,7 @@ yet: click More info, then Run anyway.
 
 ## Where things are
 
-- Settings: `%APPDATA%\GufoManager\settings.json` (Help > Export settings makes a copy).
+- Settings: `%APPDATA%\GufoManager\settings.json` (Help > Your settings > Save to a file makes a copy; load it on a new PC to move there).
 - Gufo Manager's own files: `%LOCALAPPDATA%\GufoManager`: `errors.log`, the activity list (`activity.jsonl`),
   speed history, model checks, and settings backups in `backups`.
 - Server logs, your own GGUF files and the prompt cache: the folders on the Settings page (on a new install,

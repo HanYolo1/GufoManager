@@ -591,6 +591,7 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.Saved += async () => { await Updates.LoadInstalledAsync(); await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
 
         Settings.McpChanged += StartMcp;
+        Settings.GetModels = Models.GetMoved;
         Models.FreeUpSpace = FreeUpSpaceCommand;
         Models.AddServerFor = AddExperimentalServer;
         Models.AddOwnServerFor = AddOwnServer;

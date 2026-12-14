@@ -1,7 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.42.0
 
+Moving to a new PC.
+
+- Help, Your settings: "Save to a file..." now also lists your Gufo models (and the optional parts you have,
+  such as the MTP file). "Load from a file..." opens a window that shows what loading does on this PC first:
+  - Folders the file names that aren't on this PC keep this PC's own; "Change..." picks another.
+  - Your own models (Bring your own model) are looked for again by file name in the GGUF and models folders.
+  - The other PC's models that aren't here are listed with their sizes, ticked (unless they don't all fit on
+    the drive), and download one at a time after loading.
+  - What's left by hand is listed: own models whose files aren't here, other engines whose program isn't here.
+  - "What changes" (the list the old confirmation showed) is folded away with a count.
+- The old Export and Import buttons are these two, renamed; files saved by older versions still load.
 - Checked against Gufo 0.42.0: nothing Gufo Manager reads changed. Notes from the check:
   - Gufo 0.42.0 refuses a chat request whose model name isn't the one it serves (for example "Qwen4-35B-A3B").
     Gufo Manager's own requests and the app setups on Connect apps already use that name; other apps set up by

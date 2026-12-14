@@ -141,6 +141,13 @@ public sealed class AppSettings
     /// <summary>Let agents start and stop servers and switch task profiles through MCP (off until the user turns it on).</summary>
     public bool McpControl { get; set; }
 
+    /// <summary>
+    /// 0.42.0: only in a saved settings file: the PC it came from and its Gufo models, for setting up another PC.
+    /// Never kept in settings.json.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public MoveInfo? Move { get; set; }
+
     public string GufoExe => Path.Combine(GufoDir, "gufo.exe");
 
     /// <summary>Previous versions are kept next to the Gufo folder, e.g. C:\Gufo.backups.</summary>

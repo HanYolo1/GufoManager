@@ -435,6 +435,13 @@ public sealed partial class ModelsViewModel : ObservableObject
     /// <summary>Checks one model (offered after its server stopped unexpectedly).</summary>
     public void CheckModel(string id) => Jobs.Enqueue(VerifyJob(new[] { id }, $"Checking the files of {id}"));
 
+    /// <summary>0.42.0: queues the models another PC had (Load settings), each with the optional parts it had there.</summary>
+    public void GetMoved(IReadOnlyList<Core.Settings.MoveModel> models)
+    {
+        foreach (var m in models)
+            Jobs.Enqueue(new GufoJob($"Downloading {m.Id}", ModelParts.InstallArgs(m.Id, m.Parts), m.Id));
+    }
+
     private void SetRowStatus(string id, string status)
     {
         var r = Rows.FirstOrDefault(x => x.Id == id);

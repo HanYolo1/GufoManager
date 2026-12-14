@@ -273,50 +273,71 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private static string Documents => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
-    /// <summary>Saves the settings (folders, options, servers) to a file to keep or move to another PC.</summary>
+    /// <summary>
+    /// 0.42.0: shows what loading a settings file does here (folders, models to download, what's left by hand) and
+    /// returns the user's choice, or null when they cancel. Set by the app.
+    /// </summary>
+    public Func<AppSettings, string, LoadChoice?>? ShowLoad { get; set; }
+
+    /// <summary>0.42.0: queues the other PC's models to download, one at a time (the Models page's queue).</summary>
+    public Action<IReadOnlyList<MoveModel>>? GetModels { get; set; }
+
+    /// <summary>
+    /// Saves the settings (folders, options, servers) to a file to keep or move to another PC. 0.42.0: the file
+    /// also lists this PC's Gufo models, so loading it on another PC can offer them for download.
+    /// </summary>
     [RelayCommand]
     private void Export()
     {
-        var path = Shell.PickSaveFile("Export Gufo Manager settings", "Gufo Manager settings (*.json)|*.json",
+        var path = Shell.PickSaveFile("Save Gufo Manager settings", "Gufo Manager settings (*.json)|*.json",
             $"gufo-manager-settings-{DateTime.Now:yyyy-MM-dd}.json", Documents);
         if (path is null) return;
         try
         {
-            File.WriteAllText(path, SettingsTransfer.Export(_host.Settings));
-            SavedText = $"Exported to {path}.";
+            var move = SettingsMove.Describe(Environment.MachineName, DateTime.Now, AppVersion,
+                Core.Gufo.InstalledManifest.Load(_host.Settings.ModelsDir), _host.Servers.Catalog);
+            File.WriteAllText(path, SettingsTransfer.Export(_host.Settings, move));
+            var n = move.Models.Count;
+            SavedText = $"Saved to {path}" + (n > 0 ? $", with the list of your {n} {(n == 1 ? "model" : "models")}" : "") +
+                        ". To move to another PC, load this file there.";
         }
-        catch (Exception e) { Shell.Error("Couldn't export the settings: " + ErrorHints.Explain(e)); }
+        catch (Exception e) { Shell.Error("Couldn't save the settings: " + ErrorHints.Explain(e)); }
     }
 
     /// <summary>
-    /// Reads an exported file, shows what would change, keeps a copy of the current settings,
-    /// then applies it. Servers running now keep their settings until they restart.
+    /// Reads a saved file and shows what loading it does here (0.42.0: a window with the folders that aren't on this
+    /// PC, the other PC's models to download and what's left by hand), keeps a copy of the current settings, then
+    /// applies it and queues the ticked downloads. Servers running now keep their settings until they restart.
     /// </summary>
     [RelayCommand]
     private void Import()
     {
-        var path = Shell.PickFile("Import Gufo Manager settings", "Gufo Manager settings (*.json)|*.json", Documents);
+        var path = Shell.PickFile("Load Gufo Manager settings", "Gufo Manager settings (*.json)|*.json", Documents);
         if (path is null) return;
         AppSettings imported;
         try { imported = SettingsTransfer.Read(File.ReadAllText(path)); }
         catch (InvalidDataException e) { Shell.Error(e.Message); return; }
         catch (Exception e) { Shell.Error("Couldn't read the file: " + ErrorHints.Explain(e)); return; }
 
-        var diff = SettingsTransfer.Differences(_host.Settings, imported);
-        if (diff.Count == 0) { Shell.Info("These settings are the same as the ones in use. Nothing to import."); return; }
-        if (!Shell.Confirm($"Import the settings from {Path.GetFileName(path)}?\n\nThese change:\n   " + string.Join("\n   ", diff) +
-            "\n\nA copy of your current settings is saved first, next to settings.json. Running servers keep their settings until they restart.",
-            "Import settings")) return;
+        if (ShowLoad?.Invoke(imported, Path.GetFileName(path)) is not { } choice) return;
+        if (choice.NothingToDo) { Shell.Info("These settings are the same as the ones in use, and this PC already has the models. Nothing to load."); return; }
 
         string backup;
         try { backup = _host.Store.Backup(_host.Settings, DateTime.Now); }
-        catch (Exception e) { Shell.Error("Couldn't save a copy of the current settings, so nothing was imported: " + ErrorHints.Explain(e)); return; }
-        SettingsTransfer.ApplyInto(_host.Settings, imported);
+        catch (Exception e) { Shell.Error("Couldn't save a copy of the current settings, so nothing was loaded: " + ErrorHints.Explain(e)); return; }
+        SettingsTransfer.ApplyInto(_host.Settings, choice.Settings);
         try { Autostart.Set(_host.Settings.StartWithWindows, AppHost.ExePath); }
         catch (Exception e) { Shell.Error("Couldn't change starting with Windows: " + ErrorHints.Explain(e)); }
         _host.Save();
         Load();
-        SavedText = $"Imported at {DateTime.Now:HH:mm:ss}. Your previous settings: {Path.GetFileName(backup)}";
+        var n = choice.Downloads.Count;
+        if (n > 0) GetModels?.Invoke(choice.Downloads);
+        SavedText = $"Loaded at {DateTime.Now:HH:mm:ss}" +
+                    (n > 0 ? $"; {n} {(n == 1 ? "model is" : "models are")} downloading (Models page)" : "") +
+                    $". Your previous settings: {Path.GetFileName(backup)}";
         Saved?.Invoke();
     }
 }
+
+/// <summary>0.42.0: what the user chose in the Load settings window.</summary>
+public sealed record LoadChoice(bool NothingToDo, AppSettings Settings, IReadOnlyList<MoveModel> Downloads);

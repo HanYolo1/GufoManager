@@ -2765,11 +2765,13 @@
                         <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                             <StackPanel>
                                 <TextBlock Text="Your settings" Style="{StaticResource Section}"/>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           Text="Moving to a new PC? Save your settings here, then load the file on the new PC: it offers your models to download there."/>
                                 <WrapPanel>
-                                    <Button Content="Export settings..." Command="{Binding ExportCommand}" Margin="0,0,8,8"
-                                            ToolTip="Save the folders, options and servers to a file (to keep, or to set up another PC)"/>
-                                    <Button Content="Import settings..." Command="{Binding ImportCommand}" Margin="0,0,8,8"
-                                            ToolTip="Use settings from an exported file; shows what changes first and keeps a copy of the current ones"/>
+                                    <Button Content="Save to a file..." Command="{Binding ExportCommand}" Margin="0,0,8,8"
+                                            ToolTip="Save the folders, options, servers and the list of your models to a file"/>
+                                    <Button Content="Load from a file..." Command="{Binding ImportCommand}" Margin="0,0,8,8"
+                                            ToolTip="Use settings from a saved file; shows what changes first and keeps a copy of the current ones"/>
                                     <Button Content="Open settings folder" Command="{Binding OpenSettingsFileCommand}" Margin="0,0,8,8"/>
                                 </WrapPanel>
                                 <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap">

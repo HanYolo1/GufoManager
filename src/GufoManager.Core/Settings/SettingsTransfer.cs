@@ -7,11 +7,15 @@ namespace GufoManager.Core.Settings;
 /// <summary>Export and import of Gufo Manager's settings (the same JSON as settings.json).</summary>
 public static class SettingsTransfer
 {
-    /// <summary>The settings as a file to keep or move to another PC; the window's place is left out.</summary>
-    public static string Export(AppSettings s)
+    /// <summary>
+    /// The settings as a file to keep or move to another PC; the window's place is left out. 0.42.0: with
+    /// <paramref name="move"/>, the file also says which PC it came from and which Gufo models that PC had.
+    /// </summary>
+    public static string Export(AppSettings s, MoveInfo? move = null)
     {
         var copy = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(s, SettingsStore.Json), SettingsStore.Json)!;
         copy.Window = null;
+        copy.Move = move;
         copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.ScheduledUpdate = null; copy.LastGpuDriver = null; // about this PC, not settings
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
@@ -57,7 +61,8 @@ public static class SettingsTransfer
     {
         CopyProperties(imported, target, nameof(AppSettings.Servers), nameof(AppSettings.Window),
             nameof(AppSettings.HardwareProblem), nameof(AppSettings.HardwareCheckedFor),
-            nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.ScheduledUpdate));
+            nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.ScheduledUpdate),
+            nameof(AppSettings.Move));
         foreach (var p in imported.Servers)
         {
             if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);
@@ -98,6 +103,11 @@ public static class SettingsTransfer
         Cmp("Stay on Gufo version", current.PinnedGufoVersion ?? "(not pinned)", imported.PinnedGufoVersion ?? "(not pinned)");
         static string Names(AppSettings s) => s.Profiles.Count == 0 ? "(none)" : string.Join(", ", s.Profiles.Select(p => $"{p.Name} [{string.Join(" ", p.Servers)}]"));
         Cmp("Task profiles", Names(current), Names(imported));
+        // 0.42.0: the user's own models and other engines, by name, and where their files are.
+        static string Own(AppSettings s) => s.OwnModels.Count == 0 ? "(none)" : string.Join(", ", s.OwnModels.Select(m => $"{m.Name} ({m.Path})"));
+        static string Eng(AppSettings s) => s.Engines.Count == 0 ? "(none)" : string.Join(", ", s.Engines.Select(e => $"{e.Name} ({e.Exe})"));
+        Cmp("Your own models", Own(current), Own(imported));
+        Cmp("Other engines", Eng(current), Eng(imported));
         foreach (var p in imported.Servers)
         {
             var c = current.FindServer(p.Id);
