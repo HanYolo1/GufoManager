@@ -24,7 +24,8 @@ jobs:
         run: dotnet test tests/GufoManager.Tests -c Release
 
       - name: Publish
-        run: dotnet publish src/GufoManager.App -c Release -o publish
+        # ReleaseTag: the app's guide links point at this tag's guide, so they match the installed version.
+        run: dotnet publish src/GufoManager.App -c Release -o publish -p:ReleaseTag=${{ github.ref_name }}
 
       - name: Package
         shell: pwsh

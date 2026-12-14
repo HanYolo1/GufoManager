@@ -262,6 +262,10 @@ public partial class App : Application
             Shell.Error($"Couldn't restore the backup ({why}). Gufo Manager started with the settings it had.");
         _vm.ShowSummary = (heading, sections) => new SummaryWindow(heading, sections) { Owner = _window }.ShowDialog();
         _vm.Settings.PickSections = PickSections;
+        // Guide links follow the release the app was built from (local builds: main).
+        if (typeof(App).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+                .OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "ReleaseTag")?.Value is { Length: > 0 } tag)
+            Core.Servers.StopReasons.GuideRef = tag;
         _vm.EditRules = (rules, profiles) => new ProfileRulesWindow(rules, profiles) { Owner = _window } is var w && w.ShowDialog() == true ? w.Result : null;
         _vm.ShowSlow = (name, report, again, open) => new SlowWindow(name, report, again, open) { Owner = _window }.ShowDialog();
         _vm.Settings.ShowLoad = (imported, name, extra) =>

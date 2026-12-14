@@ -35,8 +35,14 @@ public static class StopReasons
     public static readonly IReadOnlyList<string> GuideSections =
         new[] { GuidePort, GuideOption, GuideTemplate, GuideFiles, GuideDriver, GuideMemory, GuideInternal, GuideShutdown, GuideOther };
 
+    /// <summary>
+    /// The git ref the guide is read from: the release tag the app was built from ("v0.55.0"), so the guide matches
+    /// the installed version and later renames don't break old installs; "main" for local builds (set at start).
+    /// </summary>
+    public static string GuideRef { get; set; } = "main";
+
     /// <summary>The guide's address for a section (the guide on GitHub; it opens in the browser).</summary>
-    public static string GuideUrl(string section) => $"https://github.com/{Updates.AppUpdate.Repo}/blob/main/docs/guide.md#{section}";
+    public static string GuideUrl(string section) => $"https://github.com/{Updates.AppUpdate.Repo}/blob/{GuideRef}/docs/guide.md#{section}";
 
     // First match wins, so the most specific causes come first.
     private static readonly Rule[] Rules =

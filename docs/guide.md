@@ -512,7 +512,7 @@ check this PC, copy diagnostics and more. Enter runs it; actions still ask first
 ### Why a server stopped
 
 When a server stops by itself, its card names the cause and has a **What this means** link to the matching part
-below. Pointing at the card's text shows the log line the cause was read from.
+below (on GitHub, in your browser, for the version you have installed). Pointing at the card's text shows the log line the cause was read from.
 
 #### Its port is in use
 

@@ -1087,7 +1087,7 @@
                                             </WrapPanel>
                                             <!-- 0.52.0: the guide's section for this cause. -->
                                             <TextBlock Margin="18,4,0,0" FontSize="12" Visibility="{Binding HasStopGuide, Converter={StaticResource BoolToVis}}">
-                                                <Hyperlink Command="{Binding OpenStopGuideCommand}" ToolTip="{Binding StopGuideUrl}"
+                                                <Hyperlink Command="{Binding OpenStopGuideCommand}" ToolTip="{Binding StopGuideTip}"
                                                            AutomationProperties.Name="What this means, in the guide (opens in the browser)">What this means</Hyperlink>
                                             </TextBlock>
                                             <Button Content="Check the model's files" Command="{Binding CheckModelFilesCommand}" HorizontalAlignment="Left" Margin="18,8,0,0"

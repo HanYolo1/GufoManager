@@ -86,9 +86,11 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>The log line a crash explanation came from, as the status line's tooltip (null for none).</summary>
     [ObservableProperty] private string? _statusDetailTip;
     /// <summary>0.52.0: the guide section explaining why it stopped, or null when it didn't crash.</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasStopGuide), nameof(StopGuideUrl))] private string? _stopGuide;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasStopGuide), nameof(StopGuideUrl), nameof(StopGuideTip))] private string? _stopGuide;
     public bool HasStopGuide => StopGuide is not null;
     public string? StopGuideUrl => StopGuide is null ? null : StopReasons.GuideUrl(StopGuide);
+    /// <summary>Says where the link goes before it's clicked.</summary>
+    public string? StopGuideTip => StopGuideUrl is { } u ? "Opens Gufo Manager's guide on GitHub in your browser:\n" + u : null;
 
     [RelayCommand]
     private void OpenStopGuide()

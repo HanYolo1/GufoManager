@@ -52,4 +52,8 @@
   </ItemGroup>
 
 
+  <!-- 0.55.0: set by the release workflow (the tag being released); guide links use it, local builds use main. -->
+  <ItemGroup Condition="'$(ReleaseTag)' != ''">
+    <AssemblyMetadata Include="ReleaseTag" Value="$(ReleaseTag)" />
+  </ItemGroup>
 </Project>

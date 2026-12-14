@@ -34,5 +34,8 @@ public sealed class StopGuideTests
         Assert.Equal(StopReasons.GuideOther, StopReasons.Explain(new[] { "==== start", "hello" }).Guide);
         Assert.Equal(StopReasons.GuideDriver, StopReasons.ExplainEngine(new[] { "device lost" }, "llama.cpp").Guide);
         Assert.StartsWith("https://github.com/HanYolo1/GufoManager/blob/main/docs/guide.md#", StopReasons.GuideUrl(StopReasons.GuideFiles));
+        StopReasons.GuideRef = "v0.55.0";
+        try { Assert.StartsWith("https://github.com/HanYolo1/GufoManager/blob/v0.55.0/docs/guide.md#", StopReasons.GuideUrl(StopReasons.GuideFiles)); }
+        finally { StopReasons.GuideRef = "main"; }
     }
 }
