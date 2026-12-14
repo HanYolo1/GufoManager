@@ -112,13 +112,14 @@ public class OwnModelsTests : IDisposable
         Drafter("Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf", 2048);
         Qwen4("mtp-Qwen4-35B-A3B-Q8_0.gguf");
         File.WriteAllBytes(Path.Combine(_dir, "mmproj-F16.gguf"), new byte[16]);
+        WriteGguf("Qwen3.8-27B-Fusion.BF16-mmproj.gguf", new (string, object)[] { ("general.architecture", "clip") }, Array.Empty<string>());
         var sub = Directory.CreateDirectory(Path.Combine(_dir, "other")).FullName;
         File.WriteAllText(Path.Combine(sub, "broken.gguf"), "nope");
 
         var scan = OwnModels.Scan(new[] { _dir });
         Assert.Equal("Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf", Assert.Single(scan.Models).FileName);
         Assert.Equal("Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf", Assert.Single(scan.Drafters).FileName);
-        Assert.Single(scan.Mmprojs);
+        Assert.Equal(2, scan.Mmprojs.Count);
         Assert.Single(scan.Unreadable);
     }
 
@@ -138,7 +139,7 @@ public class OwnModelsTests : IDisposable
         File.WriteAllBytes(Path.Combine(_dir, "mmproj-Qwen4-F16.gguf"), new byte[16]);
         var f = new FoundGguf(path, GgufHeader.Read(path), 100);
         var m = OwnModels.FromFile(f, _own);
-        Assert.Equal("Qwen4 35B A3B Q8_0", m.Name);
+        Assert.Equal("Qwen4-35B-A3B-Q8_0", m.Name);   // the file's name: a fine-tune's header names its base model
         Assert.Equal("qwen4-35b-a3b-q8-0", m.Id);
         Assert.Equal(OwnModels.Mtp, m.SpeedUp);
         Assert.EndsWith("mmproj-Qwen4-F16.gguf", m.Mmproj);
@@ -146,7 +147,7 @@ public class OwnModelsTests : IDisposable
         _own.Add(m);
         var again = OwnModels.FromFile(f, _own);   // the same file twice: a different id and the file's own name
         Assert.Equal("qwen4-35b-a3b-q8-0-2", again.Id);
-        Assert.Equal("Qwen4-35B-A3B-Q8_0", again.Name);
+        Assert.StartsWith("Qwen4-35B-A3B-Q8_0 (gm-own-", again.Name);   // the same name: its folder tells them apart
     }
 
     private OwnModel Own(string speedUp, string drafter = "")

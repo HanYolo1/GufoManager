@@ -124,6 +124,8 @@ public sealed partial class ServerViewModel : ObservableObject
     public bool IsRunning => State != ServerState.Stopped;
     public bool IsManagedRunning => State is ServerState.Starting or ServerState.Running;
     public bool MtpAvailable => _host.Servers.SupportsDraft(Model);
+    /// <summary>The speed-up tile: Gufo text servers, except those of the user's own model (its card sets the speed-up).</summary>
+    public bool ShowSpeedUpTile => IsGufoText && Core.Models.OwnModels.Find(Profile.OwnModel) is null;
     /// <summary>The folder used when none is typed, shown as the field's hint.</summary>
     public string DefaultDiskCacheDir => _host.Servers.DiskCacheDirFor(new ServerProfile());
     public string ToggleText => IsManagedRunning ? "Stop" : "Start";
@@ -312,7 +314,16 @@ public sealed partial class ServerViewModel : ObservableObject
 
     /// <summary>A GGUF file picked by hand rather than a model Gufo installed: Gufo's quality reports don't cover it.</summary>
     public bool ModelIsHandPicked => ServerArgs.IsGgufPath(Model);
-    public string HandPickedText => Core.Models.ExperimentalModels.ForFileName(Model) is { } x
+
+    private static string OwnSpeedUp(Core.Models.OwnModel m) => m.SpeedUp switch
+    {
+        Core.Models.OwnModels.Mtp => "MTP from the file",
+        Core.Models.OwnModels.DFlash2 => "DFlash2 with " + System.IO.Path.GetFileName(m.Drafter),
+        _ => "off",
+    };
+    public string HandPickedText => Core.Models.OwnModels.Find(Profile.OwnModel) is { } own
+        ? $"Your model {own.Name}: speed-up {OwnSpeedUp(own)}, samplers {Core.Models.OwnModels.DescribeSampling(own.Sampling)}. Change them in Models > Bring your own model; they apply at the next start."
+        : Core.Models.ExperimentalModels.ForFileName(Model) is { } x
         ? $"Experimental model, not in Gufo's catalog and not provided or supported by Gufo: tested by Gufo Manager to load with Gufo {x.TestedWith}, and {QualityReports.NotChecked}."
         : $"A GGUF file you picked: {QualityReports.NotChecked}.";
     /// <summary>Gufo's quality report for the chosen model, when Gufo publishes one.</summary>

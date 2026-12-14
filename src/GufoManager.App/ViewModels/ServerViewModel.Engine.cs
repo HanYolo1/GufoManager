@@ -62,7 +62,7 @@ public sealed partial class ServerViewModel
             _loading = true; Model = Profile.Model; _loading = false;
             FillModelChoices();
             RefreshChanges();
-            foreach (var n in new[] { nameof(IsOtherEngine), nameof(IsGufoServer), nameof(IsGufoText), nameof(ShowIdleStop), nameof(ModelIsHandPicked),
+            foreach (var n in new[] { nameof(IsOtherEngine), nameof(IsGufoServer), nameof(IsGufoText), nameof(ShowSpeedUpTile), nameof(ShowIdleStop), nameof(ModelIsHandPicked),
                                       nameof(HandPickedText), nameof(HasModelQuality), nameof(ModelQualityUrl), nameof(MtpAvailable), nameof(ModelName), nameof(CardTitle) })
                 OnPropertyChanged(n);
             NotifyEngine();

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.41.0: bring your own model
+
+- The Models page's **Experimental** view is now **Bring your own model**: GGUF models that aren't in Gufo's
+  catalog (a fine-tune, another quant, a model you got for LM Studio), with what goes with each one.
+- **Find models on this PC** looks through your GGUF folder (Settings) and LM Studio's models folder; **Add a
+  file...** takes any GGUF on disk. Gufo Manager reads each file's header, not its name: architecture, layers,
+  experts, quant, size, trained context, and whether it carries its own MTP block. Vision parts and DFlash2
+  drafters are recognised and not listed as models.
+- Each model keeps its **engine** (Gufo or one of your other engines), **speed-up** (off, the file's own MTP block,
+  or a DFlash2 drafter), **vision part** and **sampler settings** (temperature, top K, top P, min P, repeat and
+  presence penalty). Samplers are filled from the file's own recommendation when it has one.
+- DFlash2 offers only drafters made for the model's shape (the same width), found in Gufo's models folder and your
+  GGUF folder, so a fine-tune of Qwen4 35B-A3B can borrow Gufo's Qwen4 35B-A3B drafter. Browse... takes another
+  one, with a warning when its shape differs.
+- **Add a server** makes a stopped text server of its own on a spare port. The server uses the model's speed-up,
+  vision part and samplers at every start (llama.cpp gets the samplers by its own names); a change on the model's
+  card applies at the server's next start. Its Settings page says so.
+- Your models and their servers are left out of Gufo bug reports (Copy diagnostics), like other engines.
+- The tested downloads of the old Experimental view are a section below, shown while there's one to offer.
+- Vision parts named "…-mmproj.gguf" (not only "mmproj-…") are recognised beside a model.
+
 ## 0.40.1: start a new server where you set it up
 
 - A stopped server's Settings page has **Start** at the top. A new server opens on its Settings page, so it can be

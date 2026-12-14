@@ -211,10 +211,34 @@ yours afterwards: it isn't changed when the suggestions change.
   prompt caches of stopped servers. Nothing is ticked; each line says what deleting it means. Installed models
   are never in the list.
 
-### Experimental models
+### Bring your own model
 
-**Experimental** lists models that are **not in Gufo's catalog and not provided, supported or quality-checked
-by Gufo**. Gufo Manager tested each one to load with the Gufo version shown on it; a newer Gufo may not load it.
+**Bring your own model** (Models page) runs GGUF models that aren't in Gufo's catalog: a fine-tune, another quant,
+a model you downloaded for LM Studio. They're yours: not provided, supported or quality-checked by Gufo, and left
+out of Gufo bug reports.
+
+1. **Find models on this PC** looks through your GGUF folder (Settings) and LM Studio's models folder and lists
+   the GGUF models there; **Add** puts one on your list. **Add a file...** takes any GGUF on disk (any part of a
+   split model). Gufo Manager reads each file's header, not its name: architecture, layers, experts, quant, size,
+   trained context, and whether it has its own MTP block.
+2. On its card, choose:
+   - **Engine**: Gufo, or one of your other engines (Settings > Other engines).
+   - **Speed-up**: off, **MTP** (the file's own MTP block; Gufo drafts from it), or **DFlash2** with a drafter
+     file. Only drafters made for the model's shape are offered, so a fine-tune of Qwen4 35B-A3B can borrow
+     Gufo's own Qwen4 35B-A3B drafter. A drafter made for the base model usually drafts less well for a fine-tune:
+     measure it. llama.cpp ignores both.
+   - **Vision part**: the mmproj file found beside it, another one, or None.
+   - **Samplers**: filled from the file's own recommendation when it has one; type the values from the model's
+     page otherwise. Empty means the engine's default. Options typed under a server's Extra options win.
+3. **Add a server** makes a stopped text server of its own on a spare port and opens its Settings, with Start at
+   the top. Changes on the card apply when the server next starts.
+
+"Take it off the list" (the "..." menu) leaves the files where they are.
+
+#### Tested downloads
+
+Below your models, a list of models Gufo Manager tested to load in Gufo shows while it has one to offer. These
+are **not in Gufo's catalog and not provided, supported or quality-checked by Gufo**. Gufo Manager tested each one to load with the Gufo version shown on it; a newer Gufo may not load it.
 The first is Qwen4 35B-A3B at 8-bit (Q8_0), the same model as Gufo's Q4 at higher precision. In Gufo Manager's
 test with Gufo 0.40.0 it ran at the same speed as the Q4 and needed 44 GB of GPU memory instead of 31 GB, and
 six test prompts showed no quality difference. It loads the same way with Gufo 0.41.0, which also adds an official 8-bit Qwen4

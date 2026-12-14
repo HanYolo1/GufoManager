@@ -18,7 +18,8 @@ public static partial class GgufFiles
     [GeneratedRegex(@"-(\d{5})-of-(\d{5})\.gguf$", RegexOptions.IgnoreCase)]
     private static partial Regex PartRegex();
 
-    public static bool IsMmproj(string path) => Path.GetFileName(path).StartsWith("mmproj", StringComparison.OrdinalIgnoreCase);
+    /// <remarks>0.41.0: also "…-BF16-mmproj.gguf" (the name anywhere), as some uploaders name it.</remarks>
+    public static bool IsMmproj(string path) => Path.GetFileName(path).Contains("mmproj", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>How many parts a split file belongs to (1 when it isn't split).</summary>
     public static int Parts(string path) => PartRegex().Match(path) is { Success: true } m ? int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) : 1;

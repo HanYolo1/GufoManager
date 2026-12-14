@@ -71,7 +71,8 @@ public static class OwnModels
             try { info = GgufHeader.Read(file); }
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { bad.Add(file); continue; }
             var found = new FoundGguf(file, info, GgufFiles.AllParts(file).Sum(SafeLength));
-            if (IsDrafter(info)) drafters.Add(found);
+            if (IsVisionPart(info)) mmprojs.Add(file);   // "…-BF16-mmproj.gguf": named in no fixed way, but its header says clip
+            else if (IsDrafter(info)) drafters.Add(found);
             else if (!IsMtpOnly(file)) models.Add(found);
         }
         return new GgufScan(models, drafters, mmprojs, bad);
@@ -93,6 +94,9 @@ public static class OwnModels
 
     private static long SafeLength(string f) { try { return new FileInfo(f).Length; } catch (IOException) { return 0; } }
 
+    /// <summary>A vision part (mmproj): its header's architecture is "clip".</summary>
+    public static bool IsVisionPart(GgufInfo info) => info.Architecture is "clip" || info.Values.ContainsKey("clip.has_vision_encoder");
+
     /// <summary>A DFlash2 drafter: a small model that only drafts for a bigger one.</summary>
     public static bool IsDrafter(GgufInfo info) => info.Architecture is "dflash" or "dflash2";
 
@@ -109,13 +113,10 @@ public static class OwnModels
     /// <summary>A new entry for a file: its name, vision part, sampler values from the file, and MTP on when the file has it.</summary>
     public static OwnModel FromFile(FoundGguf f, IEnumerable<OwnModel> existing)
     {
-        var name = f.Info.Name.Length > 0 && !string.Equals(f.Info.Name, f.Info.Architecture, StringComparison.OrdinalIgnoreCase)
-            ? $"{f.Info.Name} {f.Info.Quant}".Trim()
-            : Engines.ModelName(f.Path);
-        // Two files of the same model and quant (a fine-tune and its base) need different names.
-        if (!string.Equals(Engines.ModelName(f.Path), name, StringComparison.OrdinalIgnoreCase) && existing.Any(m => m.Name == name))
-            name = Engines.ModelName(f.Path);
-        var baseId = Slug(name);
+        // The file's name, not the header's: a fine-tune's header usually names its base model ("Qwen4 35B A3B").
+        var name = Engines.ModelName(f.Path);
+        if (existing.Any(m => m.Name == name)) name = $"{name} ({System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(f.Path))})";
+        var baseId = Slug(Engines.ModelName(f.Path));
         var id = baseId;
         for (int n = 2; existing.Any(m => m.Id == id); n++) id = $"{baseId}-{n}";
         return new OwnModel
