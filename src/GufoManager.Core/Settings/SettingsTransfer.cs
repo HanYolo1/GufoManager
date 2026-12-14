@@ -71,6 +71,8 @@ public static class SettingsTransfer
             lines.Add("Agent control (start, stop, switch) was on on the other PC. It stays off here: turning it on asks first, in Settings.");
         if (imported.GatewayEnabled && !current.GatewayEnabled)
             lines.Add("The Gateway was on on the other PC. It stays off here: turn it on from the Gateway page if you want it.");
+        if (imported.ProfileRules.Any(r => r.SwitchOnItsOwn))
+            lines.Add("Some profile rules switched on their own on the other PC. Here they only suggest: allow switching per rule in Server > Rules.");
         return lines;
     }
 
@@ -84,6 +86,8 @@ public static class SettingsTransfer
             nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpTokenRequired),
             nameof(AppSettings.GatewayEnabled), nameof(AppSettings.GatewayPort));
         target.EnsureMcpToken();
+        // 0.53.0: rules come over, but only suggest here until allowed again on this PC.
+        target.ProfileRules = imported.ProfileRules.Select(r => { r.SwitchOnItsOwn = false; return r; }).ToList();
         foreach (var p in imported.Servers)
         {
             if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);

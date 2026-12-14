@@ -723,6 +723,7 @@ public sealed partial class MainViewModel : ObservableObject
             TextServer.ExpireUndo(now);
             UpdateKeepAwake(now);
             if (SelectedTab == Pages.Server || _host.Settings.Profiles.Count > 0 && now - _chipsAt > TimeSpan.FromSeconds(10)) { _chipsAt = now; RefreshProfileChips(); }
+            await CheckProfileRulesAsync(now);
             MarkSelection();
             WriteServerDirectory();
             TextServer.UsedByText = _host.Users.Text(TextServer.Profile.Port, now);

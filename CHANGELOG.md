@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.53.0
+
+Profile rules: by time or power.
+
+- Server page, next to the profiles: **Rules...** (and Ctrl+K). A rule names a profile and when it fits: a time
+  window (past midnight works, every day, weekdays or weekends), on battery, or plugged in.
+- By default a rule only suggests: when it starts to apply, a line by the profile buttons says so, with
+  **Switch...** (the usual preview and question) and **Not now**, and a notification says the same (no buttons in it).
+  Each rule suggests once when it starts, not again while it still applies.
+- Tick **Switch on its own** on a rule to let it switch without asking. It still won't if that would stop a server
+  that's answering requests or being used, or push GPU memory past your warning; it suggests instead and says why.
+  Every switch is written to Activity and offers Undo, which runs what ran before again.
+- Untick a rule to keep it without using it. Saving the rules offers Undo too. Rules loaded from another PC's
+  settings only suggest until you allow switching again here.
+
 ## 0.52.0
 
 Stop reasons link to the guide.

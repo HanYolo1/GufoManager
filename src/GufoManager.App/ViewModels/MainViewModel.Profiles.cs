@@ -129,8 +129,8 @@ public sealed partial class MainViewModel
     /// <summary>Stops and starts what a switch plan says (already agreed to); returns the servers that didn't start.</summary>
     private async Task<List<string>> RunSwitchAsync(TaskProfile profile, SwitchPlan plan)
     {
-        _host.Activity.Record($"Switched to the profile {profile.Name}");
-        _host.Settings.LastProfileId = profile.Id; // 0.46.0: the Gateway's profile while what runs matches none
+        _host.Activity.Record(profile.Id.Length > 0 ? $"Switched to the profile {profile.Name}" : "Switched back to what ran before");
+        if (profile.Id.Length > 0) _host.Settings.LastProfileId = profile.Id; // 0.46.0: the Gateway's profile while what runs matches none
         _switching = true;
         var errors = new List<string>();
         try

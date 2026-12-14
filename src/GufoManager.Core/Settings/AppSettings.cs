@@ -50,6 +50,9 @@ public sealed class AppSettings
     /// <summary>Task profiles: named sets of servers to run (Server page, tray menu).</summary>
     public List<TaskProfile> Profiles { get; set; } = new();
 
+    /// <summary>0.53.0: when to suggest (or, per rule, switch to) a profile.</summary>
+    public List<ProfileRule> ProfileRules { get; set; } = new();
+
     public bool StartWithWindows { get; set; }
     /// <summary>Started with Windows: seconds to wait before starting servers (0 to 600).</summary>
     public int LoginStartDelaySeconds { get; set; } = GufoManager.Core.Util.LoginStart.DefaultDelaySeconds;

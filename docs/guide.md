@@ -378,6 +378,18 @@ the Updates page checks for both Gufo and Gufo Manager (0.31.1 and later). "Down
 install" checks the setup against its published SHA-256, then upgrades in place; servers keep running and
 settings are backed up first. It never installs anything without asking.
 
+## Profile rules
+
+**Rules...** next to the profile buttons (Server page) sets when a profile fits: a time window ("from 9:00 to
+18:00 on weekdays"; "22:00 to 7:00" runs past midnight), on battery, or plugged in. When a rule starts to apply,
+Gufo Manager suggests its profile once: a line by the profile buttons with **Switch...** and **Not now**, and a
+notification. Nothing switches unless you say so.
+
+Tick **Switch on its own** on a rule to let it switch without asking. It never stops a server that's answering
+requests or being used, and won't push GPU memory past your warning; then it only suggests, and says why. Each
+switch is in Activity, and the Undo bar runs what ran before again. Untick a rule to pause it. Rules loaded from
+another PC's settings only suggest until switching is allowed again here.
+
 ## Why is it slow?
 
 On a text server's **Benchmarks** tab (or its card's **...** menu, or Ctrl+K), **Why is it slow?** reads what's

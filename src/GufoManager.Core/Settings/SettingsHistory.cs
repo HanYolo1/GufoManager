@@ -53,6 +53,7 @@ public static class SettingsHistory
         [nameof(AppSettings.McpControl)] = "agent tools can start and stop servers",
         [nameof(AppSettings.AdvancedView)] = "Advanced view",
         [nameof(AppSettings.AskBeforeReversible)] = "ask before changes that can be undone",
+        [nameof(AppSettings.ProfileRules)] = "profile rules",
         [nameof(AppSettings.McpTokenRequired)] = "agent control only with the token",
         [nameof(AppSettings.GatewayEnabled)] = "Gateway",
         [nameof(AppSettings.GatewayPort)] = "Gateway port",

@@ -980,8 +980,17 @@
                                     </Button>
                                     <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,8,4" VerticalAlignment="Center" IsEnabled="{Binding AnyRunning}"
                                             ToolTip="Stop every server Gufo Manager runs, after one question that lists them; servers other apps started are asked about separately"/>
+                                    <Button Content="Rules..." Command="{Binding EditProfileRulesCommand}" Margin="0,0,8,4" VerticalAlignment="Center"
+                                            Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="Suggest a profile at certain times, on battery or when plugged in; each rule can be allowed to switch on its own"/>
                                     <TextBlock Text="{Binding SwitchText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="4,0,0,4"
                                                Visibility="{Binding SwitchText, Converter={StaticResource TextToVisible}}"/>
+                                </WrapPanel>
+                                <!-- 0.53.0: a profile rule's suggestion; Switch asks the usual question. -->
+                                <WrapPanel Margin="0,0,0,10" Visibility="{Binding HasRuleSuggestion, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding RuleSuggestion}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,4"/>
+                                    <Button Content="Switch..." Command="{Binding AcceptRuleSuggestionCommand}" Margin="0,0,8,4" AutomationProperties.Name="Switch to the suggested profile"/>
+                                    <Button Content="Not now" Command="{Binding DismissRuleSuggestionCommand}" Margin="0,0,8,4" AutomationProperties.Name="Dismiss the profile suggestion"/>
                                 </WrapPanel>
                                 <!-- The text server: a wide card -->
                                 <Border Padding="16,10" DataContext="{Binding TextServer}" Cursor="Hand"
