@@ -109,6 +109,26 @@ public sealed partial class SettingsViewModel : ObservableObject
         SavedText = "Token copied. Send it as the header \"Authorization: Bearer <token>\"; apps set up from Connect apps already have it.";
     }
 
+    // ---- 0.47.0: Simple or Advanced view (applies at once; not part of the save-after-a-pause settings)
+    public bool AdvancedView
+    {
+        get => ViewMode.Instance.Advanced;
+        set
+        {
+            if (ViewMode.Instance.Advanced == value) return;
+            ViewMode.Instance.Advanced = value;
+            _host.Settings.AdvancedView = value;
+            _host.Save();
+            OnPropertyChanged(nameof(AdvancedView)); OnPropertyChanged(nameof(SimpleView)); OnPropertyChanged(nameof(ViewHint));
+        }
+    }
+    public bool SimpleView { get => !AdvancedView; set => AdvancedView = !value; }
+    public string ViewHint => AdvancedView
+        ? "Every option shows."
+        : "Speed-up modes, sessions, the server's advanced options, log filters and samplers are hidden. They keep their settings.";
+
+    [RelayCommand] private void ShowAdvanced() => AdvancedView = true;
+
     public void Load()
     {
         _loading = true;

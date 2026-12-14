@@ -570,6 +570,9 @@ public sealed partial class MainViewModel : ObservableObject
         Gateway = new GatewayViewModel(host, GatewayNow, GatewayStartAsync);
         WireGateway();
         Apps = new ConnectedAppsViewModel(host);
+        // 0.47.0: a new install starts in Simple view; an existing one keeps everything it showed (Advanced).
+        if (host.Settings.AdvancedView is null) { host.Settings.AdvancedView = !host.Store.IsNew; host.Save(); }
+        Services.ViewMode.Instance.Advanced = host.Settings.AdvancedView.Value;
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();
         // 0.37.0: once Gufo's help says which servers can run on the NPU, the switch shows on their Settings pages.

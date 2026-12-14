@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.47.0
+
+Simple and Advanced views.
+
+- Settings, new "View" switch at the top: Simple or Advanced. A new install starts in Simple; an existing one stays
+  in Advanced, so nothing you use disappears.
+- Simple hides the expert options: the server's Speed-up, Sessions and "Runs on" (NPU) tiles, its Advanced options
+  (hang timeout, prompt cache, extra options), the log filters, and the samplers of your own models. They keep
+  their settings and still apply; Advanced shows them again.
+- In Simple, the server's settings end with one line saying what's in Advanced, with "Show all options".
+- Ctrl+K: "Show all options (Advanced view)".
+
 ## 0.46.0
 
 Gateway, stage 2: start on demand. Off until you tick it.

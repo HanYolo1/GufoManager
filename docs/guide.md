@@ -359,6 +359,10 @@ settings are backed up first. It never installs anything without asking.
 
 ## Settings and Help
 
+**View** (top of Settings): **Simple** hides expert options: Speed-up, Sessions, "Runs on" (NPU), the server's
+Advanced options (hang timeout, prompt cache, extra options), log filters and your own models' samplers. They
+keep their settings and still apply. **Advanced** shows everything. New installs start in Simple.
+
 - **Settings**: folders, starting with Windows, closing to the notification area, notifications, the GPU memory
   warning, keeping the PC awake, update checks, the MCP server and its control tools. Changes save as you make
   them (0.41.1).

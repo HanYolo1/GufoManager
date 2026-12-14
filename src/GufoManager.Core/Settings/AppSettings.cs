@@ -140,6 +140,8 @@ public sealed class AppSettings
 
     /// <summary>Let agents start and stop servers and switch task profiles through MCP (off until the user turns it on).</summary>
     public bool McpControl { get; set; }
+    /// <summary>0.47.0: Advanced view (every option) or Simple (expert options hidden). Null until first decided: Simple for a new install, Advanced for an existing one.</summary>
+    public bool? AdvancedView { get; set; }
     /// <summary>
     /// 0.44.0: ask for <see cref="McpToken"/> before the control tools act (turned on with them; the user may turn it
     /// off). The reading tools never need it.
