@@ -15,11 +15,13 @@ namespace GufoManager.Core.Util;
 /// <param name="SpeedUpOff">The model has a speed-up (MTP) that's turned off.</param>
 /// <param name="LastMeasured">HeatNote's explanation of the last speed measurement, or null.</param>
 /// <param name="Driver">The AMD driver version, for the "checked" list.</param>
+/// <param name="MeasuredDriver">The AMD driver at this model's last speed measurement (0.38.0 driver watch), or null.</param>
+/// <param name="MeasuredWhen">When that was ("3 Dec").</param>
 /// <param name="Busy">Requests the server is answering now.</param>
 /// <param name="Sessions">Sessions the server runs (requests answered at once).</param>
 public sealed record SlowFacts(string Server, bool Running, GpuReading? Gpu, string Power, IReadOnlyList<GpuUser> Others,
     long? ServerBytes, long? Dedicated, bool OverWarning, double? ContextShare, bool SpeedUpOff, string? LastMeasured,
-    string? Driver, int Busy, int Sessions);
+    string? Driver, int Busy, int Sessions, string? MeasuredDriver = null, string? MeasuredWhen = null);
 
 /// <summary>One likely reason, with what to do and where (a page name, or null).</summary>
 public sealed record SlowReason(string Title, string Detail, string? Fix, string? Page);
@@ -117,7 +119,11 @@ public static class SlowCheck
 
         if (f.LastMeasured is { Length: > 0 } m)
             reasons.Add(new("The last speed measurement was slower", m, null, null));
-        check.Add("AMD driver: " + (f.Driver ?? "not known"));
+        check.Add("AMD driver: " + (f.Driver ?? "not known") + (f.MeasuredDriver is { } md ? $"; at the last speed measurement: {md}" : ""));
+        if (f.Driver is { } driverNow && f.MeasuredDriver is { } then && driverNow != then)
+            reasons.Add(new("The AMD driver changed since the last speed measurement",
+                $"It was {then}" + (f.MeasuredWhen is { } w ? $" ({w})" : "") + $", and is {driverNow} now. A new driver can be slower (or faster) for the same model.",
+                "Measure speed again to compare; if it's slower, going back to the earlier driver tells it apart", null));
 
         return new(reasons, check);
     }

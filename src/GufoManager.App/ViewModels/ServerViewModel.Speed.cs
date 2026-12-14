@@ -17,14 +17,15 @@ public sealed partial class ServerViewModel
     /// 0.50.0, for "Why is it slow?": the share of the context the last request filled, the requests being answered
     /// now, and why the last speed measurement was slower than the one before (if its heat or power explains it).
     /// </summary>
-    public (double? ContextShare, int Busy, string? SpeedNote) SlowParts()
+    public (double? ContextShare, int Busy, string? SpeedNote, string? MeasuredDriver, DateTime? MeasuredAt) SlowParts()
     {
         var last = GufoLog.LastFinished(_allLines);
         int? ctx = ServedContext ?? (Profile.Context > 0 ? Profile.Context : null);
         double? share = last?.PromptTokens is { } p && ctx is > 0 ? (double)(p + (last.GeneratedTokens ?? 0)) / ctx.Value : null;
         var history = _speedTest.History().Where(r => r.Model == ServedModel || r.Model == Profile.Model).OrderBy(r => r.Time).ToList();
         string? note = history.Count > 0 ? HeatNote.Explain(history[^1], HeatNote.Previous(history, history[^1])) : null;
-        return (share, State == ServerState.Running ? GufoLog.OpenRequests(_allLines).Count : 0, note);
+        var lastDriver = history.LastOrDefault(r => r.GpuDriver is not null);
+        return (share, State == ServerState.Running ? GufoLog.OpenRequests(_allLines).Count : 0, note, lastDriver?.GpuDriver, lastDriver?.Time);
     }
     [ObservableProperty] private string _speedText = "";
     [ObservableProperty] private bool _measuring;

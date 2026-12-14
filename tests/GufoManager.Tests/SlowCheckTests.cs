@@ -49,4 +49,14 @@ public class SlowCheckTests
         var r = SlowCheck.Explain(Calm() with { Running = false });
         Assert.Equal("Text model isn't running", Assert.Single(r.Reasons).Title);
     }
+
+    [Fact]
+    public void A_driver_change_since_the_last_measurement_is_a_reason()
+    {
+        var f = new SlowFacts("Text", true, null, "", Array.Empty<GpuUser>(), null, null, false, null, false, null,
+            "26.12.1 (32.0.1)", 1, 1, "26.11.2 (32.0.0)", "3 Dec");
+        var r = Assert.Single(SlowCheck.Explain(f).Reasons, x => x.Title.Contains("driver changed", StringComparison.Ordinal));
+        Assert.Contains("26.11.2", r.Detail);
+        Assert.DoesNotContain(SlowCheck.Explain(f with { MeasuredDriver = "26.12.1 (32.0.1)" }).Reasons, x => x.Title.Contains("driver", StringComparison.Ordinal));
+    }
 }

@@ -35,14 +35,15 @@ public sealed partial class MainViewModel
         foreach (var r in OtherServers.Rows.ToList()) if (r.Pid is { } p) exclude.Add(p);
         foreach (var x in _extraServers.Values) if (x.Pid is { } p) exclude.Add(p);
         var others = await Task.Run(() => GpuUse.Others(use, memory, exclude, ProgramName));
-        var (share, busy, speedNote) = server.SlowParts();
+        var (share, busy, speedNote, measuredDriver, measuredAt) = server.SlowParts();
         var facts = new SlowFacts(
             server.Name, server.State == ServerState.Running, gpu, power, others,
             server.Pid is { } pid && memory.TryGetValue(pid, out var b) ? b : null,
             dedicated ?? (s.GpuTotalBytes > 0 ? s.GpuTotalBytes : null),
             _memory?.OverWarning == true, share,
             server.MtpAvailable && server.Profile.Mtp == false,
-            speedNote, driver, busy, server.Profile.Sessions);
+            speedNote, driver, busy, server.Profile.Sessions, measuredDriver,
+            measuredAt?.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture));
         return SlowCheck.Explain(facts);
     }
 }
