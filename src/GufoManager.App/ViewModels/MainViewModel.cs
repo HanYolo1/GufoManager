@@ -595,6 +595,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         Settings.McpChanged += StartMcp;
         Settings.GetModels = Models.GetMoved;
+        Settings.MoveHere = () => new Core.Settings.MoveContext(CheckServers(), _host.Settings.McpPort,
+            CheckFiles().Where(f => File.Exists(f.Path)).Select(f => { try { return (f.App, File.ReadAllText(f.Path)); } catch (IOException) { return (f.App, ""); } catch (UnauthorizedAccessException) { return (f.App, ""); } }).ToList());
         Models.FreeUpSpace = FreeUpSpaceCommand;
         Models.AddServerFor = AddExperimentalServer;
         Models.AddOwnServerFor = AddOwnServer;

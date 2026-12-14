@@ -48,9 +48,13 @@ public partial class LoadSettingsWindow : Window
     /// <summary>True when the file would change nothing here: no settings, no models to get, nothing to do by hand.</summary>
     public bool NothingToDo { get; private set; }
 
-    public LoadSettingsWindow(AppSettings current, AppSettings imported, string fileName, ModelCatalog? catalog)
+    private readonly IReadOnlyList<string> _extra;
+
+    /// <param name="extra">To-do lines from the file's other parts (connected apps) and notes about parts skipped.</param>
+    public LoadSettingsWindow(AppSettings current, AppSettings imported, string fileName, ModelCatalog? catalog, IReadOnlyList<string>? extra = null)
     {
         InitializeComponent();
+        _extra = extra ?? Array.Empty<string>();
         MaxHeight = Math.Max(400, SystemParameters.WorkArea.Height - 40);
         _current = current; _catalog = catalog; Imported = imported;
         From.Text = imported.Move is { } m
@@ -69,7 +73,7 @@ public partial class LoadSettingsWindow : Window
     private void Refresh()
     {
         SettingsMove.Relink(Imported, new[] { Imported.GgufDir, Imported.ModelsDir }, File.Exists, SettingsMove.FindFile);
-        var later = SettingsMove.StillMissing(Imported, File.Exists);
+        var later = SettingsMove.StillMissing(Imported, File.Exists).Concat(_extra).ToList();
         Later.ItemsSource = later;
         LaterBox.Visibility = later.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 

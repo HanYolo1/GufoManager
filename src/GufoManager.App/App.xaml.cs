@@ -260,9 +260,10 @@ public partial class App : Application
         else if (_host.RestoreError is { } why)
             Shell.Error($"Couldn't restore the backup ({why}). Gufo Manager started with the settings it had.");
         _vm.ShowSummary = (heading, sections) => new SummaryWindow(heading, sections) { Owner = _window }.ShowDialog();
-        _vm.Settings.ShowLoad = (imported, name) =>
+        _vm.Settings.PickSections = PickSections;
+        _vm.Settings.ShowLoad = (imported, name, extra) =>
         {
-            var w = new LoadSettingsWindow(_host.Settings, imported, name, _host.Servers.Catalog) { Owner = _window };
+            var w = new LoadSettingsWindow(_host.Settings, imported, name, _host.Servers.Catalog, extra) { Owner = _window };
             if (w.NothingToDo) return new LoadChoice(true, w.Imported, Array.Empty<Core.Settings.MoveModel>());
             return w.ShowDialog() == true ? new LoadChoice(false, w.Imported, w.ToDownload) : null;
         };
@@ -429,6 +430,40 @@ public partial class App : Application
         psi.ArgumentList.Add(backupFolder);
         System.Diagnostics.Process.Start(psi)?.Dispose();
         await QuitAsync(stopServers: false);
+    }
+
+    /// <summary>
+    /// 0.42.0: before saving settings to a file, which optional parts to include. The settings themselves always are.
+    /// Null when cancelled.
+    /// </summary>
+    private IReadOnlyList<string>? PickSections(IReadOnlyList<(string Key, string Title, string Summary, bool Ticked)> sections)
+    {
+        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new System.Windows.Controls.TextBlock { Text = "Your settings, servers and folders are always saved. Also include:", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        var boxes = new List<(string Key, System.Windows.Controls.CheckBox Box)>();
+        foreach (var s in sections)
+        {
+            var box = new System.Windows.Controls.CheckBox { IsChecked = s.Ticked, Margin = new Thickness(0, 0, 0, 8) };
+            var text = new System.Windows.Controls.TextBlock { TextWrapping = TextWrapping.Wrap };
+            text.Inlines.Add(new System.Windows.Documents.Run(s.Title));
+            text.Inlines.Add(new System.Windows.Documents.Run($"  ({s.Summary})") { Foreground = SystemColors.GrayTextBrush });
+            box.Content = text;
+            System.Windows.Automation.AutomationProperties.SetName(box, s.Title);
+            boxes.Add((s.Key, box));
+            panel.Children.Add(box);
+        }
+        var buttons = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
+        var save = new System.Windows.Controls.Button { Content = "Save...", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new System.Windows.Controls.Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
+        buttons.Children.Add(save); buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+        var w = new Window
+        {
+            Title = "Save settings to a file", Content = panel, Owner = _window, SizeToContent = SizeToContent.WidthAndHeight,
+            MaxWidth = 560, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
+        };
+        save.Click += (_, _) => w.DialogResult = true;
+        return w.ShowDialog() == true ? boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Key).ToList() : null;
     }
 
     private async Task QuitAsync(bool stopServers = true)
