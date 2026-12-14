@@ -95,9 +95,23 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_loading || !value || _host.Settings.McpControl) return;
         if (!Shell.ConfirmRisky("Let agent tools connected through MCP start and stop Gufo servers and switch task profiles?\n\n" +
                 "Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would take GPU memory past your warning. " +
-                "Each time an agent does one of these, a notification says so (when notifications are on).", "Agent control"))
+                "Each time an agent does one of these, a notification says so (when notifications are on).\n\n" +
+                "Only apps with the MCP token can do this (you can turn that off). Apps you set up before need setting up again " +
+                "from Connect apps, so they get the token; until then they can still read but not control.", "Agent control"))
             McpControl = false;
         else McpTokenRequired = true; // 0.44.0: protected by a token from the start; the user may turn it off
+    }
+
+    /// <summary>Review fix: replaces the MCP token, so apps with the old one can no longer control servers.</summary>
+    [RelayCommand]
+    private void NewMcpToken()
+    {
+        if (!Shell.Confirm("Make a new MCP token?\n\nApps with the old token can no longer start, stop or switch servers " +
+                           "(they can still read). Set them up again from Connect apps to give them the new one.", "New MCP token")) return;
+        _host.Settings.McpToken = AppSettings.NewMcpToken();
+        _host.Save();
+        _host.Activity.Record("Made a new MCP token; the old one no longer works");
+        SavedText = "New token made. Set apps up again from Connect apps, or copy it.";
     }
 
     /// <summary>0.44.0: copies the MCP token, for an app set up by hand ("Authorization: Bearer ...").</summary>
@@ -223,6 +237,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.KeepAwake = Enum.IsDefined((KeepAwakeMode)KeepAwakeIndex) ? (KeepAwakeMode)KeepAwakeIndex : KeepAwakeMode.Off;
         s.ShowNotifications = ShowNotifications; s.HideProblemNotices = !NotifyProblems;
         bool mcpChanged = s.McpEnabled != McpEnabled || s.McpPort != McpPort || s.McpControl != McpControl || s.McpTokenRequired != McpTokenRequired;
+        // Transparency: switching agent control or its token is written to Activity in words, with who may control.
+        if (s.McpControl != McpControl)
+            _host.Activity.Record(McpControl ? "Agent control turned on (start, stop and profile switches through MCP" + (McpTokenRequired ? ", for apps with the token)" : ")")
+                                             : "Agent control turned off");
+        else if (McpControl && s.McpTokenRequired != McpTokenRequired)
+            _host.Activity.Record(McpTokenRequired ? "Agent control now asks for the MCP token" : "Agent control no longer asks for the MCP token: any app on this PC can use it");
         s.McpEnabled = McpEnabled; s.McpPort = McpPort; s.McpControl = McpControl; s.McpTokenRequired = McpTokenRequired;
         if (s.McpTokenRequired && string.IsNullOrEmpty(s.McpToken)) s.McpToken = AppSettings.NewMcpToken();
         bool autostartChanged = s.StartWithWindows != StartWithWindows || Autostart.IsEnabled() != StartWithWindows;
@@ -349,6 +369,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 if (file.Sections.TryGetValue(section.Key, out var node))
                     extra.AddRange(section.Preview(node, here).Where(l => !l.EndsWith("already set up on this PC.", StringComparison.Ordinal)));
             extra.AddRange(file.Notes);
+            extra.AddRange(SettingsTransfer.KeptHere(_host.Settings, imported));
         }
         catch (InvalidDataException e) { Shell.Error(e.Message); return; }
         catch (Exception e) { Shell.Error("Couldn't read the file: " + ErrorHints.Explain(e)); return; }
@@ -365,6 +386,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _host.Save();
         Load();
         var n = choice.Downloads.Count;
+        _host.Activity.Record($"Loaded settings from {Path.GetFileName(path)}" +
+                              (n > 0 ? $", downloading {n} {(n == 1 ? "model" : "models")}" : "") + $"; previous settings saved as {Path.GetFileName(backup)}");
         if (n > 0) GetModels?.Invoke(choice.Downloads);
         SavedText = $"Loaded at {DateTime.Now:HH:mm:ss}" +
                     (n > 0 ? $"; {n} {(n == 1 ? "model is" : "models are")} downloading (Models page)" : "") +

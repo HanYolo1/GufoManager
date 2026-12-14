@@ -153,7 +153,26 @@ public sealed class AppSettings
 
     /// <summary>The token to ask for now, or null when none is asked for.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public string? McpTokenInUse => McpControl && McpTokenRequired && !string.IsNullOrEmpty(McpToken) ? McpToken : null;
+    public string? McpTokenInUse => McpTokenAsked && !string.IsNullOrEmpty(McpToken) ? McpToken : null;
+
+    /// <summary>Whether control requests must bring the token (control on and the token required).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool McpTokenAsked => McpControl && McpTokenRequired;
+
+    /// <summary>
+    /// What the MCP endpoint checks: null when no token is asked for; "" when one is asked for but there is none,
+    /// which refuses every control request (fails closed); else the token.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? McpTokenToCheck => McpTokenAsked ? McpToken ?? "" : null;
+
+    /// <summary>Makes the token when it's required and missing (a loaded file or a hand-edited settings.json). True when it made one.</summary>
+    public bool EnsureMcpToken()
+    {
+        if (!McpTokenRequired || !string.IsNullOrEmpty(McpToken)) return false;
+        McpToken = NewMcpToken();
+        return true;
+    }
 
     /// <summary>A new random token (32 bytes, URL-safe base64).</summary>
     public static string NewMcpToken() =>

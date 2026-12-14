@@ -279,6 +279,9 @@ VS Code, Continue, Hermes and other OpenAI-compatible tools. Open an app's row f
   it uses and whether anything no longer matches: a port with no server, a model name the server doesn't serve
   (Gufo refuses it), a context larger than the server's, or Gufo Manager's tools on an old port. It only reads
   the files, checks every 30 minutes and notifies you when something stops matching.
+  - **From Gufo 0.42.0** a server answers only to its served name (for example `Qwen4-35B-A3B`), not the
+    catalog id. An app you set up by hand with the catalog id now gets an error: this check lists it as "a model
+    name the server doesn't serve"; copy the app's settings again from this page.
 - **Connected now** lists programs with a connection open to your servers; **Seen earlier today** the ones that
   left. Connections are checked every 2 seconds, so a very short one can be missed.
 - **servers.json** (path on this page) lists every server with its kind, address, model, whether it runs and the
@@ -318,6 +321,13 @@ only: it can't load Gufo's models.
 - **Control tools**, off until you turn them on in Settings: `start_server`, `stop_server`, `switch_profile`.
   Even then Gufo Manager refuses servers other apps started, busy servers, and starts that would pass the GPU
   memory warning, and shows a notification when an agent does something.
+- **MCP token** (0.44.0): turning control on also turns on **Only for apps with the token**. Apps set up from
+  Connect apps get the token; others can read but not control. **Copy token** gives it for an app set up by hand
+  (`Authorization: Bearer <token>`); **Make a new token...** replaces it, so apps with the old one lose control
+  until set up again. If the token is required but missing, control is refused until Gufo Manager makes a new one.
+  Turning control or the token on or off is written to Activity. The token is stored in plain text in
+  settings.json, like your other settings: it keeps other apps from controlling servers by accident or from a web
+  page, not from a program already running as you, which could read the file.
 
 ## Updates
 
@@ -353,6 +363,21 @@ the Updates page checks for both Gufo and Gufo Manager (0.31.1 and later). "Down
 install" checks the setup against its published SHA-256, then upgrades in place; servers keep running and
 settings are backed up first. It never installs anything without asking.
 
+## Hardware: power and heat
+
+The **Hardware** page reads the AMD GPU's temperature, power, clock and use through AMD's own monitoring library
+(ADLX, installed with the AMD driver), read-only, every 2 seconds while the page shows. If the library is missing
+or a version Gufo Manager doesn't know, the page says so and shows no readings.
+
+**Power modes**: Gufo Manager never changes the power mode. Switch it in Armoury Crate (or with Fn+F5), pick the
+same mode on the page (the first pick is a guess from Windows' power mode, and says so), then **Measure this
+mode**: the text server answers the speed test's short prompt 4 times (about 20 seconds). Measure two or more
+modes to see what each one costs in power and heat, and which one gives the most tokens per watt. The text server
+must be running; the page has a Start button when it isn't.
+
+During a speed test the GPU's power and heat are recorded too. If the GPU gets hot, the result says so; nothing
+is slowed down or stopped because of heat.
+
 ## Settings and Help
 
 - **Settings**: folders, starting with Windows, closing to the notification area, notifications, the GPU memory
@@ -374,6 +399,22 @@ settings are backed up first. It never installs anything without asking.
   0.35.0 each settings change, in words).
 
 ![The Settings page: startup and closing, GPU memory and sleep, and agent tools (MCP)](screenshots/settings.png)
+
+## Moving to a new PC
+
+1. On the old PC: **Help, Save settings to a file...** Your settings, servers and folders are always saved. You
+   can also include which apps are connected (ticked). The file lists your models but holds no model files, no
+   paths of apps' own files and no MCP token.
+2. On the new PC: install Gufo and Gufo Manager, then **Help, Load settings from a file...** Before anything
+   changes, a window shows:
+   - **Models the other PC had**, ticked to download, with the total. The button says how much it will download
+     ("Load and download 77.7 GB"); untick models to load the settings only. Models you added yourself are looked
+     for again in this PC's folders.
+   - **What changes** in the settings, and **folders that aren't on this PC** (they keep this PC's folder; pick
+     another if your files are elsewhere).
+   - **To do by hand**: apps to set up again on Connect apps, and anything else Gufo Manager can't do for you.
+3. Your current settings are saved first (Settings, Restore a backup... goes back to them), and the load is
+   written to Activity. Agent tools (MCP) and agent control keep this PC's switches: a file never turns them on.
 
 ## Finding things
 

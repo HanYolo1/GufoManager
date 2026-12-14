@@ -58,12 +58,29 @@ public static class SettingsTransfer
     /// Servers are matched by id: a matching one takes the imported options, a new one is added,
     /// and one not in the file is kept. The window's place stays as it is.
     /// </summary>
+    /// <summary>
+    /// Switches a loaded file doesn't change here (see <see cref="ApplyInto"/>), when the file has them another way:
+    /// lines for the Load window's to-do list.
+    /// </summary>
+    public static IReadOnlyList<string> KeptHere(AppSettings current, AppSettings imported)
+    {
+        var lines = new List<string>();
+        if (imported.McpEnabled && !current.McpEnabled)
+            lines.Add("Agent tools (MCP) were on on the other PC. They stay off here: turn them on in Settings if you want them.");
+        if (imported.McpControl && !current.McpControl)
+            lines.Add("Agent control (start, stop, switch) was on on the other PC. It stays off here: turning it on asks first, in Settings.");
+        return lines;
+    }
+
     public static void ApplyInto(AppSettings target, AppSettings imported)
     {
         CopyProperties(imported, target, nameof(AppSettings.Servers), nameof(AppSettings.Window),
             nameof(AppSettings.HardwareProblem), nameof(AppSettings.HardwareCheckedFor),
             nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.ScheduledUpdate),
-            nameof(AppSettings.Move), nameof(AppSettings.McpToken));
+            nameof(AppSettings.Move), nameof(AppSettings.McpToken),
+            // Agent tools stay as this PC has them: turning them on (control above all) asks first, in Settings.
+            nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpTokenRequired));
+        target.EnsureMcpToken();
         foreach (var p in imported.Servers)
         {
             if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);
