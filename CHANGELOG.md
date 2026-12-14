@@ -47,6 +47,9 @@ From the GUI review of 0.55.0:
   folder, never the real LM Studio folder. A blind comparison where a server didn't answer isn't blind or counted.
 - Screen readers read profile buttons, rules, slow-check reasons, findings and other servers by name.
 - README: the 0.49 to 0.55 features.
+- Add to Hermes updates an entry from an older Gufo Manager: when its address, MCP token or command differs, it
+  shows the entry now and after (tokens hidden), changes only those settings (Hermes's "enabled" stays), keeps a
+  copy and offers Undo. An entry that matches says Hermes is already connected, instead of "left it as it is".
 
 ## 0.54.0
 

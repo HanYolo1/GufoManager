@@ -430,28 +430,60 @@ public sealed partial class MainViewModel
                 return;
             }
             var existing = File.ReadAllText(path);
-            var (change, updated) = McpClientConfig.AddToHermes(existing, McpConnectionNow);
-            if (change == McpClientConfig.HermesChange.AlreadyThere)
+            var plan = McpClientConfig.PlanHermes(existing, McpConnectionNow);
+            const string title = "Hermes and Gufo Manager's tools";
+            if (plan.Change == McpClientConfig.HermesChange.AlreadyThere)
             {
-                Shell.Copy(McpClientConfig.Hermes(McpConnectionNow));
-                Shell.Info($"Hermes already has a gufo-manager entry in {path}, so Gufo Manager left it as it is.\n\n" +
-                           $"Gufo Manager's MCP server is at {McpConnectionNow.Url} now; the setting is on the clipboard if you need to compare.");
+                Shell.Info($"Hermes is already connected to Gufo Manager's tools, at {McpConnectionNow.Url}" +
+                           (McpConnectionNow.SendsToken ? ", with the MCP token." : ".") +
+                           "\n\nNothing to change. New tools need no change in the file: Hermes gets the list when it connects, so restart Hermes to see them.", title);
                 return;
             }
-            if (change == McpClientConfig.HermesChange.CantMerge || updated is null)
+            if (plan.Change == McpClientConfig.HermesChange.CantMerge || plan.Text is null)
             {
+                if (!Shell.Confirm($"{path} has an mcp_servers section or gufo-manager entry Gufo Manager can't change safely (written on one line, indented with tabs, or with other headers), so it leaves the file alone.\n\n" +
+                        "Copy Gufo Manager's entry, to add or fix it by hand?", title)) return;
                 Shell.Copy(McpClientConfig.Hermes(McpConnectionNow));
-                Shell.Info($"{path} has an mcp_servers section Gufo Manager can't add to safely (written on one line, or indented with tabs), so it didn't change the file.\n\n" +
-                           "Gufo Manager's entry is on the clipboard; add the gufo-manager part under mcp_servers by hand.");
+                TextServer.CopiedText = "Copied Gufo Manager's Hermes entry (with the MCP token, if it's on).";
                 return;
             }
+            bool update = plan.Change == McpClientConfig.HermesChange.Updated;
             bool hadSection = existing.Split('\n').Any(l => l.StartsWith("mcp_servers", StringComparison.Ordinal));
-            if (!Shell.Confirm($"Add Gufo Manager's MCP server to Hermes's settings?\n\n{path}\n\n" +
-                    (hadSection ? "A gufo-manager entry is added to its mcp_servers section" : "An mcp_servers section is added at the end") +
-                    "; nothing else changes, and a copy of the file is saved beside it first. Hermes picks it up when it restarts.", "Add to Hermes")) return;
+            var intro = update
+                ? "Hermes's gufo-manager entry is out of date: its address, token or command isn't what Gufo Manager uses now. Only those settings change; the entry's other settings (such as enabled) stay."
+                : "Hermes gets Gufo Manager's tools (its MCP server): " + (hadSection ? "a gufo-manager entry in its mcp_servers section." : "an mcp_servers section at the end of the file.");
+            if (!Shell.ConfirmConnect(update ? "Update Hermes" : "Add to Hermes", intro, path,
+                    update ? "The entry after the change:" : "The entry Gufo Manager adds:", plan.NewEntry ?? "",
+                    update ? "The entry now:" : null, update ? plan.OldEntry : null,
+                    "Nothing else in the file changes, and a copy is saved beside it first. Tokens show only their last 4 characters here. Hermes picks it up when it restarts.",
+                    update ? "Update" : "Add")) return;
+            if (File.ReadAllText(path) != existing)
+            {
+                Shell.Info($"{path} changed while this was open, so Gufo Manager left it as it is. Try again.", title);
+                return;
+            }
             var backup = McpClientConfig.Backup(path, DateTime.Now);
-            McpClientConfig.Write(path, updated);
-            TextServer.CopiedText = $"Added to {path}" + (backup is null ? "." : $" (the old file is kept as {Path.GetFileName(backup)}).");
+            McpClientConfig.Write(path, plan.Text);
+            var done = update ? "Updated Hermes's Gufo Manager entry." : "Added Gufo Manager's tools to Hermes.";
+            TextServer.CopiedText = $"{(update ? "Updated" : "Added to")} {path}" + (backup is null ? "." : $" (the old file is kept as {Path.GetFileName(backup)}).");
+            _host.Activity.Record(done + " " + path);
+            var written = plan.Text;
+            Services.UndoBar.Instance.Offer(done, () =>
+            {
+                try
+                {
+                    if (File.Exists(path) && File.ReadAllText(path) != written)
+                    {
+                        Shell.Info("Hermes's settings changed since, so Gufo Manager left them as they are." + (backup is null ? "" : $" The old file is {backup}."), title);
+                        return false;
+                    }
+                    McpClientConfig.Write(path, existing);
+                    if (backup is not null) File.Delete(backup);
+                    TextServer.CopiedText = "Put Hermes's settings back as they were.";
+                    return true;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error($"Couldn't put {path} back: {ErrorHints.Explain(e)}"); return false; }
+            });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error($"Couldn't change {path}: {ErrorHints.Explain(e)}"); }
     }

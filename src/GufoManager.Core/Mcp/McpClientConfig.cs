@@ -112,7 +112,18 @@ public static class McpClientConfig
     public static string Hermes(McpConnection c) =>
         "# Gufo Manager's MCP server, for Hermes's config.yaml (on Windows in %LOCALAPPDATA%\\hermes)\n" + HermesBlock(c);
 
-    public enum HermesChange { Added, AlreadyThere, CantMerge }
+    /// <summary>Added: a new entry. AlreadyThere: the entry matches. Updated: the entry's address, token or command changed. CantMerge: left alone.</summary>
+    public enum HermesChange { Added, AlreadyThere, Updated, CantMerge }
+
+    /// <summary>What adding or updating Gufo Manager's Hermes entry would do: the new file text and the entry before and after (tokens hidden).</summary>
+    public sealed record HermesPlan(HermesChange Change, string? Text, string? OldEntry, string? NewEntry);
+
+    /// <summary>The settings Gufo Manager writes in its own entry; anything else in it (enabled, timeout...) is Hermes's or yours, and kept.</summary>
+    private static readonly string[] OwnedKeys = { "url", "command", "args", "headers" };
+
+    /// <summary>A token shown as its last 4 characters, for previews.</summary>
+    public static string HideTokens(string text) =>
+        Regex.Replace(text, @"(Bearer\s+)([^'""\s]+)", m => m.Groups[1].Value + (m.Groups[2].Value.Length > 4 ? "…" + m.Groups[2].Value[^4..] : "…"));
 
     private static readonly Regex McpServersLine = new(@"^mcp_servers\s*:\s*(#.*)?$");
     private static readonly Regex AnyMcpServersKey = new(@"^mcp_servers\s*:", RegexOptions.Multiline);
@@ -125,34 +136,99 @@ public static class McpClientConfig
     /// </summary>
     public static (HermesChange Change, string? Text) AddToHermes(string existing, McpConnection c)
     {
+        var plan = PlanHermes(existing, c);
+        return (plan.Change, plan.Text);
+    }
+
+    /// <summary>
+    /// As <see cref="AddToHermes"/>, and an entry that's already there is compared: when its address, token or command
+    /// differs from what Gufo Manager uses now, only those settings are replaced (Updated); its other settings, such as
+    /// Hermes's "enabled", stay. An entry written on one line, or with headers other than Authorization, is CantMerge.
+    /// </summary>
+    public static HermesPlan PlanHermes(string existing, McpConnection c)
+    {
         var nl = existing.Contains("\r\n") ? "\r\n" : "\n";
         var block = HermesBlock(c).Split('\n');
+        var newEntry = HideTokens(string.Join("\n", block.Skip(1)));
         if (!AnyMcpServersKey.IsMatch(existing))
         {
             var start = existing.Length == 0 || existing.EndsWith('\n') ? "" : nl;
-            return (HermesChange.Added, existing + start + nl + "# Added by Gufo Manager: its MCP server." + nl + string.Join(nl, block) + nl);
+            return new(HermesChange.Added, existing + start + nl + "# Added by Gufo Manager: its MCP server." + nl + string.Join(nl, block) + nl, null, newEntry);
         }
 
         var lines = existing.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
         int at = lines.FindIndex(l => McpServersLine.IsMatch(l));
-        if (at < 0 || lines.Count(l => AnyMcpServersKey.IsMatch(l)) > 1) return (HermesChange.CantMerge, null);
+        if (at < 0 || lines.Count(l => AnyMcpServersKey.IsMatch(l)) > 1) return new(HermesChange.CantMerge, null, null, newEntry);
 
         // The section: the lines after "mcp_servers:" up to the next line that starts at the left edge.
         int end = at + 1;
         while (end < lines.Count && (lines[end].Length == 0 || lines[end][0] is ' ' or '\t' or '#')) end++;
         var body = lines.Skip(at + 1).Take(end - at - 1).Where(l => l.Trim().Length > 0 && !l.TrimStart().StartsWith('#')).ToList();
-        if (body.Any(l => l.StartsWith('\t') || l.TrimStart(' ').StartsWith('\t'))) return (HermesChange.CantMerge, null);
+        if (body.Any(l => l.StartsWith('\t') || l.TrimStart(' ').StartsWith('\t'))) return new(HermesChange.CantMerge, null, null, newEntry);
 
         int indent = body.Count == 0 ? 2 : body.Min(l => l.Length - l.TrimStart(' ').Length);
-        if (indent == 0) return (HermesChange.CantMerge, null);
+        if (indent == 0) return new(HermesChange.CantMerge, null, null, newEntry);
         var pad = new string(' ', indent);
-        if (body.Any(l => l.Length - l.TrimStart(' ').Length == indent && Regex.IsMatch(l.Trim(), $@"^['""]?{Regex.Escape(Key)}['""]?\s*:")))
-            return (HermesChange.AlreadyThere, null);
+        static int Depth(string l) => l.Length - l.TrimStart(' ').Length;
 
         // HermesBlock's entry lines are indented by 2 (name) and 4 (settings); indent them like this file's entries.
-        var entry = block.Skip(1).Select(l => l.StartsWith("    ", StringComparison.Ordinal) ? pad + pad + l[4..] : pad + l[2..]);
-        lines.InsertRange(at + 1, entry);
-        return (HermesChange.Added, string.Join(nl, lines));
+        var entry = block.Skip(1).Select(l => l.StartsWith("    ", StringComparison.Ordinal) ? pad + pad + l[4..] : pad + l[2..]).ToList();
+
+        int name = -1;
+        for (int i = at + 1; i < end; i++)
+            if (Depth(lines[i]) == indent && Regex.IsMatch(lines[i].Trim(), $@"^['""]?{Regex.Escape(Key)}['""]?\s*:")) { name = i; break; }
+        if (name < 0)
+        {
+            lines.InsertRange(at + 1, entry);
+            return new(HermesChange.Added, string.Join(nl, lines), null, newEntry);
+        }
+
+        // The existing entry: its name line ("gufo-manager:" with nothing after it) and the deeper lines under it.
+        if (!Regex.IsMatch(lines[name].Trim(), $@"^['""]?{Regex.Escape(Key)}['""]?\s*:\s*(#.*)?$")) return new(HermesChange.CantMerge, null, null, newEntry);
+        int stop = name + 1;
+        while (stop < end && (lines[stop].Trim().Length == 0 || lines[stop].TrimStart().StartsWith('#') || Depth(lines[stop]) > indent)) stop++;
+        while (stop > name + 1 && lines[stop - 1].Trim().Length == 0) stop--;
+        var old = lines.Skip(name + 1).Take(stop - name - 1).ToList();
+        var oldEntry = HideTokens(string.Join("\n", lines.Skip(name).Take(stop - name).Select(l => l.Length >= indent ? l[indent..] : l.TrimStart())));
+        int setting = old.Where(l => l.Trim().Length > 0 && !l.TrimStart().StartsWith('#')).Select(Depth).DefaultIfEmpty(indent * 2).Min();
+
+        // Split the entry's settings into Gufo Manager's (each with its deeper lines) and the rest.
+        var owned = new List<string>(); var kept = new List<string>(); int firstOwned = -1; bool inOwned = false;
+        foreach (var l in old)
+        {
+            var t = l.Trim();
+            if (t.Length > 0 && !t.StartsWith('#') && Depth(l) == setting)
+            {
+                var key = Regex.Match(t, @"^['""]?([A-Za-z_]+)['""]?\s*:").Groups[1].Value;
+                inOwned = OwnedKeys.Contains(key);
+                if (inOwned && firstOwned < 0) firstOwned = kept.Count;
+            }
+            else if (t.Length > 0 && !t.StartsWith('#') && Depth(l) < setting) return new(HermesChange.CantMerge, null, oldEntry, newEntry);
+            (inOwned ? owned : kept).Add(l);
+        }
+        // Headers other than Authorization are someone else's: don't touch the entry.
+        bool inHeaders = false;
+        foreach (var l in owned)
+        {
+            var t = l.Trim();
+            if (Depth(l) == setting) { inHeaders = t.StartsWith("headers", StringComparison.Ordinal); if (inHeaders && !Regex.IsMatch(t, @"^headers\s*:\s*(#.*)?$")) return new(HermesChange.CantMerge, null, oldEntry, newEntry); continue; }
+            if (inHeaders && t.Length > 0 && !t.StartsWith('#') && !Regex.IsMatch(t, @"^['""]?Authorization['""]?\s*:")) return new(HermesChange.CantMerge, null, oldEntry, newEntry);
+        }
+
+        // Same settings (quotes aside) means up to date.
+        static string Norm(IEnumerable<string> ls) => string.Join("\n", ls.Select(l => l.Trim()).Where(t => t.Length > 0 && !t.StartsWith('#'))
+            .Select(t => Regex.Replace(t, @"^(['""]?)([^'"":]+)\1\s*:\s*", "$2: ")).Select(t => Regex.Replace(t, @"['""]", "")));
+        var mine = entry.Skip(1).ToList();
+        if (Norm(owned) == Norm(mine)) return new(HermesChange.AlreadyThere, null, oldEntry, newEntry);
+
+        // Gufo Manager's settings go where its first one was, at the entry's own setting depth; the rest stay.
+        var reindented = mine.Select(l => new string(' ', setting + (Depth(l) - indent * 2)) + l.TrimStart()).ToList();
+        var replaced = new List<string>(kept);
+        replaced.InsertRange(firstOwned < 0 ? 0 : firstOwned, reindented);
+        lines.RemoveRange(name + 1, stop - name - 1);
+        lines.InsertRange(name + 1, replaced);
+        var after = HideTokens(string.Join("\n", lines.Skip(name).Take(replaced.Count + 1).Select(l => l.Length >= indent ? l[indent..] : l.TrimStart())));
+        return new(HermesChange.Updated, string.Join(nl, lines), oldEntry, after);
     }
 
     /// <summary>

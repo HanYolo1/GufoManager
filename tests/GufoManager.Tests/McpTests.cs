@@ -319,7 +319,8 @@ public class McpTests
         Assert.Equal(McpClientConfig.HermesChange.Added, change);
         Assert.StartsWith(yaml, added);
         Assert.Contains("mcp_servers:\r\n  gufo-manager:\r\n    command: 'C:\\Users\\me\\AppData\\Local\\Programs\\GufoManager\\GufoManager.exe'\r\n    args: ['--mcp']\r\n", added);
-        Assert.Equal(McpClientConfig.HermesChange.AlreadyThere, McpClientConfig.AddToHermes(added!, Http).Change);
+        Assert.Equal(McpClientConfig.HermesChange.AlreadyThere, McpClientConfig.AddToHermes(added!, Stdio).Change);
+        Assert.Equal(McpClientConfig.HermesChange.Updated, McpClientConfig.AddToHermes(added!, Http).Change);
         Assert.EndsWith("mcp_servers:\n  gufo-manager:\n    url: 'http://127.0.0.1:41180/mcp'\n", McpClientConfig.AddToHermes("# mcp_servers: not yet", Http).Text);
     }
 
@@ -346,7 +347,7 @@ public class McpTests
     {
         Assert.Equal(McpClientConfig.HermesChange.AlreadyThere,
             McpClientConfig.AddToHermes("mcp_servers:\n  other:\n    url: x\n  gufo-manager:\n    url: http://127.0.0.1:41180/mcp\n    enabled: true\n", Http).Change);
-        Assert.Equal(McpClientConfig.HermesChange.AlreadyThere, McpClientConfig.AddToHermes("mcp_servers:\n  \"gufo-manager\":\n    url: x\n", Http).Change);
+        Assert.Equal(McpClientConfig.HermesChange.Updated, McpClientConfig.AddToHermes("mcp_servers:\n  \"gufo-manager\":\n    url: x\n", Http).Change);
         // A gufo-manager setting deeper down isn't the entry.
         Assert.Equal(McpClientConfig.HermesChange.Added, McpClientConfig.AddToHermes("mcp_servers:\n  other:\n    gufo-manager: no\n", Http).Change);
 
@@ -356,6 +357,39 @@ public class McpTests
             Assert.Equal(McpClientConfig.HermesChange.CantMerge, change);
             Assert.Null(text);
         }
+    }
+
+    [Fact]
+    public void An_old_Hermes_entry_is_updated_and_keeps_its_other_settings()
+    {
+        // The real shape: an entry from an older Gufo Manager, without the MCP token, that Hermes marked enabled.
+        var yaml = "mcp_servers:\n  unsloth-studio:\n    url: http://127.0.0.1:8888/mcp/\n    enabled: false\n  gufo-manager:\n    url: http://127.0.0.1:41180/mcp\n    enabled: true\ncomputer_use:\n  backend: cua\n";
+        var withToken = Http with { Token = "secret-token-1234" };
+        var plan = McpClientConfig.PlanHermes(yaml, withToken);
+        Assert.Equal(McpClientConfig.HermesChange.Updated, plan.Change);
+        Assert.Equal("mcp_servers:\n  unsloth-studio:\n    url: http://127.0.0.1:8888/mcp/\n    enabled: false\n  gufo-manager:\n    url: 'http://127.0.0.1:41180/mcp'\n    headers:\n      Authorization: 'Bearer secret-token-1234'\n    enabled: true\ncomputer_use:\n  backend: cua\n", plan.Text);
+        // The preview hides the token.
+        Assert.DoesNotContain("secret-token", plan.NewEntry);
+        Assert.Contains("Bearer …1234", plan.NewEntry);
+        Assert.Equal("gufo-manager:\n  url: http://127.0.0.1:41180/mcp\n  enabled: true", plan.OldEntry);
+        // Once updated it's up to date; turning the token off takes the header out again.
+        Assert.Equal(McpClientConfig.HermesChange.AlreadyThere, McpClientConfig.PlanHermes(plan.Text!, withToken).Change);
+        var off = McpClientConfig.PlanHermes(plan.Text!, Http);
+        Assert.Equal(McpClientConfig.HermesChange.Updated, off.Change);
+        Assert.DoesNotContain("Authorization", off.Text);
+        Assert.Contains("    enabled: true\n", off.Text);
+    }
+
+    [Fact]
+    public void A_Hermes_entry_with_other_headers_or_on_one_line_is_left_alone()
+    {
+        Assert.Equal(McpClientConfig.HermesChange.CantMerge,
+            McpClientConfig.PlanHermes("mcp_servers:\n  gufo-manager:\n    url: x\n    headers:\n      X-Other: 1\n", Http).Change);
+        Assert.Equal(McpClientConfig.HermesChange.CantMerge,
+            McpClientConfig.PlanHermes("mcp_servers:\n  gufo-manager: {url: x}\n", Http).Change);
+        // CRLF files stay CRLF when updated.
+        var crlf = McpClientConfig.PlanHermes("mcp_servers:\r\n  gufo-manager:\r\n    url: old\r\n", Http).Text!;
+        Assert.Equal("mcp_servers:\r\n  gufo-manager:\r\n    url: 'http://127.0.0.1:41180/mcp'\r\n", crlf);
     }
 
     [Fact]
