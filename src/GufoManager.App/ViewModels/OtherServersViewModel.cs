@@ -370,6 +370,18 @@ public sealed partial class OtherServersViewModel : ObservableObject
         if (_host.Servers.Start(p) is { } err) Shell.Error($"Couldn't start the {r.Kind.DisplayName()} server: {err}");
     }
 
+    /// <summary>Whether this saved server is running (its row has a process).</summary>
+    public bool IsRunning(ServerProfile p) => Rows.Any(r => r.Profile == p && r.IsRunning);
+
+    /// <summary>Starts a saved server from its Settings page: through its card's row when there is one yet, else directly.</summary>
+    public void StartSaved(ServerProfile p)
+    {
+        if (Rows.FirstOrDefault(r => r.Profile == p) is { } row) { Start(row); return; }
+        if (!_host.OkToStart(p)) return;
+        if (_host.Servers.Start(p) is { } err) Shell.Error($"Couldn't start the {p.Kind.DisplayName()} server: {err}");
+        Rebuild();
+    }
+
     /// <summary>"Undo" after a Stop: starts it again with the same settings.</summary>
     [RelayCommand]
     private void Undo(OtherServerRow? r)

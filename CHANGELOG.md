@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.40.1: start a new server where you set it up
+
+- A stopped server's Settings page has **Start** at the top. A new server opens on its Settings page, so it can be
+  set up and started there, without going back to the Overview first; Start then returns to the Overview to show
+  it loading.
+
 ## 0.40.0: GPU memory split advisor
 
 - New in Settings, **GPU memory split**: how memory is shared between the GPU and Windows on a PC with unified
