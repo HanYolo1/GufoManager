@@ -290,7 +290,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// 0.42.0: shows what loading a settings file does here (folders, models to download, what's left by hand) and
     /// returns the user's choice, or null when they cancel. Set by the app.
     /// </summary>
-    public Func<AppSettings, string, LoadChoice?>? ShowLoad { get; set; }
+    public Func<AppSettings, string, IReadOnlyList<string>, LoadChoice?>? ShowLoad { get; set; }
+    /// <summary>0.42.0: asks which optional parts go in a saved file (null: cancelled).</summary>
+    public Func<IReadOnlyList<(string Key, string Title, string Summary, bool Ticked)>, IReadOnlyList<string>?>? PickSections { get; set; }
+    /// <summary>0.42.0: this PC's servers and connected apps, for the file's optional parts.</summary>
+    public Func<MoveContext>? MoveHere { get; set; }
 
     /// <summary>0.42.0: queues the other PC's models to download, one at a time (the Models page's queue).</summary>
     public Action<IReadOnlyList<MoveModel>>? GetModels { get; set; }
@@ -302,6 +306,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void Export()
     {
+        var here = MoveHere?.Invoke() ?? new MoveContext(Array.Empty<CheckServer>(), _host.Settings.McpPort, Array.Empty<(string, string)>());
+        var keys = MoveFile.Sections.Where(x => x.TickedByDefault).Select(x => x.Key).ToList();
+        if (PickSections is { } pick && MoveFile.Sections.Count > 0)
+        {
+            if (pick(MoveFile.Sections.Select(x => (x.Key, x.Title, x.Summary(here), x.TickedByDefault)).ToList()) is not { } chosen) return;
+            keys = chosen.ToList();
+        }
         var path = Shell.PickSaveFile("Save Gufo Manager settings", "Gufo Manager settings (*.json)|*.json",
             $"gufo-manager-settings-{DateTime.Now:yyyy-MM-dd}.json", Documents);
         if (path is null) return;
@@ -309,7 +320,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             var move = SettingsMove.Describe(Environment.MachineName, DateTime.Now, AppVersion,
                 Core.Gufo.InstalledManifest.Load(_host.Settings.ModelsDir), _host.Servers.Catalog);
-            File.WriteAllText(path, SettingsTransfer.Export(_host.Settings, move));
+            File.WriteAllText(path, MoveFile.Write(_host.Settings, move, here, keys));
             var n = move.Models.Count;
             SavedText = $"Saved to {path}" + (n > 0 ? $", with the list of your {n} {(n == 1 ? "model" : "models")}" : "") +
                         ". To move to another PC, load this file there.";
@@ -328,11 +339,21 @@ public sealed partial class SettingsViewModel : ObservableObject
         var path = Shell.PickFile("Load Gufo Manager settings", "Gufo Manager settings (*.json)|*.json", Documents);
         if (path is null) return;
         AppSettings imported;
-        try { imported = SettingsTransfer.Read(File.ReadAllText(path)); }
+        var extra = new List<string>();
+        try
+        {
+            var file = MoveFile.Read(File.ReadAllText(path));
+            imported = file.Settings;
+            var here = MoveHere?.Invoke() ?? new MoveContext(Array.Empty<CheckServer>(), _host.Settings.McpPort, Array.Empty<(string, string)>());
+            foreach (var section in MoveFile.Sections)
+                if (file.Sections.TryGetValue(section.Key, out var node))
+                    extra.AddRange(section.Preview(node, here).Where(l => !l.EndsWith("already set up on this PC.", StringComparison.Ordinal)));
+            extra.AddRange(file.Notes);
+        }
         catch (InvalidDataException e) { Shell.Error(e.Message); return; }
         catch (Exception e) { Shell.Error("Couldn't read the file: " + ErrorHints.Explain(e)); return; }
 
-        if (ShowLoad?.Invoke(imported, Path.GetFileName(path)) is not { } choice) return;
+        if (ShowLoad?.Invoke(imported, Path.GetFileName(path), extra) is not { } choice) return;
         if (choice.NothingToDo) { Shell.Info("These settings are the same as the ones in use, and this PC already has the models. Nothing to load."); return; }
 
         string backup;
