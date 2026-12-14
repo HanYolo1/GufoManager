@@ -36,14 +36,16 @@ public sealed partial class MainViewModel
         foreach (var x in _extraServers.Values) if (x.Pid is { } p) exclude.Add(p);
         var others = await Task.Run(() => GpuUse.Others(use, memory, exclude, ProgramName));
         var (share, busy, speedNote, measuredDriver, measuredAt) = server.SlowParts();
+        // A server started outside Gufo Manager that answers on this port runs, too (it isn't "not running").
+        bool elsewhere = server.State == ServerState.External && server.ServedModel.Length > 0;
         var facts = new SlowFacts(
-            server.Name, server.State == ServerState.Running, gpu, power, others,
+            server.Name, server.State == ServerState.Running || elsewhere, gpu, power, others,
             server.Pid is { } pid && memory.TryGetValue(pid, out var b) ? b : null,
             dedicated ?? (s.GpuTotalBytes > 0 ? s.GpuTotalBytes : null),
             _memory?.OverWarning == true, share,
             server.MtpAvailable && server.Profile.Mtp == false,
             speedNote, driver, busy, server.Profile.Sessions, measuredDriver,
-            measuredAt?.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture));
+            measuredAt?.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture), elsewhere);
         return SlowCheck.Explain(facts);
     }
 }

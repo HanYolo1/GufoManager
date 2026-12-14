@@ -49,13 +49,15 @@ public sealed partial class MainViewModel
         var files = CheckFiles();
         var found = await Task.Run(() => AppSettingsCheck.CheckAll(files, servers, mcpPort));
         AppFindings.Clear();
-        foreach (var f in found.OrderByDescending(f => f.Problem).ThenBy(f => f.App)) AppFindings.Add(f);
+        var fixShown = new HashSet<string>();
+        foreach (var f in found.OrderByDescending(f => f.Problem).ThenBy(f => f.App))
+            AppFindings.Add(f.FixApp is { } id ? f with { FirstForApp = fixShown.Add(id) } : f);
         var problems = found.Where(f => f.Problem).ToList();
         AppCheckStatus = found.Count == 0
             ? "No app's settings point at a Gufo server yet. Once you set one up from this page, it's checked here."
             : problems.Count == 0
                 ? $"All match ({found.Select(f => f.App).Distinct().Count()} apps), checked {DateTime.Now:t}."
-                : $"{problems.Count} to fix, checked {DateTime.Now:t}. Copy the app's settings again from this page.";
+                : $"{problems.Count} to fix, checked {DateTime.Now:t}. Press Fix... beside an app, or copy its settings again from this page.";
         if (!notify || problems.Count == 0) return;
         var summary = AppSettingsCheck.Summary(problems);
         if (summary == _appCheckNotified) return;   // once per change, not every check

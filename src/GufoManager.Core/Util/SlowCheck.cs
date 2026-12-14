@@ -17,14 +17,18 @@ namespace GufoManager.Core.Util;
 /// <param name="Driver">The AMD driver version, for the "checked" list.</param>
 /// <param name="MeasuredDriver">The AMD driver at this model's last speed measurement (0.38.0 driver watch), or null.</param>
 /// <param name="MeasuredWhen">When that was ("3 Dec").</param>
+/// <param name="Elsewhere">It answers on its port but was started outside Gufo Manager.</param>
 /// <param name="Busy">Requests the server is answering now.</param>
 /// <param name="Sessions">Sessions the server runs (requests answered at once).</param>
 public sealed record SlowFacts(string Server, bool Running, GpuReading? Gpu, string Power, IReadOnlyList<GpuUser> Others,
     long? ServerBytes, long? Dedicated, bool OverWarning, double? ContextShare, bool SpeedUpOff, string? LastMeasured,
-    string? Driver, int Busy, int Sessions, string? MeasuredDriver = null, string? MeasuredWhen = null);
+    string? Driver, int Busy, int Sessions, string? MeasuredDriver = null, string? MeasuredWhen = null, bool Elsewhere = false);
 
 /// <summary>One likely reason, with what to do and where (a page name, or null).</summary>
-public sealed record SlowReason(string Title, string Detail, string? Fix, string? Page);
+public sealed record SlowReason(string Title, string Detail, string? Fix, string? Page)
+{
+    public override string ToString() => Title;
+}
 
 /// <summary>The reasons, most likely first, and what was checked (shown too, so "nothing found" is believable).</summary>
 public sealed record SlowReport(IReadOnlyList<SlowReason> Reasons, IReadOnlyList<string> Checked)
@@ -55,6 +59,8 @@ public static class SlowCheck
             reasons.Add(new($"{f.Server} isn't running", "Apps can't get answers until it starts; the first answer after a start also waits for the model to load.", "Start it", "Server"));
             return new(reasons, new[] { "Whether the server runs" });
         }
+        if (f.Elsewhere)
+            check.Add("Runs outside Gufo Manager (started elsewhere): its settings here may not be the ones it runs with");
 
         // The GPU's heat and power.
         if (f.Gpu is { } g)

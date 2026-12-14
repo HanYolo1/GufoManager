@@ -26,7 +26,10 @@ public sealed record AddServerChoice(ServerKind Kind, string Label, bool Enabled
 public sealed record MemorySegment(string Label, double Fraction, System.Windows.Media.Brush Fill);
 
 /// <summary>A task profile button on the Server page; IsActive when what runs now is that profile.</summary>
-public sealed record ProfileChip(TaskProfile Profile, string Name, bool IsActive, string Tip);
+public sealed record ProfileChip(TaskProfile Profile, string Name, bool IsActive, string Tip)
+{
+    public override string ToString() => IsActive ? $"Profile {Name}, running now" : $"Profile {Name}";
+}
 
 public sealed partial class MainViewModel : ObservableObject
 {

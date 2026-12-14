@@ -33,21 +33,26 @@ public sealed partial class ServerViewModel
     /// <summary>Called after a change, so "Apps' saved settings" reads the files again.</summary>
     public Action? Connected { get; set; }
 
-    [RelayCommand]
-    private void ConnectFor(string id)
+    /// <summary>Why Connect is greyed out, or what it does (shown on the button, also when it's disabled).</summary>
+    public string ConnectTip =>
+        ServedModel.Length == 0 ? "Start the text server first: Connect writes the model it serves and its address."
+        : AppContext is null ? NoContext
+        : "Adds this server to the app's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo";
+
+    private bool CanConnect(string? id) => ServedModel.Length > 0 && AppContext is not null;
+
+    [RelayCommand(CanExecute = nameof(CanConnect))]
+    private void ConnectFor(string? id)
     {
-        if (ServedModel.Length == 0)
-        {
-            CopiedText = "Start the text server first: the model name comes from the running server.";
-            return;
-        }
+        if (id is null || !CanConnect(id) || AppContext is not { } ctx) return;
         var app = ConnectApps().First(a => a.Id == id);
+        var title = $"Connect {app.Name}";
         var snippet = id switch
         {
-            "copilot" => AgentApps.Copilot(BaseUrl, ServedModel, AppContext),
-            "opencode" => AgentApps.OpenCode(BaseUrl, ServedModel, AppContext),
-            "cline" => AgentApps.Cline(BaseUrl, ServedModel, AppContext),
-            _ => AgentApps.OpenClaw(BaseUrl, ServedModel, AppContext),
+            "copilot" => AgentApps.Copilot(BaseUrl, ServedModel, ctx),
+            "opencode" => AgentApps.OpenCode(BaseUrl, ServedModel, ctx),
+            "cline" => AgentApps.Cline(BaseUrl, ServedModel, ctx),
+            _ => AgentApps.OpenClaw(BaseUrl, ServedModel, ctx),
         };
         // A symbolic link (a dotfile setup) is followed: the file it points at is changed, and the link stays.
         var path = AppConnect.Resolve(app.Path);
@@ -58,32 +63,34 @@ public sealed partial class ServerViewModel
             try { plan = AppConnect.Plan(app, before, snippet); }
             catch (InvalidDataException e)
             {
-                Shell.Copy(snippet);
-                Shell.Info($"Gufo Manager left {app.Path} alone: {e.Message}.\n\nThe settings are on the clipboard; add the gufo entry by hand.");
+                if (Shell.Confirm($"Gufo Manager left {path} alone: {e.Message}.\n\nCopy {app.Name}'s settings to the clipboard, to add the gufo entry by hand?", title))
+                {
+                    Shell.Copy(snippet);
+                    CopiedText = $"Copied {app.Name}'s settings ({ServedModel}).";
+                }
                 return;
             }
-            if (plan.NoChange) { CopiedText = $"{app.Name} already uses {Name} ({ServedModel}); nothing to change."; return; }
-            static string Cut(string t) => t.Length > 1200 ? t[..1200] + "\n..." : t;
-            var entry = Cut(plan.Entry);
-            var old = plan.Replaces && plan.OldEntry.Length > 0 ? $"\n\nIt replaces Gufo's entry the file has now (anything you added to it by hand goes too; the copy keeps it):\n\n{Cut(plan.OldEntry)}" : "";
-            if (!Shell.Confirm(
-                    $"Connect {app.Name} to {Name} ({ServedModel}, {Limits})?\n\n{app.Path}\n\n" +
-                    (plan.Creates ? "The file doesn't exist yet, so Gufo Manager creates it with only this entry:"
-                     : plan.Replaces ? "Gufo's entry in it is replaced with this one; everything else in the file stays as it is:"
-                     : "This entry is added; everything else in the file stays as it is:") +
-                    $"\n\n{entry}{old}\n\n" + (plan.Creates ? "" : "A copy of the file is saved beside it first. ") +
-                    $"Undo puts the file back. {app.Name} picks it up when it restarts.", $"Connect {app.Name}")) return;
+            if (plan.NoChange) { Shell.Info($"{app.Name} already uses {Name} ({ServedModel}, {Limits}). Nothing to change.", title); return; }
+            var where = AppConnect.Location(id);
+            var intro = $"{app.Name} will use {Name} ({ServedModel}, {Limits})." +
+                        (plan.Creates ? " Its settings file doesn't exist yet, so Gufo Manager creates it with only this entry."
+                         : plan.Replaces ? $" Gufo's entry ({where}) is replaced; everything else in the file stays exactly as it is."
+                         : $" This entry is added {where}; everything else in the file stays exactly as it is.");
+            var outro = (plan.Creates ? "" : "A copy of the file is saved beside it first. ") + $"Undo puts the file back. {app.Name} picks it up when it restarts.";
+            if (!Shell.ConfirmConnect(title, intro, path, "The entry Gufo Manager writes:", plan.Entry,
+                    plan.Replaces && plan.OldEntry.Length > 0 ? "It replaces the entry the file has now (anything added to it by hand goes too; the copy keeps it):" : null,
+                    plan.Replaces ? plan.OldEntry : null, outro, "Connect")) return;
             // The app may have saved its file while the question was open: then nothing is written.
             string? now = File.Exists(path) ? File.ReadAllText(path) : null;
             if (now != before)
             {
-                Shell.Info($"{app.Name} changed {path} while the question was open, so Gufo Manager left it alone. Press Connect again to see the change against the file as it is now.");
+                Shell.Info($"{app.Name} changed {path} while the question was open, so Gufo Manager left it alone. Press Connect again to see the change against the file as it is now.", title);
                 return;
             }
             var backup = McpClientConfig.Backup(path, DateTime.Now);
             McpClientConfig.Write(path, plan.After);
-            var done = $"Connected {app.Name} to {Name} ({ServedModel}): {path}" + (backup is null ? " (created)" : $", old file kept as {Path.GetFileName(backup)}");
-            CopiedText = done + ".";
+            CopiedText = $"Connected {app.Name} to {Name} ({ServedModel}): {path}" + (backup is null ? " (created)." : $", old file kept as {Path.GetFileName(backup)}.");
+            // The Undo bar is the visible result, at the bottom of the window; the line under the buttons keeps the details.
             UndoBar.Instance.Offer($"Connected {app.Name} to {Name}.", () =>
             {
                 try
@@ -91,11 +98,12 @@ public sealed partial class ServerViewModel
                     // Only if the file is still as written: an app that changed it since keeps its change.
                     if (File.Exists(path) && File.ReadAllText(path) != plan.After)
                     {
-                        Shell.Info($"{app.Name} changed {path} since, so Gufo Manager left it as it is." + (backup is null ? "" : $" The old file is {backup}."));
+                        Shell.Info($"{app.Name} changed {path} since, so Gufo Manager left it as it is." + (backup is null ? "" : $" The old file is {backup}."), title);
                         return false;
                     }
                     if (plan.Before is null) File.Delete(path);
                     else McpClientConfig.Write(path, plan.Before);
+                    if (backup is not null) File.Delete(backup);   // put back exactly: no copy left over
                     CopiedText = $"Put {app.Name}'s settings back as they were.";
                     return true;
                 }

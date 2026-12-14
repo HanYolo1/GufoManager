@@ -11,6 +11,8 @@ namespace GufoManager.App.ViewModels;
 /// <summary>One row of "Other servers": a server started elsewhere, or one Gufo Manager manages besides the text server.</summary>
 public sealed partial class OtherServerRow : ObservableObject
 {
+    /// <summary>What a screen reader says for the row.</summary>
+    public override string ToString() => $"{KindTitle}, port {Port}" + (Model.Length > 0 ? $", {Model}" : "");
     public required int Port { get; init; }
     public required ServerKind Kind { get; init; }
     /// <summary>Set for a server Gufo Manager manages; null for one started elsewhere.</summary>

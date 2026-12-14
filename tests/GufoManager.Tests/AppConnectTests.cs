@@ -59,4 +59,14 @@ public sealed class AppConnectTests
         Assert.Contains("extra", plan.OldEntry);
         Assert.Equal("", AppConnect.Plan(App("copilot"), """{ "x": 1 }""", AgentApps.Copilot("http://127.0.0.1:8080/v1", "qwen4", 65536)).OldEntry);
     }
+
+    [Fact]
+    public void An_unknown_context_is_never_compared_or_called_zero()
+    {
+        var servers = new[] { new CheckServer("Text", 8080, "qwen4", true, 0) };
+        var file = new AppConfigFile("OpenCode", "opencode.json");
+        var found = AppSettingsCheck.Check(file, AgentApps.OpenCode("http://127.0.0.1:8080/v1", "qwen4", 65536), servers, 9000);
+        Assert.DoesNotContain(found, f => f.Problem);
+        Assert.DoesNotContain(found, f => f.Text.Contains("runs with 0", StringComparison.Ordinal));
+    }
 }

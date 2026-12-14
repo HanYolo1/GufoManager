@@ -259,7 +259,7 @@ public sealed partial class ModelsViewModel
     {
         if (Finding) return;
         Finding = true;
-        var folders = OwnModels.SearchFolders(_host.Settings.GgufDir, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        var folders = OwnModels.SearchFolders(_host.Settings.GgufDir, Core.Mcp.McpClientConfig.Home);   // a test copy: its own Home, never the real LM Studio folder
         FindStatus = folders.Count == 0 ? "No folder to look in: set the GGUF folder in Settings, or use Add a file..." : "Looking in " + string.Join(" and ", folders) + "...";
         try
         {

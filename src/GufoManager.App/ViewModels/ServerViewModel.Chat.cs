@@ -143,7 +143,13 @@ public sealed partial class ServerViewModel
         try
         {
             var answers = await Task.WhenAll(AskOnceAsync(self, text, ct), AskOnceAsync(other, text, ct));
-            if (blind)
+            // B2: an answer that failed would give away which server it was: show both as usual, no vote.
+            if (blind && answers.Any(a => a.Text.StartsWith("No answer: ", StringComparison.Ordinal)))
+            {
+                foreach (var a in answers) ChatLines.Add(a);
+                ChatStatus = "One server didn't answer, so this round isn't blind and isn't counted.";
+            }
+            else if (blind)
             {
                 bool selfFirst = BlindTally.FirstIsA();
                 var (a, b) = selfFirst ? (answers[0], answers[1]) : (answers[1], answers[0]);

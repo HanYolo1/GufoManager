@@ -33,6 +33,14 @@ public static class AppConnect
         new ConnectApp("openclaw", "OpenClaw", System.IO.Path.Combine(home, ".openclaw", "openclaw.json"), System.IO.Path.Combine(home, ".openclaw")),
     };
 
+    /// <summary>Where Gufo's entry sits in each app's file, for the preview.</summary>
+    public static string Location(string id) => id switch
+    {
+        "copilot" => "in the providers and models lists, as the entries named gufo",
+        "openclaw" => "under models → providers → gufo",
+        _ => "under providers → gufo",
+    };
+
     /// <summary>The app the "Apps' saved settings" check names, for its Fix button (null: not one Connect writes).</summary>
     public static string? IdForCheckedApp(string app) => app switch
     {

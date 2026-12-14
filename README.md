@@ -68,6 +68,9 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   models.
 - **Stop all...** stops every server Gufo Manager runs, after one confirmation. A GPU memory bar shows each
   server's share, and starting a server that would go past your warning level asks first.
+- **Profile rules**: suggest a profile at certain times, on battery or when plugged in. A rule only suggests
+  unless you let that rule switch on its own, and even then it never stops a server in use; every switch can be
+  switched back.
 - Servers that other apps started are listed with who started them, and Gufo Manager can take them over.
 - **Other engines**: register llama.cpp's llama-server, AMD's Lemonade Server or any program with an
   OpenAI-style API (Settings > Other engines; Gufo Manager never downloads or installs one). Their servers get the
@@ -104,8 +107,12 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - Each server's OpenAI-compatible base URL, model name and API key, with ready-to-paste settings for the GitHub
   Copilot app and CLI (and VS Code), Continue, Hermes, OpenCode, Cline, OpenClaw and other tools, and "all roles"
   settings that give a model per role. Copy fills in the server's real context, so apps compact in time.
-- **Apps' saved settings** checks the settings files of those apps (it only reads them): is a server still on that
-  port, with that model and a context no larger than the server's? A notification says when one stops matching.
+- **Connect** (GitHub Copilot, OpenCode, Cline, OpenClaw, when installed): writes the text server into the app's
+  settings file in one click. It shows the entry and where it goes first, keeps a copy of the file, changes only
+  Gufo's own entry, and offers Undo.
+- **Apps' saved settings** checks the settings files of those apps (the check only reads them): is a server still
+  on that port, with that model and a context no larger than the server's? A notification says when one stops
+  matching, and **Fix...** connects the app again.
 - `servers.json` lists every server with its kind, address, model and state, for agent tools to read.
 - An MCP server (`http://127.0.0.1:41180/mcp` or `GufoManager.exe --mcp`) for Claude Code, Copilot, Hermes,
   Continue and LM Studio. Read tools (servers, recent errors, benchmark results, model updates, settings advice)
@@ -123,7 +130,11 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - Gufo Manager keeps its own error log (`errors.log`), which also notes when a previous run didn't close
   normally. "Copy diagnostics" includes it, with your user name and tokens removed.
 - When a server stops by itself, its card says why (out of GPU memory, a driver reset, a missing or damaged
-  model, a taken port, a rejected option) and what to try, read from the end of its log.
+  model, a taken port, a rejected option) and what to try, read from the end of its log, with a link to the
+  guide's section on that cause.
+- **Undo** instead of a question for changes that can be put back exactly (deleting or changing a profile,
+  resetting a server's options, clearing usage, removing an engine): a bar says what changed, with Undo or Ctrl+Z.
+  Deleting files still asks first. Settings can bring the questions back.
 - The Activity list (Help page) shows what happened lately: starts, stops, crashes, profile switches, updates,
   restores and settings changes, in words ("Text model: context 64k → 128k").
 - **Known-good setup** (Updates page): mark a setup that works, and later return to it. It puts back the settings
@@ -146,7 +157,11 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 
 - **Ctrl+K** finds any page, server, profile, setting or action.
 - Server logs coloured by level, with search, time ranges and export.
-- Compare two text servers with one message, side by side.
+- Compare two text servers with one message, side by side, or **blind**: the answers as A and B, with names and
+  speed hidden until you pick the better one.
+- **Why is it slow?** (Benchmarks, or the card's menu) reads heat, power, Windows' power mode, other programs on
+  the GPU, memory spilling out of the GPU, a full context, the speed-up and a driver change, and lists the likely
+  reasons with what to do. It changes nothing.
 - **Benchmarks**: speed measurements and Gufo's `gufo eval` quality check (its DS4 capability questions) in one
   table. Tick two runs to compare them: a one-line verdict, a warning when the runs aren't like for like, a
   metrics table, and the questions graded differently, with both answers. Results are measured on your PC,
@@ -162,6 +177,9 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   - **GPU memory split** (Settings) shows how memory is shared between the GPU and Windows, and advises from what
     your servers used. Gufo Manager never changes it; it says where it's set.
 - **Free up disk space...** lists old Gufo versions, downloads, unfinished files and caches that can be deleted.
+- **Find duplicate models...** finds the same model file in Gufo's models folder, the GGUF folder and LM Studio's,
+  and offers the extra copies (compared byte for byte before each is removed). The same model in other quants is
+  listed for information only.
 
 ![The Benchmarks sub-page at the Z13 size: five speed and quality runs in one table, with a Q8_0 and a UD-Q4_K_XL quality check of Qwen4 35B-A3B ticked; the verdict line "Q8_0 vs UD-Q4_K_XL: +1 question (3 gained, 2 lost), same speed, +9.6 GiB"; the metrics table (score 60/75 and 59/75, answers cut off, time and tokens per question, generation and prompt speed, time to first token, draft tokens accepted, GPU memory 43.3 and 33.7 GiB, total time, Gufo version and settings); the five questions graded differently, in green and red; and question 43 open, passed by Q8_0 and cut off at the token limit by UD-Q4_K_XL](docs/screenshots/benchmarks.png)
 

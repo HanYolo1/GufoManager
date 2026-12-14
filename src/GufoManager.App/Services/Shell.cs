@@ -42,7 +42,16 @@ public static class Shell
         try { Clipboard.SetText(text); } catch (System.Runtime.InteropServices.COMException) { }
     }
 
-    public static void Info(string text) => Show(text, "Gufo Manager", MessageBoxButton.OK, MessageBoxImage.Information);
+    public static void Info(string text, string title = "Gufo Manager") => Show(text, title, MessageBoxButton.OK, MessageBoxImage.Information);
+
+    /// <summary>0.55.0: Connect's preview in the app's own window (theme, monospace JSON); true for Connect.</summary>
+    public static bool ConfirmConnect(string title, string intro, string path, string entryLabel, string entry, string? oldLabel, string? oldEntry, string outro, string okText)
+    {
+        var w = new ConnectWindow(title, intro, path, entryLabel, entry, oldLabel, oldEntry, outro, okText);
+        if (Application.Current?.MainWindow is { IsVisible: true } owner) w.Owner = owner;
+        else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        return w.ShowDialog() == true;
+    }
 
     public static void Error(string text) => Show(text, "Gufo Manager", MessageBoxButton.OK, MessageBoxImage.Warning);
 

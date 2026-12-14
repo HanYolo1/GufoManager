@@ -823,11 +823,13 @@
         <Border Grid.Row="2" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,16" Padding="16,8,8,8" CornerRadius="8"
                 Background="{DynamicResource HeaderBackground}" BorderBrush="{DynamicResource HeaderLine}" BorderThickness="1" Panel.ZIndex="10"
                 DataContext="{Binding Source={x:Static ui:UndoBar.Instance}}"
-                Visibility="{Binding IsShown, Converter={StaticResource BoolToVis}}" AutomationProperties.LiveSetting="Polite"
-                AutomationProperties.Name="{Binding Text}">
+                Visibility="{Binding IsShown, Converter={StaticResource BoolToVis}}" x:Name="UndoBarPanel"
+                MouseEnter="UndoBar_Hold" MouseLeave="UndoBar_Hold" IsKeyboardFocusWithinChanged="UndoBar_FocusChanged">
             <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.25"/></Border.Effect>
             <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560" Margin="0,0,12,0"/>
+                <!-- 0.55.0: the live region is the text (a Border has no automation peer); the window raises LiveRegionChanged. -->
+                <TextBlock x:Name="UndoBarText" Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560" Margin="0,0,12,0"
+                           AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding Text, StringFormat='{}{0} Undo with Ctrl+Z.'}"/>
                 <Button Content="Undo" Style="{StaticResource Primary}" Command="{Binding UndoCommand}" MinWidth="72" Margin="0,0,4,0"
                         AutomationProperties.Name="Undo" ToolTip="Ctrl+Z"/>
                 <Button Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Command="{Binding DismissCommand}"
@@ -997,7 +999,9 @@
                                 </WrapPanel>
                                 <!-- 0.53.0: a profile rule's suggestion; Switch asks the usual question. -->
                                 <WrapPanel Margin="0,0,0,10" Visibility="{Binding HasRuleSuggestion, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="{Binding RuleSuggestion}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,4"/>
+                                    <TextBlock Text="&#xE916;" Style="{StaticResource Icon}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                                    <TextBlock x:Name="RuleSuggestionText" Text="{Binding RuleSuggestion}" Style="{StaticResource Hint}" FontWeight="Normal" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,4"
+                                               AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding RuleSuggestion}"/>
                                     <Button Content="{Binding RuleAction}" Command="{Binding AcceptRuleSuggestionCommand}" Margin="0,0,8,4" AutomationProperties.Name="{Binding RuleAction}"/>
                                     <Button Content="Not now" Command="{Binding DismissRuleSuggestionCommand}" Margin="0,0,8,4" AutomationProperties.Name="Dismiss the profile suggestion"/>
                                 </WrapPanel>
@@ -1977,10 +1981,10 @@
                                                    Text="Both read %USERPROFILE%\.copilot\providers.json, your own models with no GitHub sign-in or Copilot plan. Save the copied text as that file (if it already exists, add the provider and model to its lists), then pick the model as gufo/&lt;model&gt;. It gives Copilot the server's real context, so it compacts the conversation in time. For Gufo Manager's tools in Copilot, use &quot;Add to Copilot&quot; below."/>
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="copilot" AutomationProperties.Name="Copy for GitHub Copilot" ToolTip="providers.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="copilot" Content="Connect" Margin="8,0,0,0"
+                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="copilot" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
                                                 Visibility="{Binding CopilotInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect GitHub Copilot"
-                                                ToolTip="Adds this server to GitHub Copilot's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo"/>
+                                                ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="copilot" AutomationProperties.Name="Copy for GitHub Copilot" ToolTip="providers.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -1993,10 +1997,10 @@
                                                    Text="Save the copied text as %USERPROFILE%\.config\opencode\opencode.json, or add its gufo provider to the providers in the file you have (OpenCode 2). Then pick the model as gufo/&lt;model&gt;. The model's limits make OpenCode compact before the context is full."/>
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="opencode" AutomationProperties.Name="Copy for OpenCode" ToolTip="opencode.json: Gufo as an OpenAI-compatible provider, with the model's context and reply limits"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="opencode" Content="Connect" Margin="8,0,0,0"
+                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="opencode" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
                                                 Visibility="{Binding OpenCodeInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect OpenCode"
-                                                ToolTip="Adds this server to OpenCode's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo"/>
+                                                ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="opencode" AutomationProperties.Name="Copy for OpenCode" ToolTip="opencode.json: Gufo as an OpenAI-compatible provider, with the model's context and reply limits"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -2009,10 +2013,10 @@
                                                    Text="Save the copied text as %USERPROFILE%\.cline\data\settings\models.json, or add its gufo provider to the file you have. Then choose the Gufo provider and the model in Cline (or start it with cline -m &lt;model&gt;). Without the model's limits Cline never compacts and caps each reply at 32,000 tokens."/>
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="cline" AutomationProperties.Name="Copy for Cline" ToolTip="models.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="cline" Content="Connect" Margin="8,0,0,0"
+                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="cline" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
                                                 Visibility="{Binding ClineInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect Cline"
-                                                ToolTip="Adds this server to Cline's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo"/>
+                                                ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="cline" AutomationProperties.Name="Copy for Cline" ToolTip="models.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -2025,10 +2029,10 @@
                                                    Text="Merge the copied models section into %USERPROFILE%\.openclaw\openclaw.json, then pick the model as gufo/&lt;model&gt;. It turns on sending the model's earlier reasoning back, which OpenClaw leaves off for servers it doesn't know; thinking models do better with it."/>
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="openclaw" AutomationProperties.Name="Copy for OpenClaw" ToolTip="A models.providers entry for openclaw.json, with the model's limits and reasoning sent back"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="openclaw" Content="Connect" Margin="8,0,0,0"
+                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="openclaw" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
                                                 Visibility="{Binding OpenClawInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect OpenClaw"
-                                                ToolTip="Adds this server to OpenClaw's settings file: shows the change first, keeps a copy of the file, changes nothing else, and offers Undo"/>
+                                                ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
+                                        <Button Command="{Binding CopyForCommand}" CommandParameter="openclaw" AutomationProperties.Name="Copy for OpenClaw" ToolTip="A models.providers entry for openclaw.json, with the model's limits and reasoning sent back"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -2752,16 +2756,16 @@
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About notifications" Margin="0,-12,0,-12"
                                                 ToolTip="A server ready, an update found, a download finished..."/>
                                     </WrapPanel>
-                                    <WrapPanel Margin="0,6,0,1">
-                                        <CheckBox Content="Ask before changes that can be undone" IsChecked="{Binding AskBeforeReversible}" MinWidth="0" VerticalAlignment="Center"/>
-                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About Undo" Margin="0,-12,0,-12"
-                                                ToolTip="Off: deleting a profile, resetting a server's options, clearing usage and the like happen at once, with Undo (or Ctrl+Z) at the bottom of the window for 15 seconds. Deleting files, downloads, starts and stops always ask."/>
-                                    </WrapPanel>
                                     <WrapPanel Margin="28,1,0,1">
                                         <CheckBox Content="Still show problems when notifications are off" IsChecked="{Binding NotifyProblems}" MinWidth="0" VerticalAlignment="Center"
                                                   IsEnabled="{Binding ProblemsChoiceEnabled}"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About problem notifications" Margin="0,-12,0,-12"
                                                 ToolTip="A server that stops by itself, keeps stopping or can't start. Only matters while Show notifications is off."/>
+                                    </WrapPanel>
+                                    <WrapPanel Margin="0,6,0,1">
+                                        <CheckBox Content="Ask before changes that can be undone" IsChecked="{Binding AskBeforeReversible}" MinWidth="0" VerticalAlignment="Center"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About Undo" Margin="0,-12,0,-12"
+                                                ToolTip="Off: deleting a profile, resetting a server's options, clearing usage and the like happen at once, with Undo (or Ctrl+Z) at the bottom of the window for 15 seconds. Deleting files, downloads, starts and stops always ask."/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>

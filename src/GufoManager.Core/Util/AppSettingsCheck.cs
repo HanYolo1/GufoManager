@@ -14,7 +14,10 @@ public sealed record AppFinding(string App, string Path, bool Problem, string Te
     public string Line => $"{App}: {Text}";
     /// <summary>0.55.0: the app one-click Connect can fix, for a problem in a file it writes (else null).</summary>
     public string? FixApp => Problem && !Text.StartsWith("Gufo Manager's tools", StringComparison.Ordinal) ? AppConnect.IdForCheckedApp(App) : null;
-    public bool CanFix => FixApp is not null;
+    /// <summary>Only the app's first finding shows Fix (one Fix per app); set by the page.</summary>
+    public bool FirstForApp { get; init; } = true;
+    public bool CanFix => FixApp is not null && FirstForApp;
+    public override string ToString() => Line;
 }
 
 /// <summary>
@@ -110,16 +113,16 @@ public static class AppSettingsCheck
                 continue;
             }
             if (server.Model.Length > 0 && !text.Contains(server.Model, StringComparison.OrdinalIgnoreCase))
-                Add(true, $"uses {server.Name} (port {port}) but doesn't name the model it serves, {server.Model}. Gufo refuses requests for any other model: copy the settings again.");
+                Add(true, $"uses {server.Name} (port {port}) but doesn't name the model it serves, {server.Model}. Gufo refuses requests for any other model: connect it again, or copy its settings again.");
             else
                 Add(false, $"uses {server.Name} (port {port}, {server.Model})" + (server.Running ? "." : ", which is stopped now."));
-            if (server.Context is { } ctx)
+            if (server.Context is { } ctx && ctx > 0)   // 0: not known, nothing to compare
                 foreach (Match c in ContextKey.Matches(near))
                 {
                     int told = int.Parse(c.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
                     if (told > ctx)
                     {
-                        Add(true, $"was told the model's context is {told:N0} tokens, but {server.Name} runs with {ctx:N0}. Long conversations will fail: copy the settings again.");
+                        Add(true, $"was told the model's context is {told:N0} tokens, but {server.Name} runs with {ctx:N0}. Long conversations will fail: connect it again, or copy its settings again.");
                         break;
                     }
                 }

@@ -81,7 +81,7 @@ public sealed partial class MainViewModel
     {
         var s = _host.Settings;
         var roots = new List<Core.Models.ModelRoot> { new(s.ModelsDir, "Gufo's models folder", Protected: true) };
-        foreach (var f in Core.Models.OwnModels.SearchFolders(s.GgufDir, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))
+        foreach (var f in Core.Models.OwnModels.SearchFolders(s.GgufDir, Core.Mcp.McpClientConfig.Home))   // a test copy: its own Home, never the real LM Studio folder)
             roots.Add(new(f, f.Contains(".lmstudio", StringComparison.OrdinalIgnoreCase) ? "LM Studio's models folder" : "the GGUF folder"));
         return roots;
     }

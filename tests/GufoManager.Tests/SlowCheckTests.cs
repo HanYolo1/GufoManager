@@ -59,4 +59,12 @@ public class SlowCheckTests
         Assert.Contains("26.11.2", r.Detail);
         Assert.DoesNotContain(SlowCheck.Explain(f with { MeasuredDriver = "26.12.1 (32.0.1)" }).Reasons, x => x.Title.Contains("driver", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void A_server_running_elsewhere_is_not_called_stopped()
+    {
+        var r = SlowCheck.Explain(Calm() with { Running = true, Elsewhere = true });
+        Assert.DoesNotContain(r.Reasons, x => x.Title.Contains("isn't running", StringComparison.Ordinal));
+        Assert.Contains(r.Checked, c => c.StartsWith("Runs outside Gufo Manager", StringComparison.Ordinal));
+    }
 }

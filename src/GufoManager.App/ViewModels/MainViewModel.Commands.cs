@@ -48,6 +48,12 @@ public sealed partial class MainViewModel
         Quality("Open the quality check results folder", "Server page, Benchmarks", TextServer.QualityOpenFolderCommand);
         Act("Check for Gufo updates", "Updates page", () => { SelectedTab = Pages.Updates; _ = Updates.CheckForUpdatesAsync(quiet: false); });
         Act("Free up disk space...", "Models page", () => FreeUpSpaceCommand.Execute(null));
+        foreach (var (id, app) in new[] { ("copilot", "GitHub Copilot"), ("opencode", "OpenCode"), ("cline", "Cline"), ("openclaw", "OpenClaw") })
+            Act($"Connect {app}", "Write the text server into its settings (shows the change first, with Undo)", () =>
+            {
+                if (TextServer.ConnectForCommand.CanExecute(id)) TextServer.ConnectForCommand.Execute(id);
+                else Shell.Info(TextServer.ConnectTip, $"Connect {app}");
+            });
         Act("Find duplicate models...", "Gufo's models folder, the GGUF folder, LM Studio", () => FindDuplicateModelsCommand.Execute(null));
         Act("Bring your own model", "Models page: your own GGUF models, with engine, speed-up and samplers", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; });
         Act("Find models on this PC", "Bring your own model: GGUF folder and LM Studio's models", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; Models.FindOwnModelsCommand.Execute(null); });
@@ -87,7 +93,7 @@ public sealed partial class MainViewModel
         Cmd("Measure a power mode...", "Hardware page: speed and power in Silent, Performance or Turbo", Pages.Hardware, Hardware.MeasureModeCommand);
         Act("Profile rules...", "Suggest or switch profiles by time or power", () => EditProfileRulesCommand.Execute(null));
         Act("Why is it slow?", "The text server: heat, power, other programs on the GPU, memory, context", () => WhySlowCommand.Execute(TextServer));
-        Act("Undo the last change", "Ctrl+Z, while the Undo bar shows", () => Services.UndoBar.Instance.Undo());
+        Act("Undo the last change", "Ctrl+Z, while the Undo bar shows", () => Services.UndoBar.Instance.UndoNow());
         Cmd("Show all options (Advanced view)", "Settings, View: speed-up modes, sessions, extra options...", Pages.Settings, Settings.ShowAdvancedCommand);
         Cmd("Turn the Gateway on", "Gateway page: one address for every Gufo server", Pages.Gateway, Gateway.TurnOnCommand);
         Cmd("Turn the Gateway off", "Gateway page: apps go back to each server's own address", Pages.Gateway, Gateway.TurnOffCommand);

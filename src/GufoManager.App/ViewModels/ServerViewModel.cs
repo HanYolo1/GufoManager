@@ -97,8 +97,8 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         if (StopGuideUrl is { } url) Shell.OpenUrl(url);
     }
-    [ObservableProperty] private string _servedModel = "";
-    [ObservableProperty] private int? _servedContext;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ConnectForCommand)), NotifyPropertyChangedFor(nameof(ConnectTip))] private string _servedModel = "";
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ConnectForCommand)), NotifyPropertyChangedFor(nameof(ConnectTip))] private int? _servedContext;
     [ObservableProperty] private bool _busy;
 
     // ---- log
@@ -851,9 +851,30 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>What the last "Copy for ..." button put on the clipboard (shown under the buttons).</summary>
     [ObservableProperty] private string _copiedText = "";
 
-    /// <summary>The context the server runs with now, for apps that need the model's window.</summary>
-    private int AppContext => ServedContext ?? Profile.Context;
-    private string Limits => $"{AppContext:N0}-token context, replies up to {Core.Util.AgentApps.ReplyLimit(AppContext):N0}";
+    /// <summary>
+    /// The context window to tell apps: what the server reports; else this server's setting; else the model file's
+    /// trained context. Null when none is known: then nothing is written or copied (never a 0-token window).
+    /// </summary>
+    private int? AppContext =>
+        ServedContext is > 0 ? ServedContext : Profile.Context > 0 ? Profile.Context : TrainedContext();
+    private string Limits => AppContext is { } c ? $"{c:N0}-token context, replies up to {Core.Util.AgentApps.ReplyLimit(c):N0}" : "context not known";
+    private const string NoContext = "The model's context isn't known (the server didn't report it, its settings use the model's default, and the model file doesn't say), so Gufo Manager doesn't write a guess. Set the context in this server's settings, or start it from Gufo Manager, then try again.";
+
+    private (string Model, int? Context)? _trained;
+    private int? TrainedContext()
+    {
+        if (_trained is { } t && t.Model == Profile.Model) return t.Context;
+        int? ctx = null;
+        try
+        {
+            var dir = _host.Settings.ModelsDir;
+            var path = ServerArgs.IsGgufPath(Profile.Model) ? Profile.Model : InstalledManifest.Load(dir)?.WeightsPath(dir, Profile.Model);
+            if (path is not null && File.Exists(path) && Core.Models.GgufHeader.Read(path).ContextLength is > 0 and var n) ctx = (int)Math.Min(n, int.MaxValue);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { }
+        _trained = (Profile.Model, ctx);
+        return ctx;
+    }
 
     /// <summary>Copies ready-to-paste settings for one app (vscode, hermes, continue, copilot, opencode, cline, openclaw, env).</summary>
     [RelayCommand]
@@ -864,15 +885,21 @@ public sealed partial class ServerViewModel : ObservableObject
             CopiedText = "Start the text server first: the model name comes from the running server.";
             return;
         }
+        int ctx = 0;
+        if (app is "copilot" or "opencode" or "cline" or "openclaw")
+        {
+            if (AppContext is not { } known) { Shell.Info(NoContext); return; }
+            ctx = known;
+        }
         var (text, what) = app switch
         {
             "vscode" => (Core.Util.AppSnippets.VsCode(BaseUrl, ServedModel), "the values VS Code's Custom Endpoint asks for"),
             "hermes" => (Core.Util.AppSnippets.Hermes(BaseUrl, ServedModel), "the values Hermes' custom endpoint asks for"),
             "continue" => (Core.Util.AppSnippets.Continue(BaseUrl, ServedModel), "a model entry for Continue's config.yaml"),
-            "copilot" => (Core.Util.AgentApps.Copilot(BaseUrl, ServedModel, AppContext), $"Copilot's providers.json, {Limits}"),
-            "opencode" => (Core.Util.AgentApps.OpenCode(BaseUrl, ServedModel, AppContext), $"OpenCode's opencode.json, {Limits}"),
-            "cline" => (Core.Util.AgentApps.Cline(BaseUrl, ServedModel, AppContext), $"Cline's models.json, {Limits}"),
-            "openclaw" => (Core.Util.AgentApps.OpenClaw(BaseUrl, ServedModel, AppContext), $"OpenClaw's model provider, {Limits}"),
+            "copilot" => (Core.Util.AgentApps.Copilot(BaseUrl, ServedModel, ctx), $"Copilot's providers.json, {Limits}"),
+            "opencode" => (Core.Util.AgentApps.OpenCode(BaseUrl, ServedModel, ctx), $"OpenCode's opencode.json, {Limits}"),
+            "cline" => (Core.Util.AgentApps.Cline(BaseUrl, ServedModel, ctx), $"Cline's models.json, {Limits}"),
+            "openclaw" => (Core.Util.AgentApps.OpenClaw(BaseUrl, ServedModel, ctx), $"OpenClaw's model provider, {Limits}"),
             _ => (Core.Util.AppSnippets.EnvironmentVariables(BaseUrl, ServedModel), "PowerShell lines setting OPENAI_BASE_URL, OPENAI_API_KEY and OPENAI_MODEL"),
         };
         Shell.Copy(text);

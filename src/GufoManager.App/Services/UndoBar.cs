@@ -25,7 +25,7 @@ public sealed partial class UndoBar : ObservableObject
     /// <summary>Whether to ask first instead (Settings).</summary>
     public Func<bool>? AskFirst { get; set; }
 
-    private Func<bool>? _undo;
+    private Func<Task<bool>>? _undo;
     private bool _automatic;
     private DispatcherTimer? _timer;
 
@@ -42,7 +42,10 @@ public sealed partial class UndoBar : ObservableObject
     /// The same, for an undo that can decline (it returns false after saying why): "Undone" is recorded only when it
     /// returns true. <paramref name="automatic"/> offers (a rule's switch) never replace one the user is still waiting on.
     /// </summary>
-    public void Offer(string done, Func<bool> undo, bool automatic = false)
+    public void Offer(string done, Func<bool> undo, bool automatic = false) => Offer(done, () => Task.FromResult(undo()), automatic);
+
+    /// <summary>The same, for an undo that has to wait (switching servers back): "Undone" is recorded once it's done.</summary>
+    public void Offer(string done, Func<Task<bool>> undo, bool automatic = false)
     {
         if (automatic && IsShown && !_automatic)
         {
@@ -67,17 +70,28 @@ public sealed partial class UndoBar : ObservableObject
     }
 
     [RelayCommand]
-    public void Undo()
+    public async Task Undo()
     {
         if (_undo is not { } undo) return;
         var what = Text.TrimEnd('.');
         Dismiss();
         try
         {
-            if (undo()) Record?.Invoke("Undone: " + what);
+            if (await undo()) Record?.Invoke("Undone: " + what);
             else Record?.Invoke("Not undone: " + what);
         }
         catch (Exception e) { Shell.Error("Couldn't undo it: " + e.Message); }
+    }
+
+    /// <summary>Undo from a key or Ctrl+K (the same as the bar's button).</summary>
+    public void UndoNow() => UndoCommand.Execute(null);
+
+    /// <summary>U2: while the pointer is on the bar or the keyboard is in it, it stays (the 15 s start again after).</summary>
+    public void Hold(bool held)
+    {
+        if (_timer is null || !IsShown) return;
+        _timer.Stop();
+        if (!held) _timer.Start();
     }
 
     [RelayCommand]

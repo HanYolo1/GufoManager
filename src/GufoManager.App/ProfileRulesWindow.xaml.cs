@@ -35,6 +35,7 @@ public sealed partial class RuleRow : ObservableObject
     [ObservableProperty] private bool _switchOnItsOwn;
     [ObservableProperty] private bool _enabled;
     public bool IsTime => WhenIndex == 0;
+    public override string ToString() => $"Rule for {Profile?.Name ?? "no profile"}, {ProfileRules.Describe(ToRule())}";
 
     public ProfileRule ToRule() => new()
     {

@@ -54,7 +54,7 @@ public sealed partial class MainViewModel
         var p = _suggested;
         var back = _switchBack;
         DismissRuleSuggestion();
-        if (back is not null) await SwitchBackAsync(back, ask: true);
+        if (back is not null) _host.Activity.Record(await SwitchBackAsync(back, ask: true) ? "Switched back to what ran before a profile rule's switch" : "Didn't switch back");
         else if (p is not null) await SwitchProfile(p);   // the usual preview and question
     }
 
@@ -90,7 +90,7 @@ public sealed partial class MainViewModel
             _switchBack = before;
             RuleAction = "Switch back...";
             RuleSuggestion = $"{when}: a profile rule switched to \"{due.Profile.Name}\" on its own.";
-            UndoBar.Instance.Offer($"Switched to \"{due.Profile.Name}\" ({due.Why}, a profile rule).", () => { _ = SwitchBackAsync(before, ask: false); return true; }, automatic: true);
+            UndoBar.Instance.Offer($"Switched to \"{due.Profile.Name}\" ({due.Why}, a profile rule).", () => SwitchBackAsync(before, ask: false), automatic: true);
             await PollAsync();
             return;
         }
@@ -106,14 +106,19 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Undo of a rule's switch: runs again the servers that ran before (stopping the ones it started).</summary>
-    private async Task SwitchBackAsync(List<string> ids, bool ask)
+    /// <summary>True once the servers that ran before run again (or already did); false when declined or busy.</summary>
+    private async Task<bool> SwitchBackAsync(List<string> ids, bool ask)
     {
         var back = new TaskProfile { Id = "", Name = "what ran before", Servers = ids };
         var plan = ProfileSwitch.Plan(back, ServersNow());
-        if (plan.NothingToDo || _switching) return;
+        if (plan.NothingToDo) return true;
+        if (_switching) { Shell.Info("Another switch is running; try again when it's done.", "Switch back"); return false; }
         if (plan.CutsSomethingOff ? !Shell.ConfirmRisky(ProfileSwitch.Preview(back.Name, plan, _memory), "Switch back")
-            : ask && !Shell.Confirm(ProfileSwitch.Preview(back.Name, plan, _memory), "Switch back")) return;
-        await RunSwitchAsync(back, plan);
+            : ask && !Shell.Confirm(ProfileSwitch.Preview(back.Name, plan, _memory), "Switch back")) return false;
+        var errors = await RunSwitchAsync(back, plan);
         await PollAsync();
+        if (errors.Count == 0) return true;
+        Shell.Error("Switched back, but some servers didn't start:\n\n" + string.Join("\n", errors));
+        return false;
     }
 }

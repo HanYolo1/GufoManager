@@ -29,6 +29,25 @@ Also in 0.55.0 (follow-ups and a safety review of 0.49 to 0.55):
   "Switch back..." stays by the profile buttons until dismissed, and its Undo never replaces one you're waiting on.
 - Ctrl+Z in a text field stays with the field.
 
+From the GUI review of 0.55.0:
+
+- Connect and Fix never write a 0-token context: they use what the server reports, its setting, or the model
+  file's trained context, and otherwise say why they can't. Apps' saved settings no longer compares with an
+  unknown context.
+- Connect is the row's main button, greyed out with the reason (start the text server first) instead of a message
+  at the bottom of the page; Ctrl+K has "Connect <app>". The preview is an app window in your theme, with the entry
+  in a monospace box, where it goes in the file, and the entry it replaces. A refused file asks before copying the
+  settings to the clipboard, and Undo also removes the copy it made.
+- One Fix per app in Apps' saved settings, and the wording mentions Fix.
+- The Undo bar is announced to screen readers ("... Undo with Ctrl+Z"), and stays while the pointer or the keyboard
+  is on it. Undo of a rule's switch is recorded only once the servers have switched back.
+- A profile suggestion is quieter (hint style) and announced. Settings: "Ask before changes that can be undone"
+  no longer splits "Show notifications" from its sub-option.
+- "Why is it slow?" treats a server running elsewhere as running. A test copy's duplicate scan uses its own home
+  folder, never the real LM Studio folder. A blind comparison where a server didn't answer isn't blind or counted.
+- Screen readers read profile buttons, rules, slow-check reasons, findings and other servers by name.
+- README: the 0.49 to 0.55 features.
+
 ## 0.54.0
 
 Blind A/B test in Test chat.
