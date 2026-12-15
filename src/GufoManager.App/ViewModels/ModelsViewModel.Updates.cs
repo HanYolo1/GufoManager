@@ -16,9 +16,9 @@ public sealed partial class ModelsViewModel
     /// <summary>What the count is, for its tooltip and screen readers.</summary>
     [ObservableProperty] private string _navBadgeTip = "";
 
-    /// <summary>Experimental models on disk that Gufo's catalog now has its own build of.</summary>
-    private List<ExperimentalModel> SupersededOnDisk(ModelCatalog? cat) =>
-        ExperimentalModels.All.Where(x => x.OfficialIn(cat) is not null && ExperimentalModels.State(x, GgufDir) != ExperimentalState.NotDownloaded).ToList();
+    /// <summary>Old Experimental downloads on disk that Gufo's catalog now has its own build of.</summary>
+    private List<RetiredDownload> SupersededOnDisk(ModelCatalog? cat) =>
+        RetiredDownloads.All.Where(x => x.OfficialIn(cat) is not null && RetiredDownloads.OnDisk(x, GgufDir)).ToList();
 
     /// <summary>Sets the count and notifies once for each update (and each official build) not announced before.</summary>
     private void Announce(IReadOnlyList<ModelUpdate> updates, ModelCatalog cat)

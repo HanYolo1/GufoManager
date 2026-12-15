@@ -19,6 +19,18 @@ public static class DiskCleanup
     public const string HfCache = "Hugging Face cache";
     public const string PromptCache = "Prompt caches";
     public const string Duplicates = "Duplicate model files";
+    public const string Retired = "Old Experimental downloads";
+
+    /// <summary>
+    /// 0.55.0: models an older Gufo Manager downloaded from its Experimental list, now that Gufo's catalog has its own
+    /// build. Left out while a server is set up with one of its files: its card offers Gufo's build first.
+    /// </summary>
+    public static IEnumerable<CleanupItem> RetiredDownloads(string ggufDir, IEnumerable<string> serverModels) =>
+        Models.RetiredDownloads.All
+            .Where(m => Models.RetiredDownloads.OnDisk(m, ggufDir))
+            .Where(m => !serverModels.Any(s => Models.RetiredDownloads.ForFileName(s) == m))
+            .Select(m => new CleanupItem(Retired, m.Name, m.Dir(ggufDir), Size(m.Dir(ggufDir)),
+                $"Downloaded by an older Gufo Manager; Gufo's catalog has its own build, {m.SupersededBy}, on the Models page. No server uses these files"));
 
     /// <summary>0.51.0: the extra copies of model files found in more than one place; the kept copy is never listed.</summary>
     public static IEnumerable<CleanupItem> DuplicateModels(IEnumerable<Models.DuplicateGroup> groups) =>

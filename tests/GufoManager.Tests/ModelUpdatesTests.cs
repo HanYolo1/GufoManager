@@ -85,7 +85,7 @@ public class ModelUpdatesTests
     [Fact]
     public void TheExperimentalQ8IsNoLongerOfferedOnceGufoHasItsOwnBuild()
     {
-        var q8 = Assert.Single(ExperimentalModels.All, m => m.Id == "qwen4-35b-a3b-q8_0");
+        var q8 = Assert.Single(RetiredDownloads.All, m => m.Id == "qwen4-35b-a3b-q8_0");
         Assert.Equal("qwen4-35b-a3b-q8", q8.SupersededBy);
         Assert.Equal("qwen4-35b-a3b-q8", q8.OfficialIn(Catalog())!.Id);
         var old = ModelCatalog.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gufo-0.40.0", "model-list.json")));

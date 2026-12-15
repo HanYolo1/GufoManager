@@ -328,7 +328,6 @@ public sealed partial class ModelsViewModel : ObservableObject
             View = ModelsView.Catalog;
             _viewChosen = false;
         }
-        RefreshExperimental();
     }
 
     /// <summary>The Get models view: models not installed that match the search box and type.</summary>

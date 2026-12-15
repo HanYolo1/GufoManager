@@ -32,10 +32,8 @@ public class CommandSearchCoverageTests
         ["BrowseEngineFolder"] = Row, ["AddEngineFromServer"] = "the Engine row of a server's Settings; Ctrl+K has Add another engine", ["BrowseExe"] = Row, ["RemoveEngine"] = Row,
         ["OpenQualityReport"] = Row, ["Repair"] = Row, ["UpdateModel"] = Row, ["DownloadModel"] = Row, ["AddPart"] = Row,
         ["RemoveModel"] = Row, ["CheckFiles"] = Row, ["OpenModelFolder"] = Row,
-        ["DownloadExperimental"] = Row, ["StopExperimental"] = Row, ["CheckExperimental"] = Row, ["AddExperimentalServer"] = Row,
         ["AddFoundModel"] = Row, ["AddOwnServer"] = Row, ["BrowseDrafter"] = Row, ["BrowseMmproj"] = Row, ["ClearMmproj"] = Row,
         ["OpenOwnFolder"] = Row, ["RemoveOwn"] = Row,
-        ["RemoveExperimental"] = Row, ["OpenExperimentalFolder"] = Row, ["OpenExperimentalSource"] = Row, ["ShowOfficial"] = Row,
         ["ViewLog"] = Row, ["Stop"] = Row, ["Start"] = Row, ["Undo"] = Row, ["Manage"] = Row, ["Forget"] = Row,
         ["Rollback"] = "takes the kept version, picked from Previous versions",
 

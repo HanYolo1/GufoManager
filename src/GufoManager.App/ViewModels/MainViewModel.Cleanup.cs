@@ -41,6 +41,7 @@ public sealed partial class MainViewModel
                 list.AddRange(DiskCleanup.PromptCaches(s.Servers.Where(p => p.Kind == ServerKind.Llm)
                     .Select(p => (ServerManager.DiskCacheDirFor(p, s), running.Contains(p)))));
                 list.AddRange(DiskCleanup.DuplicateModels(FindDuplicates()));
+                list.AddRange(DiskCleanup.RetiredDownloads(s.GgufDir, s.Servers.Select(p => p.Model)));
                 return list;
             });
         }

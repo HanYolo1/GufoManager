@@ -61,7 +61,7 @@ public sealed partial class OtherServerRow : ObservableObject
     }.Where(x => x.Length > 0));
 
     /// <summary>The model for people: a GGUF file by its name, an experimental one by its name and "(experimental)".</summary>
-    public string ModelDisplay => Core.Models.ExperimentalModels.ForFileName(Model) is { } x ? x.Name + " (experimental)"
+    public string ModelDisplay => Core.Models.RetiredDownloads.ForFileName(Model) is { } x ? x.Name + " (experimental)"
         : Core.Servers.ServerArgs.IsGgufPath(Model) ? Path.GetFileNameWithoutExtension(Model.Trim())
         : IsOtherEngine && Path.IsPathFullyQualified(Model.Trim()) ? Path.GetFileName(Model.Trim().TrimEnd('\\', '/'))
         : Model;

@@ -238,29 +238,13 @@ flagged "Gufo won't run this file". Run it on llama.cpp instead (Settings > Othe
 
 "Take it off the list" (the "..." menu) leaves the files where they are.
 
-#### Tested downloads
+#### Old Experimental downloads
 
-Below your models, a list of models Gufo Manager tested to load in Gufo shows while it has one to offer. These
-are **not in Gufo's catalog and not provided, supported or quality-checked by Gufo**. Gufo Manager tested each one to load with the Gufo version shown on it; a newer Gufo may not load it.
-The first is Qwen4 35B-A3B at 8-bit (Q8_0), the same model as Gufo's Q4 at higher precision. In Gufo Manager's
-test with Gufo 0.40.0 it ran at the same speed as the Q4 and needed 44 GB of GPU memory instead of 31 GB, and
-six test prompts showed no quality difference. It loads the same way with Gufo 0.41.0, which also adds an official 8-bit Qwen4
-(qwen4-35b-a3b-q8, UD-Q8_K_XL) to its own catalog.
+Versions before 0.55.0 offered tested downloads of models that weren't in Gufo's catalog. The only one, Qwen4
+35B-A3B Q8_0, is in Gufo's catalog since Gufo 0.41.0 (qwen4-35b-a3b-q8), so the list is gone. If you downloaded it:
 
-- **Download** fetches the files from Hugging Face at a pinned revision into a folder inside your GGUF folder
-  (Settings), not Gufo's models folder. Each file is checked against its published SHA-256 before it gets its
-  real name. A stopped download resumes where it left off.
-- **Add a server** adds a new server of its own on a spare port, with the model's tested settings. Your other
-  servers stay as they are; an experimental model never replaces a model from Gufo's catalog.
-- The server and its model are labelled "experimental" on the Server page. Gufo's quality reports don't cover
-  experimental models.
-- The "..." menu has Check its files (SHA-256 again), Open its folder and Remove.
-- **Once Gufo has its own build** of an experimental model, the experimental one is no longer offered: it leaves
-  the list unless its files are on disk. A copy on disk keeps running on the servers set up with it, says that
-  Gufo has its own build, and offers **Show Gufo's build** and Remove. With Gufo 0.41.0 this applies to the Q8_0
-  (Gufo's build is qwen4-35b-a3b-q8, UD-Q8_K_XL, 63.4 GB with its DFlash2 drafter).
-
-How models are tested before they're added to this list: [experimental-models.md](experimental-models.md).
+- Servers set up with it keep running, and their card says Gufo has its own build, with **Show it**.
+- Once no server uses its files, **Free up disk space...** offers them under "Old Experimental downloads".
 
 **Find duplicate models...** (Models page, "..." menu) looks for the same model file in Gufo's models folder, the
 GGUF folder and LM Studio's models folder (size plus three samples). Gufo's own copy, copies a server or your own

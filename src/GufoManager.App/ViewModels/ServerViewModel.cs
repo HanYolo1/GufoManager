@@ -344,8 +344,8 @@ public sealed partial class ServerViewModel : ObservableObject
     };
     public string HandPickedText => Core.Models.OwnModels.Find(Profile.OwnModel) is { } own
         ? $"Your model {own.Name}: speed-up {OwnSpeedUp(own)}, samplers {Core.Models.OwnModels.DescribeSampling(own.Sampling)}. Change them in Models > Bring your own model; they apply at the next start."
-        : Core.Models.ExperimentalModels.ForFileName(Model) is { } x
-        ? $"Experimental model, not in Gufo's catalog and not provided or supported by Gufo: tested by Gufo Manager to load with Gufo {x.TestedWith}, and {QualityReports.NotChecked}."
+        : Core.Models.RetiredDownloads.ForFileName(Model) is { } x
+        ? $"An older Experimental download, not provided or supported by Gufo: tested by Gufo Manager to load with Gufo {x.TestedWith}, and {QualityReports.NotChecked}. Gufo's catalog now has its own build, {x.SupersededBy}."
         : $"A GGUF file you picked: {QualityReports.NotChecked}.";
     /// <summary>Gufo's quality report for the chosen model, when Gufo publishes one.</summary>
     public string? ModelQualityUrl => ModelIsHandPicked ? null : QualityReports.Url(_host.Servers.Catalog?.Find(Model));
@@ -644,7 +644,7 @@ public sealed partial class ServerViewModel : ObservableObject
         : " This usually takes 10 to 20 seconds; the log shows progress.";
 
     private static ModelChoice GgufChoice(string path) =>
-        Core.Models.ExperimentalModels.ForFileName(path) is { } x
+        Core.Models.RetiredDownloads.ForFileName(path) is { } x
             ? new(path, x.Name + " (experimental)", "Not from Gufo's catalog  ·  " + Path.GetDirectoryName(path))
             : new(path, Engines.ModelName(path),
                   (GgufFiles.Parts(path) is > 1 and var n ? $"GGUF file, {n} parts" : "GGUF file") + "  ·  " + Path.GetDirectoryName(path));
