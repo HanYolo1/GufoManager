@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.55.3
+
+- The Text model's card no longer shows "Crashed" every time Gufo Manager opens. At start, Gufo Manager runs
+  `gufo serve llm --help` to read Gufo's options. That command names no port, so it was taken for a server on the
+  default port 8080, and when it ended a moment later the server on 8080 was reported as stopped by itself. Nothing
+  had actually started or crashed.
+
 ## 0.55.2
 
 - Updating Gufo Manager from the Updates page no longer depends on the old copy closing within 20 seconds. The setup
