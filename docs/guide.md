@@ -429,7 +429,9 @@ keep their settings and still apply. **Advanced** shows everything. New installs
 
 - **Settings**: folders, starting with Windows, closing to the notification area, notifications, the GPU memory
   warning, keeping the PC awake, update checks, the MCP server and its control tools. Changes save as you make
-  them (0.41.1).
+  them (0.41.1). The file is `%LOCALAPPDATA%\GufoManager\settings.json`. Before 0.55.0 it was in
+  `%APPDATA%\GufoManager`, which can roam to other PCs; 0.55.0 copies it once (Activity says so) and leaves the old
+  file as it was, for an older version after a downgrade. Changes made since aren't in that old file.
   - **GPU memory split** (PCs with unified memory, such as Strix Halo) shows how memory is shared between the GPU
     and Windows, and whether that suits your servers, from what each used when it last ran here. It may suggest a
     smaller GPU share to give Windows more, or a larger one when servers spill into Windows' share. Gufo Manager

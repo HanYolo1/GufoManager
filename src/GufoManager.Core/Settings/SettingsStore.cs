@@ -23,11 +23,8 @@ public sealed class SettingsStore
     /// <summary>Where settings.json was before 0.55.0 (roaming AppData), when it still has to be moved; null otherwise.</summary>
     public string? RoamingFile { get; private set; }
 
-    /// <summary>Set by <see cref="Load"/> when it moved settings.json out of roaming AppData: where it was.</summary>
+    /// <summary>Set by <see cref="Load"/> when it copied settings.json out of roaming AppData: where the old file is.</summary>
     public string? MovedFrom { get; private set; }
-
-    /// <summary>The old file keeps this name after the move, so a roaming profile doesn't carry it to another PC as settings.</summary>
-    public const string MovedSuffix = ".moved-to-local";
 
     /// <summary>Where settings.json goes when it's moved out of roaming AppData.</summary>
     private string? _localTarget;
@@ -82,9 +79,10 @@ public sealed class SettingsStore
     }
 
     /// <summary>
-    /// 0.55.0: copies settings.json from roaming AppData to local AppData, then renames the old file (".moved-to-local"),
-    /// so another PC with the same roaming profile doesn't take this PC's folders. If the copy fails, this run reads
-    /// the old file and the move is tried again next time. Returns where it was moved from, or null.
+    /// 0.55.0: copies settings.json from roaming AppData to local AppData; from then on the local file is the one read
+    /// and written. The roaming file is left as it was, so an older Gufo Manager (after a downgrade) still finds its
+    /// settings, as they were at the move. If the copy fails, this run reads the old file and the copy is tried again
+    /// next time. Returns where the old file is, or null.
     /// </summary>
     public void MoveToLocal()
     {
@@ -102,8 +100,6 @@ public sealed class SettingsStore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
         FilePath = local;
         RoamingFile = null;
-        try { File.Move(old, old + MovedSuffix, overwrite: true); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // the copy is what counts
         return old;
     }
 

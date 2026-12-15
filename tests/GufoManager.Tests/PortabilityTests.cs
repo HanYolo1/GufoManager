@@ -114,8 +114,7 @@ public class ExistingSettingsTests
             Assert.Equal(roaming, store.MovedFrom);
             Assert.Equal(local, store.FilePath);
             Assert.Equal(ThisPcSettings, File.ReadAllText(local));
-            Assert.False(File.Exists(roaming));
-            Assert.True(File.Exists(roaming + SettingsStore.MovedSuffix));   // kept, under a name that isn't read as settings
+            Assert.Equal(ThisPcSettings, File.ReadAllText(roaming));   // left as it was, for an older version after a downgrade
             Assert.Equal(@"C:\llm\gufo", s.ModelsDir);
 
             // Next start: local is there, nothing moves.

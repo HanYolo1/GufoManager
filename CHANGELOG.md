@@ -66,8 +66,9 @@ From a review of how Gufo Manager runs on other Windows PCs:
 - A port Windows reserves (Hyper-V, WSL, Docker) is named as such. Setup needs Windows 10 1607 or later.
 - WPF's own DLLs ship beside GufoManager.exe instead of being unpacked to %TEMP% at each start, which some
   managed PCs block.
-- settings.json moves once to %LOCALAPPDATA%\GufoManager, since it holds this PC's folders and GPU; the old file
-  is kept as settings.json.moved-to-local and Activity says so. servers.json stays in %APPDATA%\GufoManager.
+- settings.json moves to %LOCALAPPDATA%\GufoManager, since it holds this PC's folders and GPU: it's copied there
+  once, and Activity says so. The old file in %APPDATA%\GufoManager is left as it was and no longer changed, so an
+  older version still finds settings after a downgrade (without changes made since). servers.json stays there too.
 - The Experimental (tested downloads) list is gone: its one model is in Gufo's catalog. A copy on disk keeps
   running and points at Gufo's build; once unused, Free up disk space offers its files.
 

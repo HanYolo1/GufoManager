@@ -113,8 +113,8 @@ public sealed class AppHost
         Quality.CleanTemp();
         Activity = new ActivityLog(Path.Combine(Store.Machine.AppData, "activity.jsonl"));
         if (Store.MovedFrom is { } movedFrom)
-            Activity.Record($"Moved settings.json from {Path.GetDirectoryName(movedFrom)} (roaming AppData) to {Path.GetDirectoryName(Store.FilePath)}; " +
-                            $"the old file is kept as settings.json{SettingsStore.MovedSuffix}. servers.json stays where it was.");
+            Activity.Record($"Settings now live in {Path.GetDirectoryName(Store.FilePath)} (local AppData). The old settings.json in " +
+                            $"{Path.GetDirectoryName(movedFrom)} is left as it was, for an older version; it's no longer changed. servers.json stays where it was.");
         Apps.FirstSeenToday += (program, port) => Activity.Record($"{program} connected to port {port}");
         StartWatcher.Started += (p, parent, grand) => Origins.Seen(p, parent, grand, DateTime.Now);
         StartWatcher.Start();
