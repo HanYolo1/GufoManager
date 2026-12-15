@@ -24,6 +24,8 @@ DefaultDirName={localappdata}\Programs\GufoManager
 DisableDirPage=auto
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+; .NET 10 needs Windows 10 1607 or later; older Windows gets a clear message instead of an app that won't start.
+MinVersion=10.0.14393
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern

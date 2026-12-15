@@ -92,6 +92,15 @@ public sealed class ServerManager
         catch (System.Net.NetworkInformation.NetworkInformationException) { return false; }
     }
 
+    /// <summary>
+    /// Why a port can't be listened on, from the error: Windows reserves some ranges for Hyper-V, WSL or Docker
+    /// (access denied), which isn't "another program has it".
+    /// </summary>
+    public static string PortProblem(int port, System.Net.Sockets.SocketException e) =>
+        e.SocketErrorCode == System.Net.Sockets.SocketError.AccessDenied
+            ? $"Windows reserves port {port} (Hyper-V, WSL or Docker keep some ranges; \"netsh int ipv4 show excludedportrange protocol=tcp\" lists them)"
+            : $"another program has port {port}";
+
     /// <summary>Explains who holds a port that no gufo this app can see is serving.</summary>
     public static string ExternalReasonFor(int port, IEnumerable<GufoProcess> processes) =>
         ExternalReasonFor(port, processes, Util.TcpTable.Read(), PortHolder.Describe);

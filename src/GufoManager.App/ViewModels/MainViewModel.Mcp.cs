@@ -57,11 +57,11 @@ public sealed partial class MainViewModel
             McpOn = true;
             McpStatus = $"On at {McpUrl} (this PC only). {control}";
         }
-        catch (SocketException)
+        catch (SocketException e)
         {
             host.Dispose();
             McpOn = false;
-            McpStatus = $"Couldn't use port {s.McpPort}: another program has it. Pick another port in Settings.";
+            McpStatus = $"Couldn't use port {s.McpPort}: {ServerManager.PortProblem(s.McpPort, e)}. Pick another port in Settings.";
         }
         OnPropertyChanged(nameof(McpUrl));
     }

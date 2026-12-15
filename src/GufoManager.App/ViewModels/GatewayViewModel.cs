@@ -114,11 +114,11 @@ public sealed partial class GatewayViewModel : ObservableObject
             IsOn = true;
             Status = "On, for apps on this PC only.";
         }
-        catch (SocketException)
+        catch (SocketException e)
         {
             gw.Dispose();
             IsOn = false;
-            Status = $"Couldn't use port {s.GatewayPort}: another program has it. Pick another port below.";
+            Status = $"Couldn't use port {s.GatewayPort}: {Core.Servers.ServerManager.PortProblem(s.GatewayPort, e)}. Pick another port below.";
         }
         RefreshNames();
     }

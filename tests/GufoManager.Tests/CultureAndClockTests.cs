@@ -49,4 +49,11 @@ public class CultureAndClockTests
         // Daylight saving ends: 03:00 becomes 02:00, so "now" is an hour before the last check.
         Assert.True(Clock.Due(last, last.AddHours(-1).AddSeconds(10), TimeSpan.FromSeconds(30)));
     }
+
+    [Fact]
+    public void A_port_Windows_reserves_is_not_called_taken()
+    {
+        Assert.Contains("Windows reserves port 50000", ServerManager.PortProblem(50000, new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.AccessDenied)));
+        Assert.Equal("another program has port 8080", ServerManager.PortProblem(8080, new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.AddressAlreadyInUse)));
+    }
 }
