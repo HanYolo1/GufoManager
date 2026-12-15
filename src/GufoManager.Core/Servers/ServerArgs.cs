@@ -240,10 +240,10 @@ public static partial class ServerArgs
         return result;
     }
 
-    /// <summary>Quotes one argument the way Windows programs (and gufo) parse it.</summary>
+    /// <summary>Quotes one argument the way Windows programs (and gufo) parse it; also any with a character cmd.exe acts on.</summary>
     public static string Quote(string arg)
     {
-        if (arg.Length > 0 && arg.IndexOfAny(new[] { ' ', '\t', '"' }) < 0) return arg;
+        if (arg.Length > 0 && arg.IndexOfAny(new[] { ' ', '\t', '"', '&', '|', '<', '>', '^', '(', ')' }) < 0) return arg;
         var sb = new StringBuilder("\"");
         int backslashes = 0;
         foreach (var ch in arg)

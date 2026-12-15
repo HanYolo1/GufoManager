@@ -336,7 +336,7 @@ public sealed class ServerManager
         var args = ArgumentsFor(p);
         foreach (var a in args)
             if (!CmdLaunch.SafeArgument(a))
-                return $"This option can't be passed safely: {a}";
+                return $"This option has a %, a quote or a line break, which can't be passed to gufo safely: {a}";
         if (!CmdLaunch.SafePath(s.GufoExe) || !CmdLaunch.SafePath(log))
             return $"Gufo's folder or the log folder has a % or \" in its path, which cmd.exe can't take: {s.GufoExe}, {log}";
         var cmd = CmdLaunch.Arguments(s.GufoExe, ServerArgs.Join(args), log)!;
@@ -375,7 +375,7 @@ public sealed class ServerManager
         var args = Engines.Arguments(e, p);
         foreach (var a in args)
             if (!CmdLaunch.SafeArgument(a))
-                return $"This option can't be passed safely: {a}";
+                return $"This option has a %, a quote or a line break, which can't be passed to gufo safely: {a}";
         if (!CmdLaunch.SafePath(log)) return $"The log folder has a % or \" in its path, which cmd.exe can't take: {log}";
         var cmd = CmdLaunch.Arguments(e.Exe, ServerArgs.Join(args), log)!;
 
