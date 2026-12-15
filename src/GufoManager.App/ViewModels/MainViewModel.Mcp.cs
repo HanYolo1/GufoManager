@@ -235,7 +235,7 @@ public sealed partial class MainViewModel
 
     private void FreshMemory()
     {
-        if (_memory is null || DateTime.Now - _memoryAt > TimeSpan.FromSeconds(15))
+        if (_memory is null || Clock.Due(_memoryAt, DateTime.Now, TimeSpan.FromSeconds(15)))
             ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
     }
 

@@ -69,7 +69,7 @@ public sealed partial class MainViewModel
     {
         var profile = arg switch { ProfileChip c => c.Profile, TaskProfile p => p, _ => null };
         if (profile is null || _switching) return;
-        if (_memory is null || DateTime.Now - _memoryAt > TimeSpan.FromSeconds(15))
+        if (_memory is null || Clock.Due(_memoryAt, DateTime.Now, TimeSpan.FromSeconds(15)))
             ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
         var plan = ProfileSwitch.Plan(profile, ServersNow());
         if (plan.NothingToDo) { Shell.Info($"What runs now is already \"{profile.Name}\"."); return; }

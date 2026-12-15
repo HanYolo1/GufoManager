@@ -46,7 +46,7 @@ public sealed partial class MainViewModel
     {
         var id = server.Id!;
         var wait = TimeSpan.FromSeconds(Math.Max(10, _host.Settings.GatewayWaitSeconds));
-        var deadline = DateTime.Now + wait;
+        var waited = System.Diagnostics.Stopwatch.StartNew();   // not the wall clock: a clock change mustn't end the wait early
         var t = TextServer;
         bool isText = id == t.Profile.Id;
         var row = isText ? null : OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id);
@@ -64,7 +64,7 @@ public sealed partial class MainViewModel
         while (McpMemoryRefusal(profile, server.Name) is { } full)
         {
             if (!said) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; waiting for GPU memory to free up"); said = true; }
-            if (DateTime.Now >= deadline)
+            if (waited.Elapsed >= wait)
                 return $"Starting {server.Name} would take GPU memory past your warning, and none freed up in {wait.TotalSeconds:0} s. " +
                        "Stop a server in Gufo Manager, or switch task profile.";
             await Task.Delay(2000);
@@ -74,7 +74,7 @@ public sealed partial class MainViewModel
         {
             if (isText)
             {
-                while (t.Busy && DateTime.Now < deadline) await Task.Delay(500);
+                while (t.Busy && waited.Elapsed < wait) await Task.Delay(500);
                 await t.StartForSwitchAsync();
             }
             else if (await Task.Run(() => OtherServers.StartForSwitch(row!)) is { } err) return $"{server.Name} didn't start: {err}";
@@ -83,7 +83,7 @@ public sealed partial class MainViewModel
         }
 
         // Ready when it answers to its model name.
-        while (DateTime.Now < deadline)
+        while (waited.Elapsed < wait)
         {
             await PollAsync();
             if (isText ? t.State == ServerState.Running && t.ServedModel.Length > 0 : row!.IsRunning && row.Model.Length > 0) return null;

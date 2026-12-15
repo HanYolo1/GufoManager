@@ -65,10 +65,9 @@ public sealed partial class MainViewModel
     private async Task CheckProfileRulesAsync(DateTime now)
     {
         var s = _host.Settings;
-        if (s.ProfileRules.Count == 0 || now - _rulesAt < TimeSpan.FromSeconds(30)) return;
+        if (s.ProfileRules.Count == 0 || !Clock.Due(_rulesAt, now, TimeSpan.FromSeconds(30))) return;
         _rulesAt = now;
-        var power = PowerState.Current();
-        bool? onBattery = power.StartsWith("on battery", StringComparison.Ordinal) ? true : power.StartsWith("plugged in", StringComparison.Ordinal) ? false : null;
+        bool? onBattery = PowerState.OnBattery();
         // The first check after start only suggests: a rule that already applies when Gufo Manager starts (with
         // Windows, say) never switches by itself over the servers that start with it.
         bool atStart = !_rulesStarted;

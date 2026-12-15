@@ -518,7 +518,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task MaybeRunScheduledUpdateAsync(DateTime now)
     {
-        if (_host.Settings.ScheduledUpdate is null || now - _scheduleLook < TimeSpan.FromMinutes(1)) return;
+        if (_host.Settings.ScheduledUpdate is null || !Clock.Due(_scheduleLook, now, TimeSpan.FromMinutes(1))) return;
         _scheduleLook = now;
         if (now < _host.Settings.ScheduledUpdate.NotBefore) return;
         var running = OtherServers.Rows.Where(r => r.IsRunning).ToList();
@@ -539,7 +539,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var mode = _host.Settings.KeepAwake;
         if (mode == KeepAwakeMode.Off) { KeepingAwake = false; Services.KeepAwake.Set(false); return; }
-        if (now - _awakeLook < TimeSpan.FromSeconds(10)) return;
+        if (!Clock.Due(_awakeLook, now, TimeSpan.FromSeconds(10))) return;
         _awakeLook = now;
         var running = OtherServers.Rows.Where(r => r.IsRunning).ToList();
         bool anyRunning = TextServer.IsManagedRunning || TextServer.State == ServerState.External || running.Count > 0;
@@ -675,7 +675,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void MaybeRunMonthlyCheck(IReadOnlyList<GufoProcess> procs)
     {
         var now = DateTime.Now;
-        if (now - _lastCheckLook < TimeSpan.FromMinutes(10)) return;
+        if (!Clock.Due(_lastCheckLook, now, TimeSpan.FromMinutes(10))) return;
         _lastCheckLook = now;
         var checks = _host.Checks;
         if (checks.LastFullCheck is null) { checks.LastFullCheck = now; checks.Save(); return; }
@@ -705,7 +705,7 @@ public sealed partial class MainViewModel : ObservableObject
             Dictionary<int, long>? gpu = null;
             Dictionary<int, double>? gpuUse = null;
             long? adapterUsed = null;
-            if (SelectedTab == Pages.Server && DateTime.Now - _lastGpuLook > TimeSpan.FromSeconds(10))
+            if (SelectedTab == Pages.Server && Clock.Due(_lastGpuLook, DateTime.Now, TimeSpan.FromSeconds(10)))
             {
                 _lastGpuLook = DateTime.Now;
                 (adapterUsed, gpu, gpuUse) = await Task.Run(() => (GpuMemory.AdapterUsed(), GpuMemory.ByProcess(), GpuUse.ByProcess()));
@@ -726,7 +726,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
             TextServer.ExpireUndo(now);
             UpdateKeepAwake(now);
-            if (SelectedTab == Pages.Server || _host.Settings.Profiles.Count > 0 && now - _chipsAt > TimeSpan.FromSeconds(10)) { _chipsAt = now; RefreshProfileChips(); }
+            if (SelectedTab == Pages.Server || _host.Settings.Profiles.Count > 0 && Clock.Due(_chipsAt, now, TimeSpan.FromSeconds(10))) { _chipsAt = now; RefreshProfileChips(); }
             await CheckProfileRulesAsync(now);
             MarkSelection();
             WriteServerDirectory();

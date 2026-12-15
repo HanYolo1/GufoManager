@@ -155,7 +155,7 @@ public sealed partial class MainViewModel
     private bool ConfirmStart(ServerProfile p)
     {
         if (_host.Settings.GpuTotalBytes <= 0) return true;
-        if (_memory is null || DateTime.Now - _memoryAt > TimeSpan.FromSeconds(15))
+        if (_memory is null || Clock.Due(_memoryAt, DateTime.Now, TimeSpan.FromSeconds(15)))
             ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
         if (_memory is not { } plan) return true;
         // 0.36.0: another engine's model is a file or folder of GGUF files; its size is the estimate until it ran here.

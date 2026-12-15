@@ -20,13 +20,18 @@ public static class PowerState
         return string.Join(", ", new[] { source, mode }.Where(s => s is not null));
     }
 
+    /// <summary>True on battery, false plugged in, null when Windows can't tell. The one place this is read.</summary>
+    public static bool? OnBattery()
+    {
+        try { return GetSystemPowerStatus(out var s) ? s.ACLineStatus switch { 0 => true, 1 => false, _ => null } : null; }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return null; }
+    }
+
     /// <summary>Now, on this PC ("" when Windows doesn't say).</summary>
     public static string Current()
     {
-        bool? battery = null;
+        bool? battery = OnBattery();
         Guid? overlay = null;
-        try { if (GetSystemPowerStatus(out var s) && s.ACLineStatus != 255) battery = s.ACLineStatus == 0; }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
         try { if (PowerGetEffectiveOverlayScheme(out var g) == 0) overlay = g; }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
         return Describe(battery, overlay);
