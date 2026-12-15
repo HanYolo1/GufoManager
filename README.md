@@ -204,12 +204,13 @@ yet: click More info, then Run anyway.
 
 ## Where things are
 
-- Settings: `%APPDATA%\GufoManager\settings.json` (Help > Your settings > Save to a file makes a copy; load it on a new PC to move there).
+- Settings: `%LOCALAPPDATA%\GufoManager\settings.json` (Help > Your settings > Save to a file makes a copy; load it on a new PC to move there).
+  Before 0.55.0 it was in `%APPDATA%\GufoManager`; it moves once, and the old file is kept as `settings.json.moved-to-local`.
 - Gufo Manager's own files: `%LOCALAPPDATA%\GufoManager`: `errors.log`, the activity list (`activity.jsonl`),
   speed history, model checks, and settings backups in `backups`.
 - Server logs, your own GGUF files and the prompt cache: the folders on the Settings page (on a new install,
   under `%LOCALAPPDATA%\GufoManager`).
-- `servers.json`: its path is on Connect apps.
+- `servers.json`: its path is on Connect apps (it stays in `%APPDATA%\GufoManager`).
 - To try things without touching your setup, start Gufo Manager with `GUFOMANAGER_TEST_ROOT` set to an empty
   folder: its settings and files go there.
 

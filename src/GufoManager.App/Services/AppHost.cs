@@ -78,6 +78,7 @@ public sealed class AppHost
     public AppHost(string? restoreFrom = null)
     {
         Store = new SettingsStore();
+        Store.MoveToLocal();   // first, so backups and restores use settings.json where it is from now on
         bool backupFailed = false; // then the version isn't recorded yet, so the next start tries again
         Backups = new SettingsBackups(Store.FilePath, Store.Machine.AppData);
         KnownGood = new KnownGood(Store.Machine.AppData);
@@ -111,6 +112,9 @@ public sealed class AppHost
         Quality = new QualityStore(Path.Combine(Store.Machine.AppData, "quality-checks"));
         Quality.CleanTemp();
         Activity = new ActivityLog(Path.Combine(Store.Machine.AppData, "activity.jsonl"));
+        if (Store.MovedFrom is { } movedFrom)
+            Activity.Record($"Moved settings.json from {Path.GetDirectoryName(movedFrom)} (roaming AppData) to {Path.GetDirectoryName(Store.FilePath)}; " +
+                            $"the old file is kept as settings.json{SettingsStore.MovedSuffix}. servers.json stays where it was.");
         Apps.FirstSeenToday += (program, port) => Activity.Record($"{program} connected to port {port}");
         StartWatcher.Started += (p, parent, grand) => Origins.Seen(p, parent, grand, DateTime.Now);
         StartWatcher.Start();

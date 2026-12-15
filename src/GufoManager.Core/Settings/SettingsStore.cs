@@ -14,7 +14,23 @@ public sealed class SettingsStore
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public string FilePath { get; }
+    /// <summary>settings.json: in %LOCALAPPDATA%\GufoManager (0.55.0: it was in the roaming %APPDATA%, see <see cref="MoveFromRoaming"/>).</summary>
+    public string FilePath { get; private set; }
+
+    /// <summary>servers.json, for agent tools: it stays in %APPDATA%\GufoManager, where apps were told to read it.</summary>
+    public string ServersJsonPath { get; }
+
+    /// <summary>Where settings.json was before 0.55.0 (roaming AppData), when it still has to be moved; null otherwise.</summary>
+    public string? RoamingFile { get; private set; }
+
+    /// <summary>Set by <see cref="Load"/> when it moved settings.json out of roaming AppData: where it was.</summary>
+    public string? MovedFrom { get; private set; }
+
+    /// <summary>The old file keeps this name after the move, so a roaming profile doesn't carry it to another PC as settings.</summary>
+    public const string MovedSuffix = ".moved-to-local";
+
+    /// <summary>Where settings.json goes when it's moved out of roaming AppData.</summary>
+    private string? _localTarget;
 
     /// <summary>The PowerShell launcher's settings, imported on first run.</summary>
     public string? LegacyLauncherConfig { get; init; }
@@ -39,14 +55,56 @@ public sealed class SettingsStore
         if (filePath is null && TestRoot is { } root)
         {
             FilePath = Path.Combine(root, "settings.json");
+            ServersJsonPath = Path.Combine(root, Servers.ServerDirectory.FileName);
             Machine = Machine.Current() with { LocalAppData = Path.Combine(root, "Local") };
             PathVariable = Environment.GetEnvironmentVariable("PATH");
             return;
         }
-        FilePath = filePath ?? Path.Combine(roaming, "GufoManager", "settings.json");
-        LegacyLauncherConfig = Path.Combine(roaming, "GufoLauncher", "config.json");
         Machine = Machine.Current();
         PathVariable = Machine.CurrentPath();
+        LegacyLauncherConfig = Path.Combine(roaming, "GufoLauncher", "config.json");
+        ServersJsonPath = Path.Combine(roaming, "GufoManager", Servers.ServerDirectory.FileName);
+        if (filePath is not null) { FilePath = filePath; return; }
+        // Settings hold this PC's folders, ports and GPU: they belong in local AppData, which doesn't roam.
+        FilePath = Path.Combine(Machine.AppData, "settings.json");
+        var old = Path.Combine(roaming, "GufoManager", "settings.json");
+        _localTarget = FilePath;
+        if (!File.Exists(FilePath) && File.Exists(old)) { RoamingFile = old; FilePath = old; }   // read there until Load moves it
+    }
+
+    /// <summary>
+    /// For a test: settings.json at <paramref name="localFile"/>, moved from <paramref name="roamingFile"/> when only that exists.
+    /// </summary>
+    public SettingsStore(string localFile, string roamingFile) : this(localFile)
+    {
+        _localTarget = localFile;
+        if (!File.Exists(localFile) && File.Exists(roamingFile)) { RoamingFile = roamingFile; FilePath = roamingFile; }
+    }
+
+    /// <summary>
+    /// 0.55.0: copies settings.json from roaming AppData to local AppData, then renames the old file (".moved-to-local"),
+    /// so another PC with the same roaming profile doesn't take this PC's folders. If the copy fails, this run reads
+    /// the old file and the move is tried again next time. Returns where it was moved from, or null.
+    /// </summary>
+    public void MoveToLocal()
+    {
+        if (RoamingFile is not null && _localTarget is not null) MovedFrom = MoveFromRoaming(_localTarget);
+    }
+
+    private string? MoveFromRoaming(string local)
+    {
+        if (RoamingFile is not { } old) return null;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(local)!);
+            File.Copy(old, local, overwrite: false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        FilePath = local;
+        RoamingFile = null;
+        try { File.Move(old, old + MovedSuffix, overwrite: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // the copy is what counts
+        return old;
     }
 
     /// <summary>
@@ -69,6 +127,7 @@ public sealed class SettingsStore
 
     public AppSettings Load()
     {
+        MoveToLocal();
         AppSettings? s = null;
         IsNew = !File.Exists(FilePath);
         if (File.Exists(FilePath))

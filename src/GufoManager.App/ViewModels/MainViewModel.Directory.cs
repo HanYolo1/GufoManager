@@ -13,8 +13,8 @@ public sealed partial class MainViewModel
 {
     // ---- servers.json: the read-only server list for agent harnesses
     private string? _directoryJson;
-    /// <summary>servers.json beside settings.json.</summary>
-    public string ServerDirectoryPath => Path.Combine(Path.GetDirectoryName(_host.Store.FilePath)!, ServerDirectory.FileName);
+    /// <summary>servers.json in %APPDATA%\GufoManager (it stayed there when settings.json moved to local AppData).</summary>
+    public string ServerDirectoryPath => _host.Store.ServersJsonPath;
 
     [RelayCommand] private void CopyServerDirectoryPath() { Shell.Copy(ServerDirectoryPath); TextServer.CopiedText = "Copied the path of servers.json."; }
     [RelayCommand] private void OpenServerDirectory() => Shell.OpenFile(ServerDirectoryPath);

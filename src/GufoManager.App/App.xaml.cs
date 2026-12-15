@@ -59,7 +59,7 @@ public partial class App : Application
         try
         {
             var store = new SettingsStore();
-            var servers = Path.Combine(Path.GetDirectoryName(store.FilePath)!, ServerDirectory.FileName);
+            var servers = store.ServersJsonPath;
             var fallback = new GufoManager.Core.Mcp.McpServer(new GufoManager.Core.Mcp.DirectoryFileTools(servers),
                 MainViewModel.AppVersion.Replace("Gufo Manager ", ""), MainViewModel.McpInstructions);
             using var http = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(3), UseProxy = false })
