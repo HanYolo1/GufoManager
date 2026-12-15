@@ -607,7 +607,7 @@ public sealed partial class MainViewModel : ObservableObject
         TextServer.CheckModelRequested += id => Models.CheckModel(id);
         Models.CatalogChanged += () => TextServer.CatalogChanged();
         Updates.GufoInstalled += previous => _ = CheckSpeedAfterUpdateAsync(previous);
-        _ = CheckDriverChangeAsync();
+        _ = CheckDriverChangeAsync().ContinueWith(t => App.LogError("Checking for a driver change failed", t.Exception!), TaskContinuationOptions.OnlyOnFaulted);
         Updates.GufoChanged += async () => { await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
         Settings.Saved += async () => { await Updates.LoadInstalledAsync(); await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
 

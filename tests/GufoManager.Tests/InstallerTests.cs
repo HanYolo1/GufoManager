@@ -35,6 +35,20 @@ public class InstallerTests : IDisposable
         _inst = new GufoInstaller(() => _s, _v);
     }
 
+    [Fact]
+    public void An_update_is_refused_up_front_when_the_folder_above_Gufo_is_read_only_or_Gufo_is_a_drive_root()
+    {
+        Assert.Null(_inst.CanUpdateHere(_ => null));
+        var why = _inst.CanUpdateHere(_ => "Access is denied.");
+        Assert.Contains(_root, why);
+        Assert.Contains("nothing was downloaded or changed", why);
+
+        var atRoot = new GufoInstaller(() => new AppSettings { GufoDir = @"D:\" }, _v);
+        Assert.Contains("root of a drive", atRoot.CanUpdateHere(_ => null));
+        Assert.Equal(@"D:\Gufo.backups", new AppSettings { GufoDir = @"D:\" }.BackupRoot);
+        Assert.Equal(@"C:\Gufo.backups", new AppSettings { GufoDir = @"C:\Gufo\" }.BackupRoot);
+    }
+
     public void Dispose() { try { Directory.Delete(_root, true); } catch (IOException) { } }
 
     private string MakeZip(string version, bool wrapInFolder = false)

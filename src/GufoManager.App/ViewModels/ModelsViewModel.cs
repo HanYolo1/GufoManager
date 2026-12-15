@@ -277,7 +277,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                 : "Gufo lists no models that work without an extra extension. Tick 'Also show models that need an extra extension' to see the others.";
             OnPropertyChanged(nameof(EmptyText));
             Split();
-            _ = MeasureDiskUseAsync(Rows.Where(r => r.Installed).ToList());
+            _ = MeasureDiskUseAsync(Rows.Where(r => r.Installed).ToList()).ContinueWith(t => App.LogError("Measuring the models' disk use failed", t.Exception!), TaskContinuationOptions.OnlyOnFaulted);
         }
         finally { Loading = false; }
     }

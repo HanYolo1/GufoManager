@@ -246,7 +246,12 @@ public partial class App : Application
         if (!background) ShowWindow();
         if (notWritable is not null)
             Shell.Error("Gufo Manager can't save to these folders, so settings or logs may be lost:\n\n" + notWritable);
-        if (_host.Store.CorruptCopy is { } corrupt)
+        if (_host.Store.ReadError is { } readError)
+            Shell.Error($"Gufo Manager couldn't open its settings file, so it started with default settings and won't save any changes this time, " +
+                        $"so the file is left as it is:\n\n{_host.Store.FilePath}\n{readError}\n\n" +
+                        "Another program (a backup tool or antivirus) may be holding it. Close Gufo Manager and start it again; " +
+                        "if it keeps happening, check that you can open the file, or restore a backup from Settings, Updates.");
+        else if (_host.Store.CorruptCopy is { } corrupt)
             Shell.Error($"Gufo Manager couldn't read its settings file, so it started with default settings.\n\n" +
                         $"The unreadable file was kept as {corrupt}. Your folders and server settings are in it; " +
                         "fix it in a text editor and copy it back over settings.json (with Gufo Manager closed), or set things up again.");

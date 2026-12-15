@@ -203,7 +203,10 @@ public sealed class AppSettings
     public string GufoExe => Path.Combine(GufoDir, "gufo.exe");
 
     /// <summary>Previous versions are kept next to the Gufo folder, e.g. C:\Gufo.backups.</summary>
-    public string BackupRoot => GufoDir.TrimEnd('\\', '/') + ".backups";
+    /// <summary>Beside Gufo's folder ("C:\\Gufo.backups"); for a drive's root, which has nothing beside it, inside it.</summary>
+    public string BackupRoot => GufoDir.TrimEnd('\\', '/') is { } d && (d.Length == 0 || d.EndsWith(':'))
+        ? Path.Combine(GufoDir.Length == 0 ? "" : d + "\\", "Gufo.backups")
+        : GufoDir.TrimEnd('\\', '/') + ".backups";
 
     public string LogFileFor(ServerProfile p) => Path.Combine(LogDir, p.Id + ".log");
 

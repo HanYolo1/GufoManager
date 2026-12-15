@@ -275,7 +275,13 @@ public sealed partial class OtherServersViewModel : ObservableObject
     {
         r.StopRequested = true;
         var what = IdleStop.Describe(p.StopWhenIdleMinutes).ToLowerInvariant();
-        await _host.Servers.StopAsync(p);
+        try { await _host.Servers.StopAsync(p); }
+        catch (Exception e)
+        {
+            r.StopRequested = false;   // so the next check can try again
+            App.LogError($"Stopping the idle server on port {r.Port} failed", e);
+            return;
+        }
         r.IdleNote = $"stopped {what} ({now:HH:mm})";
         _host.RaiseNotify(p.IsOtherEngine ? "Server stopped" : "Gufo server stopped", $"The {r.Kind.DisplayName()} server on port {r.Port} was stopped {what}, to free its memory.", page: Pages.Server);
     }

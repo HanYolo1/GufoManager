@@ -98,6 +98,28 @@ public class ExistingSettingsTests
         """;
 
     [Fact]
+    public void A_locked_settings_file_gives_defaults_and_is_never_overwritten()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gm-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, "settings.json");
+            File.WriteAllText(file, ThisPcSettings);
+            var store = new SettingsStore(file) { Machine = FakePc.Make(), PathVariable = "", LegacyLauncherConfig = null };
+            AppSettings s;
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None)) s = store.Load();
+            Assert.NotNull(store.ReadError);
+            Assert.Null(store.CorruptCopy);
+            Assert.NotEqual(@"C:\llm\gufo", s.ModelsDir);   // defaults, not the file's
+            store.Save(s);
+            Assert.Equal(ThisPcSettings, File.ReadAllText(file));
+            Assert.Single(Directory.GetFiles(dir));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void An_existing_settings_file_keeps_its_folders_and_servers()
     {
         var dir = Path.Combine(Path.GetTempPath(), "gm-test-" + Guid.NewGuid().ToString("N"));

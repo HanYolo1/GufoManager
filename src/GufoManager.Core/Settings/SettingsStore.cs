@@ -58,6 +58,12 @@ public sealed class SettingsStore
     /// <summary>settings.json couldn't be read and no copy could be made of it.</summary>
     public bool CorruptCopyFailed { get; private set; }
 
+    /// <summary>
+    /// Set by <see cref="Load"/> when settings.json is there but couldn't be opened (locked by another program, or no
+    /// permission). The app then runs on defaults and <see cref="Save"/> doesn't write, so the file isn't replaced.
+    /// </summary>
+    public string? ReadError { get; private set; }
+
     /// <summary>Set by <see cref="Load"/> when there was no settings.json yet: Gufo Manager's first start here.</summary>
     public bool IsNew { get; private set; }
 
@@ -67,9 +73,24 @@ public sealed class SettingsStore
         IsNew = !File.Exists(FilePath);
         if (File.Exists(FilePath))
         {
-            try { s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json); }
-            catch (JsonException) { s = null; }
-            if (s is null) { CorruptCopy = KeepCorrupt(DateTime.Now); CorruptCopyFailed = CorruptCopy is null; }
+            string? text = null;
+            // A backup tool or antivirus may hold the file for a moment: try a few times before giving up.
+            for (int attempt = 0; attempt < 3 && text is null; attempt++)
+            {
+                try { text = File.ReadAllText(FilePath); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                {
+                    ReadError = Util.ErrorHints.Explain(e);
+                    if (attempt < 2) Thread.Sleep(300);
+                }
+            }
+            if (text is not null)
+            {
+                ReadError = null;
+                try { s = JsonSerializer.Deserialize<AppSettings>(text, Json); }
+                catch (JsonException) { s = null; }
+                if (s is null) { CorruptCopy = KeepCorrupt(DateTime.Now); CorruptCopyFailed = CorruptCopy is null; }
+            }
         }
         if (s is null)
         {
@@ -97,8 +118,9 @@ public sealed class SettingsStore
     /// <summary>Writes settings.json and returns the JSON written.</summary>
     public string Save(AppSettings s)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         var json = JsonSerializer.Serialize(s, Json);
+        if (ReadError is not null) return json;   // the real file couldn't be read: don't replace it with defaults
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         var tmp = FilePath + ".tmp";
         File.WriteAllText(tmp, json);
         File.Move(tmp, FilePath, overwrite: true);

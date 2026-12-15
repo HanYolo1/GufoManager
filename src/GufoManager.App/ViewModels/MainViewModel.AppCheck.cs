@@ -73,6 +73,7 @@ public sealed partial class MainViewModel
         {
             try { await RunAppCheckAsync(notify: true); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { }
+            catch (Exception e) { App.LogError("Checking apps' saved settings failed (it runs again in 30 minutes)", e); }
             await Task.Delay(TimeSpan.FromMinutes(30));
         }
     }
