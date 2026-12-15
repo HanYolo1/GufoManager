@@ -10,7 +10,7 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 **[Download the latest release](https://github.com/HanYolo1/GufoManager/releases/latest)** ·
 **[Read the guide](docs/guide.md)** · Tested with Gufo 0.42.0
 
-![The Server page in use: the text server running, with its last answer, how much of its context the last request filled and the app using it; a speech-to-text server running and an embeddings server stopped; the GPU memory bar; and the task profiles, with Voice ticked](docs/screenshots/overview.png)
+![The Server page: "All good: 2 servers running, 52.9 GB free, no updates" at the top; the Voice profile ticked; the text server running Qwen4 35B-A3B, its last answer at 108 tokens/s and the app that sent it; the GPU memory bar with each server's share; a speech-to-text server running and an embeddings server stopped](docs/screenshots/overview.png)
 
 ## Why Gufo Manager
 
@@ -59,6 +59,10 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 
 ### Servers and profiles
 
+- **"Is everything OK?"** at the top of the Overview: one line ("All good: 2 servers running, 18.0 GB free, no
+  updates"), which turns amber only when something needs you, with a button to where each thing is fixed.
+- **Simple and Advanced views** (Settings): Simple hides expert options such as Speed-up, Sessions and the
+  server's Advanced options; they keep their settings and still apply. New installs start in Simple.
 - A card for each server (text, speech to text, text to speech, embeddings, reranker, image, video) with Start,
   Stop and Restart, and what it's doing now: "Loading", "Working on 1 request · 45 s", or its last answer's
   speed. The text server shows how much of its context the last request filled.
@@ -121,8 +125,13 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   change, with Undo), and brings an older entry up to date.
 - **Gateway** (optional, off by default): one address, `http://127.0.0.1:41100/v1`, for all your servers. Apps name
   a model or one of your aliases (`code`, `fast`) and the request goes to the server running it. It never picks a
-  model on its own and listens on this PC only.
+  model on its own and listens on this PC only. Optionally it starts a stopped server of your task profile when an
+  app asks for it (after the GPU memory check), and stops it again once unused.
 - Connect apps shows which programs are connected now; Usage counts requests and tokens per program and server.
+
+![The Gateway page: one address for every server, on for apps on this PC only; the names apps can use now (the alias code and each running model); and "When a model isn't running", with start on demand ticked, wait up to 2 minutes and stop again after 15 minutes unused](docs/screenshots/gateway.png)
+
+![The Usage page, last 7 days: requests, prompt tokens and generated tokens per program and server (sample data)](docs/screenshots/usage.png)
 
 ### Safety and backups
 
@@ -138,6 +147,8 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   Deleting files still asks first. Settings can bring the questions back.
 - The Activity list (Help page) shows what happened lately: starts, stops, crashes, profile switches, updates,
   restores and settings changes, in words ("Text model: context 64k → 128k").
+- **Moving to a new PC**: Help > Your settings > "Save to a file..." includes your models. Loading it on the new
+  PC shows first what it changes, keeps that PC's own folders, and downloads the missing models after.
 - **Known-good setup** (Updates page): mark a setup that works, and later return to it. It puts back the settings
   and the Gufo version (when it's still kept), and names any models that changed since.
 - Downloads and updates are verified (SHA-256, `gufo model verify`), and server options are checked against the
@@ -175,6 +186,9 @@ One or two lines each; [the guide](docs/guide.md) has the details.
     they slow the servers down.
   - **AMD driver watch:** every speed result records the driver. After a driver update the text server is
     measured again, and a clear slowdown gets a notice with the old and new numbers.
+  - **Hardware page**: the GPU's temperature, power, clock and load, read through AMD's ADLX. Measure the text
+    server once in each power mode (Silent, Performance, Turbo) to see speed per watt and a suggested mode;
+    Gufo Manager never switches the mode itself. A slower speed result says when heat explains it.
   - **GPU memory split** (Settings) shows how memory is shared between the GPU and Windows, and advises from what
     your servers used. Gufo Manager never changes it; it says where it's set.
 - **Free up disk space...** lists old Gufo versions, downloads, unfinished files and caches that can be deleted.
@@ -182,11 +196,13 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   and offers the extra copies (compared byte for byte before each is removed). The same model in other quants is
   listed for information only.
 
-![The Benchmarks sub-page at the Z13 size: five speed and quality runs in one table, with a Q8_0 and a UD-Q4_K_XL quality check of Qwen4 35B-A3B ticked; the verdict line "Q8_0 vs UD-Q4_K_XL: +1 question (3 gained, 2 lost), same speed, +9.6 GiB"; the metrics table (score 60/75 and 59/75, answers cut off, time and tokens per question, generation and prompt speed, time to first token, draft tokens accepted, GPU memory 43.3 and 33.7 GiB, total time, Gufo version and settings); the five questions graded differently, in green and red; and question 43 open, passed by Q8_0 and cut off at the token limit by UD-Q4_K_XL](docs/screenshots/benchmarks.png)
+![The Hardware page: the GPU now (temperature, power, clock, load and Windows' power mode), and Power modes with one mode measured: 103.8 tokens/s at 60 W and 96 °C](docs/screenshots/hardware.png)
+
+![The Benchmarks sub-page: a speed measurement (107.7 tokens/s, 63% of draft tokens accepted, GPU 95 °C and 71 W) and a 20-question quality check of Qwen4 35B-A3B (18 of 20 passed) in one table, the quality run ticked with its settings and the questions not passed](docs/screenshots/benchmarks.png)
 
 ## Requirements
 
-- Windows 11 (x64).
+- Windows 11 (x64). The setup also runs on Windows 10 1607 or later.
 - Gufo for Windows, and Gufo's own hardware requirements: an AMD Strix Halo GPU (gfx1151). Gufo Manager checks
   this on first run. It is developed on a Radeon 8060S.
 - Gufo Manager finds Gufo on PATH, in `%LOCALAPPDATA%\Programs\Gufo` or in `C:\Gufo`; if it isn't there, the
