@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.55.1
+
+Fixes found while retaking the screenshots.
+
+- Usage, "Used by" and Connect apps no longer count another running Gufo Manager (for example a test copy beside the
+  installed one) as a program using your servers. It checks the same servers, so its checks showed as "GufoManager",
+  and a request from an app that connected only briefly could be credited to it.
+- Usage shows "Gufo Manager" and "GufoManager" as one row (earlier days included).
+- Updates: on a short window the release notes kept only their heading, with "What changed for you" and nothing
+  under it. The page now keeps room for them and scrolls instead.
+
 ## 0.55.0
 
 One-click Connect.

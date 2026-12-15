@@ -741,11 +741,31 @@ public sealed partial class MainViewModel : ObservableObject
             .Distinct();
         var uses = new Dictionary<int, ServerUse>();
         foreach (var port in ports)
-            _host.Users.Record(port, uses[port] = ServerUsers.Find(tcp, port, Environment.ProcessId), _host.ProgramName, now);
+            _host.Users.Record(port, uses[port] = ServerUsers.Find(tcp, port, GufoManagerPids(now)), _host.ProgramName, now);
         _host.Apps.Record(uses, _host.ProgramName, now);
         _anyConnected = uses.Values.Any(u => u.Any);
         if (SelectedTab == Pages.Connect) Apps.Refresh();
         await CountUsageAsync(uses, now);
+    }
+
+    private HashSet<int> _managerPids = new() { Environment.ProcessId };
+    private DateTime _managerPidsAt;
+
+    /// <summary>
+    /// This Gufo Manager and any other running one (looked up every 15 seconds): another copy, such as a test copy beside
+    /// the installed one, checks the same servers, and its checks aren't a program using them.
+    /// </summary>
+    private HashSet<int> GufoManagerPids(DateTime now)
+    {
+        if (!Clock.Due(_managerPidsAt, now, TimeSpan.FromSeconds(15))) return _managerPids;
+        _managerPidsAt = now;
+        var pids = new HashSet<int> { Environment.ProcessId };
+        try
+        {
+            foreach (var p in System.Diagnostics.Process.GetProcessesByName("GufoManager")) using (p) pids.Add(p.Id);
+        }
+        catch (InvalidOperationException) { }
+        return _managerPids = pids;
     }
 
     private readonly Dictionary<string, (long Length, DateTime Written, IReadOnlyList<GufoLogLine> Lines)> _usageLogs = new();

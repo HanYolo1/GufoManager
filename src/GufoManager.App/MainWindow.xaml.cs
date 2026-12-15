@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         }
         // Output boxes follow new text unless you've scrolled up to read.
         foreach (var box in new[] { JobOutput, UpdateLog }) FollowTail(box);
+        UpdatesGrid.LayoutUpdated += (_, _) => KeepNotesRoom();
         SourceInitialized += (_, _) => { Place(); KeepOnScreen(); };
         // Docking, undocking or changing the resolution can leave the window off-screen or larger than the screen.
         EventHandler displays = (_, _) => Dispatcher.BeginInvoke(KeepOnScreen, System.Windows.Threading.DispatcherPriority.Background);
@@ -81,6 +82,28 @@ public partial class MainWindow : Window
     }
 
     private MainViewModel? Vm => DataContext as MainViewModel;
+
+    /// <summary>The release notes and the update log are never squeezed below this (they scroll inside).</summary>
+    private const double NotesRoom = 240;
+
+    /// <summary>
+    /// 0.55.1: on a short window the Updates cards left the release notes one line ("What changed for you" and
+    /// nothing under it). The page's least height is now the other cards plus <see cref="NotesRoom"/>, so it
+    /// scrolls instead.
+    /// </summary>
+    private void KeepNotesRoom()
+    {
+        double need = UpdatesPage.Padding.Top + UpdatesPage.Padding.Bottom;
+        foreach (var c in UpdatesGrid.Children.OfType<FrameworkElement>())
+        {
+            if (c.Visibility != Visibility.Visible) continue;
+            bool notes = Grid.GetRow(c) == 3;
+            if (notes && !(c is Panel p && p.Children.OfType<UIElement>().Any(x => x.Visibility == Visibility.Visible))) continue;
+            need += (notes ? NotesRoom : c.ActualHeight) + c.Margin.Top + c.Margin.Bottom;
+        }
+        need = Math.Max(560, Math.Ceiling(need));
+        if (Math.Abs(UpdatesPage.MinHeight - need) >= 1) UpdatesPage.MinHeight = need;
+    }
 
     /// <summary>
     /// Puts the window where it was last time if that is still on a screen (shrunk to fit), or
