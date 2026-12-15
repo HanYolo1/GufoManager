@@ -2368,10 +2368,11 @@
 
             <!-- ============================================================ UPDATES -->
             <TabItem Header="Updates" Tag="&#xE895;" DataContext="{Binding Updates}">
-                <!-- Fills the page, but never shorter than 560: below that the page scrolls, so the release notes keep room. -->
+                <!-- Fills the page, but never shorter than 560: below that the page scrolls, so the release notes keep room.
+                     0.55.1: the code-behind raises the 560 to what the other cards take plus room for the notes. -->
                 <ScrollViewer x:Name="UpdatesScroll" VerticalScrollBarVisibility="Auto">
-                <Border Padding="24,20,24,20" MinHeight="560" Height="{Binding ViewportHeight, ElementName=UpdatesScroll}">
-                    <Grid>
+                <Border x:Name="UpdatesPage" Padding="24,20,24,20" MinHeight="560" Height="{Binding ViewportHeight, ElementName=UpdatesScroll}">
+                    <Grid x:Name="UpdatesGrid">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>

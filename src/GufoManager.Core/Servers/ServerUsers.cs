@@ -20,7 +20,14 @@ public sealed class ServerUsers
     /// both ends (the server's side names the client's port), so connections to some other machine's
     /// port with the same number don't count. Connections of <paramref name="ignorePid"/> (Gufo Manager's own checks) are left out.
     /// </summary>
-    public static ServerUse Find(IReadOnlyList<TcpRow> table, int port, int ignorePid = 0)
+    public static ServerUse Find(IReadOnlyList<TcpRow> table, int port, int ignorePid = 0) =>
+        Find(table, port, new HashSet<int> { ignorePid });
+
+    /// <summary>
+    /// As above, leaving out the connections of every process in <paramref name="ignorePids"/>: 0.55.1 passes each running
+    /// Gufo Manager (a test copy beside the installed one checks the same servers), so their health checks aren't "used by".
+    /// </summary>
+    public static ServerUse Find(IReadOnlyList<TcpRow> table, int port, IReadOnlySet<int> ignorePids)
     {
         var serverPids = table.Where(r => r.State == TcpState.Listen && r.LocalPort == port).Select(r => r.Pid).ToHashSet();
         if (serverPids.Count == 0) return ServerUse.None;
@@ -28,8 +35,8 @@ public sealed class ServerUsers
         var clientPorts = serverSide.Select(r => r.RemotePort).ToHashSet();
         var clients = table.Where(r => r.State == TcpState.Established && r.RemotePort == port &&
                                        clientPorts.Contains(r.LocalPort) && !serverPids.Contains(r.Pid)).ToList();
-        var ignoredPorts = clients.Where(c => c.Pid == ignorePid).Select(c => c.LocalPort).ToHashSet();
-        clients.RemoveAll(c => c.Pid == ignorePid);
+        var ignoredPorts = clients.Where(c => ignorePids.Contains(c.Pid)).Select(c => c.LocalPort).ToHashSet();
+        clients.RemoveAll(c => ignorePids.Contains(c.Pid));
         var matched = clients.Select(c => c.LocalPort).ToHashSet();
         var counts = clients.GroupBy(c => c.Pid).ToDictionary(g => g.Key, g => g.Count());
         return new ServerUse(counts, serverSide.Count(r => !matched.Contains(r.RemotePort) && !ignoredPorts.Contains(r.RemotePort)));

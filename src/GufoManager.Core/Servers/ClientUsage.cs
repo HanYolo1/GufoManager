@@ -142,10 +142,17 @@ public sealed class UsageBook
         Sum(_rows.Where(r => string.CompareOrdinal(r.Day, DayOf(fromDay)) >= 0));
 
     public static IReadOnlyList<UsageTotal> Sum(IEnumerable<UsageRow> rows) =>
-        rows.GroupBy(r => (Client: r.Client.ToLowerInvariant(), r.Server))
+        rows.Select(r => IsGufoManager(r.Client) ? r with { Client = UsageTracker.Self } : r)
+            .GroupBy(r => (Client: r.Client.ToLowerInvariant(), r.Server))
             .Select(g => new UsageTotal(g.First().Client, g.Key.Server, g.Sum(r => r.Requests), g.Sum(r => r.PromptTokens), g.Sum(r => r.GeneratedTokens)))
             .OrderByDescending(t => t.PromptTokens + t.GeneratedTokens).ThenByDescending(t => t.Requests).ThenBy(t => t.Client, StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+    /// <summary>
+    /// 0.55.1: another running Gufo Manager (a test copy) was counted under its process name, "GufoManager", beside
+    /// this one's "Gufo Manager"; both are shown as one row.
+    /// </summary>
+    private static bool IsGufoManager(string client) => string.Equals(client, "GufoManager", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Writes the file if anything changed, dropping days older than <see cref="KeepDays"/>.</summary>
     public void Save(DateTime now)
