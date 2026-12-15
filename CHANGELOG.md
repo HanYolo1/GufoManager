@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.55.2
+
+- Updating Gufo Manager from the Updates page no longer depends on the old copy closing within 20 seconds. The setup
+  now waits until the program file is free, up to a minute more. Before, a slower close made the silent update give
+  up, and Gufo Manager wasn't running afterwards. If the file is still in use after that, the setup stops before
+  changing anything and the running copy keeps running.
+
 ## 0.55.1
 
 Fixes found while retaking the screenshots.
