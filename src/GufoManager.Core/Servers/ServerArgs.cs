@@ -283,11 +283,16 @@ public static partial class ServerArgs
     /// <summary>What a running gufo process's command line says about the server it is.</summary>
     public sealed record ServeInfo(int Port, ServerKind Kind, string? Model);
 
-    /// <summary>Reads port, kind and model from a `gufo serve` command line; null if it isn't one.</summary>
+    /// <summary>
+    /// Reads port, kind and model from a `gufo serve` command line; null if it isn't one. 0.55.3: "gufo serve llm --help"
+    /// (which Gufo Manager runs at start to read Gufo's options) only prints help: it isn't a server, and without --port it
+    /// read as one on 8080, so the Text model's card showed "Crashed" a moment later on every launch.
+    /// </summary>
     public static ServeInfo? ParseServe(string? commandLine)
     {
         if (string.IsNullOrEmpty(commandLine)) return null;
         if (!ServeRegex().IsMatch(commandLine)) return null;
+        if (Split(commandLine).Any(a => a is "--help" or "-h" or "--version")) return null;
         int port = 8080;
         var pm = PortRegex().Match(commandLine);
         if (pm.Success) port = int.Parse(pm.Groups[1].Value, CultureInfo.InvariantCulture);
