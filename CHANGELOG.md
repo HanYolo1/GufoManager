@@ -53,6 +53,18 @@ From the GUI review of 0.55.0:
 - Add to also has Continue... (the mcpServers list in ~/.continue/config.yaml) and LM Studio... (mcp.json in LM
   Studio's folder, following its home pointer), with the same preview, update, copy and Undo; Ctrl+K has both.
 
+From a review of how Gufo Manager runs on other Windows PCs:
+
+- Starter profiles fit the PC: before any server has run, the GPU memory is estimated from Windows, and when it
+  isn't known the smaller text model (and a 64k context for Coding) is suggested. Starter models missing from the
+  installed Gufo are swapped for a similar one or left out, with a note.
+- Folders with & ^ | < > or brackets (a user name like "R&D") no longer stop servers from starting.
+- A Gufo update checks first that it can write beside Gufo's folder (not Program Files, not a drive's root).
+- A settings file another program is holding gives default settings for that run and is never overwritten.
+- Background checks record failures in errors.log instead of stopping silently.
+- Daylight saving ending no longer pauses profile rules, scheduled updates and keep-awake for an hour.
+- A port Windows reserves (Hyper-V, WSL, Docker) is named as such. Setup needs Windows 10 1607 or later.
+
 ## 0.54.0
 
 Blind A/B test in Test chat.
