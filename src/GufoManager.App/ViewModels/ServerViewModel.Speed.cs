@@ -12,6 +12,24 @@ public sealed partial class ServerViewModel
 {
     // ---- Speed measurement ------------------------------------------------------------
     private SpeedTest _speedTest => _host.Speed;
+
+    /// <summary>
+    /// 0.50.0, for "Why is it slow?": the share of the context the last request filled, the requests being answered
+    /// now, and why the last speed measurement was slower than the one before (if its heat or power explains it).
+    /// </summary>
+    public (double? ContextShare, int Busy, string? SpeedNote, string? MeasuredDriver, DateTime? MeasuredAt) SlowParts()
+    {
+        var last = GufoLog.LastFinished(_allLines);
+        int? ctx = ServedContext ?? (Profile.Context > 0 ? Profile.Context : null);
+        double? share = last?.PromptTokens is { } p && ctx is > 0 ? (double)(p + (last.GeneratedTokens ?? 0)) / ctx.Value : null;
+        var history = _speedTest.History().Where(r => r.Model == ServedModel || r.Model == Profile.Model).OrderBy(r => r.Time).ToList();
+        // Only a recent measurement (30 days) counts as a reason now, with its date.
+        string? note = history.Count > 0 && DateTime.Now - history[^1].Time < TimeSpan.FromDays(30)
+                       && HeatNote.Explain(history[^1], HeatNote.Previous(history, history[^1])) is { Length: > 0 } n
+            ? $"{n} (measured {history[^1].Time.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)})" : null;
+        var lastDriver = history.LastOrDefault(r => r.GpuDriver is not null);
+        return (share, State == ServerState.Running ? GufoLog.OpenRequests(_allLines).Count : 0, note, lastDriver?.GpuDriver, lastDriver?.Time);
+    }
     [ObservableProperty] private string _speedText = "";
     [ObservableProperty] private bool _measuring;
 
@@ -72,7 +90,11 @@ public sealed partial class ServerViewModel
     public Task<SpeedResult?> MeasureAfterDriverUpdateAsync() =>
         CanMeasure() ? MeasureAsync("Speed check after the AMD driver update: ") : Task.FromResult<SpeedResult?>(null);
 
-    private async Task<SpeedResult?> MeasureAsync(string label)
+    /// <summary>0.43.0: the same measurement for the Hardware page's power modes (it asks the user itself).</summary>
+    public Task<SpeedResult?> MeasureForPowerModeAsync(Action<string> report) =>
+        CanMeasure() ? MeasureAsync("Measuring: ", report) : Task.FromResult<SpeedResult?>(null);
+
+    private async Task<SpeedResult?> MeasureAsync(string label, Action<string>? report = null)
     {
         Measuring = true;
         MeasureSpeedCommand.NotifyCanExecuteChanged();
@@ -80,13 +102,22 @@ public sealed partial class ServerViewModel
         try
         {
             var version = (await _host.Cli.GetVersionAsync())?.Version;
-            var progress = new Progress<string>(s => SpeedText = label + s);
+            var progress = new Progress<string>(s => { SpeedText = label + s; report?.Invoke(label + s); });
             _host.Usage.OwnBusy(Profile.Port);
             SpeedResult result;
             var (quant, gpu) = LoadedModel();
-            try { result = await _speedTest.RunAsync(BaseUrl, ServedModel, RunningDraftName(), version, ServedContext ?? Profile.Context, Profile.Sessions, progress, quant, gpu); }
+            var history = _speedTest.History();
+            try
+            {
+                result = await _speedTest.RunAsync(BaseUrl, ServedModel, RunningDraftName(), version, ServedContext ?? Profile.Context, Profile.Sessions, progress, quant, gpu,
+                    gpu: () => _host.Gpu.Value.Read());
+            }
             finally { _host.Usage.OwnDone(Profile.Port); }
-            SpeedText = $"Measured: {result.Describe()}. It's ticked in the table below.";
+            // 0.43.0, heat watch: the GPU's temperature and power next to the speed, and why it's slower when they explain it.
+            var heat = HeatNote.Explain(result, HeatNote.Previous(history, result));
+            SpeedText = $"Measured: {result.Describe()}" + (HeatNote.Gpu(result) is { Length: > 0 } g ? $", {g}" : "") + ". It's ticked in the table below." +
+                        (heat is null ? "" : "\n" + heat);
+            report?.Invoke(SpeedText);
             PickOnly(Benchmarks.SpeedId(result));
             return result;
         }

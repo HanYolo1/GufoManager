@@ -23,7 +23,33 @@ public partial class MainWindow : Window
             e.Handled = true;
             OpenCommandSearch();
         };
-        DataContextChanged += (_, _) => { if (Vm is { } vm) vm.ShowCommandSearch = OpenCommandSearch; };
+        // 0.49.0: Ctrl+Z undoes the change the Undo bar offers. A text box handles its own Ctrl+Z first (KeyDown, not Preview).
+        KeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.Z || System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control) return;
+            if (!Services.UndoBar.Instance.IsShown) return;
+            // In a text field Ctrl+Z belongs to the field, even with nothing left to undo there.
+            if (System.Windows.Input.Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase) return;
+            e.Handled = true;
+            Services.UndoBar.Instance.UndoNow();
+        };
+        DataContextChanged += (_, _) =>
+        {
+            if (Vm is not { } vm) return;
+            vm.ShowCommandSearch = OpenCommandSearch;
+            // A profile rule's suggestion is announced as it appears.
+            vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(MainViewModel.RuleSuggestion) && vm.HasRuleSuggestion)
+                    Dispatcher.BeginInvoke(() => Announce(RuleSuggestionText), System.Windows.Threading.DispatcherPriority.Background);
+            };
+        };
+        // 0.55.0: screen readers are told when the Undo bar shows or changes.
+        Services.UndoBar.Instance.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is not (nameof(Services.UndoBar.Text) or nameof(Services.UndoBar.IsShown)) || !Services.UndoBar.Instance.IsShown) return;
+            Dispatcher.BeginInvoke(() => Announce(UndoBarText), System.Windows.Threading.DispatcherPriority.Background);
+        };
         // Layout check: GUFOMANAGER_UI_SCALE=1.25 draws everything 25% larger in the same window,
         // a stricter test than Windows' Text size at 125% (which enlarges text only). Below 1 it draws smaller,
         // so a small screen can show the layout a larger one would get (0.5 in a 1280-wide window = 2560 wide).
@@ -133,4 +159,18 @@ public partial class MainWindow : Window
         };
         box.TextChanged += (_, _) => { if (atEnd) box.ScrollToEnd(); };
     }
+
+    /// <summary>Raises a live-region change on an element, so screen readers read its name now.</summary>
+    internal static void Announce(UIElement element)
+    {
+        var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(element)
+                   ?? System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(element);
+        peer?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+    }
+
+    private void UndoBar_Hold(object sender, System.Windows.Input.MouseEventArgs e) =>
+        Services.UndoBar.Instance.Hold(UndoBarPanel.IsMouseOver || UndoBarPanel.IsKeyboardFocusWithin);
+
+    private void UndoBar_FocusChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+        Services.UndoBar.Instance.Hold(UndoBarPanel.IsMouseOver || UndoBarPanel.IsKeyboardFocusWithin);
 }

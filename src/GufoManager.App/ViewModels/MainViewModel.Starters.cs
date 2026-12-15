@@ -8,13 +8,17 @@ namespace GufoManager.App.ViewModels;
 /// <summary>Starter profiles: a ready-made profile for one use, with the servers and downloads it needs.</summary>
 public sealed partial class MainViewModel
 {
-    /// <summary>Qwen4 35B-A3B Q4 needs about this much GPU memory; below it the starters use the smaller text model.</summary>
-    private const long BigTextGpuBytes = 24L << 30;
-
     /// <summary>The starters for the "Starter profiles" menu.</summary>
-    public IReadOnlyList<Starter> Starters => StarterProfiles.All(BigTextFits());
+    public IReadOnlyList<Starter> Starters => StarterProfiles.For(ReachableGpu());
 
-    private bool BigTextFits() => _memory is not { Total: > 0 } m || m.Total >= BigTextGpuBytes;
+    /// <summary>
+    /// The GPU memory a model can use: Gufo's measurement once a server ran, otherwise an estimate from the GPU's own
+    /// share and Windows' memory. On a clean PC nothing is measured yet, and a guess must not offer a 24 GB model to a
+    /// 32 GB PC.
+    /// </summary>
+    private long? ReachableGpu() =>
+        StarterProfiles.ReachableGpuBytes(_memory is { Total: > 0 } m ? m.Total : _host.Settings.GpuTotalBytes, MemorySplit.ReadDedicated(), MemorySplit.WindowsMemory());
+
 
     /// <summary>
     /// The first-run step after finding Gufo and checking the PC: pick a use, which creates its starter profile
@@ -48,18 +52,30 @@ public sealed partial class MainViewModel
     {
         if (starter is null) return;
         // The menu's list is bound once; the GPU memory known now decides the text model.
-        starter = StarterProfiles.All(BigTextFits()).FirstOrDefault(x => x.Name == starter.Name) ?? starter;
+        var reachable = ReachableGpu();
+        starter = StarterProfiles.For(reachable).FirstOrDefault(x => x.Name == starter.Name) ?? starter;
         var s = _host.Settings;
         var installed = (InstalledManifest.Load(s.ModelsDir)?.Models.Select(m => m.Id) ?? Enumerable.Empty<string>())
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var sizes = Models.Rows.ToDictionary(r => r.Model.Id, r => r.Model.DefaultBytes, StringComparer.OrdinalIgnoreCase);
+        // Model ids are Gufo Manager's choice; check them against the Gufo installed here before queueing anything.
+        var (checkedStarter, notes) = StarterProfiles.Available(starter, Models.Rows.Select(r => (r.Model.Id, r.Model.ServerKind)).ToList(), installed);
+        if (checkedStarter.Parts.Count == 0)
+        {
+            Shell.Info($"This Gufo has none of the models the {starter.Name} starter uses:\n\n" + string.Join("\n", notes), $"Starter profile: {starter.Name}");
+            return;
+        }
+        starter = checkedStarter;
         long? free = null;
-        try { free = new DriveInfo(Path.GetFullPath(s.ModelsDir)).AvailableFreeSpace; }
-        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { }
+        free = DiskSpace.FreeBytes(s.ModelsDir);
         var plan = StarterProfiles.Plan(starter, s.Servers, installed, id => sizes.TryGetValue(id, out var b) && b > 0 ? b : null,
             s.Servers.Select(p => p.Port).Concat(OtherServers.Ports), ServerManager.PortInUse, free, s.Profiles);
         var text = StarterProfiles.Preview(plan);
-        if (!BigTextFits()) text += $"\n\nThis GPU has less than {MemoryPlan.Gb(BigTextGpuBytes)}, so the text model is the smaller {StarterProfiles.SmallText}.";
+        if (notes.Count > 0) text += "\n\n" + string.Join("\n", notes);
+        if (reachable is null)
+            text += $"\n\nThe GPU memory isn't known yet (no server has run), so the text model is the smaller {StarterProfiles.SmallText}. Once a server has run, Starter profiles offers the larger one if it fits.";
+        else if (!StarterProfiles.BigTextFits(reachable))
+            text += $"\n\nThe GPU can use about {MemoryPlan.Gb(reachable.Value)}, less than {StarterProfiles.BigText} needs ({MemoryPlan.Gb(StarterProfiles.BigTextGpuBytes)}), so the text model is the smaller {StarterProfiles.SmallText}.";
         if (!Shell.Confirm(text, $"Starter profile: {starter.Name}")) return;
         s.Servers.AddRange(plan.Added);
         s.Profiles.Add(plan.Profile);

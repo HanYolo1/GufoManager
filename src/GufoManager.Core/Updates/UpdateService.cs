@@ -48,6 +48,7 @@ public sealed partial class UpdateService
     /// <summary>Downloads, verifies and installs a release.</summary>
     public async Task<BackupInfo?> InstallReleaseAsync(GufoRelease release, IProgress<UpdateProgress> progress, CancellationToken ct)
     {
+        if (Installer.CanUpdateHere() is { } why) throw new InvalidOperationException(why);
         progress.Report(new UpdateProgress($"Downloading {release.Zip?.Name}", 0));
         var dl = new Progress<DownloadProgress>(p => progress.Report(new UpdateProgress(
             $"Downloading {release.Zip?.Name}", p.Total > 0 ? (double)p.Done / p.Total : null,
@@ -61,6 +62,7 @@ public sealed partial class UpdateService
     public async Task<BackupInfo?> InstallZipAsync(string zipPath, string? expectedVersion, IProgress<UpdateProgress> progress, CancellationToken ct)
     {
         EnsureNoAdminGufo();
+        if (Installer.CanUpdateHere() is { } why) throw new InvalidOperationException(why);
         progress.Report(new UpdateProgress("Unpacking into a staging folder", 0));
         await Installer.StageAsync(zipPath, new Progress<double>(f => progress.Report(new UpdateProgress("Unpacking into a staging folder", f))), ct).ConfigureAwait(false);
 

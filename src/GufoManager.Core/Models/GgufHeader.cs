@@ -27,8 +27,6 @@ public sealed record GgufInfo(
     public string ChatTemplateSha256 => Values.TryGetValue("tokenizer.chat_template", out var t) && t.Length > 0
         ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(t))).ToLowerInvariant()
         : "";
-    public bool IsMoe => Experts > 0;
-
     /// <summary>"qwen4moe · 40 layers · 256 experts": the shape a drafter must match.</summary>
     public string Shape => string.Join(" · ", new[]
     {

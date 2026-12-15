@@ -118,6 +118,8 @@ public class SmokeTests(AppUnderTest app)
         { "Models", "Get models" },
         { "Connect apps", "About connected apps" },
         { "Usage", "Clear..." },
+        { "Hardware", "Measure this mode" },
+        { "Gateway", "About the Gateway" },
         { "Updates", "Check now" },
         { "Settings", "Reset to defaults..." },
         { "Help", "Copy diagnostics" },

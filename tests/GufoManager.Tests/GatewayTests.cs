@@ -1,0 +1,397 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json.Nodes;
+using GufoManager.Core.Gateway;
+using GufoManager.Core.Mcp;
+using GufoManager.Core.Servers;
+
+namespace GufoManager.Tests;
+
+/// <summary>0.45.0: the Gateway's routing and its pass-through.</summary>
+public class GatewayTests
+{
+    private static GatewayServer Text(bool running = true, int port = 8080) =>
+        new("text", "Text model", "llm", $"http://127.0.0.1:{port}/v1", running ? "Qwen4-35B-A3B" : "", "qwen4-35b-a3b-q4", running);
+    private static GatewayServer Small(bool running = true) =>
+        new("text-2", "Small text", "llm", "http://127.0.0.1:8090/v1", running ? "Qwen4-4B" : "", "qwen4-4b-q4", running);
+
+    private static TaskProfile Coding() => new()
+    {
+        Id = "coding", Name = "Coding", Servers = { "text", "text-2" },
+        Aliases = { ["best"] = "text", ["fast"] = "text-2" },
+    };
+
+    private static GatewaySnapshot Now(TaskProfile? active, params GatewayServer[] servers)
+    {
+        var voice = new TaskProfile { Id = "voice", Name = "Voice", Aliases = { ["voice"] = "tts" } };
+        return new GatewaySnapshot(servers, active, active is null ? new[] { voice } : new[] { active, voice });
+    }
+
+    [Fact]
+    public void Aliases_of_the_active_profile_and_real_names_route_to_the_server_by_its_served_name()
+    {
+        var now = Now(Coding(), Text(), Small());
+        var best = GatewayRouter.Resolve("best", now);
+        Assert.Equal(("Text model", "Qwen4-35B-A3B", "best"), (best.Server!.Name, best.Model, best.Alias));
+        Assert.Equal("Small text", GatewayRouter.Resolve("FAST", now).Server!.Name);
+        var real = GatewayRouter.Resolve("qwen4-35b-a3b-q4", now);
+        Assert.Equal(("Text model", "Qwen4-35B-A3B", (string?)null), (real.Server!.Name, real.Model, real.Alias));
+        Assert.Equal("Qwen4-4B", GatewayRouter.Resolve("Qwen4-4B", Now(null, Text(), Small())).Model);
+    }
+
+    [Fact]
+    public void It_never_guesses_and_says_why_it_refuses()
+    {
+        var none = GatewayRouter.Resolve(null, Now(Coding(), Text()));
+        Assert.Equal(400, none.Status);
+        Assert.Contains("Available now: best, Qwen4-35B-A3B", none.Error);
+
+        var unknown = GatewayRouter.Resolve("gpt-4o", Now(Coding(), Text()));
+        Assert.Equal(404, unknown.Status);
+        Assert.Contains("No Gufo server here answers to \"gpt-4o\"", unknown.Error);
+
+        var stopped = GatewayRouter.Resolve("fast", Now(Coding(), Text(), Small(running: false)));
+        Assert.Equal(503, stopped.Status);
+        Assert.Contains("\"fast\" (Small text) isn't running", stopped.Error);
+
+        Assert.Contains("isn't running", GatewayRouter.Resolve("qwen4-4b-q4", Now(null, Text(), Small(running: false))).Error);
+        Assert.Contains("task profile \"Voice\", which isn't the active one", GatewayRouter.Resolve("voice", Now(Coding(), Text())).Error);
+        // Without an active profile, aliases don't apply.
+        Assert.False(GatewayRouter.Resolve("best", Now(null, Text())).Ok);
+        Assert.Contains("No Gufo servers are running", GatewayRouter.Resolve("x", Now(null, Text(running: false))).Error);
+    }
+
+    [Fact]
+    public void The_model_list_names_aliases_and_running_models()
+    {
+        var list = JsonNode.Parse(GatewayRouter.ModelList(Now(Coding(), Text(), Small(running: false))))!;
+        var ids = list["data"]!.AsArray().Select(d => (string?)d!["id"]).ToList();
+        Assert.Equal(new[] { "best", "Qwen4-35B-A3B" }, ids);
+        Assert.Equal("Text model", (string?)list["data"]![0]!["gufo_server"]);
+        Assert.Equal(true, (bool?)list["data"]![0]!["gufo_alias"]);
+    }
+
+    [Fact]
+    public void Alias_names_are_checked_and_removed_with_their_server()
+    {
+        Assert.True(GatewayRouter.ValidAlias("code-1.5_b"));
+        Assert.False(GatewayRouter.ValidAlias("has space"));
+        Assert.False(GatewayRouter.ValidAlias(""));
+        var p = Coding();
+        ProfileSwitch.Forget(new[] { p }, "text-2");
+        Assert.Equal(new[] { "best" }, p.Aliases.Keys);
+    }
+
+    private static McpHttpHost.Head H(string type, string method = "POST", string target = "/v1/chat/completions", string? host = "127.0.0.1:41100", string? origin = null)
+    {
+        var h = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["content-type"] = type };
+        if (host is not null) h["host"] = host;
+        if (origin is not null) h["origin"] = origin;
+        return new McpHttpHost.Head(method, target, h);
+    }
+
+    [Fact]
+    public void The_model_is_read_and_replaced_in_JSON_and_forms_and_nothing_else_changes()
+    {
+        var json = Encoding.UTF8.GetBytes("""{"model":"best","messages":[{"role":"user","content":"hi"}],"stream":true,"temperature":0.70}""");
+        var h = H("application/json");
+        Assert.Equal("best", GatewayHost.ModelOf(h, json));
+        var changed = JsonNode.Parse(GatewayHost.WithModel(h, json, "Qwen4-35B-A3B"))!;
+        Assert.Equal("Qwen4-35B-A3B", (string?)changed["model"]);
+        Assert.Equal("hi", (string?)changed["messages"]![0]!["content"]);
+        Assert.Contains("0.70", changed.ToJsonString());
+        Assert.Same(json, GatewayHost.WithModel(h, json, "best"));
+
+        var form = Encoding.UTF8.GetBytes("--XyZ\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\nRIFF\0\u0001data\r\n" +
+                                          "--XyZ\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nvoice\r\n--XyZ--\r\n");
+        var fh = H("multipart/form-data; boundary=XyZ");
+        Assert.Equal("voice", GatewayHost.ModelOf(fh, form));
+        var newForm = Encoding.UTF8.GetString(GatewayHost.WithModel(fh, form, "whisper-turbo"));
+        Assert.Contains("name=\"model\"\r\n\r\nwhisper-turbo\r\n--XyZ--", newForm);
+        Assert.Contains("RIFF\0\u0001data", newForm);
+        Assert.Null(GatewayHost.ModelOf(H("application/json"), Encoding.UTF8.GetBytes("not json")));
+    }
+
+    [Fact]
+    public void Only_local_requests_under_v1_are_taken()
+    {
+        Assert.Null(GatewayHost.Refusal(H("application/json"), 41100));
+        Assert.Null(GatewayHost.Refusal(H("", "GET", "/v1/models", "localhost:41100"), 41100));
+        Assert.Equal(403, GatewayHost.Refusal(H("", host: "evil.example:41100"), 41100)?.Status);
+        Assert.Equal(403, GatewayHost.Refusal(H("", host: null), 41100)?.Status);
+        Assert.Equal(403, GatewayHost.Refusal(H("", origin: "https://evil.example"), 41100)?.Status);
+        Assert.Equal(404, GatewayHost.Refusal(H("", target: "/admin"), 41100)?.Status);
+    }
+
+    /// <summary>A Gufo stand-in: records each request, then answers with three SSE chunks (or one, then waits for the hang-up).</summary>
+    private sealed class FakeGufo : IDisposable
+    {
+        private readonly TcpListener _l = new(IPAddress.Loopback, 0);
+        public List<(string Head, string Body)> Requests { get; } = new();
+        public TaskCompletionSource HungUp { get; } = new();
+        public bool Hold { get; set; }
+        /// <summary>Drops the connection after the first chunk, as a server that crashes mid-answer.</summary>
+        public bool Crash { get; set; }
+        public int Port => ((IPEndPoint)_l.LocalEndpoint).Port;
+
+        public FakeGufo() { _l.Start(); _ = Task.Run(LoopAsync); }
+
+        private async Task LoopAsync()
+        {
+            while (true)
+            {
+                TcpClient c;
+                try { c = await _l.AcceptTcpClientAsync(); } catch (Exception) { return; }
+                _ = Task.Run(async () =>
+                {
+                    using (c)
+                    {
+                        var s = c.GetStream();
+                        var raw = new List<byte>();
+                        var buf = new byte[65536];
+                        string text;
+                        while (true)
+                        {
+                            int n = await s.ReadAsync(buf);
+                            if (n == 0) return;
+                            raw.AddRange(buf.Take(n));
+                            text = Encoding.UTF8.GetString(raw.ToArray());
+                            int end = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                            if (end < 0) continue;
+                            var len = text.Split("\r\n").FirstOrDefault(l => l.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) is { } cl ? int.Parse(cl[15..].Trim()) : 0;
+                            if (Encoding.UTF8.GetByteCount(text) - end - 4 >= len) break;
+                        }
+                        int e = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                        lock (Requests) Requests.Add((text[..e], text[(e + 4)..]));
+                        await s.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n"));
+                        async Task Chunk(string data)
+                        {
+                            var b = Encoding.UTF8.GetBytes(data);
+                            await s.WriteAsync(Encoding.ASCII.GetBytes(b.Length.ToString("x") + "\r\n"));
+                            await s.WriteAsync(b);
+                            await s.WriteAsync("\r\n"u8.ToArray());
+                            await s.FlushAsync();
+                        }
+                        await Chunk("data: {\"model\":\"Qwen4-35B-A3B\",\"n\":1}\n\n");
+                        if (Crash)
+                        {
+                            c.Client.LingerState = new LingerOption(true, 0);   // closes with a reset, mid-answer
+                            return;
+                        }
+                        if (Hold)
+                        {
+                            try { while (await s.ReadAsync(buf) > 0) { } } catch (IOException) { }
+                            HungUp.TrySetResult();
+                            return;
+                        }
+                        await Task.Delay(50);
+                        await Chunk("data: {\"n\":2}\n\n");
+                        await Chunk("data: [DONE]\n\n");
+                        await s.WriteAsync("0\r\n\r\n"u8.ToArray());
+                    }
+                });
+            }
+        }
+
+        public void Dispose() => _l.Stop();
+    }
+
+    [Fact]
+    public async Task Requests_pass_through_and_answers_stream_back_with_who_answered()
+    {
+        using var gufo = new FakeGufo();
+        var now = Now(Coding(), Text(port: gufo.Port), Small(running: false));
+        var records = new List<GatewayRecord>();
+        using var gw = new GatewayHost(0, _ => Task.FromResult(now));
+        gw.Served += r => { lock (records) records.Add(r); };
+        gw.Start();
+        using var http = new HttpClient();
+        using var req = new HttpRequestMessage(HttpMethod.Post, GatewayHost.Url(gw.Port) + "/chat/completions?x=1")
+        {
+            Content = new StringContent("""{"model":"best","stream":true,"messages":[]}""", Encoding.UTF8, "application/json"),
+        };
+        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "sk-local");
+        using var res = await http.SendAsync(req);
+        var text = await res.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal("text/event-stream", res.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("Text model (Qwen4-35B-A3B)", res.Headers.GetValues(GatewayHost.ServedByHeader).Single());
+        Assert.Contains("\"n\":2", text);
+        Assert.EndsWith("data: [DONE]\n\n", text);
+        var (head, body) = gufo.Requests.Single();
+        Assert.StartsWith("POST /v1/chat/completions?x=1 HTTP/1.1", head);
+        Assert.Contains("Authorization: Bearer sk-local", head);
+        Assert.Equal("Qwen4-35B-A3B", (string?)JsonNode.Parse(body)!["model"]);
+
+        var models = JsonNode.Parse(await http.GetStringAsync(GatewayHost.Url(gw.Port) + "/models"))!;
+        Assert.Equal("best", (string?)models["data"]![0]!["id"]);
+
+        var refused = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"fast"}""", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
+        Assert.Contains("isn't running", (string?)JsonNode.Parse(await refused.Content.ReadAsStringAsync())!["error"]!["message"]);
+
+        await Task.Delay(100);
+        lock (records)
+        {
+            Assert.Contains(records, r => r is { Status: 200, Alias: "best", ServedBy: "Text model", Model: "Qwen4-35B-A3B" } && r.FirstByteMilliseconds is not null);
+            Assert.Contains(records, r => r is { Status: 503, Asked: "fast", ServedBy: null });
+        }
+    }
+
+    [Fact]
+    public async Task An_app_hanging_up_cancels_the_request_to_Gufo()
+    {
+        using var gufo = new FakeGufo { Hold = true };
+        var now = Now(null, Text(port: gufo.Port));
+        using var gw = new GatewayHost(0, _ => Task.FromResult(now));
+        gw.Start();
+        using (var http = new HttpClient())
+        {
+            using var res = await http.SendAsync(new HttpRequestMessage(HttpMethod.Post, GatewayHost.Url(gw.Port) + "/chat/completions")
+                { Content = new StringContent("""{"model":"Qwen4-35B-A3B","stream":true}""", Encoding.UTF8, "application/json") },
+                HttpCompletionOption.ResponseHeadersRead);
+            var s = await res.Content.ReadAsStreamAsync();
+            var buf = new byte[256];
+            Assert.True(await s.ReadAsync(buf) > 0);
+            Assert.Equal(1, gw.InFlight);
+        }
+        var done = await Task.WhenAny(gufo.HungUp.Task, Task.Delay(5000));
+        Assert.Same(gufo.HungUp.Task, done);
+    }
+
+    [Fact]
+    public void Only_a_stopped_server_of_the_task_profile_may_be_started()
+    {
+        var stopped = GatewayRouter.Resolve("fast", Now(Coding(), Text(), Small(running: false)));
+        Assert.Equal("text-2", stopped.Startable?.Id);
+        Assert.Equal("text-2", GatewayRouter.Resolve("qwen4-4b-q4", Now(Coding(), Text(), Small(running: false))).Startable?.Id);
+        var notInProfile = new TaskProfile { Id = "c", Name = "Chat", Servers = { "text" } };
+        Assert.Null(GatewayRouter.Resolve("qwen4-4b-q4", Now(notInProfile, Text(), Small(running: false))).Startable);
+        Assert.Null(GatewayRouter.Resolve("qwen4-4b-q4", Now(null, Text(), Small(running: false))).Startable);
+    }
+
+    private static (GatewayHost Gw, Func<int> Starts) StartingGateway(FakeGufo gufo, string? fail = null)
+    {
+        bool running = false;
+        int starts = 0;
+        var gw = new GatewayHost(0, _ => Task.FromResult(Now(Coding(), Text(running, gufo.Port))))
+        {
+            KeepAliveEvery = TimeSpan.FromMilliseconds(100),
+            StartOnDemand = async (server, _, ct) =>
+            {
+                Interlocked.Increment(ref starts);
+                Assert.Equal("text", server.Id);
+                await Task.Delay(350, ct);
+                if (fail is not null) return fail;
+                running = true;
+                return null;
+            },
+        };
+        gw.Start();
+        return (gw, () => starts);
+    }
+
+    [Fact]
+    public async Task A_stopped_profile_server_is_started_and_a_streaming_app_gets_keep_alive_lines_meanwhile()
+    {
+        using var gufo = new FakeGufo();
+        var (gw, starts) = StartingGateway(gufo);
+        using (gw)
+        {
+            using var http = new HttpClient();
+            var res = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions",
+                new StringContent("""{"model":"best","stream":true}""", Encoding.UTF8, "application/json"));
+            var text = await res.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            Assert.StartsWith(": Gufo Manager is starting Text model for this request", text);
+            Assert.EndsWith("data: [DONE]\n\n", text);
+            Assert.Equal("Qwen4-35B-A3B", (string?)JsonNode.Parse(gufo.Requests.Single().Body)!["model"]);
+
+            // Running now: the next request goes straight through.
+            var plain = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.OK, plain.StatusCode);
+            Assert.Equal(1, starts());
+        }
+    }
+
+    [Fact]
+    public async Task A_start_that_fails_or_is_off_is_a_clear_error()
+    {
+        using var gufo = new FakeGufo();
+        var (gw, _) = StartingGateway(gufo, fail: "Waited 120 s for GPU memory to free up.");
+        using (gw)
+        {
+            using var http = new HttpClient();
+            var plain = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, plain.StatusCode);
+            Assert.Contains("GPU memory", await plain.Content.ReadAsStringAsync());
+            var streamed = await (await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions",
+                new StringContent("""{"model":"best","stream":true}""", Encoding.UTF8, "application/json"))).Content.ReadAsStringAsync();
+            Assert.Contains("data: {\"error\":{\"message\":\"Waited 120 s", streamed);
+            Assert.Empty(gufo.Requests);
+            gw.StartOnDemand = null;
+            var off = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json"));
+            Assert.Contains("isn't running", await off.Content.ReadAsStringAsync());
+        }
+    }
+
+    [Fact]
+    public async Task A_server_stopping_mid_answer_is_recorded()
+    {
+        using var gufo = new FakeGufo { Crash = true };
+        var now = Now(null, Text(port: gufo.Port));
+        var records = new List<GatewayRecord>();
+        using var gw = new GatewayHost(0, _ => Task.FromResult(now));
+        gw.Served += r => { lock (records) records.Add(r); };
+        gw.Start();
+        using var http = new HttpClient();
+        try
+        {
+            using var res = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions",
+                new StringContent("""{"model":"Qwen4-35B-A3B","stream":true}""", Encoding.UTF8, "application/json"));
+            await res.Content.ReadAsStringAsync();
+        }
+        catch (HttpRequestException) { /* the answer ends without its last chunk: the app sees a broken answer */ }
+        catch (IOException) { }
+        for (int i = 0; i < 50 && records.Count == 0; i++) await Task.Delay(50);
+        lock (records)
+        {
+            var r = Assert.Single(records);
+            Assert.Equal(502, r.Status);
+            Assert.Equal("Text model", r.ServedBy);
+            Assert.Equal("Text model stopped while answering.", r.Error);
+        }
+        Assert.Equal(0, gw.InFlight);
+    }
+
+    [Fact]
+    public async Task A_web_page_is_refused_before_its_body_is_read()
+    {
+        using var gw = new GatewayHost(0, _ => Task.FromResult(Now(null)));
+        gw.Start();
+        using var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, gw.Port);
+        var s = tcp.GetStream();
+        // Says 50 MB is coming but sends none of it: the refusal must come anyway.
+        await s.WriteAsync(Encoding.ASCII.GetBytes($"POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1:{gw.Port}\r\nOrigin: https://evil.example\r\nContent-Length: 52428800\r\n\r\n"));
+        var buf = new byte[4096];
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        int n = await s.ReadAsync(buf, cts.Token);
+        Assert.StartsWith("HTTP/1.1 403", Encoding.ASCII.GetString(buf, 0, n));
+    }
+
+    [Fact]
+    public void A_taken_port_throws()
+    {
+        var holder = new TcpListener(IPAddress.Loopback, 0);
+        holder.Start();
+        try
+        {
+            using var gw = new GatewayHost(((IPEndPoint)holder.LocalEndpoint).Port, _ => Task.FromResult(GatewaySnapshot.Empty));
+            Assert.ThrowsAny<SocketException>(gw.Start);
+        }
+        finally { holder.Stop(); }
+    }
+}

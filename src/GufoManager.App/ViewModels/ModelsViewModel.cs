@@ -277,7 +277,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                 : "Gufo lists no models that work without an extra extension. Tick 'Also show models that need an extra extension' to see the others.";
             OnPropertyChanged(nameof(EmptyText));
             Split();
-            _ = MeasureDiskUseAsync(Rows.Where(r => r.Installed).ToList());
+            _ = MeasureDiskUseAsync(Rows.Where(r => r.Installed).ToList()).ContinueWith(t => App.LogError("Measuring the models' disk use failed", t.Exception!), TaskContinuationOptions.OnlyOnFaulted);
         }
         finally { Loading = false; }
     }
@@ -328,7 +328,6 @@ public sealed partial class ModelsViewModel : ObservableObject
             View = ModelsView.Catalog;
             _viewChosen = false;
         }
-        RefreshExperimental();
     }
 
     /// <summary>The Get models view: models not installed that match the search box and type.</summary>
@@ -343,6 +342,8 @@ public sealed partial class ModelsViewModel : ObservableObject
 
     /// <summary>"Free up disk space..." (set by the main view model, which knows the servers and updates).</summary>
     public System.Windows.Input.ICommand? FreeUpSpace { get; set; }
+    /// <summary>0.51.0: "Find duplicate models..." (set by the main view model).</summary>
+    public System.Windows.Input.ICommand? FindDuplicates { get; set; }
 
     [RelayCommand] private void HideOutput() => OutputVisible = false;
     [RelayCommand] private void OpenQualityReport(ModelRowViewModel? row) { if (row?.QualityUrl is { } u) Shell.OpenUrl(u); }
@@ -434,6 +435,13 @@ public sealed partial class ModelsViewModel : ObservableObject
 
     /// <summary>Checks one model (offered after its server stopped unexpectedly).</summary>
     public void CheckModel(string id) => Jobs.Enqueue(VerifyJob(new[] { id }, $"Checking the files of {id}"));
+
+    /// <summary>0.42.0: queues the models another PC had (Load settings), each with the optional parts it had there.</summary>
+    public void GetMoved(IReadOnlyList<Core.Settings.MoveModel> models)
+    {
+        foreach (var m in models)
+            Jobs.Enqueue(new GufoJob($"Downloading {m.Id}", ModelParts.InstallArgs(m.Id, m.Parts), m.Id));
+    }
 
     private void SetRowStatus(string id, string status)
     {

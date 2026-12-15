@@ -13,6 +13,11 @@ public sealed class TaskProfile
     public string Name { get; set; } = "";
     /// <summary>Ids of the managed servers (<see cref="ServerProfile.Id"/>) that run in this profile.</summary>
     public List<string> Servers { get; set; } = new();
+    /// <summary>
+    /// 0.45.0: names apps can send to the Gateway instead of a model ("code", "fast"), each the id of a server in this
+    /// profile. Used only while this profile is the active one.
+    /// </summary>
+    public Dictionary<string, string> Aliases { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>A managed server as it is now, for planning a switch.</summary>
@@ -118,6 +123,10 @@ public static class ProfileSwitch
     /// <summary>Profiles lose a server that's removed; empty names are refused by the caller.</summary>
     public static void Forget(IEnumerable<TaskProfile> profiles, string serverId)
     {
-        foreach (var p in profiles) p.Servers.RemoveAll(id => id == serverId);
+        foreach (var p in profiles)
+        {
+            p.Servers.RemoveAll(id => id == serverId);
+            foreach (var alias in p.Aliases.Where(kv => kv.Value == serverId).Select(kv => kv.Key).ToList()) p.Aliases.Remove(alias);
+        }
     }
 }

@@ -172,6 +172,15 @@ public sealed class ServerProfile
         ExtraArgs = d.ExtraArgs;
     }
 
+    /// <summary>0.49.0: puts back the Gufo options of an earlier copy (Undo of <see cref="ResetGufoOptions"/>).</summary>
+    public void RestoreGufoOptions(ServerProfile from)
+    {
+        Context = from.Context; Sessions = from.Sessions; Mtp = from.Mtp; UseSeparateMtpFile = from.UseSeparateMtpFile;
+        StallTimeout = from.StallTimeout; StallTimeoutSeconds = from.StallTimeoutSeconds;
+        DiskCache = from.DiskCache; DiskCacheDir = from.DiskCacheDir; DiskCacheGb = from.DiskCacheGb;
+        ExtraArgs = from.ExtraArgs;
+    }
+
     /// <summary>The Gufo options changed from Gufo's defaults, in words ("128k context", "2 sessions").</summary>
     public List<string> ChangesFromGufoDefaults()
     {

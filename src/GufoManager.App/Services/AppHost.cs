@@ -31,6 +31,10 @@ public sealed class AppHost
     public UsageBook UsageBook { get; }
     /// <summary>Speed measurements (speed-history.jsonl in the app's data folder).</summary>
     public SpeedTest Speed { get; }
+    /// <summary>0.43.0: the AMD GPU's temperature and power (ADLX), opened the first time it's read.</summary>
+    public Lazy<GpuSensors> Gpu { get; } = new(GpuSensors.Open);
+    /// <summary>0.43.0: the text server measured in each power mode (power-modes.jsonl in the app's data folder).</summary>
+    public PowerModes PowerModes { get; }
     /// <summary>Saved quality checks (gufo eval results) in quality-checks in the app's data folder.</summary>
     public QualityStore Quality { get; }
     public ActivityLog Activity { get; }
@@ -74,6 +78,7 @@ public sealed class AppHost
     public AppHost(string? restoreFrom = null)
     {
         Store = new SettingsStore();
+        Store.MoveToLocal();   // first, so backups and restores use settings.json where it is from now on
         bool backupFailed = false; // then the version isn't recorded yet, so the next start tries again
         Backups = new SettingsBackups(Store.FilePath, Store.Machine.AppData);
         KnownGood = new KnownGood(Store.Machine.AppData);
@@ -103,9 +108,13 @@ public sealed class AppHost
         Checks = new ModelCheckHistory(Path.Combine(Store.Machine.AppData, "checks.json"));
         UsageBook = new UsageBook(Path.Combine(Store.Machine.AppData, "usage.json"));
         Speed = new SpeedTest(Path.Combine(Store.Machine.AppData, "speed-history.jsonl"));
+        PowerModes = new PowerModes(Path.Combine(Store.Machine.AppData, "power-modes.jsonl"));
         Quality = new QualityStore(Path.Combine(Store.Machine.AppData, "quality-checks"));
         Quality.CleanTemp();
         Activity = new ActivityLog(Path.Combine(Store.Machine.AppData, "activity.jsonl"));
+        if (Store.MovedFrom is { } movedFrom)
+            Activity.Record($"Settings now live in {Path.GetDirectoryName(Store.FilePath)} (local AppData). The old settings.json in " +
+                            $"{Path.GetDirectoryName(movedFrom)} is left as it was, for an older version; it's no longer changed. servers.json stays where it was.");
         Apps.FirstSeenToday += (program, port) => Activity.Record($"{program} connected to port {port}");
         StartWatcher.Started += (p, parent, grand) => Origins.Seen(p, parent, grand, DateTime.Now);
         StartWatcher.Start();

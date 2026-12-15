@@ -163,4 +163,20 @@ public sealed class UsageBook
     }
 
     public void Clear() { _rows.Clear(); _dirty = true; }
+
+    /// <summary>0.49.0: puts cleared rows back (Undo), added to any counted since.</summary>
+    public void Restore(IEnumerable<UsageRow> old)
+    {
+        foreach (var o in old)
+        {
+            int i = _rows.FindIndex(r => r.Day == o.Day && r.Server == o.Server && r.Client == o.Client);
+            if (i < 0) _rows.Add(o);
+            else
+            {
+                var r = _rows[i];
+                _rows[i] = r with { Requests = r.Requests + o.Requests, PromptTokens = r.PromptTokens + o.PromptTokens, GeneratedTokens = r.GeneratedTokens + o.GeneratedTokens };
+            }
+        }
+        _dirty = true;
+    }
 }

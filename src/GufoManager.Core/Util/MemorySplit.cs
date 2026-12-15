@@ -33,7 +33,13 @@ public static class MemorySplit
                 if (k is null) continue;
                 var provider = k.GetValue("ProviderName") as string ?? "";
                 if (!provider.Contains("Advanced Micro Devices", StringComparison.OrdinalIgnoreCase)) continue;
-                if (k.GetValue("HardwareInformation.qwMemorySize") is long b && b > 0 && (best is null || b > best)) best = b;
+                long b = k.GetValue("HardwareInformation.qwMemorySize") switch
+                {
+                    long l => l,
+                    byte[] { Length: 8 } raw => BitConverter.ToInt64(raw, 0),   // some drivers store it as REG_BINARY
+                    _ => 0,
+                };
+                if (b > 0 && (best is null || b > best)) best = b;
             }
             return best;
         }

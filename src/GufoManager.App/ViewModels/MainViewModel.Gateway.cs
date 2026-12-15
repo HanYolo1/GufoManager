@@ -1,0 +1,114 @@
+using System.Windows.Threading;
+using GufoManager.Core.Gateway;
+using GufoManager.Core.Servers;
+
+namespace GufoManager.App.ViewModels;
+
+/// <summary>
+/// 0.46.0: the Gateway's start on demand and idle stop. Only servers of the task profile are started, the same checks
+/// as a start through MCP apply, a start that would pass the GPU memory warning waits for memory (up to the wait the
+/// user set), and only servers the Gateway started are stopped again when unused. Every start and stop is in Activity.
+/// </summary>
+public sealed partial class MainViewModel
+{
+    /// <summary>Servers the Gateway started, and when it last passed them a request.</summary>
+    private readonly Dictionary<string, DateTime> _gatewayStarted = new();
+    /// <summary>Starts in progress, so two requests for one server share one start.</summary>
+    private readonly Dictionary<string, Task<string?>> _gatewayStarting = new();
+    private readonly DispatcherTimer _gatewayIdleTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private readonly Dispatcher _gatewayUi = Dispatcher.CurrentDispatcher;
+
+    private void WireGateway()
+    {
+        Gateway.Served += r =>
+        {
+            if (r.ServerId is { } id && _gatewayStarted.ContainsKey(id)) _gatewayStarted[id] = DateTime.Now;
+        };
+        _gatewayIdleTimer.Tick += async (_, _) => await GatewayIdleStopAsync();
+        _gatewayIdleTimer.Start();
+    }
+
+    /// <summary>Called by the Gateway on a worker thread; null when the server answers, else why not.</summary>
+    private Task<string?> GatewayStartAsync(GatewayServer server, int clientPort, CancellationToken ct) =>
+        _gatewayUi.InvokeAsync(() => StartShared(server, clientPort, ct)).Task.Unwrap();
+
+    private Task<string?> StartShared(GatewayServer server, int clientPort, CancellationToken ct)
+    {
+        if (!_gatewayStarting.TryGetValue(server.Id!, out var task) || task.IsCompleted)
+        {
+            task = GatewayStartOnUiAsync(server, Gateway.AppName(clientPort));
+            _gatewayStarting[server.Id!] = task;
+        }
+        return task.WaitAsync(ct);
+    }
+
+    private async Task<string?> GatewayStartOnUiAsync(GatewayServer server, string app)
+    {
+        var id = server.Id!;
+        var wait = TimeSpan.FromSeconds(Math.Max(10, _host.Settings.GatewayWaitSeconds));
+        var waited = System.Diagnostics.Stopwatch.StartNew();   // not the wall clock: a clock change mustn't end the wait early
+        var t = TextServer;
+        bool isText = id == t.Profile.Id;
+        var row = isText ? null : OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id);
+        var profile = isText ? t.Profile : row?.Profile;
+        if (profile is null) return $"{server.Name} no longer exists in Gufo Manager.";
+        if (isText)
+        {
+            if (t.State == ServerState.External) return $"A server started outside Gufo Manager is on {server.Name}'s port; Gufo Manager leaves it alone.";
+            if (t.ValidationText.Length > 0) return $"{server.Name}'s settings need fixing in Gufo Manager first: {t.ValidationText}";
+            if (t.FailedLastCheck) return $"{t.ModelName}'s files failed their last check, so the Gateway won't start it. Repair it on the Models page.";
+        }
+
+        // Wait for GPU memory (the request queues), then start.
+        bool said = false;
+        while (McpMemoryRefusal(profile, server.Name) is { } full)
+        {
+            if (!said) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; waiting for GPU memory to free up"); said = true; }
+            if (waited.Elapsed >= wait)
+                return $"Starting {server.Name} would take GPU memory past your warning, and none freed up in {wait.TotalSeconds:0} s. " +
+                       "Stop a server in Gufo Manager, or switch task profile.";
+            await Task.Delay(2000);
+        }
+        bool running = isText ? t.IsManagedRunning : row!.IsRunning;
+        if (!running)
+        {
+            if (isText)
+            {
+                while (t.Busy && waited.Elapsed < wait) await Task.Delay(500);
+                await t.StartForSwitchAsync();
+            }
+            else if (await Task.Run(() => OtherServers.StartForSwitch(row!)) is { } err) return $"{server.Name} didn't start: {err}";
+            _host.Activity.Record($"Gateway: started {server.Name} for {app}");
+            _gatewayStarted[id] = DateTime.Now;
+        }
+
+        // Ready when it answers to its model name.
+        while (waited.Elapsed < wait)
+        {
+            await PollAsync();
+            if (isText ? t.State == ServerState.Running && t.ServedModel.Length > 0 : row!.IsRunning && row.Model.Length > 0) return null;
+            if (isText && t.State == ServerState.Stopped) return $"{server.Name} stopped while starting. Its log on the Server page says why.";
+            await Task.Delay(1000);
+        }
+        return $"{server.Name} wasn't ready after {wait.TotalSeconds:0} s. It may still be loading: try again shortly.";
+    }
+
+    /// <summary>Stops servers the Gateway started once they've been unused for the minutes the user set.</summary>
+    private async Task GatewayIdleStopAsync()
+    {
+        if (_gatewayStarted.Count == 0) return;
+        int minutes = _host.Settings.GatewayIdleMinutes;
+        var now = DateTime.Now;
+        var servers = ServersNow();
+        foreach (var (id, last) in _gatewayStarted.ToList())
+        {
+            var s = servers.FirstOrDefault(x => x.Id == id);
+            if (s is null || !s.Running) { _gatewayStarted.Remove(id); continue; }
+            if (minutes <= 0 || now - last < TimeSpan.FromMinutes(minutes) || s.Busy is not null || Gateway.InFlight > 0) continue;
+            if (_gatewayStarting.TryGetValue(id, out var starting) && !starting.IsCompleted) continue;
+            var result = await McpStopAsync(id, notify: false);
+            _gatewayStarted.Remove(id);
+            if (!result.IsError) _host.Activity.Record($"Gateway: stopped {s.Name}, unused for {minutes} min after the Gateway started it");
+        }
+    }
+}

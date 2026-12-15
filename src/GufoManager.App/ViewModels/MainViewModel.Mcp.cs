@@ -39,7 +39,9 @@ public sealed partial class MainViewModel
         StopMcp();
         var s = _host.Settings;
         _mcp ??= new McpServer(new LiveMcpTools(this, Dispatcher.CurrentDispatcher), AppVersion.Replace("Gufo Manager ", ""), McpInstructions);
-        var control = s.McpControl ? "Starting, stopping and profile switches are on." : "Starting, stopping and profile switches are off (turn them on in Settings).";
+        var control = !s.McpControl ? "Starting, stopping and profile switches are off (turn them on in Settings)."
+            : s.McpTokenAsked ? "Starting, stopping and profile switches are on, for apps with the token."
+            : "Starting, stopping and profile switches are on.";
         if (!s.McpEnabled)
         {
             McpOn = false;
@@ -47,7 +49,7 @@ public sealed partial class MainViewModel
             return;
         }
         var server = _mcp;
-        var host = new McpHttpHost(s.McpPort, (text, ct) => server.HandleTextAsync(text, ct));
+        var host = new McpHttpHost(s.McpPort, (text, authorized, ct) => server.HandleTextAsync(text, authorized, ct), () => _host.Settings.McpTokenToCheck);
         try
         {
             host.Start();
@@ -55,11 +57,11 @@ public sealed partial class MainViewModel
             McpOn = true;
             McpStatus = $"On at {McpUrl} (this PC only). {control}";
         }
-        catch (SocketException)
+        catch (SocketException e)
         {
             host.Dispose();
             McpOn = false;
-            McpStatus = $"Couldn't use port {s.McpPort}: another program has it. Pick another port in Settings.";
+            McpStatus = $"Couldn't use port {s.McpPort}: {ServerManager.PortProblem(s.McpPort, e)}. Pick another port in Settings.";
         }
         OnPropertyChanged(nameof(McpUrl));
     }
@@ -233,7 +235,7 @@ public sealed partial class MainViewModel
 
     private void FreshMemory()
     {
-        if (_memory is null || DateTime.Now - _memoryAt > TimeSpan.FromSeconds(15))
+        if (_memory is null || Clock.Due(_memoryAt, DateTime.Now, TimeSpan.FromSeconds(15)))
             ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
     }
 
@@ -325,7 +327,7 @@ public sealed partial class MainViewModel
 
     private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
-    private async Task<McpToolResult> McpStopAsync(string id)
+    private async Task<McpToolResult> McpStopAsync(string id, bool notify = true)
     {
         if (id == TextServer.Profile.Id && TextServer.State == ServerState.External)
             return McpToolResult.Error("The server on the text server's port was started outside Gufo Manager; Gufo Manager leaves it alone.");
@@ -339,7 +341,7 @@ public sealed partial class MainViewModel
             await TextServer.StopForSwitchAsync();
         }
         else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id) is { } row) await OtherServers.StopForSwitchAsync(row);
-        McpNotify($"stopped {s.Name}");
+        if (notify) McpNotify($"stopped {s.Name}");
         await PollAsync();
         return new McpToolResult($"Stopped {s.Name}.");
     }
@@ -370,7 +372,7 @@ public sealed partial class MainViewModel
     }
 
     // ---- Connect apps: MCP settings for each harness
-    private McpConnection McpConnectionNow => new(McpUseHttp, McpUrl, AppHost.ExePath);
+    private McpConnection McpConnectionNow => new(McpUseHttp, McpUrl, AppHost.ExePath, _host.Settings.McpTokenInUse);
 
     /// <summary>False (with a note) when the settings would point at an endpoint that's turned off.</summary>
     private bool McpHttpUsable()
@@ -428,29 +430,112 @@ public sealed partial class MainViewModel
                 return;
             }
             var existing = File.ReadAllText(path);
-            var (change, updated) = McpClientConfig.AddToHermes(existing, McpConnectionNow);
-            if (change == McpClientConfig.HermesChange.AlreadyThere)
-            {
-                Shell.Copy(McpClientConfig.Hermes(McpConnectionNow));
-                Shell.Info($"Hermes already has a gufo-manager entry in {path}, so Gufo Manager left it as it is.\n\n" +
-                           $"Gufo Manager's MCP server is at {McpConnectionNow.Url} now; the setting is on the clipboard if you need to compare.");
-                return;
-            }
-            if (change == McpClientConfig.HermesChange.CantMerge || updated is null)
-            {
-                Shell.Copy(McpClientConfig.Hermes(McpConnectionNow));
-                Shell.Info($"{path} has an mcp_servers section Gufo Manager can't add to safely (written on one line, or indented with tabs), so it didn't change the file.\n\n" +
-                           "Gufo Manager's entry is on the clipboard; add the gufo-manager part under mcp_servers by hand.");
-                return;
-            }
-            bool hadSection = existing.Split('\n').Any(l => l.StartsWith("mcp_servers", StringComparison.Ordinal));
-            if (!Shell.Confirm($"Add Gufo Manager's MCP server to Hermes's settings?\n\n{path}\n\n" +
-                    (hadSection ? "A gufo-manager entry is added to its mcp_servers section" : "An mcp_servers section is added at the end") +
-                    "; nothing else changes, and a copy of the file is saved beside it first. Hermes picks it up when it restarts.", "Add to Hermes")) return;
-            var backup = McpClientConfig.Backup(path, DateTime.Now);
-            McpClientConfig.Write(path, updated);
-            TextServer.CopiedText = $"Added to {path}" + (backup is null ? "." : $" (the old file is kept as {Path.GetFileName(backup)}).");
+            ApplyMcpFile("Hermes", path, existing, McpClientConfig.PlanHermes(existing, McpConnectionNow), McpClientConfig.Hermes(McpConnectionNow),
+                "the gufo-manager entry in its mcp_servers section", "Hermes picks it up when it restarts.");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error($"Couldn't change {path}: {ErrorHints.Explain(e)}"); }
+    }
+
+    [RelayCommand]
+    private void WriteMcpLmStudio()
+    {
+        if (!McpHttpUsable()) return;
+        var path = McpAppFiles.LmStudioConfigPath;
+        try
+        {
+            if (!Directory.Exists(Path.GetDirectoryName(path)))
+            {
+                if (Shell.Confirm($"LM Studio's folder wasn't found ({Path.GetDirectoryName(path)}).\n\nCopy the setting for LM Studio instead, to paste in Program, Install, Edit mcp.json?", "LM Studio and Gufo Manager's tools"))
+                    CopyMcpLmStudio();
+                return;
+            }
+            string? existing = File.Exists(path) ? File.ReadAllText(path) : null;
+            ApplyMcpFile("LM Studio", path, existing, McpAppFiles.PlanLmStudio(existing, McpConnectionNow), McpClientConfig.LmStudio(McpConnectionNow),
+                "the gufo-manager entry in mcp.json", "LM Studio picks it up when you reload its tools or restart it. Its own models get Gufo Manager's tools; it can't use Gufo's models.");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error($"Couldn't change {path}: {ErrorHints.Explain(e)}"); }
+    }
+
+    [RelayCommand]
+    private void WriteMcpContinue()
+    {
+        if (!McpHttpUsable()) return;
+        var path = McpAppFiles.ContinueConfigPath;
+        try
+        {
+            if (!File.Exists(path))
+            {
+                var why = File.Exists(Path.Combine(McpAppFiles.ContinueHome, "config.json"))
+                    ? $"Continue uses the older config.json in {McpAppFiles.ContinueHome}; Gufo Manager only changes config.yaml."
+                    : $"Continue's config.yaml wasn't found ({path}). Continue makes it the first time it starts.";
+                if (Shell.Confirm(why + "\n\nCopy the setting for Continue instead?", "Continue and Gufo Manager's tools")) CopyMcpContinue();
+                return;
+            }
+            var existing = File.ReadAllText(path);
+            ApplyMcpFile("Continue", path, existing, McpAppFiles.PlanContinue(existing, McpConnectionNow), McpClientConfig.Continue(McpConnectionNow),
+                "the \"Gufo Manager\" item in its mcpServers list", "Continue picks it up when it reloads its settings.");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error($"Couldn't change {path}: {ErrorHints.Explain(e)}"); }
+    }
+
+    /// <summary>
+    /// Shows what adding or updating an app's MCP entry does, then writes it with a copy of the file beside it, an
+    /// Activity line and Undo. An entry that matches only says so; a file it can't change safely is left alone,
+    /// and the setting is copied only if you say so.
+    /// </summary>
+    private void ApplyMcpFile(string app, string path, string? existing, McpClientConfig.McpFilePlan plan, string copyText, string where, string pickUp)
+    {
+        var title = $"{app} and Gufo Manager's tools";
+        if (plan.Change == McpClientConfig.HermesChange.AlreadyThere)
+        {
+            Shell.Info($"{app} is already connected to Gufo Manager's tools, at {McpConnectionNow.Url}" + (McpConnectionNow.SendsToken ? ", with the MCP token." : ".") +
+                       $"\n\nNothing to change. New tools need no change in the file: {app} gets the list when it connects, so restart {app} to see them.", title);
+            return;
+        }
+        if (plan.Change == McpClientConfig.HermesChange.CantMerge || plan.Text is null)
+        {
+            if (!Shell.Confirm($"Gufo Manager can't change {path} safely (it isn't laid out the way Gufo Manager expects, or its entry has settings Gufo Manager doesn't know), so it leaves the file alone.\n\n" +
+                    "Copy Gufo Manager's setting, to add or fix it by hand?", title)) return;
+            Shell.Copy(copyText);
+            TextServer.CopiedText = $"Copied Gufo Manager's setting for {app}" + (McpConnectionNow.SendsToken ? " (with the MCP token)." : ".");
+            return;
+        }
+        bool update = plan.Change == McpClientConfig.HermesChange.Updated;
+        var intro = update
+            ? $"{app}'s Gufo Manager entry is out of date: its address, token or command isn't what Gufo Manager uses now. Only those settings change; the entry's other settings stay."
+            : $"{app} gets Gufo Manager's tools (its MCP server): {where}" + (existing is null ? ", in a new file." : ".");
+        if (!Shell.ConfirmConnect(update ? $"Update {app}" : $"Add to {app}", intro, path,
+                update ? "The entry after the change:" : "The entry Gufo Manager adds:", plan.NewEntry ?? "",
+                update ? "The entry now:" : null, update ? plan.OldEntry : null,
+                "Nothing else in the file changes, and a copy is saved beside it first. Tokens show only their last 4 characters here. " + pickUp,
+                update ? "Update" : "Add")) return;
+        if ((File.Exists(path) ? File.ReadAllText(path) : null) != existing)
+        {
+            Shell.Info($"{path} changed while this was open, so Gufo Manager left it as it is. Try again.", title);
+            return;
+        }
+        var backup = McpClientConfig.Backup(path, DateTime.Now);
+        McpClientConfig.Write(path, plan.Text);
+        var done = update ? $"Updated {app}'s Gufo Manager entry." : $"Added Gufo Manager's tools to {app}.";
+        TextServer.CopiedText = $"{(update ? "Updated" : "Added to")} {path}" + (backup is null ? " (created)." : $" (the old file is kept as {Path.GetFileName(backup)}).");
+        _host.Activity.Record(done + " " + path);
+        var written = plan.Text;
+        Services.UndoBar.Instance.Offer(done, () =>
+        {
+            try
+            {
+                if (File.Exists(path) && File.ReadAllText(path) != written)
+                {
+                    Shell.Info($"{app}'s settings changed since, so Gufo Manager left them as they are." + (backup is null ? "" : $" The old file is {backup}."), title);
+                    return false;
+                }
+                if (existing is null) File.Delete(path);
+                else McpClientConfig.Write(path, existing);
+                if (backup is not null) File.Delete(backup);
+                TextServer.CopiedText = $"Put {app}'s settings back as they were.";
+                return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error($"Couldn't put {path} back: {ErrorHints.Explain(e)}"); return false; }
+        });
     }
 }

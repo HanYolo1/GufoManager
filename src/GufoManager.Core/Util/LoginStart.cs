@@ -23,14 +23,5 @@ public static class LoginStart
 
     /// <summary>True on mains power, false on battery, null when Windows can't tell (a desktop PC says "online").</summary>
     public static bool? OnMainsPower() =>
-        GetSystemPowerStatus(out var s) ? s.ACLineStatus switch { 0 => false, 1 => true, _ => null } : null;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct SystemPowerStatus
-    {
-        public byte ACLineStatus, BatteryFlag, BatteryLifePercent, SystemStatusFlag;
-        public int BatteryLifeTime, BatteryFullLifeTime;
-    }
-
-    [DllImport("kernel32.dll")] private static extern bool GetSystemPowerStatus(out SystemPowerStatus status);
+        PowerState.OnBattery() is { } battery ? !battery : null;
 }

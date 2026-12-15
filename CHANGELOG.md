@@ -1,5 +1,306 @@
 # Changelog
 
+## 0.55.0
+
+One-click Connect.
+
+- Connect apps: GitHub Copilot, OpenCode, Cline and OpenClaw get a **Connect** button next to Copy when they're
+  installed. It shows the entry and the file first, keeps a copy of the file beside it, adds or replaces only
+  Gufo's own entry (everything else stays exactly as it was; a change that would touch more is refused), records
+  it in Activity and offers Undo, which puts the file back unless the app changed it since.
+- Files with comments or an unexpected shape are left alone; the settings go to the clipboard instead.
+- Apps' saved settings: a problem in one of those four apps' files has **Fix...**, which runs the same Connect
+  with the text server.
+
+Also in 0.55.0 (follow-ups and a safety review of 0.49 to 0.55):
+
+- "Why is it slow?" names an AMD driver change since the model's last speed measurement, and gives the date of
+  that measurement (one older than 30 days isn't listed as a reason). "Check again" shows read errors.
+- Find duplicate models also lists the **same model in different versions** (quantizations), read from the GGUF
+  header, for information only. One file reached two ways (a linked folder, a hard link) is never offered as a
+  copy of itself, parts of a split model are offered only when every folder has the whole set, and files named in
+  a server's Extra options count as in use.
+- Stop reasons' "What this means" opens the guide of the release you have installed; the tooltip says it opens
+  GitHub in your browser.
+- Connect follows a linked settings file (dotfiles) instead of replacing the link, leaves the file alone if the
+  app saved it while the question was open, shows Gufo's old entry it replaces, and refuses files with a key
+  written twice. Activity says "Not undone" when Undo leaves a file the app changed since.
+- Profile rules: right after Gufo Manager starts, a rule only suggests. After a rule switches on its own, a
+  "Switch back..." stays by the profile buttons until dismissed, and its Undo never replaces one you're waiting on.
+- Ctrl+Z in a text field stays with the field.
+
+From the GUI review of 0.55.0:
+
+- Connect and Fix never write a 0-token context: they use what the server reports, its setting, or the model
+  file's trained context, and otherwise say why they can't. Apps' saved settings no longer compares with an
+  unknown context.
+- Connect is the row's main button, greyed out with the reason (start the text server first) instead of a message
+  at the bottom of the page; Ctrl+K has "Connect <app>". The preview is an app window in your theme, with the entry
+  in a monospace box, where it goes in the file, and the entry it replaces. A refused file asks before copying the
+  settings to the clipboard, and Undo also removes the copy it made.
+- One Fix per app in Apps' saved settings, and the wording mentions Fix.
+- The Undo bar is announced to screen readers ("... Undo with Ctrl+Z"), and stays while the pointer or the keyboard
+  is on it. Undo of a rule's switch is recorded only once the servers have switched back.
+- A profile suggestion is quieter (hint style) and announced. Settings: "Ask before changes that can be undone"
+  no longer splits "Show notifications" from its sub-option.
+- "Why is it slow?" treats a server running elsewhere as running. A test copy's duplicate scan uses its own home
+  folder, never the real LM Studio folder. A blind comparison where a server didn't answer isn't blind or counted.
+- Screen readers read profile buttons, rules, slow-check reasons, findings and other servers by name.
+- README: the 0.49 to 0.55 features.
+- Add to Hermes updates an entry from an older Gufo Manager: when its address, MCP token or command differs, it
+  shows the entry now and after (tokens hidden), changes only those settings (Hermes's "enabled" stays), keeps a
+  copy and offers Undo. An entry that matches says Hermes is already connected, instead of "left it as it is".
+- Add to also has Continue... (the mcpServers list in ~/.continue/config.yaml) and LM Studio... (mcp.json in LM
+  Studio's folder, following its home pointer), with the same preview, update, copy and Undo; Ctrl+K has both.
+
+From a review of how Gufo Manager runs on other Windows PCs:
+
+- Starter profiles fit the PC: before any server has run, the GPU memory is estimated from Windows, and when it
+  isn't known the smaller text model (and a 64k context for Coding) is suggested. Starter models missing from the
+  installed Gufo are swapped for a similar one or left out, with a note.
+- Folders with & ^ | < > or brackets (a user name like "R&D") no longer stop servers from starting.
+- A Gufo update checks first that it can write beside Gufo's folder (not Program Files, not a drive's root).
+- A settings file another program is holding gives default settings for that run and is never overwritten.
+- Background checks record failures in errors.log instead of stopping silently.
+- Daylight saving ending no longer pauses profile rules, scheduled updates and keep-awake for an hour.
+- A port Windows reserves (Hyper-V, WSL, Docker) is named as such. Setup needs Windows 10 1607 or later.
+- WPF's own DLLs ship beside GufoManager.exe instead of being unpacked to %TEMP% at each start, which some
+  managed PCs block.
+- settings.json moves to %LOCALAPPDATA%\GufoManager, since it holds this PC's folders and GPU: it's copied there
+  once, and Activity says so. The old file in %APPDATA%\GufoManager is left as it was and no longer changed, so an
+  older version still finds settings after a downgrade (without changes made since). servers.json stays there too.
+- The Experimental (tested downloads) list is gone: its one model is in Gufo's catalog. A copy on disk keeps
+  running and points at Gufo's build; once unused, Free up disk space offers its files.
+
+## 0.54.0
+
+Blind A/B test in Test chat.
+
+- Tick **Blind** next to Compare. The two answers come back together as "Answer A" and "Answer B" in a random
+  order, without who answered, tokens or time. Pick **A**, **B** or **About the same**: both answers then show who
+  gave them and their numbers, and Test chat keeps a count ("Blind votes so far: ...") for this session.
+- Sending another message before voting shows the names without counting a vote. Nothing is saved or sent anywhere.
+
+## 0.53.0
+
+Profile rules: by time or power.
+
+- Server page, next to the profiles: **Rules...** (and Ctrl+K). A rule names a profile and when it fits: a time
+  window (past midnight works, every day, weekdays or weekends), on battery, or plugged in.
+- By default a rule only suggests: when it starts to apply, a line by the profile buttons says so, with
+  **Switch...** (the usual preview and question) and **Not now**, and a notification says the same (no buttons in it).
+  Each rule suggests once when it starts, not again while it still applies.
+- Tick **Switch on its own** on a rule to let it switch without asking. It still won't if that would stop a server
+  that's answering requests or being used, or push GPU memory past your warning; it suggests instead and says why.
+  Every switch is written to Activity and offers Undo, which runs what ran before again.
+- Untick a rule to keep it without using it. Saving the rules offers Undo too. Rules loaded from another PC's
+  settings only suggest until you allow switching again here.
+
+## 0.52.0
+
+Stop reasons link to the guide.
+
+- When a server stops by itself, its card now has a **What this means** link under the cause. It opens the
+  matching section of the guide (on GitHub, in your browser): the port in use, an option Gufo didn't accept, a file
+  Gufo doesn't run, a missing or damaged model, a driver reset, GPU memory, an internal error, a shutdown request,
+  or no reason in the log. The address shows when you point at the link.
+- The guide's Troubleshooting has a new "Why a server stopped" part with what each cause means and what to do.
+
+## 0.51.0
+
+Find duplicate models.
+
+- Models page, "..." menu (and Ctrl+K): **Find duplicate models...** looks for the same model file in Gufo's models
+  folder, the GGUF folder and LM Studio's models folder. Files count as the same when their size and three samples
+  match; nothing is read in full until you remove one.
+- The copy Gufo manages, any copy a server or one of your models uses, or (when none is) the first one found is
+  kept and never listed. The extra copies are listed with their size, nothing ticked, in the usual clean-up window,
+  and removing them asks the usual question.
+- Before a copy is deleted it's compared in full with the kept one; if they differ, it isn't deleted. Removals are
+  written to Activity with their paths. "Free up disk space..." lists duplicates too.
+
+## 0.50.0
+
+"Why is it slow?"
+
+- On a text server's Benchmarks tab, in its card's "..." menu and in Ctrl+K. It reads, once, what Gufo Manager
+  already watches: the GPU's heat and power, Windows' power state, other programs on the GPU, the server's GPU
+  memory against the GPU's own, GPU memory past your warning, requests being answered at once, the context the last
+  request filled, the speed-up, and whether the last speed measurement was slower because of heat or power.
+- It lists the likely reasons, most likely first, each with what to do and a button to the page where it's done,
+  plus what was checked (so "nothing stands out" is believable). It changes nothing.
+
+## 0.49.0
+
+Undo instead of questions, for changes that can be taken back exactly.
+
+- Deleting a profile, changing a profile to run what runs now, putting a server's options back to Gufo's defaults,
+  clearing usage, removing an engine and no longer managing a server now happen at once. A bar at the bottom says
+  what changed, with **Undo** (or Ctrl+Z) for 15 seconds. Both the change and its undo are written to Activity.
+- Deleting files (models, cleanup, a quality check), downloads, starts, stops, updates and anything that reaches
+  other apps still ask first, as before.
+- Settings, "Ask before changes that can be undone" brings the questions back. Ctrl+K: "Undo the last change".
+
+## 0.48.0
+
+"Is everything OK?" at the top of the Overview.
+
+- One line: "All good: 2 servers running, 18.0 GB free, no updates." Available updates are named in it.
+- Only when something needs you does it turn amber and list each thing with a button to where it's fixed: GPU
+  memory past your warning, apps whose settings no longer match your servers, models that failed their file
+  check, a nearly full models drive (under 10 GB).
+
+## 0.47.0
+
+Simple and Advanced views.
+
+- Settings, new "View" switch at the top: Simple or Advanced. A new install starts in Simple; an existing one stays
+  in Advanced, so nothing you use disappears.
+- Simple hides the expert options: the server's Speed-up, Sessions and "Runs on" (NPU) tiles, its Advanced options
+  (hang timeout, prompt cache, extra options), the log filters, and the samplers of your own models. They keep
+  their settings and still apply; Advanced shows them again.
+- In Simple, the server's settings end with one line saying what's in Advanced, with "Show all options".
+- Ctrl+K: "Show all options (Advanced view)".
+
+## 0.46.0
+
+Gateway, stage 2: start on demand. Off until you tick it.
+
+- Gateway page, new card "When a model isn't running": "Start it when an app asks for it, if it's in the task
+  profile". Then a request for a stopped server of the task profile starts it, and the request waits.
+  - Only servers of the task profile start: the active one, or the one you last switched to.
+  - Before starting, the GPU memory warning is checked. If the start would pass it, the request waits for memory to
+    free up instead. Nothing is stopped to make room, except the Gateway's own idle servers (below).
+  - Streaming apps get a comment line every 5 s while the model loads, so they don't time out.
+  - "Wait up to" (1, 2 or 5 minutes; default 2) is how long a request waits. After that it gets a clear error.
+  - Two apps asking for the same stopped server share one start.
+- "Stop it again" (default after 15 minutes unused): servers the Gateway started stop again once unused. Servers
+  you started yourself are never stopped. A server with a request open isn't stopped.
+- Every start and stop is in Activity, with the app that caused it ("Gateway: started Text model for Hermes").
+- Aliases now also work when what runs matches no task profile: they use the profile you last switched to.
+
+## 0.45.0
+
+Gateway, stage 1: one address for all your Gufo servers. Optional and off until you turn it on.
+
+- New **Gateway** side tab (after Connect apps). Off, it's one card with "Turn on". On, apps use
+  `http://127.0.0.1:41100/v1` as their base URL and name a model. Gufo Manager passes each request to the Gufo
+  server running that model, changing only the request's model name to the one that server answers to.
+- **Never picks a model on its own:** only the model the app names, or an alias you set. An unknown or stopped
+  model gets a clear error that lists what's available now. Nothing is started for the app (that's stage 2).
+- **Aliases** per task profile (such as `code` or `fast`), edited on the Gateway page. They work while that profile
+  is the active one, so switching profile changes where an alias goes. `GET /v1/models` lists the names that work
+  now.
+- Answers stream back as they come. When an app hangs up, the request to Gufo is cancelled too. Every answer
+  says who gave it in an `X-Gufo-Served-By` header.
+- Local only (127.0.0.1; requests from web pages are refused). Nothing that's asked or answered is stored. The
+  page shows the last 30 requests (app, name asked, server, time), in memory only.
+- Quitting while requests are being answered through the Gateway asks first.
+- Port 41100, changeable on the page. Servers' own addresses keep working as before.
+
+Review fixes (14 Dec):
+
+- Changing the port asks first while requests are being answered, and is written to Activity.
+- A server that stops mid-answer shows in Recent requests ("stopped while answering"), with the server's name; an
+  app hanging up keeps the request's model and server in the record; an unexpected error answers 500 and is
+  recorded instead of just closing the connection.
+- Requests from web pages or to another Host are refused before their body is read. HEAD, 204 and 304 answers go
+  out without a body. The Gateway's connections are released when it's turned off or moved.
+- Page: with no server running, "Names apps can use now" says so, with "Go to servers". The address shows once,
+  Port is a plain row (not a drop-down), Copy is named for screen readers, and no focus frame surrounds the page
+  after Turn on.
+- Not built yet, kept for later: the `gateway_status` MCP read tool and "Use the Gateway" settings on Connect apps.
+- A loaded settings file never turns the Gateway on; the Load window says when the other PC had it on.
+- README: the Gateway and the MCP token.
+
+## 0.44.0
+
+MCP token for the control tools.
+
+- Settings, Agent tools: when "Let them start and stop servers and switch profiles" is turned on, a new
+  "Only for apps with the token" box turns on with it. Gufo Manager then makes a random token and the control
+  tools (start_server, stop_server, switch_profile) refuse requests without "Authorization: Bearer <token>".
+  The reading tools stay open on 127.0.0.1.
+- Connect apps, Agent tools: the settings it copies or writes for Claude Code, VS Code (Copilot), Hermes,
+  LM Studio and Continue carry the token as a header. Apps that start Gufo Manager with --mcp need nothing:
+  it reads the token itself. "Copy token" is beside the setting, for an app set up by hand.
+- The token is never in a saved settings file (Help, Save to a file) or in diagnostics.
+- If control was already on before this version, nothing changes until you tick the new box.
+
+Review fixes (14 Dec):
+
+- **Security:** when the token is required but missing (a hand-edited settings.json), control is refused instead
+  of allowed, and Gufo Manager makes a new token at start and after loading settings.
+- **Make a new token...** beside Copy token: replaces it, after saying that apps with the old one lose control.
+- The agent-control question says that only apps with the token can control, and that apps set up earlier need
+  setting up again.
+- Turning agent control or its token on or off is written to Activity, in words.
+- Guide: the token, and that it's stored in plain text in settings.json.
+
+## 0.43.0
+
+Power and heat (AMD GPUs; tuned for the ROG Flow Z13).
+
+- New Hardware page (side bar, between Usage and Updates):
+  - GPU now: temperature, power, clock and how busy it is, read every 2 seconds through AMD's ADLX library
+    (installed with the AMD driver), plus Windows' power mode.
+  - Power modes: measure the text server once in Silent, Performance and Turbo (switch the mode in Armoury
+    Crate or with Fn+F5 first; Gufo Manager never changes it). The table shows speed, watts, temperature and
+    speed per watt, and suggests the quietest mode within 10% of the fastest for while a server is busy.
+- Heat watch, as an explanation only: Measure speed now records the GPU's hottest temperature and average power
+  during the runs. When a result is clearly slower than the last one of the same setup, the line under it says
+  why, if the numbers show it ("Speed fell 25% since 13 Dec: the GPU was at 96 °C (74 °C then)..."). No alerts,
+  no notifications.
+
+Review fixes (14 Dec):
+
+- AMD's monitoring library is only called when it's ADLX 1.x, whose layout Gufo Manager knows; another version
+  shows a note instead of readings (a wrong layout would close the app, which no error handler can catch). Its
+  interfaces are released when the app closes, and an idle GPU shows "0% busy".
+- Hardware: "Start the text server to measure", with a Start button, when Measure is greyed out. The first power
+  mode is labelled as a guess, "Measured with" shows only after a measurement, and a result that can't be saved
+  says so.
+- Guide: "Hardware: power and heat".
+
+## 0.42.0
+
+Moving to a new PC.
+
+- Help, Your settings: "Save to a file..." now also lists your Gufo models (and the optional parts you have,
+  such as the MTP file). "Load from a file..." opens a window that shows what loading does on this PC first:
+  - Folders the file names that aren't on this PC keep this PC's own; "Change..." picks another.
+  - Your own models (Bring your own model) are looked for again by file name in the GGUF and models folders.
+  - The other PC's models that aren't here are listed with their sizes, ticked (unless they don't all fit on
+    the drive), and download one at a time after loading.
+  - What's left by hand is listed: own models whose files aren't here, other engines whose program isn't here.
+  - "What changes" (the list the old confirmation showed) is folded away with a count.
+- The file now has parts. Your settings are always in it. "Which apps are connected" is optional and asked
+  when saving (ticked by default): it lists the apps on this PC set up for Gufo and what they use, never paths or
+  their files. Loading lists those apps under what's left by hand ("set it up on Connect apps"); no app's files
+  are changed.
+- A part this version doesn't know (from a newer Gufo Manager) is skipped with a note, so versions read each
+  other's files.
+- The old Export and Import buttons are these two, renamed; files saved by older versions still load.
+- Checked against Gufo 0.42.0: nothing Gufo Manager reads changed. Notes from the check:
+  - Gufo 0.42.0 refuses a chat request whose model name isn't the one it serves (for example "Qwen4-35B-A3B").
+    Gufo Manager's own requests and the app setups on Connect apps already use that name; other apps set up by
+    hand with the catalog id (qwen4-35b-a3b-q4) need the served name.
+  - Qwen4's MTP works with or without `--mtp-model` pointing at the model's own file; Gufo Manager keeps passing
+    it, so Gufo 0.40.0 and 0.41.0 still work.
+  - New in Gufo, not used by Gufo Manager yet: experimental server kinds (audio generation, frame upscaling and
+    interpolation, 3D objects) with no catalog models, LoRA adapters for text models (`--lora`), and a default
+    step count for the image server (`--steps-default`).
+  - `gufo eval` still looks for its questions under Program Files (x86); the quality check's fix still applies.
+
+Review fixes (14 Dec):
+
+- Load settings: models come first, and the button shows how much it downloads ("Load and download 77.7 GB").
+- A loaded file never turns agent tools (MCP) or agent control on; the window says when the other PC had them on.
+- Loading a file is written to Activity, with the backup's name.
+- Screen readers hear the folder and model rows by name, with each model's size. The Load button is the main
+  one, and the scrollbar no longer covers the Change... buttons.
+- Guide: "Moving to a new PC".
+
 ## 0.41.1: second GUI review
 
 - Screen readers: Ctrl+K lines read their title and kind (not the item's type name); each server card's Start, Stop

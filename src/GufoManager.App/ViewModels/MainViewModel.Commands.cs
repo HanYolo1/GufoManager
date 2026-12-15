@@ -22,7 +22,7 @@ public sealed partial class MainViewModel
     {
         var list = new List<PaletteCommand>();
         void Go(string page, int tab, string hint = "Page") => list.Add(new($"Go to {page}", hint, () => SelectedTab = tab));
-        Go("Server", Pages.Server); Go("Models", Pages.Models); Go("Connect apps", Pages.Connect); Go("Usage", Pages.Usage);
+        Go("Server", Pages.Server); Go("Models", Pages.Models); Go("Connect apps", Pages.Connect); Go("Gateway", Pages.Gateway); Go("Usage", Pages.Usage); Go("Hardware", Pages.Hardware);
         Go("Updates", Pages.Updates); Go("Settings", Pages.Settings); Go("Help", Pages.Help);
 
         foreach (var s in TrayServers(showWindow))
@@ -48,6 +48,13 @@ public sealed partial class MainViewModel
         Quality("Open the quality check results folder", "Server page, Benchmarks", TextServer.QualityOpenFolderCommand);
         Act("Check for Gufo updates", "Updates page", () => { SelectedTab = Pages.Updates; _ = Updates.CheckForUpdatesAsync(quiet: false); });
         Act("Free up disk space...", "Models page", () => FreeUpSpaceCommand.Execute(null));
+        foreach (var (id, app) in new[] { ("copilot", "GitHub Copilot"), ("opencode", "OpenCode"), ("cline", "Cline"), ("openclaw", "OpenClaw") })
+            Act($"Connect {app}", "Write the text server into its settings (shows the change first, with Undo)", () =>
+            {
+                if (TextServer.ConnectForCommand.CanExecute(id)) TextServer.ConnectForCommand.Execute(id);
+                else Services.Shell.Info(TextServer.ConnectTip, $"Connect {app}");
+            });
+        Act("Find duplicate models...", "Gufo's models folder, the GGUF folder, LM Studio", () => FindDuplicateModelsCommand.Execute(null));
         Act("Bring your own model", "Models page: your own GGUF models, with engine, speed-up and samplers", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; });
         Act("Find models on this PC", "Bring your own model: GGUF folder and LM Studio's models", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; Models.FindOwnModelsCommand.Execute(null); });
         Act("Add a GGUF file...", "Bring your own model", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; Models.AddOwnFileCommand.Execute(null); });
@@ -82,7 +89,17 @@ public sealed partial class MainViewModel
         Cmd("Copy the MCP setting for LM Studio", "Connect apps, agent tools", Pages.Connect, CopyMcpLmStudioCommand);
         Cmd("Add Gufo Manager to Copilot...", "Connect apps, asks first", Pages.Connect, WriteMcpVsCodeCommand);
         Cmd("Add Gufo Manager to Hermes...", "Connect apps, asks first", Pages.Connect, WriteMcpHermesCommand);
+        Cmd("Add Gufo Manager to Continue...", "Connect apps, asks first", Pages.Connect, WriteMcpContinueCommand);
+        Cmd("Add Gufo Manager to LM Studio...", "Connect apps, asks first", Pages.Connect, WriteMcpLmStudioCommand);
         Cmd("Clear usage counts...", "Usage page, asks first", Pages.Usage, Usage.ClearCommand);
+        Cmd("Measure a power mode...", "Hardware page: speed and power in Silent, Performance or Turbo", Pages.Hardware, Hardware.MeasureModeCommand);
+        Act("Profile rules...", "Suggest or switch profiles by time or power", () => EditProfileRulesCommand.Execute(null));
+        Act("Why is it slow?", "The text server: heat, power, other programs on the GPU, memory, context", () => WhySlowCommand.Execute(TextServer));
+        Act("Undo the last change", "Ctrl+Z, while the Undo bar shows", () => Services.UndoBar.Instance.UndoNow());
+        Cmd("Show all options (Advanced view)", "Settings, View: speed-up modes, sessions, extra options...", Pages.Settings, Settings.ShowAdvancedCommand);
+        Cmd("Turn the Gateway on", "Gateway page: one address for every Gufo server", Pages.Gateway, Gateway.TurnOnCommand);
+        Cmd("Turn the Gateway off", "Gateway page: apps go back to each server's own address", Pages.Gateway, Gateway.TurnOffCommand);
+        Cmd("Copy the Gateway address", "Gateway page: the base URL apps use", Pages.Gateway, Gateway.CopyAddressCommand);
         Cmd("Update all models", "Models page", Pages.Models, Models.UpdateAllCommand);
         Cmd("Refresh the model list", "Models page", Pages.Models, Models.RefreshCommand);
         Cmd("Open the models folder", "Models page", Pages.Models, Models.OpenFolderCommand);
@@ -102,8 +119,8 @@ public sealed partial class MainViewModel
         Cmd("Open Gufo's release page", "Updates page", Pages.Updates, Updates.OpenReleasePageCommand);
         if (Updates.AppUpdateAvailable) Cmd("Install the Gufo Manager update...", "Updates page", Pages.Updates, Updates.InstallAppUpdateCommand);
         Cmd("Open Gufo Manager's release page", "Updates page", Pages.Updates, Updates.OpenAppReleasePageCommand);
-        Cmd("Export settings...", "Help page", Pages.Help, Settings.ExportCommand);
-        Cmd("Import settings...", "Help page", Pages.Help, Settings.ImportCommand);
+        Cmd("Save settings to a file...", "Help page: export, or move to another PC", Pages.Help, Settings.ExportCommand);
+        Cmd("Load settings from a file...", "Help page: import, or set up this PC from another", Pages.Help, Settings.ImportCommand);
         Cmd("Restore a settings backup...", "Settings page", Pages.Settings, Settings.RestoreBackupCommand);
         Cmd("Open the settings backups folder", "Settings page", Pages.Settings, Settings.OpenBackupsFolderCommand);
         Cmd("Open the settings folder", "Settings page", Pages.Settings, Settings.OpenSettingsFileCommand);

@@ -7,11 +7,16 @@ namespace GufoManager.Core.Settings;
 /// <summary>Export and import of Gufo Manager's settings (the same JSON as settings.json).</summary>
 public static class SettingsTransfer
 {
-    /// <summary>The settings as a file to keep or move to another PC; the window's place is left out.</summary>
-    public static string Export(AppSettings s)
+    /// <summary>
+    /// The settings as a file to keep or move to another PC; the window's place is left out. 0.42.0: with
+    /// <paramref name="move"/>, the file also says which PC it came from and which Gufo models that PC had.
+    /// </summary>
+    public static string Export(AppSettings s, MoveInfo? move = null)
     {
         var copy = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(s, SettingsStore.Json), SettingsStore.Json)!;
         copy.Window = null;
+        copy.Move = move;
+        copy.McpToken = null; // 0.44.0: a secret; the PC that loads the file makes its own
         copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.ScheduledUpdate = null; copy.LastGpuDriver = null; // about this PC, not settings
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
@@ -53,11 +58,36 @@ public static class SettingsTransfer
     /// Servers are matched by id: a matching one takes the imported options, a new one is added,
     /// and one not in the file is kept. The window's place stays as it is.
     /// </summary>
+    /// <summary>
+    /// Switches a loaded file doesn't change here (see <see cref="ApplyInto"/>), when the file has them another way:
+    /// lines for the Load window's to-do list.
+    /// </summary>
+    public static IReadOnlyList<string> KeptHere(AppSettings current, AppSettings imported)
+    {
+        var lines = new List<string>();
+        if (imported.McpEnabled && !current.McpEnabled)
+            lines.Add("Agent tools (MCP) were on on the other PC. They stay off here: turn them on in Settings if you want them.");
+        if (imported.McpControl && !current.McpControl)
+            lines.Add("Agent control (start, stop, switch) was on on the other PC. It stays off here: turning it on asks first, in Settings.");
+        if (imported.GatewayEnabled && !current.GatewayEnabled)
+            lines.Add("The Gateway was on on the other PC. It stays off here: turn it on from the Gateway page if you want it.");
+        if (imported.ProfileRules.Any(r => r.SwitchOnItsOwn))
+            lines.Add("Some profile rules switched on their own on the other PC. Here they only suggest: allow switching per rule in Server > Rules.");
+        return lines;
+    }
+
     public static void ApplyInto(AppSettings target, AppSettings imported)
     {
         CopyProperties(imported, target, nameof(AppSettings.Servers), nameof(AppSettings.Window),
             nameof(AppSettings.HardwareProblem), nameof(AppSettings.HardwareCheckedFor),
-            nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.ScheduledUpdate));
+            nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.ScheduledUpdate),
+            nameof(AppSettings.Move), nameof(AppSettings.McpToken),
+            // Agent tools stay as this PC has them: turning them on (control above all) asks first, in Settings.
+            nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpTokenRequired),
+            nameof(AppSettings.GatewayEnabled), nameof(AppSettings.GatewayPort));
+        target.EnsureMcpToken();
+        // 0.53.0: rules come over, but only suggest here until allowed again on this PC.
+        target.ProfileRules = imported.ProfileRules.Select(r => { r.SwitchOnItsOwn = false; return r; }).ToList();
         foreach (var p in imported.Servers)
         {
             if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);
@@ -98,6 +128,11 @@ public static class SettingsTransfer
         Cmp("Stay on Gufo version", current.PinnedGufoVersion ?? "(not pinned)", imported.PinnedGufoVersion ?? "(not pinned)");
         static string Names(AppSettings s) => s.Profiles.Count == 0 ? "(none)" : string.Join(", ", s.Profiles.Select(p => $"{p.Name} [{string.Join(" ", p.Servers)}]"));
         Cmp("Task profiles", Names(current), Names(imported));
+        // 0.42.0: the user's own models and other engines, by name, and where their files are.
+        static string Own(AppSettings s) => s.OwnModels.Count == 0 ? "(none)" : string.Join(", ", s.OwnModels.Select(m => $"{m.Name} ({m.Path})"));
+        static string Eng(AppSettings s) => s.Engines.Count == 0 ? "(none)" : string.Join(", ", s.Engines.Select(e => $"{e.Name} ({e.Exe})"));
+        Cmp("Your own models", Own(current), Own(imported));
+        Cmp("Other engines", Eng(current), Eng(imported));
         foreach (var p in imported.Servers)
         {
             var c = current.FindServer(p.Id);

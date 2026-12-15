@@ -11,6 +11,8 @@ namespace GufoManager.App.ViewModels;
 /// <summary>One row of "Other servers": a server started elsewhere, or one Gufo Manager manages besides the text server.</summary>
 public sealed partial class OtherServerRow : ObservableObject
 {
+    /// <summary>What a screen reader says for the row.</summary>
+    public override string ToString() => $"{KindTitle}, port {Port}" + (Model.Length > 0 ? $", {Model}" : "");
     public required int Port { get; init; }
     public required ServerKind Kind { get; init; }
     /// <summary>Set for a server Gufo Manager manages; null for one started elsewhere.</summary>
@@ -59,7 +61,7 @@ public sealed partial class OtherServerRow : ObservableObject
     }.Where(x => x.Length > 0));
 
     /// <summary>The model for people: a GGUF file by its name, an experimental one by its name and "(experimental)".</summary>
-    public string ModelDisplay => Core.Models.ExperimentalModels.ForFileName(Model) is { } x ? x.Name + " (experimental)"
+    public string ModelDisplay => Core.Models.RetiredDownloads.ForFileName(Model) is { } x ? x.Name + " (experimental)"
         : Core.Servers.ServerArgs.IsGgufPath(Model) ? Path.GetFileNameWithoutExtension(Model.Trim())
         : IsOtherEngine && Path.IsPathFullyQualified(Model.Trim()) ? Path.GetFileName(Model.Trim().TrimEnd('\\', '/'))
         : Model;
@@ -273,7 +275,13 @@ public sealed partial class OtherServersViewModel : ObservableObject
     {
         r.StopRequested = true;
         var what = IdleStop.Describe(p.StopWhenIdleMinutes).ToLowerInvariant();
-        await _host.Servers.StopAsync(p);
+        try { await _host.Servers.StopAsync(p); }
+        catch (Exception e)
+        {
+            r.StopRequested = false;   // so the next check can try again
+            App.LogError($"Stopping the idle server on port {r.Port} failed", e);
+            return;
+        }
         r.IdleNote = $"stopped {what} ({now:HH:mm})";
         _host.RaiseNotify(p.IsOtherEngine ? "Server stopped" : "Gufo server stopped", $"The {r.Kind.DisplayName()} server on port {r.Port} was stopped {what}, to free its memory.", page: Pages.Server);
     }
@@ -410,11 +418,27 @@ public sealed partial class OtherServersViewModel : ObservableObject
     private void Forget(OtherServerRow? r)
     {
         if (r?.Profile is not { } p) return;
-        if (!Shell.Confirm($"Stop managing the {r.Kind.DisplayName()} server on port {r.Port}? It keeps running if it is; " +
+        if (!UndoBar.Instance.Proceed($"Stop managing the {r.Kind.DisplayName()} server on port {r.Port}? It keeps running if it is; " +
                            "Gufo Manager no longer starts or stops it here; it then shows as started elsewhere.", "Stop managing")) return;
-        _host.Settings.Servers.Remove(p);
+        var servers = _host.Settings.Servers;
+        int at = servers.IndexOf(p);
+        // What Forget takes out of the profiles (memberships and aliases), to put back on Undo.
+        var before = _host.Settings.Profiles.Select(t => (t, Servers: t.Servers.ToList(), Aliases: new Dictionary<string, string>(t.Aliases, StringComparer.OrdinalIgnoreCase))).ToList();
+        servers.Remove(p);
         ProfileSwitch.Forget(_host.Settings.Profiles, p.Id);
         _host.Save();
         _key = "";
+        UndoBar.Instance.Offer($"Gufo Manager no longer manages the {r.Kind.DisplayName()} server on port {r.Port}.", () =>
+        {
+            if (!servers.Contains(p)) servers.Insert(Math.Clamp(at, 0, servers.Count), p);
+            foreach (var (t, s, a) in before)
+            {
+                t.Servers = s;
+                t.Aliases.Clear();
+                foreach (var kv in a) t.Aliases[kv.Key] = kv.Value;
+            }
+            _host.Save();
+            _key = "";
+        });
     }
 }

@@ -1,0 +1,4 @@
+[1/3] GPQA Diamond/recNu3MXkvWUzHZr9: passed (stop)
+[2/3] SuperGPQA/001b51d76b4d422988f2c11f104a2c6c: passed (stop)
+[3/3] AIME2025/aime2025-01: passed (stop)
+eval: wrote 3 cases to "<output>" (passed=3, failed=0, execution_errors=0)

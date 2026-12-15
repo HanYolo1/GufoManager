@@ -16,7 +16,8 @@ public sealed class McpHttpHost : IDisposable
     public const int MaxBody = 1 << 20;
     public static string Url(int port) => $"http://127.0.0.1:{port}{PathName}";
 
-    private readonly Func<string, CancellationToken, Task<string?>> _handle;
+    private readonly Func<string, bool, CancellationToken, Task<string?>> _handle;
+    private readonly Func<string?> _token;
     private readonly CancellationTokenSource _cts = new();
     private TcpListener? _listener;
 
@@ -24,9 +25,30 @@ public sealed class McpHttpHost : IDisposable
     public int Port { get; private set; }
 
     public McpHttpHost(int port, Func<string, CancellationToken, Task<string?>> handle)
+        : this(port, (text, _, ct) => handle(text, ct), () => null) { }
+
+    /// <summary>
+    /// 0.44.0: with the MCP token. <paramref name="token"/> gives the token the user asks for (null: none asked for);
+    /// <paramref name="handle"/> is told whether the request brought it ("Authorization: Bearer ...").
+    /// </summary>
+    public McpHttpHost(int port, Func<string, bool, CancellationToken, Task<string?>> handle, Func<string?> token)
     {
         Port = port;
         _handle = handle;
+        _token = token;
+    }
+
+    /// <summary>
+    /// Whether a request brought the token: always true when none is asked for (null), never when one is asked for
+    /// but there is none (""). Compared in constant time.
+    /// </summary>
+    public static bool Authorized(Head h, string? token)
+    {
+        if (token is null) return true;
+        if (token.Length == 0) return false;
+        var sent = h["authorization"] is { } a && a.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? a[7..].Trim() : "";
+        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(sent), Encoding.UTF8.GetBytes(token));
     }
 
     /// <summary>Starts listening; throws <see cref="SocketException"/> when the port is taken.</summary>
@@ -119,7 +141,7 @@ public sealed class McpHttpHost : IDisposable
                         if (close) return;
                         continue;
                     }
-                    var answer = await _handle(Encoding.UTF8.GetString(body), appCt);
+                    var answer = await _handle(Encoding.UTF8.GetString(body), Authorized(head, _token()), appCt);
                     if (answer is null) await WriteAsync(stream, 202, null, null, close, appCt);
                     else await WriteAsync(stream, 200, "application/json; charset=utf-8", answer, close, appCt);
                     if (close) return;
@@ -165,7 +187,8 @@ public sealed class McpHttpHost : IDisposable
     }
 
     /// <summary>Reads request heads and bodies (Content-Length or chunked) from a connection.</summary>
-    private sealed class Reader(Stream s)
+    /// <summary>Reads HTTP/1.1 requests; also used by the Gateway (0.45.0) with a larger body limit.</summary>
+    internal sealed class Reader(Stream s, int maxBody = MaxBody)
     {
         private readonly byte[] _buf = new byte[16384];
         private int _start, _end;
@@ -242,14 +265,14 @@ public sealed class McpHttpHost : IDisposable
                             System.Globalization.CultureInfo.InvariantCulture, out var size) || size < 0)
                         throw new InvalidDataException(BadChunk);
                     if (size == 0) { while ((await ReadLineAsync(ct))?.Length > 0) { } break; }
-                    if (ms.Length + size > MaxBody) throw new InvalidDataException("Request too large");
+                    if (ms.Length + size > maxBody) throw new InvalidDataException("Request too large");
                     ms.Write(await ReadExactAsync(size, ct));
                     await ReadLineAsync(ct);
                 }
                 return ms.ToArray();
             }
             if (!int.TryParse(h["content-length"], out var length) || length <= 0) return Array.Empty<byte>();
-            if (length > MaxBody) throw new InvalidDataException("Request too large");
+            if (length > maxBody) throw new InvalidDataException("Request too large");
             return await ReadExactAsync(length, ct);
         }
     }
