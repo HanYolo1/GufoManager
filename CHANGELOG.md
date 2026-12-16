@@ -9,8 +9,14 @@ A calmer, more refined look. Nothing was taken away: every button and setting is
 - **Page titles**: every page opens with its name in large type.
 - **The text server at a glance** moved from the strip across the top of every page to the foot of the sidebar,
   with its Copy button for the base URL. Pages get that room back.
-- **Server page**: "Save as a profile", "Starter profiles" and "Profile rules" share one "…" menu beside Stop all.
-  The chosen server's card shows its address, GPU memory and the apps using it; the others stay short.
+- **Server page**: a list of your servers. A click on one opens its own page, with "All servers" to go back and its
+  Settings, Log, Benchmarks and Test chat as tabs. "Save as a profile", "Starter profiles" and "Profile rules" share
+  one "…" menu; Stop all shows only while something runs.
+- **Tabs** are underlined text instead of a row of buttons. Solid blue now marks only a page's main action.
+- **One status**: the bar along the bottom of the window is gone. It said the same as the server status at the foot
+  of the sidebar, which shows its line (servers, GPU memory, Gufo's version) when pointed at.
+- **A server's settings** come in three groups: Model, Performance and When it runs. A model with missing files says
+  how much there is to download ("Needs 33.5 GB of downloads"), with the list behind ⓘ.
 - **Quieter buttons**: Copy and "…" buttons have no frame until pointed at, and "…" is a proper icon.
 - **Explanations** that took a paragraph keep one short line; the rest opens from the ⓘ beside it.
 - Roomier cards and page edges, and slightly larger section headings.
