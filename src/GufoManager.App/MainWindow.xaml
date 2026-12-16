@@ -1533,9 +1533,25 @@
                                                         <Button Content="Update..." Style="{StaticResource Primary}" Margin="0,0,6,0" Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
                                                                 Command="{Binding DataContext.Models.UpdateModelCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                                 ToolTip="gufo model update: moves this model to the files the installed Gufo version pins"/>
-                                                        <Button Content="Download again" Margin="0,0,6,0" Visibility="{Binding NeedsRepair, Converter={StaticResource BoolToVis}}"
+                                                        <!-- 0.59.0: hidden while the Download all banner shows; the row's "..." menu still has it -->
+                                                        <Button Content="Download again" Margin="0,0,6,0"
                                                                 Command="{Binding DataContext.Models.RepairCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                                ToolTip="Gufo downloads the damaged or missing files again and checks them"/>
+                                                                ToolTip="Gufo downloads the damaged or missing files again and checks them">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <MultiDataTrigger>
+                                                                            <MultiDataTrigger.Conditions>
+                                                                                <Condition Binding="{Binding NeedsRepair}" Value="True"/>
+                                                                                <Condition Binding="{Binding DataContext.Models.HasRepairs, RelativeSource={RelativeSource AncestorType=Window}}" Value="False"/>
+                                                                            </MultiDataTrigger.Conditions>
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </MultiDataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                        </Button>
                                                         <ItemsControl ItemsSource="{Binding Parts}" Focusable="False" VerticalAlignment="Center">
                                                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                             <ItemsControl.ItemTemplate>
@@ -1552,6 +1568,8 @@
                                                                 Tag="{Binding DataContext.Models, RelativeSource={RelativeSource AncestorType=Window}}">
                                                             <Button.ContextMenu>
                                                                 <ContextMenu>
+                                                                    <MenuItem Header="Download its files again..." Visibility="{Binding NeedsRepair, Converter={StaticResource BoolToVis}}"
+                                                                              Command="{Binding PlacementTarget.Tag.RepairCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <MenuItem Header="Gufo's quality report" Visibility="{Binding HasQuality, Converter={StaticResource BoolToVis}}" ToolTip="{Binding QualityUrl}"
                                                                               Command="{Binding PlacementTarget.Tag.OpenQualityReportCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <MenuItem Header="Check its files" Command="{Binding PlacementTarget.Tag.CheckFilesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
