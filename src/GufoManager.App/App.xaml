@@ -131,11 +131,17 @@
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="MinHeight" Value="40"/>
         </Style>
-        <!-- 0.59.0: the "More actions" button: a quiet ellipsis icon. -->
+        <!-- 0.59.0: the "More actions" button: a quiet ellipsis icon. The icon font is set on the icon only: set on the
+             button, its menu inherits it and shows boxes instead of words. -->
         <Style x:Key="More" TargetType="Button" BasedOn="{StaticResource Quiet}">
-            <Setter Property="Content" Value="&#xE712;"/>
-            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Content" Value="More"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="&#xE712;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
             <Setter Property="MinWidth" Value="40"/>
             <Setter Property="Padding" Value="10,0"/>
             <Setter Property="AutomationProperties.Name" Value="More actions"/>

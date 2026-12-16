@@ -56,6 +56,27 @@ public class AccessibilityTests
                 d.Elements().Any(r => r.Name.LocalName == "Run" && HasWords(Attr(r, "Text"))));
     }
 
+    /// <summary>
+    /// 0.59.0: a button with a menu must not set an icon font on itself: its menu inherits the font and shows boxes
+    /// instead of words (the "…" menus did, in the first 0.59.0 test copy). Set the font on the icon inside instead.
+    /// </summary>
+    [Fact]
+    public void MenuButtonsDontSetAnIconFont()
+    {
+        var bad = new List<string>();
+        foreach (var path in Directory.GetFiles(AppDir(), "*.xaml", SearchOption.AllDirectories).Where(f => !f.Contains("obj")))
+        {
+            var doc = XDocument.Parse(File.ReadAllText(path), LoadOptions.SetLineInfo);
+            foreach (var style in doc.Descendants().Where(e => e.Name.LocalName == "Style" && Attr(e, "TargetType") == "Button"))
+                if (style.Elements().Any(s => s.Name.LocalName == "Setter" && Attr(s, "Property") == "FontFamily"))
+                    bad.Add($"{Path.GetFileName(path)}:{((System.Xml.IXmlLineInfo)style).LineNumber} button style {Attr(style, "x:Key") ?? Attr(style, "Key")} sets FontFamily");
+            foreach (var b in doc.Descendants().Where(e => e.Name.LocalName == "Button" && Attr(e, "FontFamily") is not null))
+                if (b.Elements().Any(c => c.Name.LocalName == "Button.ContextMenu") || Attr(b, "MenuButton.IsEnabled") is not null)
+                    bad.Add($"{Path.GetFileName(path)}:{((System.Xml.IXmlLineInfo)b).LineNumber} menu button sets FontFamily");
+        }
+        Assert.True(bad.Count == 0, string.Join("\n", bad));
+    }
+
     [Theory, MemberData(nameof(XamlFiles))]
     public void EveryButtonHasAName(string file)
     {
