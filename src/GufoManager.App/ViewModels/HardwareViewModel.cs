@@ -39,6 +39,8 @@ public sealed partial class HardwareViewModel : ObservableObject
 
     public string[] Modes => PowerModes.Names;
     public ObservableCollection<PowerModeRow> Rows { get; } = new();
+    /// <summary>0.59.0: the table shows once a mode has been measured (it was a column of "not measured").</summary>
+    [ObservableProperty] private bool _hasResults;
 
     partial void OnModeChanged(string value) { if (!_guessing) ModeNote = ""; }
 
@@ -117,6 +119,7 @@ public sealed partial class HardwareViewModel : ObservableObject
         var latest = PowerModes.Latest(_host.PowerModes.Load(), model);
         ModesFor = latest.Count > 0 ? $"Measured with {text.Profile.Name} ({model})." : $"Measures {text.Profile.Name} ({model}).";
         var suggest = PowerModes.Suggest(latest);
+        HasResults = latest.Count > 0;
         Rows.Clear();
         foreach (var name in PowerModes.Names)
         {

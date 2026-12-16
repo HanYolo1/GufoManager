@@ -19,6 +19,16 @@ A calmer, more refined look. Nothing was taken away: every button and setting is
   how much there is to download ("Needs 33.5 GB of downloads"), with the list behind ⓘ.
 - **Quieter buttons**: Copy and "…" buttons have no frame until pointed at, and "…" is a proper icon.
 - **Explanations** that took a paragraph keep one short line; the rest opens from the ⓘ beside it.
+- **Models**: when several models need files, one banner says how much there is to download, with **Download all**
+  (one question lists them first). Each row has a small "Not fully downloaded" tag instead of an orange line. Update
+  all shows only when there are updates; Check all models' files and each model's quality report moved into the
+  "…" menus.
+- **Connect apps** starts with Set up an app. What's connected now and the manual details (base URL, model name,
+  API key, now called Manual setup) follow.
+- **Hardware**: Start, then the mode and Measure, one step at a time; the table shows once a mode is measured.
+- **A server that needs you** puts a red "!" on Server in the sidebar, and the status there turns red.
+- In the **Simple view**, Benchmarks and Test chat are under Advanced.
+- Plainer part names: "Image input" and "speed-up model (DFlash2)".
 - Roomier cards and page edges, and slightly larger section headings.
 
 ## 0.58.0

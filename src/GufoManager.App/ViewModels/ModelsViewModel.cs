@@ -183,6 +183,12 @@ public sealed partial class ModelsViewModel : ObservableObject
     public string InstalledTitle => InstalledRows.Count(r => r.Missing.Count > 0) is var missing and > 0
         ? $"Installed ({InstalledRows.Count - missing}, {missing} need files)"
         : $"Installed ({InstalledRows.Count})";
+    /// <summary>0.59.0: one banner for every model with missing files, instead of a warning on each row.</summary>
+    public bool HasRepairs => InstalledRows.Count(r => r.Missing.Count > 0) > 1;
+    public string RepairAllText => InstalledRows.Where(r => r.Missing.Count > 0).ToList() is { Count: > 1 } rows
+        ? $"{rows.Count} models need downloading ({Format.Size(rows.Sum(r => r.MissingBytes))})." : "";
+    /// <summary>0.59.0: Update all shows only when there's something to update.</summary>
+    public bool HasUpdates => Rows.Any(r => r.HasUpdate);
     /// <summary>Under the Installed view's header: updates, problems and when the files were last checked.</summary>
     [ObservableProperty] private string _installedSummary = "";
     /// <summary>The Get models view when nothing matches.</summary>
@@ -319,6 +325,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         Kind = Kinds.Contains(kind) ? kind : ModelBrowse.AllKinds;
         FilterCatalog();
         OnPropertyChanged(nameof(InstalledTitle));
+        OnPropertyChanged(nameof(RepairAllText)); OnPropertyChanged(nameof(HasRepairs)); OnPropertyChanged(nameof(HasUpdates));
         var updates = InstalledRows.Count(r => r.HasUpdate);
         var broken = InstalledRows.Count(r => r.NeedsRepair);
         var last = _host.Checks.LastFullCheck;
@@ -383,6 +390,28 @@ public sealed partial class ModelsViewModel : ObservableObject
 
     private static GufoJob VerifyJob(IReadOnlyList<string> ids, string label) =>
         new(label, new[] { "model", "verify" }.Concat(ids).ToArray(), ids.Count == 1 ? ids[0] : null);
+
+    /// <summary>0.59.0: downloads the missing files of every model that has some, after one question that lists them.</summary>
+    [RelayCommand]
+    private void RepairAll()
+    {
+        var rows = InstalledRows.Where(r => r.Missing.Count > 0).ToList();
+        if (rows.Count == 0) return;
+        var bytes = rows.Sum(r => r.MissingBytes);
+        if (DiskSpace.FreeBytes(ModelsDir) is { } free && free < bytes)
+        {
+            Shell.Error($"These downloads need {Format.Size(bytes)}, and the models folder's drive has {Format.Size(free)} free. Free up space first (Models, More, Free up disk space).");
+            return;
+        }
+        var list = string.Join("\n", rows.Select(r => $"• {r.Name}: {string.Join(", ", r.Missing)}"));
+        if (!Shell.Confirm($"Download the missing files of {rows.Count} models ({Format.Size(bytes)})?\n\n{list}\n\nGufo fetches them one model at a time; each model's files are checked afterwards.")) return;
+        foreach (var row in rows)
+        {
+            var parts = row.Parts.Where(p => p.Installed).Select(p => p.Role);
+            Jobs.Enqueue(new GufoJob($"Repairing {row.Id}", ModelParts.InstallArgs(row.Id, parts), row.Id));
+            row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
+        }
+    }
 
     /// <summary>Downloads a damaged model again (Gufo repairs it), with the optional parts it has.</summary>
     [RelayCommand]

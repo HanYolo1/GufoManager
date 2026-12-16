@@ -272,6 +272,10 @@
                             <Trigger Property="ui:NavSection.Text" Value="">
                                 <Setter TargetName="Section" Property="Visibility" Value="Collapsed"/>
                             </Trigger>
+                            <!-- 0.59.0: "!" means a server needs you: red, not the accent -->
+                            <Trigger Property="ui:NavBadge.Text" Value="!">
+                                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                            </Trigger>
                             <Trigger Property="ui:NavBadge.Text" Value="">
                                 <Setter TargetName="Badge" Property="Visibility" Value="Collapsed"/>
                             </Trigger>

@@ -144,7 +144,7 @@ public class SmokeTests(AppUnderTest app)
         { "Models", "Get models" },
         { "Connect apps", "About connected apps" },
         { "Usage", "Clear..." },
-        { "Hardware", "Measure this mode" },
+        { "Hardware", "About power modes" },
         { "Privacy", "Only allow requests from this device" },
         { "Gateway", "About the Gateway" },
         { "Updates", "Check now" },

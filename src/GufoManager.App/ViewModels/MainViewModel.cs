@@ -466,7 +466,9 @@ public sealed partial class MainViewModel : ObservableObject
     // ---- The status line under every page, and the tray menu's server list
     /// <summary>"2 of 3 servers running  ·  GPU 38.8 / 115.7 GB  ·  Gufo 0.40.0, up to date".</summary>
     [ObservableProperty] private string _statusLine = "";
-    [ObservableProperty] private StatusTone _statusTone = StatusTone.Off;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ServerNavBadge))] private StatusTone _statusTone = StatusTone.Off;
+    /// <summary>0.59.0: a red "!" on Server in the sidebar while a server crashed or needs the user (the bottom bar that said so is gone).</summary>
+    public string ServerNavBadge => StatusTone == StatusTone.Bad ? "!" : "";
     /// <summary>The servers part alone ("2 of 3 servers running"), for the tray icon's tooltip.</summary>
     public string ServersSummary { get; private set; } = "";
     /// <summary>0.41.1: any server runs (Gufo Manager's or another app's): "Stop all..." is greyed out otherwise.</summary>
@@ -487,7 +489,7 @@ public sealed partial class MainViewModel : ObservableObject
         AnyRunning = running + elsewhere > 0 || TextServer.State != ServerState.Stopped;
         var gpuPart = _memory is { } m ? $"GPU {MemoryPlan.Gb(Math.Max(m.Used, m.ServersBytes))} / {MemoryPlan.Gb(m.Total)}" : TextServer.GpuText;
         StatusLine = string.Join("  ·  ", new[] { servers, gpuPart, KeepingAwake ? "keeping the PC awake" : "", Updates.StatusShort }.Where(x => x.Length > 0));
-        StatusTone = TextServer.StateTone == StatusTone.Bad ? StatusTone.Bad
+        StatusTone = TextServer.StateTone == StatusTone.Bad || OtherServers.Rows.Any(r => r.Tone == StatusTone.Bad) ? StatusTone.Bad
             : TextServer.StateTone == StatusTone.Busy ? StatusTone.Busy
             : running > 0 ? StatusTone.Good : StatusTone.Off;
     }

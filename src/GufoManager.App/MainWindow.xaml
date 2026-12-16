@@ -948,7 +948,17 @@
                         <StackPanel VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Style="{StaticResource Dot}" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
-                                <TextBlock Text="{Binding StateLabel}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding StateLabel}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding StateTone}" Value="Bad">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
                             <TextBlock Text="{Binding ModelName}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                         </StackPanel>
@@ -962,7 +972,7 @@
             </TabControl.Tag>
 
             <!-- ============================================================ SERVER -->
-            <TabItem Header="Server" Tag="&#xE7F4;" ui:NavSection.Text="Run">
+            <TabItem Header="Server" Tag="&#xE7F4;" ui:NavSection.Text="Run" ui:NavBadge.Text="{Binding ServerNavBadge}" ui:NavBadge.Tip="{Binding StatusLine}">
                 <DockPanel>
                     <!-- 0.59.0: a server's own page. The Server page is a list; a click on a server opens this, with a way back. -->
                     <StackPanel DockPanel.Dock="Top" Margin="28,0,28,8"
@@ -982,9 +992,10 @@
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Settings}"/>
                             <RadioButton Content="Log" Style="{StaticResource Segment}" GroupName="ServerPage"
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Log}"/>
-                            <RadioButton Content="Benchmarks" Style="{StaticResource Segment}" GroupName="ServerPage"
+                            <!-- 0.59.0: Benchmarks and Test chat show in the Advanced view -->
+                            <RadioButton Content="Benchmarks" Style="{StaticResource Segment}" GroupName="ServerPage" ui:View.Expert="True"
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Benchmarks}"/>
-                            <RadioButton Content="Test chat" Style="{StaticResource Segment}" GroupName="ServerPage"
+                            <RadioButton Content="Test chat" Style="{StaticResource Segment}" GroupName="ServerPage" ui:View.Expert="True"
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Chat}"/>
                         </StackPanel>
                     </StackPanel>
@@ -1426,11 +1437,14 @@
                         <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
                                    Visibility="{Binding ShowInstalled, Converter={StaticResource BoolToVis}}">
                             <Button Content="Update all" Command="{Binding UpdateAllCommand}" Margin="0,0,6,4"
+                                    Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVis}}"
                                     ToolTip="gufo model update: move installed models to the files their extensions pin now"/>
-                            <Button Content="Check all" Command="{Binding CheckAllCommand}" Margin="0,0,6,4" ToolTip="Check every installed model's files against Gufo's SHA-256 sums (also done monthly)"/>
                             <Button Style="{StaticResource More}" ui:MenuButton.IsEnabled="True" Margin="0,0,0,4" Padding="12,0" ToolTip="More actions" AutomationProperties.Name="More actions">
                                 <Button.ContextMenu>
                                     <ContextMenu>
+                                        <MenuItem Header="Check all models' files" Command="{Binding CheckAllCommand}"
+                                                  ToolTip="Check every installed model's files against Gufo's SHA-256 sums (also done monthly)"/>
+                                        <Separator/>
                                         <MenuItem Header="Read Gufo's model list again" Command="{Binding RefreshCommand}"/>
                                         <MenuItem Header="Open models folder" Command="{Binding OpenFolderCommand}" ToolTip="{Binding ModelsDir}"/>
                                         <MenuItem Header="Free up disk space..." Command="{Binding FreeUpSpace}"
@@ -1454,6 +1468,16 @@
                     <DockPanel Grid.Row="1" Visibility="{Binding ShowInstalled, Converter={StaticResource BoolToVis}}">
                         <TextBlock DockPanel.Dock="Top" Text="{Binding InstalledSummary}" Style="{StaticResource Hint}" Margin="2,0,0,8"
                                    Visibility="{Binding InstalledSummary, Converter={StaticResource TextToVisible}}"/>
+                        <!-- 0.59.0: one banner when several models need files -->
+                        <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="14,8" Margin="0,0,0,10"
+                                Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                                Visibility="{Binding HasRepairs, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Download all..." Command="{Binding RepairAllCommand}"
+                                        ToolTip="Gufo downloads each model's missing files, one model at a time, and checks them; one question lists them first"/>
+                                <TextBlock Text="{Binding RepairAllText}" VerticalAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                            </DockPanel>
+                        </Border>
                         <Grid>
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                                 <ItemsControl ItemsSource="{Binding InstalledRows}" Focusable="False">
@@ -1479,20 +1503,18 @@
                                                             <TextBlock FontSize="12.5" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                                                                        Text="Files damaged" ToolTip="{Binding CheckTip}"
                                                                        Visibility="{Binding CheckFailed, Converter={StaticResource BoolToVis}}"/>
+                                                            <!-- 0.59.0: a small tag; the parts are its tooltip (it was an orange line on every row) -->
+                                                            <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                                    Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" ToolTip="{Binding MissingText}"
+                                                                    Visibility="{Binding MissingText, Converter={StaticResource TextToVisible}}">
+                                                                <TextBlock Text="Not fully downloaded" FontSize="12" AutomationProperties.HelpText="{Binding MissingText}"/>
+                                                            </Border>
                                                         </WrapPanel>
-                                                        <!-- 0.41.1: always on its own line under the name. -->
-                                                        <TextBlock FontSize="12.5" Margin="0,1,0,0" Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                                                   Text="{Binding MissingText}" TextWrapping="Wrap"
-                                                                   Visibility="{Binding MissingText, Converter={StaticResource TextToVisible}}"/>
                                                         <!-- One line of details: size and files, the last check, the quality report -->
                                                         <WrapPanel Margin="0,1,0,0">
                                                             <TextBlock Text="{Binding Details}" Style="{StaticResource Hint}" Margin="0,0,12,0" ToolTip="{Binding SizeTip}" TextWrapping="Wrap"/>
                                                             <TextBlock Text="{Binding CheckText}" Style="{StaticResource Hint}" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center" ToolTip="{Binding CheckTip}"
                                                                        Visibility="{Binding CheckText, Converter={StaticResource TextToVisible}}"/>
-                                                            <TextBlock FontSize="12" VerticalAlignment="Center" Visibility="{Binding HasQuality, Converter={StaticResource BoolToVis}}">
-                                                                <Hyperlink Command="{Binding DataContext.Models.OpenQualityReportCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                                           ToolTip="{Binding QualityUrl}" AutomationProperties.Name="Gufo's quality report">Quality report</Hyperlink>
-                                                            </TextBlock>
                                                         </WrapPanel>
                                                         <TextBlock Text="{Binding UpdateSummary}" ToolTip="{Binding UpdateText}" Style="{StaticResource Hint}" Margin="0,3,0,0" TextWrapping="Wrap"
                                                                    Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"/>
@@ -1530,6 +1552,8 @@
                                                                 Tag="{Binding DataContext.Models, RelativeSource={RelativeSource AncestorType=Window}}">
                                                             <Button.ContextMenu>
                                                                 <ContextMenu>
+                                                                    <MenuItem Header="Gufo's quality report" Visibility="{Binding HasQuality, Converter={StaticResource BoolToVis}}" ToolTip="{Binding QualityUrl}"
+                                                                              Command="{Binding PlacementTarget.Tag.OpenQualityReportCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <MenuItem Header="Check its files" Command="{Binding PlacementTarget.Tag.CheckFilesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <MenuItem Header="Open its folder" Command="{Binding PlacementTarget.Tag.OpenModelFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <Separator/>
@@ -1822,113 +1846,10 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="{StaticResource PageMargin}">
 
-                        <ui:ResponsiveColumns MinColumnWidth="420" MaxColumns="2" ColumnGap="12" RowGap="12">
-                            <!-- The programs connected to the servers now, and the ones seen earlier today -->
-                            <Border Style="{StaticResource Card}"
-                                    DataContext="{Binding DataContext.Apps, RelativeSource={RelativeSource AncestorType=Window}}">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="Connected now" Style="{StaticResource Section}"/>
-                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About connected apps" Margin="2,-12,0,-8"
-                                                ToolTip="Checked every 2 seconds while Gufo Manager runs: an app that connects only for a moment may be missed. Requests are counted for the servers Gufo Manager runs (more on the Usage page)."/>
-                                    </StackPanel>
-                                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                               Text="No app has a connection open to a Gufo server right now. To connect one, see Set up an app on this page."
-                                               Visibility="{Binding HasNow, Converter={StaticResource FalseToVisible}}"/>
-                                    <ItemsControl ItemsSource="{Binding Now}" Focusable="False">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid Margin="0,2">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <Ellipse Width="9" Height="9" Fill="{DynamicResource SystemFillColorSuccessBrush}" VerticalAlignment="Top" Margin="2,6,10,0"/>
-                                                    <StackPanel Grid.Column="1">
-                                                        <TextBlock TextWrapping="Wrap"><Run Text="{Binding Program, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  →  "/><Run Text="{Binding Server, Mode=OneWay}"/></TextBlock>
-                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" FontSize="12"/>
-                                                    </StackPanel>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <StackPanel Visibility="{Binding HasRecent, Converter={StaticResource BoolToVis}}" Margin="0,6,0,0">
-                                        <TextBlock Text="Seen earlier today" Style="{StaticResource Label}"/>
-                                        <ItemsControl ItemsSource="{Binding Recent}" Focusable="False">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <StackPanel Margin="21,2,0,2">
-                                                        <TextBlock TextWrapping="Wrap"><Run Text="{Binding Program, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  →  "/><Run Text="{Binding Server, Mode=OneWay}"/></TextBlock>
-                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" FontSize="12"/>
-                                                    </StackPanel>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
 
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="Connection details" Style="{StaticResource Section}"/>
-                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About connection details" Margin="2,-12,0,-8"
-                                                ToolTip="Every app needs these three values. The model name is what the running server reports, not the install id. Any API key text works."/>
-                                    </StackPanel>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" MinWidth="92"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                        </Grid.RowDefinitions>
-                                        <TextBlock Text="Base URL" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <TextBox Grid.Column="1" Style="{StaticResource Value}" Text="{Binding BaseUrl, Mode=OneWay}" Margin="0,2" AutomationProperties.Name="Base URL"/>
-                                        <Button Style="{StaticResource Quiet}" Grid.Column="2" Command="{Binding CopyBaseUrlCommand}" Margin="6,2,0,2" AutomationProperties.Name="Copy the base URL">
-                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
-                                        </Button>
-                                        <TextBlock Grid.Row="1" Text="Model name" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <TextBox Grid.Row="1" Grid.Column="1" Margin="0,2" AutomationProperties.Name="Model name">
-                                            <TextBox.Style>
-                                                <Style TargetType="TextBox" BasedOn="{StaticResource Value}">
-                                                    <Setter Property="Text" Value="{Binding ServedModel, Mode=OneWay}"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding ServedModel}" Value="">
-                                                            <Setter Property="Text" Value="(start the server to see it)"/>
-                                                            <Setter Property="FontFamily" Value="Segoe UI"/>
-                                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBox.Style>
-                                        </TextBox>
-                                        <Button Grid.Row="1" Grid.Column="2" Command="{Binding CopyModelNameCommand}" Margin="6,2,0,2" AutomationProperties.Name="Copy the model name">
-                                            <!-- 0.41.1: nothing to copy while it shows the placeholder. -->
-                                            <Button.Style>
-                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding ServedModel}" Value=""><Setter Property="IsEnabled" Value="False"/></DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Button.Style>
-                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
-                                        </Button>
-                                        <TextBlock Grid.Row="2" Text="API key" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="none" Margin="0,2" AutomationProperties.Name="API key"/>
-                                        <Button Style="{StaticResource Quiet}" Grid.Row="2" Grid.Column="2" Command="{Binding CopyApiKeyCommand}" Margin="6,2,0,2" AutomationProperties.Name="Copy the API key">
-                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
-                                        </Button>
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-                        </ui:ResponsiveColumns>
-
-                        <!-- One row per app: its name (open it for the steps) and its copy buttons, lined up in one column -->
-                        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="14,8,14,8">
+                        <!-- One row per app: its name (open it for the steps) and its copy buttons, lined up in one column.
+                             0.59.0: first on the page; what's connected now and the manual details follow. -->
+                        <Border Style="{StaticResource Card}" Padding="14,8,14,8">
                             <StackPanel Grid.IsSharedSizeScope="True">
                                 <DockPanel Margin="0,0,0,4">
                                     <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -2110,6 +2031,111 @@
                                 </Grid>
                             </StackPanel>
                         </Border>
+
+                        <ui:ResponsiveColumns MinColumnWidth="420" MaxColumns="2" ColumnGap="12" RowGap="12" Margin="0,12,0,0">
+                            <!-- The programs connected to the servers now, and the ones seen earlier today -->
+                            <Border Style="{StaticResource Card}"
+                                    DataContext="{Binding DataContext.Apps, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Connected now" Style="{StaticResource Section}"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About connected apps" Margin="2,-12,0,-8"
+                                                ToolTip="Checked every 2 seconds while Gufo Manager runs: an app that connects only for a moment may be missed. Requests are counted for the servers Gufo Manager runs (more on the Usage page)."/>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                               Text="No app has a connection open to a Gufo server right now. To connect one, see Set up an app on this page."
+                                               Visibility="{Binding HasNow, Converter={StaticResource FalseToVisible}}"/>
+                                    <ItemsControl ItemsSource="{Binding Now}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Ellipse Width="9" Height="9" Fill="{DynamicResource SystemFillColorSuccessBrush}" VerticalAlignment="Top" Margin="2,6,10,0"/>
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock TextWrapping="Wrap"><Run Text="{Binding Program, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  →  "/><Run Text="{Binding Server, Mode=OneWay}"/></TextBlock>
+                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" FontSize="12"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel Visibility="{Binding HasRecent, Converter={StaticResource BoolToVis}}" Margin="0,6,0,0">
+                                        <TextBlock Text="Seen earlier today" Style="{StaticResource Label}"/>
+                                        <ItemsControl ItemsSource="{Binding Recent}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="21,2,0,2">
+                                                        <TextBlock TextWrapping="Wrap"><Run Text="{Binding Program, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  →  "/><Run Text="{Binding Server, Mode=OneWay}"/></TextBlock>
+                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" FontSize="12"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Manual setup" Style="{StaticResource Section}"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About connection details" Margin="2,-12,0,-8"
+                                                ToolTip="Every app needs these three values. The model name is what the running server reports, not the install id. Any API key text works."/>
+                                    </StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" MinWidth="92"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="Base URL" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBox Grid.Column="1" Style="{StaticResource Value}" Text="{Binding BaseUrl, Mode=OneWay}" Margin="0,2" AutomationProperties.Name="Base URL"/>
+                                        <Button Style="{StaticResource Quiet}" Grid.Column="2" Command="{Binding CopyBaseUrlCommand}" Margin="6,2,0,2" AutomationProperties.Name="Copy the base URL">
+                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
+                                        </Button>
+                                        <TextBlock Grid.Row="1" Text="Model name" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBox Grid.Row="1" Grid.Column="1" Margin="0,2" AutomationProperties.Name="Model name">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource Value}">
+                                                    <Setter Property="Text" Value="{Binding ServedModel, Mode=OneWay}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ServedModel}" Value="">
+                                                            <Setter Property="Text" Value="(start the server to see it)"/>
+                                                            <Setter Property="FontFamily" Value="Segoe UI"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
+                                        <Button Grid.Row="1" Grid.Column="2" Command="{Binding CopyModelNameCommand}" Margin="6,2,0,2" AutomationProperties.Name="Copy the model name">
+                                            <!-- 0.41.1: nothing to copy while it shows the placeholder. -->
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ServedModel}" Value=""><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
+                                        </Button>
+                                        <TextBlock Grid.Row="2" Text="API key" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="none" Margin="0,2" AutomationProperties.Name="API key"/>
+                                        <Button Style="{StaticResource Quiet}" Grid.Row="2" Grid.Column="2" Command="{Binding CopyApiKeyCommand}" Margin="6,2,0,2" AutomationProperties.Name="Copy the API key">
+                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </ui:ResponsiveColumns>
 
                         <!-- 0.34.0: do the apps' saved settings still match the servers? -->
                         <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
@@ -2533,14 +2559,15 @@
                                             AutomationProperties.Name="Start the text server to measure"/>
                                     <TextBlock Text="Start the text server to measure." VerticalAlignment="Center" TextWrapping="Wrap"/>
                                 </DockPanel>
-                                <WrapPanel>
+                                <!-- 0.59.0: one step at a time: Start while the text server is off, then the mode and Measure -->
+                                <WrapPanel Visibility="{Binding NeedsServer, Converter={StaticResource FalseToVisible}}">
                                     <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" MinWidth="160" Margin="0,0,8,8" AutomationProperties.Name="Power mode now"/>
                                     <Button Content="Measure this mode" Command="{Binding MeasureModeCommand}" Margin="0,0,8,8"/>
                                     <TextBlock Text="{Binding ModeNote}" Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,8"
                                                Visibility="{Binding ModeNote, Converter={StaticResource TextToVisible}}"/>
                                 </WrapPanel>
                                 <TextBlock Text="{Binding MeasureText}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding MeasureText, Converter={StaticResource TextToVisible}}"/>
-                                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Grid Margin="0,3">
