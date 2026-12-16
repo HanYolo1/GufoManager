@@ -81,6 +81,32 @@ public sealed class AppUnderTest : IDisposable
         return root.FindFirst(TreeScope.Descendants, c);
     }
 
+    /// <summary>
+    /// 0.59.0: the Server page is a list; each server opens its own page (Settings, Log, Benchmarks, Test chat) with a
+    /// way back. "Overview" goes back to the list; any other name opens the test server's page on that tab.
+    /// </summary>
+    public void OpenServerPage(string sub)
+    {
+        var tab = Find(Window, "Server", ControlType.TabItem)!;
+        ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        Thread.Sleep(400);
+        if (sub == "Overview")
+        {
+            if (Find(Window, "Back to all servers", ControlType.Button) is { } back)
+                ((InvokePattern)back.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            Thread.Sleep(400);
+            return;
+        }
+        if (Find(Window, sub, ControlType.RadioButton) is null && Find(Window, "Open Test text", ControlType.Button) is { } open)
+        {
+            ((InvokePattern)open.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            Thread.Sleep(600);
+        }
+        if (Find(Window, sub, ControlType.RadioButton) is { } segment)
+            ((SelectionItemPattern)segment.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        Thread.Sleep(400);
+    }
+
     public static string RepoRoot()
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
@@ -129,6 +155,7 @@ public class SmokeTests(AppUnderTest app)
     [Theory, MemberData(nameof(Pages))]
     public void EveryPageOpens(string page, string control)
     {
+        if (page == "Server") app.OpenServerPage("Overview");
         var tab = AppUnderTest.Find(app.Window, page, ControlType.TabItem);
         Assert.NotNull(tab);
         ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
@@ -155,12 +182,9 @@ public class SmokeTests(AppUnderTest app)
     [Theory, MemberData(nameof(ServerPages))]
     public void EveryServerSubPageOpens(string subPage, string control)
     {
-        var tab = AppUnderTest.Find(app.Window, "Server", ControlType.TabItem)!;
-        ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        Thread.Sleep(400);
-        var segment = AppUnderTest.Find(app.Window, subPage, ControlType.RadioButton);
-        Assert.True(segment is not null, $"no \"{subPage}\" on the Server page");
-        ((SelectionItemPattern)segment.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        app.OpenServerPage(subPage);
+        if (subPage != "Overview")
+            Assert.True(AppUnderTest.Find(app.Window, subPage, ControlType.RadioButton) is not null, $"no \"{subPage}\" on the server's page");
         AutomationElement? found = null;
         for (int i = 0; i < 20 && found is null; i++)
         {

@@ -15,6 +15,7 @@ public class CommandSearchCoverageTests
     /// <summary>Commands without a Ctrl+K entry of their own, and why.</summary>
     private static readonly Dictionary<string, string> NotInSearch = new()
     {
+        ["BackToServers"] = "the back link on a server's own page; Go to Server opens the list",
         // Rows, cards and items.
         ["NewMcpToken"] = "replaces the MCP token, cutting off connected apps: kept to its own button beside Copy token on purpose",
         ["OpenServers"] = "the Gateway's empty state button; Ctrl+K already lists the Server page",

@@ -67,12 +67,9 @@ public class PageScreenshots(AppUnderTest app)
 
     private void Open(string page, string? sub)
     {
+        if (page == "Server") { app.OpenServerPage(sub ?? "Overview"); return; }
         var tab = AppUnderTest.Find(app.Window, page, ControlType.TabItem)!;
         ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        Thread.Sleep(600);
-        if (sub is null) return;
-        if (AppUnderTest.Find(app.Window, sub, ControlType.RadioButton) is { } segment)
-            ((SelectionItemPattern)segment.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Thread.Sleep(600);
     }
 

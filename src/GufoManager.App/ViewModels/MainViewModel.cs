@@ -142,6 +142,8 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The Server page's Overview (from an empty state elsewhere, such as the Gateway's names).</summary>
     [RelayCommand] private void OpenServers() { SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; }
     [RelayCommand] private void OpenSettingsFor(object? card) { SelectServer(card); ServerPage = ServerPage.Settings; }
+    /// <summary>0.59.0: from a server's own page back to the list of servers.</summary>
+    [RelayCommand] private void BackToServers() => ServerPage = ServerPage.Overview;
     [RelayCommand] private void OpenLogFor(object? card) { SelectServer(card); ServerPage = ServerPage.Log; }
 
     /// <summary>The settings view model of a managed extra server (made once, kept while it's managed).</summary>

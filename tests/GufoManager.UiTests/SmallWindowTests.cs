@@ -62,13 +62,10 @@ public class SmallWindowTests(AppUnderTest app)
 
     private void Open(string page, string? sub)
     {
+        if (page == "Server") { app.OpenServerPage(sub ?? "Overview"); return; }
         var tab = AppUnderTest.Find(app.Window, page, ControlType.TabItem)!;
         ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        Thread.Sleep(500);
-        if (sub is null) return;
-        var segment = AppUnderTest.Find(app.Window, sub, ControlType.RadioButton);
-        if (segment is not null) ((SelectionItemPattern)segment.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        Thread.Sleep(500);
+        Thread.Sleep(600);
     }
 
     private List<string> Check(string where, double scale)
