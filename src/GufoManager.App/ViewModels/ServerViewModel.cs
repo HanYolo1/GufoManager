@@ -47,6 +47,8 @@ public sealed partial class ServerViewModel : ObservableObject
         Profile = profile;
         LoadFromProfile();
         RefreshModelNotice();
+        host.GpuMemoryChanged += () => { if (IsGufoText) RefreshMemoryCalc(); };
+        RefreshMemoryCalc();
     }
 
     // ---- settings as shown in the form; saved as they change
@@ -509,6 +511,7 @@ public sealed partial class ServerViewModel : ObservableObject
         OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle));
         if (IsOtherEngine) OnPropertyChanged(nameof(EngineCommandText));
         UpdatePendingRestart();
+        RefreshMemoryCalc();
     }
 
     /// <summary>Whether the running server was started with different settings from the saved ones.</summary>

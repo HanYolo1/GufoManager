@@ -44,6 +44,21 @@ public sealed class AppHost
     /// warn when the start would take GPU memory past the warning. Automatic starts and crash restarts don't ask.
     /// </summary>
     public Func<ServerProfile, bool>? ConfirmStart { get; set; }
+
+    /// <summary>0.56.0: the GPU memory as last read (null until known), for the context calculator.</summary>
+    public Core.Util.MemoryPlan? GpuMemory { get; private set; }
+    private IReadOnlyDictionary<int, long> _gpuByPid = new Dictionary<int, long>();
+    /// <summary>GPU memory a process used at the last reading (0 when unknown).</summary>
+    public long GpuBytesOf(int pid) => _gpuByPid.TryGetValue(pid, out var b) ? b : 0;
+    /// <summary>Raised on the UI thread after a new GPU memory reading.</summary>
+    public event Action? GpuMemoryChanged;
+    public void SetGpuMemory(Core.Util.MemoryPlan? plan, IReadOnlyDictionary<int, long> byPid)
+    {
+        GpuMemory = plan; _gpuByPid = byPid;
+        GpuMemoryChanged?.Invoke();
+    }
+    /// <summary>The size of a model's files (set by the main view model from the Models page).</summary>
+    public Func<string, long?>? ModelFileBytes { get; set; }
     public bool OkToStart(ServerProfile p) => ConfirmStart?.Invoke(p) ?? true;
 
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>
@@ -96,6 +111,7 @@ public sealed class AppHost
             if (restoreFrom is not null) RestoreError = e.Message; else backupFailed = true;
         }
         Settings = Store.Load();
+        var previousVersion = Store.IsNew ? null : Settings.LastVersion;
         try { _historyBase = System.Text.Json.JsonSerializer.Serialize(Settings, SettingsStore.Json); } catch (NotSupportedException) { }
         if (!Store.IsNew && Store.CorruptCopy is null && !backupFailed && Settings.LastVersion != Version) Save();
         ApplyExtensionKinds();
@@ -115,9 +131,33 @@ public sealed class AppHost
         if (Store.MovedFrom is { } movedFrom)
             Activity.Record($"Settings now live in {Path.GetDirectoryName(Store.FilePath)} (local AppData). The old settings.json in " +
                             $"{Path.GetDirectoryName(movedFrom)} is left as it was, for an older version; it's no longer changed. servers.json stays where it was.");
+        ApplyPrivacy();
+        // 0.58.0: Gufo Manager's own updates in Activity, like Gufo's (the weekly summary counts them).
+        if (previousVersion is { Length: > 0 } pv && pv != Version) Activity.Record($"Gufo Manager updated: {pv} to {Version}");
         Apps.FirstSeenToday += (program, port) => Activity.Record($"{program} connected to port {port}");
         StartWatcher.Started += (p, parent, grand) => Origins.Seen(p, parent, grand, DateTime.Now);
         StartWatcher.Start();
+    }
+
+    /// <summary>
+    /// 0.57.0: "Only allow requests from this device" into force before any server starts. Once, on the upgrade to it: a
+    /// server that already asks for a network address keeps it (the switch starts off), and Activity says why.
+    /// </summary>
+    private void ApplyPrivacy()
+    {
+        if (!Settings.OnlyThisDeviceChecked)
+        {
+            var asking = Settings.Servers.Where(Core.Servers.ServerArgs.AsksForNetwork).Select(p => p.Name).ToList();
+            if (asking.Count > 0)
+            {
+                Settings.OnlyThisDevice = false;
+                Activity.Record($"\"Only allow requests from this device\" (Privacy page) starts off, because {string.Join(", ", asking)} " +
+                                $"already {(asking.Count == 1 ? "asks" : "ask")} for a network address. Turn it on there to keep every server on this PC.");
+            }
+            Settings.OnlyThisDeviceChecked = true;
+            Save();
+        }
+        Core.Servers.ServerArgs.OnlyThisDeviceSource = () => Settings.OnlyThisDevice;
     }
 
     private readonly Dictionary<int, string> _names = new();

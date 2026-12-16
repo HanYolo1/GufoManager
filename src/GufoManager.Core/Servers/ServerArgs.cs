@@ -163,8 +163,10 @@ public static partial class ServerArgs
         bool Typed(string option) => extra.Any(x => x.Equals(option, StringComparison.OrdinalIgnoreCase)
                                                     || x.StartsWith(option + "=", StringComparison.OrdinalIgnoreCase));
 
+        // 0.57.0: "Only allow requests from this device" leaves out any address that would open it to the network.
+        if (OnlyThisDevice) extra = WithoutNetworkHost(extra);
         var a = new List<string> { "serve", "--port", p.Port.ToString(CultureInfo.InvariantCulture) };
-        if (!string.IsNullOrWhiteSpace(p.Host)) { a.Add("--host"); a.Add(p.Host.Trim()); }
+        if (!string.IsNullOrWhiteSpace(p.Host) && !(OnlyThisDevice && !IsThisDevice(p.Host))) { a.Add("--host"); a.Add(p.Host.Trim()); }
         a.Add(p.Kind.Subcommand());
         a.Add("--model");
         a.Add(p.Model.Trim());
@@ -279,6 +281,68 @@ public static partial class ServerArgs
         return running.Count == args.Count
                && running.Zip(args).All(p => string.Equals(p.First, p.Second, StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>
+    /// 0.56.0: the context and sessions a running gufo's command line asks for (0 where it leaves them to Gufo), for the
+    /// context calculator's measurements.
+    /// </summary>
+    public static Util.MemoryShape Shape(string? commandLine)
+    {
+        var a = Split(commandLine);
+        long Value(params string[] names)
+        {
+            for (int i = a.Count - 1; i >= 0; i--)
+            {
+                foreach (var n in names)
+                {
+                    string? v = a[i] == n && i + 1 < a.Count ? a[i + 1]
+                        : a[i].StartsWith(n + "=", StringComparison.Ordinal) ? a[i][(n.Length + 1)..] : null;
+                    if (v is not null && long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var x) && x >= 0) return x;
+                }
+            }
+            return 0;
+        }
+        return new Util.MemoryShape(Value("--context", "-c"), (int)Math.Min(Value("--sessions", "-j"), 1024));
+    }
+
+    /// <summary>
+    /// 0.57.0: "Only allow requests from this device" (Settings > Privacy, on by default). Servers then listen only on
+    /// this PC's own address, whatever a server's address or extra options say. Gufo's own default is 127.0.0.1, so
+    /// servers that don't set an address are unchanged. Read from the settings (the app sets the source at start).
+    /// </summary>
+    public static bool OnlyThisDevice => OnlyThisDeviceSource();
+    public static Func<bool> OnlyThisDeviceSource { get; set; } = () => true;
+
+    /// <summary>Whether an address to listen on is this PC only (127.x, ::1, localhost).</summary>
+    public static bool IsThisDevice(string? host)
+    {
+        var h = (host ?? "").Trim().Trim('[', ']');
+        if (h.Length == 0 || h.Equals("localhost", StringComparison.OrdinalIgnoreCase)) return true;
+        return System.Net.IPAddress.TryParse(h, out var ip) && System.Net.IPAddress.IsLoopback(ip);
+    }
+
+    /// <summary>The options that set a listen address ("--host", Gufo's "-i") and the address each one gives.</summary>
+    /// <param name="gufo">Gufo's short "-i" counts too; another engine's "-i" may mean something else.</param>
+    private static IEnumerable<(int Index, int Count, string Host)> HostOptions(IReadOnlyList<string> args, bool gufo = true)
+    {
+        for (int i = 0; i < args.Count; i++)
+        {
+            var x = args[i];
+            if ((x == "--host" || (gufo && x == "-i")) && i + 1 < args.Count) { yield return (i, 2, args[i + 1]); i++; }
+            else if (x.StartsWith("--host=", StringComparison.Ordinal)) yield return (i, 1, x[7..]);
+        }
+    }
+
+    /// <summary>The options with any listen address that isn't this PC's own taken out.</summary>
+    public static List<string> WithoutNetworkHost(IReadOnlyList<string> args, bool gufo = true)
+    {
+        var drop = HostOptions(args, gufo).Where(h => !IsThisDevice(h.Host)).SelectMany(h => Enumerable.Range(h.Index, h.Count)).ToHashSet();
+        return args.Where((_, i) => !drop.Contains(i)).ToList();
+    }
+
+    /// <summary>Whether a server's settings ask for an address other devices can reach (its address, or --host in extra options).</summary>
+    public static bool AsksForNetwork(ServerProfile p) =>
+        !IsThisDevice(p.Host) || HostOptions(Split(p.ExtraArgs), !p.IsOtherEngine).Any(h => !IsThisDevice(h.Host));
 
     /// <summary>What a running gufo process's command line says about the server it is.</summary>
     public sealed record ServeInfo(int Port, ServerKind Kind, string? Model);

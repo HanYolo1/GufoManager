@@ -304,6 +304,74 @@
                                 </Border>
                             </ui:ResponsiveColumns>
 
+                            <!-- ===== 0.56.0 context calculator: what these settings need in GPU memory; a table to compare -->
+                            <StackPanel Margin="0,12,0,0" Visibility="{Binding ShowMemoryCalc, Converter={StaticResource BoolToVis}}">
+                                <WrapPanel>
+                                    <TextBlock Text="{Binding MemoryCalcText}" TextWrapping="Wrap" MaxWidth="900" VerticalAlignment="Center" Margin="0,0,4,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding MemoryCalcOver}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="How the GPU memory is worked out" Margin="0,-12,6,-12"
+                                            ToolTip="{Binding MemoryCalcTip}"/>
+                                    <Button Content="{Binding MemoryTableButtonText}" Command="{Binding ToggleMemoryTableCommand}" VerticalAlignment="Center"
+                                            ToolTip="GPU memory for other contexts and session counts, side by side"/>
+                                </WrapPanel>
+                                <StackPanel Margin="0,8,0,0" Visibility="{Binding MemoryTableOpen, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Context" Style="{StaticResource Hint}" Width="170"/>
+                                        <ItemsControl ItemsSource="{Binding MemoryTableSessions}" Focusable="False">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Hint}" Width="116" TextAlignment="Center"/></DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding MemoryTable}" Focusable="False" AutomationProperties.Name="GPU memory by context and sessions">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                    <TextBlock Text="{Binding Label}" Width="170" VerticalAlignment="Center"/>
+                                                    <ItemsControl ItemsSource="{Binding Cells}" Focusable="False">
+                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Button Width="110" Margin="0,0,6,0" Content="{Binding Text}" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}"
+                                                                        Command="{Binding DataContext.UseMemoryCellCommand, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=2}}"
+                                                                        CommandParameter="{Binding}">
+                                                                    <Button.Style>
+                                                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding Fits}" Value="False">
+                                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding Current}" Value="True">
+                                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                                                                    <Setter Property="BorderThickness" Value="2"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Button.Style>
+                                                                </Button>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" MaxWidth="900" HorizontalAlignment="Left"
+                                               Text="The outlined one is this server's setting. Red ones go past your GPU memory warning beside what else uses the GPU now. A click sets that context and number of sessions; it applies at the next restart."/>
+                                </StackPanel>
+                            </StackPanel>
+
                             <!-- ===== Rarely used: folded until opened (and remembered) -->
                             <WrapPanel ui:View.SimpleOnly="True" Margin="0,10,0,0">
                                 <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"
@@ -2223,6 +2291,41 @@
             <TabItem Header="Usage" Tag="&#xE9D2;" DataContext="{Binding Usage}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="{StaticResource PageMargin}">
+                        <!-- 0.58.0: the weekly summary -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <RadioButton Content="This week" Style="{StaticResource Segment}" GroupName="UsageWeek" IsChecked="{Binding ThisWeek}"/>
+                                        <RadioButton Content="Last week" Style="{StaticResource Segment}" GroupName="UsageWeek" IsChecked="{Binding LastWeek}"/>
+                                    </StackPanel>
+                                    <TextBlock VerticalAlignment="Center">
+                                        <Run Text="Your week" FontWeight="SemiBold" FontSize="15"/>
+                                        <Run Text="  "/>
+                                        <Run Text="{Binding WeekRange, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12.5"/>
+                                    </TextBlock>
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding WeekLines}" Focusable="False" Margin="0,8,0,0" AutomationProperties.Name="Your week">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,3">
+                                                <TextBlock Text="{Binding Topic}" Style="{StaticResource Hint}" Width="90" DockPanel.Dock="Left"/>
+                                                <TextBlock x:Name="T" Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left"/>
+                                            </DockPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Problem}" Value="True">
+                                                    <Setter TargetName="T" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <CheckBox IsChecked="{Binding WeeklyNotify}" Margin="0,8,0,0" MinWidth="0" HorizontalAlignment="Left">
+                                    <TextBlock Text="Tell me about last week on Mondays (a notification)" TextWrapping="Wrap"/>
+                                </CheckBox>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <DockPanel>
@@ -2367,6 +2470,70 @@
             </TabItem>
 
             <!-- ============================================================ UPDATES -->
+            <!-- 0.57.0: Privacy: who can use the servers, and the privacy check -->
+            <TabItem Header="Privacy" Tag="&#xE72E;" DataContext="{Binding Privacy}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="{StaticResource PageMargin}">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Who can use your servers" Style="{StaticResource Section}"/>
+                                <CheckBox IsChecked="{Binding OnlyThisDevice}" AutomationProperties.Name="Only allow requests from this device">
+                                    <TextBlock Text="Only allow requests from this device" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <TextBlock Text="{Binding SwitchHint}" Style="{StaticResource Hint}" Margin="28,2,0,0" MaxWidth="900" HorizontalAlignment="Left"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Check again" Command="{Binding RunCheckCommand}" VerticalAlignment="Center"/>
+                                    <StackPanel>
+                                        <TextBlock Text="Privacy check" Style="{StaticResource Section}"/>
+                                        <TextBlock TextWrapping="Wrap" Margin="0,0,12,0">
+                                            <Run Text="{Binding Summary, Mode=OneWay}" FontWeight="SemiBold"/>
+                                            <Run Text="  "/>
+                                            <Run Text="{Binding CheckedAt, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12.5"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Items}" Focusable="False" Margin="0,10,0,0" AutomationProperties.Name="Privacy check results">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,6">
+                                                <TextBlock x:Name="Mark" DockPanel.Dock="Left" Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="14" Width="26" Margin="0,2,0,0"
+                                                           Foreground="{DynamicResource SystemFillColorSuccessBrush}" AutomationProperties.Name="Fine"/>
+                                                <Button DockPanel.Dock="Right" Content="{Binding ActionText}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                        Command="{Binding DataContext.ActCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                        Visibility="{Binding ActionText, Converter={StaticResource TextToVisible}}"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" MaxWidth="900" HorizontalAlignment="Left"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Tone}" Value="Note">
+                                                    <Setter TargetName="Mark" Property="Text" Value="&#xE946;"/>
+                                                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Note"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Tone}" Value="Problem">
+                                                    <Setter TargetName="Mark" Property="Text" Value="&#xE7BA;"/>
+                                                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                    <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Needs a look"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" MaxWidth="900" HorizontalAlignment="Left"
+                                           Text="The check only reads: the addresses your servers listen on, who is connected now, and Windows Firewall's settings. It changes nothing."/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <TabItem Header="Updates" Tag="&#xE895;" DataContext="{Binding Updates}">
                 <!-- Fills the page, but never shorter than 560: below that the page scrolls, so the release notes keep room.
                      0.55.1: the code-behind raises the 560 to what the other cards take plus room for the notes. -->

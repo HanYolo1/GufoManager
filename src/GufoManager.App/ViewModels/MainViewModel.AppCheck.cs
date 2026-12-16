@@ -65,12 +65,32 @@ public sealed partial class MainViewModel
         _host.RaiseNotify("An app's settings don't match your servers", summary, problem: true, page: Pages.Connect);
     }
 
+    /// <summary>
+    /// 0.58.0: on Monday from 9:00 (or the first check after), last week's summary as a notification, once a week. A
+    /// week with nothing to say (no requests, stops or updates) isn't announced.
+    /// </summary>
+    private void MaybeWeeklySummary()
+    {
+        var s = _host.Settings;
+        var now = DateTime.Now;
+        var monday = WeeklySummary.MondayOf(now);
+        if (now < monday.AddHours(9) || s.WeeklySummaryShown == WeeklySummary.Key(monday)) return;
+        // The first start with 0.58.0 doesn't announce a week that was mostly before it.
+        bool first = s.WeeklySummaryShown is null;
+        s.WeeklySummaryShown = WeeklySummary.Key(monday);
+        _host.Save();
+        if (first || !s.WeeklySummaryNotify) return;
+        var last = Usage.Summary(monday.AddDays(-7));
+        if (!last.Quiet) _host.RaiseNotify($"Your week with Gufo ({last.Range})", last.Brief + " More on the Usage page.", page: Pages.Usage);
+    }
+
     /// <summary>A check a minute after start (once the servers' state is known), then every 30 minutes.</summary>
     private async Task AppCheckLoopAsync()
     {
         await Task.Delay(TimeSpan.FromMinutes(1));
         while (true)
         {
+            MaybeWeeklySummary();
             try { await RunAppCheckAsync(notify: true); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { }
             catch (Exception e) { App.LogError("Checking apps' saved settings failed (it runs again in 30 minutes)", e); }
