@@ -26,7 +26,8 @@ public sealed partial class MainViewModel
         var servers = new List<DirectoryServer>
         {
             new(t.State == ServerState.External ? null : t.Profile.Id, t.Profile.Name, t.Profile.Kind.Subcommand(), t.Profile.Kind.DisplayName(),
-                t.Profile.Port, t.BaseUrl, t.ServedModel.Length > 0 ? t.ServedModel : t.Profile.Model,
+                t.Profile.Port, t.BaseUrl, t.State == ServerState.External ? (t.ServedModel.Length > 0 ? t.ServedModel : t.Profile.Model)
+                    : t.ModelForApps.Length > 0 ? t.ModelForApps : t.Profile.Model,   // 0.59.2: stopped, the name it answered to last
                 t.State is ServerState.Running or ServerState.Starting or ServerState.External, t.State == ServerState.External),
         };
         foreach (var r in OtherServers.Rows.ToList())
@@ -41,7 +42,8 @@ public sealed partial class MainViewModel
         var t = TextServer;
         var servers = new List<Core.Gateway.GatewayServer>
         {
-            new(t.State == ServerState.External ? null : t.Profile.Id, t.Profile.Name, t.Profile.Kind.Subcommand(), t.BaseUrl, t.ServedModel,
+            new(t.State == ServerState.External ? null : t.Profile.Id, t.Profile.Name, t.Profile.Kind.Subcommand(), t.BaseUrl,
+                t.State == ServerState.External ? t.ServedModel : t.ModelForApps,   // 0.59.2: a stopped server is found by its served name too
                 t.Profile.Model, t.State is ServerState.Running or ServerState.External),
         };
         foreach (var r in OtherServers.Rows.ToList())

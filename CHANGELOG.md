@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.59.2
+
+- **Copy buttons say so**: for a moment each one reads "Copied" with a check mark. Before, a Copy that worked gave
+  no sign, and when it couldn't copy, the reason showed at the very bottom of the page.
+- **Copy works while the server is stopped**: Gufo Manager remembers the model name the server answered to the last
+  time it ran (such as Qwen4-35B-A3B), and copies that. The Manual setup box shows it too.
+- **No more false "settings no longer match"** for an app while its server is stopped. The check compared the app's
+  model name with the install id (qwen4-35b-a3b-q8) instead of the name the server answers to.
+- **The Gateway finds a stopped server by that name too**, so with "start servers apps ask for" on, an app asking for
+  Qwen4-35B-A3B gets its server started.
+- **Connect apps** says what it's for in one line, and the "All roles" choice sits in Continue and Hermes, the two
+  apps that use it.
+
 ## 0.59.1
 
 Finishing touches to the new look.

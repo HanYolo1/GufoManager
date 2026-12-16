@@ -377,7 +377,22 @@ public sealed partial class ServerViewModel : ObservableObject
     partial void OnPortTextChanged(string value) => Save();
     partial void OnSpeedUpIndexChanged(int value) => Save();
     partial void OnUseSeparateMtpFileChanged(bool value) => Save();
-    partial void OnServedModelChanged(string value) { MeasureSpeedCommand.NotifyCanExecuteChanged(); QualityRunCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(QualityEstimate)); }
+    partial void OnServedModelChanged(string value) { MeasureSpeedCommand.NotifyCanExecuteChanged(); QualityRunCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(QualityEstimate)); OnPropertyChanged(nameof(ModelForApps)); }
+
+    /// <summary>
+    /// 0.59.2: the model name apps must send: what the running server reports, else the name it answered to the last
+    /// time it ran this model; "" when it never has (Gufo's name isn't the install id, so it can't be guessed).
+    /// </summary>
+    public string ModelForApps => ServedModel.Length > 0 ? ServedModel : Profile.KnownServedName ?? "";
+
+    /// <summary>Keeps the served name with the server's settings (saved only when it changed).</summary>
+    private void RememberServedName()
+    {
+        if (ServedModel.Length == 0 || (Profile.LastServedModel == ServedModel && Profile.LastServedFor == Profile.Model)) return;
+        Profile.LastServedModel = ServedModel;
+        Profile.LastServedFor = Profile.Model;
+        _host.Save();
+    }
     partial void OnStartAutomaticallyChanged(bool value) => Save();
     partial void OnRestartOnCrashChanged(bool value) => Save();
     partial void OnStallTimeoutChanged(bool value) => Save();
@@ -850,7 +865,7 @@ public sealed partial class ServerViewModel : ObservableObject
     [RelayCommand] private void OpenLog() => Shell.OpenFile(LogFile);
     [RelayCommand] private void OpenLogFolder() => Shell.OpenFolder(Path.GetDirectoryName(LogFile)!);
     [RelayCommand] private void CopyBaseUrl() => Shell.Copy(BaseUrl);
-    [RelayCommand] private void CopyModelName() { if (ServedModel.Length > 0) Shell.Copy(ServedModel); }
+    [RelayCommand] private void CopyModelName() { if (ModelForApps.Length > 0) Shell.Copy(ModelForApps); }
     [RelayCommand] private void CopyApiKey() => Shell.Copy("none");
 
     /// <summary>What the last "Copy for ..." button put on the clipboard (shown under the buttons).</summary>
@@ -885,9 +900,11 @@ public sealed partial class ServerViewModel : ObservableObject
     [RelayCommand]
     private void CopyFor(string app)
     {
-        if (ServedModel.Length == 0)
+        // 0.59.2: a stopped server copies the name it answered to last time; one that never ran says so.
+        var model = ModelForApps;
+        if (model.Length == 0)
         {
-            CopiedText = "Start the text server first: the model name comes from the running server.";
+            CopiedText = "Nothing copied: start the text server once first. Apps need the model name Gufo gives it, which Gufo Manager learns when it runs.";
             return;
         }
         int ctx = 0;
@@ -898,17 +915,18 @@ public sealed partial class ServerViewModel : ObservableObject
         }
         var (text, what) = app switch
         {
-            "vscode" => (Core.Util.AppSnippets.VsCode(BaseUrl, ServedModel), "the values VS Code's Custom Endpoint asks for"),
-            "hermes" => (Core.Util.AppSnippets.Hermes(BaseUrl, ServedModel), "the values Hermes' custom endpoint asks for"),
-            "continue" => (Core.Util.AppSnippets.Continue(BaseUrl, ServedModel), "a model entry for Continue's config.yaml"),
-            "copilot" => (Core.Util.AgentApps.Copilot(BaseUrl, ServedModel, ctx), $"Copilot's providers.json, {Limits}"),
-            "opencode" => (Core.Util.AgentApps.OpenCode(BaseUrl, ServedModel, ctx), $"OpenCode's opencode.json, {Limits}"),
-            "cline" => (Core.Util.AgentApps.Cline(BaseUrl, ServedModel, ctx), $"Cline's models.json, {Limits}"),
-            "openclaw" => (Core.Util.AgentApps.OpenClaw(BaseUrl, ServedModel, ctx), $"OpenClaw's model provider, {Limits}"),
-            _ => (Core.Util.AppSnippets.EnvironmentVariables(BaseUrl, ServedModel), "PowerShell lines setting OPENAI_BASE_URL, OPENAI_API_KEY and OPENAI_MODEL"),
+            "vscode" => (Core.Util.AppSnippets.VsCode(BaseUrl, model), "the values VS Code's Custom Endpoint asks for"),
+            "hermes" => (Core.Util.AppSnippets.Hermes(BaseUrl, model), "the values Hermes' custom endpoint asks for"),
+            "continue" => (Core.Util.AppSnippets.Continue(BaseUrl, model), "a model entry for Continue's config.yaml"),
+            "copilot" => (Core.Util.AgentApps.Copilot(BaseUrl, model, ctx), $"Copilot's providers.json, {Limits}"),
+            "opencode" => (Core.Util.AgentApps.OpenCode(BaseUrl, model, ctx), $"OpenCode's opencode.json, {Limits}"),
+            "cline" => (Core.Util.AgentApps.Cline(BaseUrl, model, ctx), $"Cline's models.json, {Limits}"),
+            "openclaw" => (Core.Util.AgentApps.OpenClaw(BaseUrl, model, ctx), $"OpenClaw's model provider, {Limits}"),
+            _ => (Core.Util.AppSnippets.EnvironmentVariables(BaseUrl, model), "PowerShell lines setting OPENAI_BASE_URL, OPENAI_API_KEY and OPENAI_MODEL"),
         };
         Shell.Copy(text);
-        CopiedText = $"Copied {what} ({ServedModel}).";
+        CopiedText = $"Copied {what} ({model}).";
+        if (ServedModel.Length == 0) CopiedText += " The server is stopped: start it before the app connects.";
     }
 
     private void RefreshCommands()
@@ -948,6 +966,7 @@ public sealed partial class ServerViewModel : ObservableObject
             case ServerState.Running:
                 ServedModel = st.ServedModels.FirstOrDefault() ?? "";
                 ServedContext = st.ContextLength;
+                RememberServedName();
                 StateLabel = "Running"; StateTone = StatusTone.Good;
                 StatusDetail = IsText ? $"Serving {string.Join(", ", st.ServedModels)}. Apps connect to {BaseUrl}." : $"Apps connect to {BaseUrl}.";
                 if (st.CommandLine != _runningCommandLine) { _runningCommandLine = st.CommandLine; UpdatePendingRestart(); }

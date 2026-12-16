@@ -1869,20 +1869,14 @@
                              0.59.0: first on the page; what's connected now and the manual details follow. -->
                         <Border Style="{StaticResource Card}" Padding="14,8,14,8">
                             <StackPanel>
-                                <DockPanel Margin="0,0,0,4">
-                                    <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                                        <TextBlock Text="Fill &quot;All roles&quot; with" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <ComboBox ItemsSource="{Binding DataContext.SetupSources, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding DataContext.SetupSource, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                  MinWidth="180" AutomationProperties.Name="All roles settings from"/>
-                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About all roles" Margin="2,-12,0,-12"
-                                                ToolTip="Which servers the &quot;All roles&quot; buttons use: the ones running now, or the ones a task profile runs. Gufo Manager only lays them out; the app still chooses the model for each request."/>
-                                    </WrapPanel>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="Set up an app" Style="{StaticResource Section}" Margin="0"/>
-                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About setting up an app" Margin="2,-12,0,-12"
-                                                ToolTip="Pick an app for its steps. Connect writes its settings for you (with a preview, a backup and Undo); Copy puts them on the clipboard, with the model the server is running now."/>
-                                    </StackPanel>
-                                </DockPanel>
+                                <!-- 0.59.2: what this page is for, in one line; "All roles" moved into Continue and Hermes, the two apps that use it -->
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Set up an app" Style="{StaticResource Section}" Margin="0"/>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="About setting up an app" Margin="2,-12,0,-12"
+                                            ToolTip="Connect writes the app's settings file for you, after showing the change (with a backup and Undo). Copy puts the settings on the clipboard for you to paste into the app: the address, the model name Gufo answers to, and an API key (any text works)."/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,4"
+                                           Text="Use your local models in other apps. Pick an app: Gufo Manager sets it up for you (Connect), or gives you its settings to paste (Copy)."/>
 
                                 <!-- 0.59.1: a tile per app; the picked app's steps and its one main button (Connect where it works, else Copy) show below -->
                                 <WrapPanel Margin="0,4,0,4">
@@ -2007,6 +2001,13 @@
                                         </WrapPanel>
                                         <TextBlock Text="Continue (VS Code and JetBrains extension)" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
                                     </DockPanel>
+<WrapPanel Margin="4,8,4,0">
+                                        <TextBlock Text="&quot;All roles&quot; uses" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <ComboBox ItemsSource="{Binding DataContext.SetupSources, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding DataContext.SetupSource, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                  MinWidth="180" AutomationProperties.Name="All roles settings from"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About all roles" Margin="2,-12,0,-12"
+                                                ToolTip="Which servers the &quot;All roles&quot; button uses: the ones running now, or the ones a task profile runs. Gufo Manager only lays them out; the app still chooses the model for each request."/>
+                                    </WrapPanel>
                                     <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
                                                Text="Open Continue's config.yaml (the gear in Continue's panel, then the config file) and paste the entry under models: (if the file already has a models: line, paste only the lines from the dash on). &quot;All roles&quot; gives a models: list with a model per role: chat, edit and apply on the text servers, embed on the embeddings server, rerank on the reranker."/>
                                 </StackPanel>
@@ -2025,6 +2026,13 @@
                                             Run "hermes model" (or the setup wizard), choose "Custom endpoint (enter URL manually)", enter the base URL,
                                             then pick the model from the list it fetches. If Hermes runs inside WSL, 127.0.0.1 may not reach Windows.
                                         </TextBlock>
+                                        <WrapPanel Margin="4,8,4,0">
+                                        <TextBlock Text="&quot;All roles&quot; uses" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <ComboBox ItemsSource="{Binding DataContext.SetupSources, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding DataContext.SetupSource, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                  MinWidth="180" AutomationProperties.Name="All roles settings from"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About all roles" Margin="2,-12,0,-12"
+                                                ToolTip="Which servers the &quot;All roles&quot; button uses: the ones running now, or the ones a task profile runs. Gufo Manager only lays them out; the app still chooses the model for each request."/>
+                                    </WrapPanel>
                                         <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,0,4,4" Style="{StaticResource Hint}">
                                             Speech, voice, embedding, rerank or image servers: let Gufo Manager run them rather than Hermes (Server page, Other servers:
                                             "Manage this server", then "Start with Gufo Manager" and "Restart if it stops") and give Hermes their addresses,
@@ -2130,6 +2138,8 @@
                                     <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
                                                Text="Gufo Manager keeps a list of your servers in servers.json: each server's kind, base URL, model name, whether it's running and whether it was started elsewhere, plus your task profiles and which one is active. An agent tool can read it to see what's available and choose the model itself; Gufo Manager never picks a model or routes requests. The file is updated as things change, holds no tokens or keys, and is read-only for tools."/>
                                 </StackPanel>
+                                <!-- 0.59.2: what Copy did (or why it didn't), next to the buttons rather than at the bottom of the page -->
+                                <TextBlock Text="{Binding CopiedText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="4,8,4,0" Visibility="{Binding CopiedText, Converter={StaticResource TextToVisible}}"/>
                             </StackPanel>
                         </Border>
 
@@ -2206,10 +2216,10 @@
                                         <TextBox Grid.Row="1" Grid.Column="1" Margin="0,2" AutomationProperties.Name="Model name">
                                             <TextBox.Style>
                                                 <Style TargetType="TextBox" BasedOn="{StaticResource Value}">
-                                                    <Setter Property="Text" Value="{Binding ServedModel, Mode=OneWay}"/>
+                                                    <Setter Property="Text" Value="{Binding ModelForApps, Mode=OneWay}"/>
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding ServedModel}" Value="">
-                                                            <Setter Property="Text" Value="(start the server to see it)"/>
+                                                        <DataTrigger Binding="{Binding ModelForApps}" Value="">
+                                                            <Setter Property="Text" Value="(start the server once to see it)"/>
                                                             <Setter Property="FontFamily" Value="Segoe UI"/>
                                                             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
                                                         </DataTrigger>
@@ -2222,7 +2232,7 @@
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding ServedModel}" Value=""><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+                                                        <DataTrigger Binding="{Binding ModelForApps}" Value=""><Setter Property="IsEnabled" Value="False"/></DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
                                             </Button.Style>
