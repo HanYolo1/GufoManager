@@ -38,6 +38,9 @@ public class AccessibilityTests
     internal static bool Named(XElement e)
     {
         if (HasWords(Attr(e, "AutomationProperties.Name"))) return true;
+        // a name set with a binding (<AutomationProperties.Name><MultiBinding .../>), or by the More style (0.59.0)
+        if (e.Elements().Any(c => c.Name.LocalName == "AutomationProperties.Name")) return true;
+        if (Attr(e, "Style") == "{StaticResource More}") return true;
         if (HasWords(Attr(e, "Content")) || HasWords(Attr(e, "Header"))) return true;
         if (e.Nodes().OfType<XText>().Any(t => HasWords(t.Value))) return true;
         // the content: child elements, with <X.Content>/<X.Header> unwrapped and other property elements (ToolTip...) left out
