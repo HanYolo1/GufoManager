@@ -134,7 +134,7 @@
         <!-- 0.59.0: the "More actions" button: a quiet ellipsis icon. -->
         <Style x:Key="More" TargetType="Button" BasedOn="{StaticResource Quiet}">
             <Setter Property="Content" Value="&#xE712;"/>
-            <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="MinWidth" Value="40"/>
             <Setter Property="Padding" Value="10,0"/>
