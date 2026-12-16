@@ -17,7 +17,7 @@ public static class SettingsHistory
         nameof(AppSettings.LastVersion), nameof(AppSettings.OpenSections), nameof(AppSettings.Window),
         nameof(AppSettings.AppUpdateCheckedAt), nameof(AppSettings.AppUpdateAnnounced), nameof(AppSettings.AnnouncedModelNotes),
         nameof(AppSettings.NewKindsSeen), nameof(AppSettings.DismissedGufoChanges), nameof(AppSettings.HardwareProblem),
-        nameof(AppSettings.HardwareCheckedFor), nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes),
+        nameof(AppSettings.HardwareCheckedFor), nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.MeasuredGpuShapes),
         nameof(AppSettings.ScheduledUpdate), nameof(AppSettings.LastGpuDriver),
         nameof(AppSettings.McpToken), // a secret: never written to Activity
         nameof(AppSettings.LastProfileId),

@@ -44,6 +44,21 @@ public sealed class AppHost
     /// warn when the start would take GPU memory past the warning. Automatic starts and crash restarts don't ask.
     /// </summary>
     public Func<ServerProfile, bool>? ConfirmStart { get; set; }
+
+    /// <summary>0.56.0: the GPU memory as last read (null until known), for the context calculator.</summary>
+    public Core.Util.MemoryPlan? GpuMemory { get; private set; }
+    private IReadOnlyDictionary<int, long> _gpuByPid = new Dictionary<int, long>();
+    /// <summary>GPU memory a process used at the last reading (0 when unknown).</summary>
+    public long GpuBytesOf(int pid) => _gpuByPid.TryGetValue(pid, out var b) ? b : 0;
+    /// <summary>Raised on the UI thread after a new GPU memory reading.</summary>
+    public event Action? GpuMemoryChanged;
+    public void SetGpuMemory(Core.Util.MemoryPlan? plan, IReadOnlyDictionary<int, long> byPid)
+    {
+        GpuMemory = plan; _gpuByPid = byPid;
+        GpuMemoryChanged?.Invoke();
+    }
+    /// <summary>The size of a model's files (set by the main view model from the Models page).</summary>
+    public Func<string, long?>? ModelFileBytes { get; set; }
     public bool OkToStart(ServerProfile p) => ConfirmStart?.Invoke(p) ?? true;
 
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>

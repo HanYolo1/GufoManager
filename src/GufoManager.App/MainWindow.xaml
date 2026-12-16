@@ -304,6 +304,74 @@
                                 </Border>
                             </ui:ResponsiveColumns>
 
+                            <!-- ===== 0.56.0 context calculator: what these settings need in GPU memory; a table to compare -->
+                            <StackPanel Margin="0,12,0,0" Visibility="{Binding ShowMemoryCalc, Converter={StaticResource BoolToVis}}">
+                                <WrapPanel>
+                                    <TextBlock Text="{Binding MemoryCalcText}" TextWrapping="Wrap" MaxWidth="900" VerticalAlignment="Center" Margin="0,0,4,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding MemoryCalcOver}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="How the GPU memory is worked out" Margin="0,-12,6,-12"
+                                            ToolTip="{Binding MemoryCalcTip}"/>
+                                    <Button Content="{Binding MemoryTableButtonText}" Command="{Binding ToggleMemoryTableCommand}" VerticalAlignment="Center"
+                                            ToolTip="GPU memory for other contexts and session counts, side by side"/>
+                                </WrapPanel>
+                                <StackPanel Margin="0,8,0,0" Visibility="{Binding MemoryTableOpen, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Context" Style="{StaticResource Hint}" Width="170"/>
+                                        <ItemsControl ItemsSource="{Binding MemoryTableSessions}" Focusable="False">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Hint}" Width="116" TextAlignment="Center"/></DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding MemoryTable}" Focusable="False" AutomationProperties.Name="GPU memory by context and sessions">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                    <TextBlock Text="{Binding Label}" Width="170" VerticalAlignment="Center"/>
+                                                    <ItemsControl ItemsSource="{Binding Cells}" Focusable="False">
+                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Button Width="110" Margin="0,0,6,0" Content="{Binding Text}" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}"
+                                                                        Command="{Binding DataContext.UseMemoryCellCommand, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=2}}"
+                                                                        CommandParameter="{Binding}">
+                                                                    <Button.Style>
+                                                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding Fits}" Value="False">
+                                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding Current}" Value="True">
+                                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                                                                    <Setter Property="BorderThickness" Value="2"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Button.Style>
+                                                                </Button>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" MaxWidth="900" HorizontalAlignment="Left"
+                                               Text="The outlined one is this server's setting. Red ones go past your GPU memory warning beside what else uses the GPU now. A click sets that context and number of sessions; it applies at the next restart."/>
+                                </StackPanel>
+                            </StackPanel>
+
                             <!-- ===== Rarely used: folded until opened (and remembered) -->
                             <WrapPanel ui:View.SimpleOnly="True" Margin="0,10,0,0">
                                 <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"

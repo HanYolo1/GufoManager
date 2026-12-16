@@ -280,6 +280,29 @@ public static partial class ServerArgs
                && running.Zip(args).All(p => string.Equals(p.First, p.Second, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// 0.56.0: the context and sessions a running gufo's command line asks for (0 where it leaves them to Gufo), for the
+    /// context calculator's measurements.
+    /// </summary>
+    public static Util.MemoryShape Shape(string? commandLine)
+    {
+        var a = Split(commandLine);
+        long Value(params string[] names)
+        {
+            for (int i = a.Count - 1; i >= 0; i--)
+            {
+                foreach (var n in names)
+                {
+                    string? v = a[i] == n && i + 1 < a.Count ? a[i + 1]
+                        : a[i].StartsWith(n + "=", StringComparison.Ordinal) ? a[i][(n.Length + 1)..] : null;
+                    if (v is not null && long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var x) && x >= 0) return x;
+                }
+            }
+            return 0;
+        }
+        return new Util.MemoryShape(Value("--context", "-c"), (int)Math.Min(Value("--sessions", "-j"), 1024));
+    }
+
     /// <summary>What a running gufo process's command line says about the server it is.</summary>
     public sealed record ServeInfo(int Port, ServerKind Kind, string? Model);
 

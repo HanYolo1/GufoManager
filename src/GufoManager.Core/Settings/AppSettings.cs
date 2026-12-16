@@ -127,6 +127,9 @@ public sealed class AppSettings
     /// <summary>GPU memory each model used when it last ran here, by model (for the warning before a start).</summary>
     public Dictionary<string, long> MeasuredGpuBytes { get; set; } = new();
 
+    /// <summary>0.56.0: the context and sessions each of those runs had ("131072x2"), for the context calculator.</summary>
+    public Dictionary<string, string> MeasuredGpuShapes { get; set; } = new();
+
     /// <summary>GitHub repository the Gufo releases come from (owner/name).</summary>
     public string ReleaseRepo { get; set; } = "gufo-org/gufo";
 

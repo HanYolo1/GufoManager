@@ -543,6 +543,7 @@ public sealed partial class MainViewModel : ObservableObject
         _selectedServer = TextServer;
         TextServer.IsSelected = true;
         Models = new ModelsViewModel(host);
+        host.ModelFileBytes = Models.FileBytes;
         Updates = new UpdatesViewModel(host);
         Usage = new UsageViewModel(host);
         Hardware = new HardwareViewModel(host, () => TextServer);
@@ -664,6 +665,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             var procs = await Task.Run(GufoProcesses.List);
+            _lastProcs = procs;
             var st = await _host.Servers.GetStatusAsync(TextServer.Profile, procs);
             TextServer.ApplyStatus(st);
             if (SelectedTab == Pages.Server) TextServer.RefreshLog();
