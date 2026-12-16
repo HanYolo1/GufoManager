@@ -15,7 +15,7 @@ public enum ServerPage { Overview, Settings, Log, Benchmarks, Chat }
 /// <summary>The sidebar pages, in their order in MainWindow.xaml.</summary>
 public static class Pages
 {
-    public const int Server = 0, Models = 1, Connect = 2, Gateway = 3, Usage = 4, Hardware = 5, Privacy = 6, Updates = 7, Settings = 8, Help = 9;
+    public const int Server = 0, Models = 1, Connect = 2, Gateway = 3, Privacy = 4, Usage = 5, Hardware = 6, Updates = 7, Settings = 8, Help = 9;
 }
 
 /// <summary>An entry of the "Add a server" menu.</summary>
