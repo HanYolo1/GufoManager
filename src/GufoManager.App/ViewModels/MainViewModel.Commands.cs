@@ -102,6 +102,7 @@ public sealed partial class MainViewModel
         Cmd("Turn the Gateway off", "Gateway page: apps go back to each server's own address", Pages.Gateway, Gateway.TurnOffCommand);
         Cmd("Copy the Gateway address", "Gateway page: the base URL apps use", Pages.Gateway, Gateway.CopyAddressCommand);
         Cmd("Update all models", "Models page", Pages.Models, Models.UpdateAllCommand);
+        Cmd("Download all missing model files...", "Models page", Pages.Models, Models.RepairAllCommand);
         Cmd("Refresh the model list", "Models page", Pages.Models, Models.RefreshCommand);
         Cmd("Open the models folder", "Models page", Pages.Models, Models.OpenFolderCommand);
         Cmd("Open the downloads folder", "Models page", Pages.Models, Models.OpenDownloadsCommand);

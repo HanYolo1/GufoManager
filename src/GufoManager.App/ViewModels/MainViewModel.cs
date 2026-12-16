@@ -15,7 +15,7 @@ public enum ServerPage { Overview, Settings, Log, Benchmarks, Chat }
 /// <summary>The sidebar pages, in their order in MainWindow.xaml.</summary>
 public static class Pages
 {
-    public const int Server = 0, Models = 1, Connect = 2, Gateway = 3, Usage = 4, Hardware = 5, Privacy = 6, Updates = 7, Settings = 8, Help = 9;
+    public const int Server = 0, Models = 1, Connect = 2, Gateway = 3, Privacy = 4, Usage = 5, Hardware = 6, Updates = 7, Settings = 8, Help = 9;
 }
 
 /// <summary>An entry of the "Add a server" menu.</summary>
@@ -87,9 +87,8 @@ public sealed partial class MainViewModel : ObservableObject
     public ConnectedAppsViewModel Apps { get; }
     private DateTime _lastGpuLook;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowHeader))] private int _selectedTab;
+    [ObservableProperty] private int _selectedTab;
     /// <summary>0.41.1: the text server's status line shows above every page but the Server page, whose card says the same.</summary>
-    public bool ShowHeader => SelectedTab != Pages.Server;
 
     // ---- Server page: sub-page, and the server picked on the Overview for Settings and Log
     [ObservableProperty] private ServerPage _serverPage = ServerPage.Overview;
@@ -143,6 +142,8 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The Server page's Overview (from an empty state elsewhere, such as the Gateway's names).</summary>
     [RelayCommand] private void OpenServers() { SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; }
     [RelayCommand] private void OpenSettingsFor(object? card) { SelectServer(card); ServerPage = ServerPage.Settings; }
+    /// <summary>0.59.0: from a server's own page back to the list of servers.</summary>
+    [RelayCommand] private void BackToServers() => ServerPage = ServerPage.Overview;
     [RelayCommand] private void OpenLogFor(object? card) { SelectServer(card); ServerPage = ServerPage.Log; }
 
     /// <summary>The settings view model of a managed extra server (made once, kept while it's managed).</summary>
@@ -265,9 +266,12 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>An installed Gufo model with files missing (often an optional part such as a drafter): a warning, Start stays.</summary>
-    private string SelectedMissing =>
-        SelectedServer.Profile is { IsOtherEngine: false } p && Models.Rows.FirstOrDefault(r => r.Id == p.Model) is { Installed: true, Missing.Count: > 0 } row
-            ? row.MissingText + ". It may not start until it's downloaded again." : "";
+    private ModelRowViewModel? SelectedMissingRow =>
+        SelectedServer.Profile is { IsOtherEngine: false } p && Models.Rows.FirstOrDefault(r => r.Id == p.Model) is { Installed: true, Missing.Count: > 0 } row ? row : null;
+    /// <summary>0.59.0: a short headline; the parts, one by one, are in SelectedMissingDetail (behind the info button).</summary>
+    private string SelectedMissing => SelectedMissingRow is { } row
+        ? (row.MissingBytes > 0 ? $"Needs {Format.Size(row.MissingBytes)} of downloads." : "Some of its files are missing.") : "";
+    public string SelectedMissingDetail => SelectedMissingRow is { } row ? row.MissingText + ". It may not start until it's downloaded again." : "";
     public bool SelectedCanStart => SelectedStartBlock.Length == 0;
     public bool SelectedNeedsDownload => SelectedStartBlock.Length > 0 && SelectedServer.Profile.Model.Length > 0 || SelectedMissing.Length > 0;
     public string SelectedStartText => !SelectedCanStart ? SelectedStartBlock
@@ -277,7 +281,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void NotifySelectedStart()
     {
         OnPropertyChanged(nameof(SelectedStopped)); OnPropertyChanged(nameof(SelectedStartBlock)); OnPropertyChanged(nameof(SelectedCanStart));
-        OnPropertyChanged(nameof(SelectedNeedsDownload)); OnPropertyChanged(nameof(SelectedStartText));
+        OnPropertyChanged(nameof(SelectedNeedsDownload)); OnPropertyChanged(nameof(SelectedStartText)); OnPropertyChanged(nameof(SelectedMissingDetail));
     }
 
     /// <summary>The Start bar's Download: the model on the Models page (Installed to download lost files again, else Get models).</summary>
@@ -462,7 +466,9 @@ public sealed partial class MainViewModel : ObservableObject
     // ---- The status line under every page, and the tray menu's server list
     /// <summary>"2 of 3 servers running  ·  GPU 38.8 / 115.7 GB  ·  Gufo 0.40.0, up to date".</summary>
     [ObservableProperty] private string _statusLine = "";
-    [ObservableProperty] private StatusTone _statusTone = StatusTone.Off;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ServerNavBadge))] private StatusTone _statusTone = StatusTone.Off;
+    /// <summary>0.59.0: a red "!" on Server in the sidebar while a server crashed or needs the user (the bottom bar that said so is gone).</summary>
+    public string ServerNavBadge => StatusTone == StatusTone.Bad ? "!" : "";
     /// <summary>The servers part alone ("2 of 3 servers running"), for the tray icon's tooltip.</summary>
     public string ServersSummary { get; private set; } = "";
     /// <summary>0.41.1: any server runs (Gufo Manager's or another app's): "Stop all..." is greyed out otherwise.</summary>
@@ -483,7 +489,7 @@ public sealed partial class MainViewModel : ObservableObject
         AnyRunning = running + elsewhere > 0 || TextServer.State != ServerState.Stopped;
         var gpuPart = _memory is { } m ? $"GPU {MemoryPlan.Gb(Math.Max(m.Used, m.ServersBytes))} / {MemoryPlan.Gb(m.Total)}" : TextServer.GpuText;
         StatusLine = string.Join("  ·  ", new[] { servers, gpuPart, KeepingAwake ? "keeping the PC awake" : "", Updates.StatusShort }.Where(x => x.Length > 0));
-        StatusTone = TextServer.StateTone == StatusTone.Bad ? StatusTone.Bad
+        StatusTone = TextServer.StateTone == StatusTone.Bad || OtherServers.Rows.Any(r => r.Tone == StatusTone.Bad) ? StatusTone.Bad
             : TextServer.StateTone == StatusTone.Busy ? StatusTone.Busy
             : running > 0 ? StatusTone.Good : StatusTone.Off;
     }

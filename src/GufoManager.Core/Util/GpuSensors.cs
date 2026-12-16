@@ -72,7 +72,7 @@ public sealed class GpuSensors : IDisposable
 
     private void Init()
     {
-        if (!NativeLibrary.TryLoad("amdadlx64.dll", out _lib)) { Problem = "No AMD driver with ADLX (amdadlx64.dll) on this PC."; return; }
+        if (!NativeLibrary.TryLoad("amdadlx64.dll", out _lib)) { Problem = "The AMD graphics driver on this PC doesn't give readings (its ADLX library, amdadlx64.dll, isn't there)."; return; }
         var query = Fn<QueryFullVersionFn>(NativeLibrary.GetExport(_lib, "ADLXQueryFullVersion"));
         var init = Fn<InitializeFn>(NativeLibrary.GetExport(_lib, "ADLXInitialize"));
         _terminate = Fn<TerminateFn>(NativeLibrary.GetExport(_lib, "ADLXTerminate"));

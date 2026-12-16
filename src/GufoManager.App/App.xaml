@@ -70,9 +70,9 @@
         <ui:SpeedKindBrush x:Key="SpeedKindBrush"/>
 
         <!-- Spacing: 8 between controls, 14 inside cards, 12 between cards. -->
-        <Thickness x:Key="CardPadding">14,10,14,12</Thickness>
+        <Thickness x:Key="CardPadding">18,14,18,16</Thickness>
         <!-- Around a page's content. -->
-        <Thickness x:Key="PageMargin">20,12,20,16</Thickness>
+        <Thickness x:Key="PageMargin">28,12,28,24</Thickness>
 
         <Style x:Key="Console" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="FontFamily" Value="{StaticResource Mono}"/>
@@ -101,14 +101,22 @@
             <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="{StaticResource CardPadding}"/>
         </Style>
 
         <Style x:Key="Section" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="15"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <!-- 0.59.0: a group inside a card ("Model", "Performance"): small, quiet, with room above. -->
+        <Style x:Key="Group" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="Margin" Value="0,14,0,8"/>
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level3"/>
         </Style>
         <Style x:Key="Label" TargetType="TextBlock">
             <Setter Property="Margin" Value="0,0,0,4"/>
@@ -124,6 +132,28 @@
              on top of the Fluent styles, which load after this file. -->
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
             <Setter Property="MinHeight" Value="40"/>
+        </Style>
+        <!-- 0.59.0: a secondary action that doesn't compete with the page (Copy, More): no frame until pointed at. -->
+        <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="MinHeight" Value="40"/>
+        </Style>
+        <!-- 0.59.0: the "More actions" button: a quiet ellipsis icon. The icon font is set on the icon only: set on the
+             button, its menu inherits it and shows boxes instead of words. -->
+        <Style x:Key="More" TargetType="Button" BasedOn="{StaticResource Quiet}">
+            <Setter Property="Content" Value="More"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="&#xE712;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="MinWidth" Value="40"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="AutomationProperties.Name" Value="More actions"/>
+            <Setter Property="ToolTip" Value="More actions"/>
         </Style>
         <!-- A small "changed · reset" mark beside a setting changed from Gufo's default.
              Its touch area is 40 px tall; the negative margins keep the label row from growing. -->
@@ -213,7 +243,11 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Bd" Margin="6,3" Padding="10,13" MinHeight="44" CornerRadius="6" Background="Transparent">
+                        <StackPanel>
+                        <TextBlock x:Name="Section" Text="{Binding (ui:NavSection.Text), RelativeSource={RelativeSource TemplatedParent}}"
+                                   FontSize="11.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="18,14,8,4"/>
+                        <Border x:Name="Gap" Height="1" Margin="14,8" Background="{DynamicResource DividerStrokeColorDefaultBrush}" Visibility="Collapsed"/>
+                        <Border x:Name="Bd" Margin="8,1" Padding="10,10" MinHeight="40" CornerRadius="6" Background="Transparent">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -223,7 +257,7 @@
                                         Background="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden"/>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <TextBlock x:Name="Glyph" Text="{TemplateBinding Tag}" Style="{StaticResource Icon}" Margin="0,0,12,0" Width="16"/>
-                                    <ContentPresenter x:Name="Label" ContentSource="Header" VerticalAlignment="Center" TextElement.FontSize="13.5"/>
+                                    <ContentPresenter x:Name="Label" ContentSource="Header" VerticalAlignment="Center" TextElement.FontSize="13"/>
                                     <Border x:Name="Badge" CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center"
                                             Background="{DynamicResource AccentFillColorDefaultBrush}"
                                             ToolTip="{Binding (ui:NavBadge.Tip), RelativeSource={RelativeSource TemplatedParent}}">
@@ -233,7 +267,15 @@
                                 </StackPanel>
                             </Grid>
                         </Border>
+                        </StackPanel>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="ui:NavSection.Text" Value="">
+                                <Setter TargetName="Section" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                            <!-- 0.59.0: "!" means a server needs you: red, not the accent -->
+                            <Trigger Property="ui:NavBadge.Text" Value="!">
+                                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                            </Trigger>
                             <Trigger Property="ui:NavBadge.Text" Value="">
                                 <Setter TargetName="Badge" Property="Visibility" Value="Collapsed"/>
                             </Trigger>
@@ -243,18 +285,29 @@
                                 <Setter TargetName="Badge" Property="MinWidth" Value="15"/>
                                 <Setter TargetName="Badge" Property="Height" Value="15"/>
                                 <Setter TargetName="Label" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="Section" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="Gap" Property="Visibility" Value="Visible"/>
                                 <Setter TargetName="Glyph" Property="Margin" Value="0"/>
                                 <Setter TargetName="Glyph" Property="FontSize" Value="16"/>
                                 <Setter TargetName="Bd" Property="Padding" Value="8,13"/>
                                 <Setter Property="ToolTip" Value="{Binding Header, RelativeSource={RelativeSource Self}}"/>
                                 <Setter Property="AutomationProperties.Name" Value="{Binding Header, RelativeSource={RelativeSource Self}}"/>
                             </Trigger>
+                            <!-- Narrow: a thin line stands in for a group's label -->
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="ui:Narrow.IsOn" Value="True"/>
+                                    <Condition Property="ui:NavSection.Text" Value=""/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Gap" Property="Visibility" Value="Collapsed"/>
+                            </MultiTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                                 <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -275,16 +328,26 @@
                             </Grid.ColumnDefinitions>
                             <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10,0,0">
                                 <DockPanel>
-                                    <ContentPresenter x:Name="Footer" DockPanel.Dock="Bottom" Content="{TemplateBinding Tag}" Margin="16,0,12,12"/>
-                                    <StackPanel IsItemsHost="True" KeyboardNavigation.TabNavigation="Once"/>
+                                    <ContentPresenter x:Name="Footer" DockPanel.Dock="Bottom" Content="{TemplateBinding Tag}" Margin="16,0,12,12"
+                                                      TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                        <ui:NavPanel IsItemsHost="True" KeyboardNavigation.TabNavigation="Once" Margin="0,0,0,8"/>
+                                    </ScrollViewer>
                                 </DockPanel>
                             </Border>
                             <!-- The name lets UI Automation (Narrator, test tools) see the page's content. -->
-                            <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Column="1" ContentSource="SelectedContent" Margin="0"/>
+                            <!-- 0.59.0: every page opens with its name as a large title -->
+                            <DockPanel Grid.Column="1">
+                                <TextBlock x:Name="PageTitle" DockPanel.Dock="Top" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}"
+                                           FontSize="26" FontWeight="SemiBold" Margin="28,20,28,0" AutomationProperties.HeadingLevel="Level1"/>
+                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="0"/>
+                            </DockPanel>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="ui:Narrow.IsOn" Value="True">
                                 <Setter TargetName="NavColumn" Property="Width" Value="60"/>
+                                <Setter TargetName="PageTitle" Property="FontSize" Value="22"/>
+                                <Setter TargetName="PageTitle" Property="Margin" Value="20,12,20,0"/>
                                 <Setter TargetName="Footer" Property="Visibility" Value="Collapsed"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -314,11 +377,42 @@
         </DataTemplate>
 
         <!-- A segmented filter choice. -->
-        <Style x:Key="Segment" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+        <!-- 0.59.0: underlined tabs. The chosen one has the main text colour and a thin accent line; solid blue is
+             kept for each page's main action. -->
+        <Style x:Key="Segment" TargetType="RadioButton">
             <Setter Property="Padding" Value="12,4"/>
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="MinHeight" Value="40"/>
-            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="Margin" Value="0,0,2,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AppFocus}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                                <Border x:Name="Line" Height="2" CornerRadius="1" VerticalAlignment="Bottom" Margin="0,0,0,-3"
+                                        Background="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Line" Property="Visibility" Value="Visible"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Application.Resources>
 </Application>

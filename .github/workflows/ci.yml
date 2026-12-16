@@ -53,6 +53,14 @@ jobs:
         with:
           name: test-results
           path: TestResults/*.trx
+
+      # 0.59.0: a picture of every page at 1280x752 and 1920x1040, for the design review.
+      - name: Upload page pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: TestResults/screens/*.png
   installer:
     # Builds the setup program and checks install, upgrade (with Gufo Manager running) and silent uninstall
     # on the runner, a throwaway machine.

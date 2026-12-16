@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.59.0
+
+A calmer, more refined look. Nothing was taken away: every button and setting is still there, some one click deeper.
+
+- **Sidebar** in three quiet groups: Run (Server, Models), Connect (Connect apps, Gateway, Privacy) and Insights
+  (Usage, Hardware). Updates, Settings and Help sit at the bottom. Privacy moved up, next to the Gateway.
+- **Page titles**: every page opens with its name in large type.
+- **The text server at a glance** moved from the strip across the top of every page to the foot of the sidebar,
+  with its Copy button for the base URL. Pages get that room back.
+- **Server page**: a list of your servers. A click on one opens its own page, with "All servers" to go back and its
+  Settings, Log, Benchmarks and Test chat as tabs. "Save as a profile", "Starter profiles" and "Profile rules" share
+  one "…" menu; Stop all shows only while something runs.
+- **Tabs** are underlined text instead of a row of buttons. Solid blue now marks only a page's main action.
+- **One status**: the bar along the bottom of the window is gone. It said the same as the server status at the foot
+  of the sidebar, which shows its line (servers, GPU memory, Gufo's version) when pointed at.
+- **A server's settings** come in three groups: Model, Performance and When it runs. A model with missing files says
+  how much there is to download ("Needs 33.5 GB of downloads"), with the list behind ⓘ.
+- **Quieter buttons**: Copy and "…" buttons have no frame until pointed at, and "…" is a proper icon.
+- **Explanations** that took a paragraph keep one short line; the rest opens from the ⓘ beside it.
+- **Models**: when several models need files, one banner says how much there is to download, with **Download all**
+  (one question lists them first). Each row has a small "Not fully downloaded" tag instead of an orange line. Update
+  all shows only when there are updates; Check all models' files and each model's quality report moved into the
+  "…" menus.
+- **Connect apps** starts with Set up an app. What's connected now and the manual details (base URL, model name,
+  API key, now called Manual setup) follow.
+- **Hardware**: Start, then the mode and Measure, one step at a time; the table shows once a mode is measured.
+- **A server that needs you** puts a red "!" on Server in the sidebar, and the status there turns red.
+- In the **Simple view**, Benchmarks and Test chat are under Advanced.
+- Plainer part names: "Image input" and "speed-up model (DFlash2)".
+- Roomier cards and page edges, and slightly larger section headings.
+
 ## 0.58.0
 
 Three features in one release: the context calculator (0.56.0), the Privacy page (0.57.0) and the weekly summary.

@@ -115,7 +115,8 @@ public sealed partial class ServerViewModel : ObservableObject
     public bool IsExtra => !IsText;
 
     /// <summary>Picked on the Overview, for the Settings and Log sub-pages.</summary>
-    [ObservableProperty] private bool _isSelected;
+    /// <summary>0.59.0: the chosen server's card also shows its address, GPU memory and the apps using it.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowUsedByLine))] private bool _isSelected;
 
     private static readonly IReadOnlyList<KeyValuePair<int, string>> AllIdleChoices =
         IdleStop.Choices.Select(m => new KeyValuePair<int, string>(m, IdleStop.Describe(m))).ToList();
@@ -145,8 +146,9 @@ public sealed partial class ServerViewModel : ObservableObject
     public string ToggleText => IsManagedRunning ? "Stop" : "Start";
 
     /// <summary>"Used by Hermes (2)", "Last used by Hermes, 5 min ago", or "" (set by the poll).</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUsedBy), nameof(ShowStatusDetail))] private string _usedByText = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUsedBy), nameof(ShowStatusDetail), nameof(ShowUsedByLine))] private string _usedByText = "";
     public bool HasUsedBy => UsedByText.Length > 0;
+    public bool ShowUsedByLine => HasUsedBy && IsSelected;
 
     /// <summary>True while a restart waits for requests in progress to finish.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowStatusDetail))] private bool _waitingForRequests;

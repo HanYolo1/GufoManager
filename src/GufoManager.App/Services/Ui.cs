@@ -163,6 +163,62 @@ public static class NavBadge
     public static void SetTip(DependencyObject d, string value) => d.SetValue(TipProperty, value);
 }
 
+/// <summary>
+/// 0.59.0: the sidebar's groups. Text is a quiet label above the first page of a group ("Run", "Connect"); Pinned puts a
+/// page at the bottom of the sidebar (Updates, Settings, Help), where NavPanel places it.
+/// </summary>
+public static class NavSection
+{
+    public static readonly DependencyProperty TextProperty = DependencyProperty.RegisterAttached(
+        "Text", typeof(string), typeof(NavSection), new FrameworkPropertyMetadata(""));
+    public static string GetText(DependencyObject d) => (string)d.GetValue(TextProperty);
+    public static void SetText(DependencyObject d, string value) => d.SetValue(TextProperty, value);
+
+    public static readonly DependencyProperty PinnedProperty = DependencyProperty.RegisterAttached(
+        "Pinned", typeof(bool), typeof(NavSection), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsParentArrange));
+    public static bool GetPinned(DependencyObject d) => (bool)d.GetValue(PinnedProperty);
+    public static void SetPinned(DependencyObject d, bool value) => d.SetValue(PinnedProperty, value);
+}
+
+/// <summary>
+/// The sidebar's panel: pages stack from the top, pinned pages stack at the bottom. When the window is too short for
+/// both, the pinned pages simply follow the others (nothing overlaps; the sidebar scrolls).
+/// </summary>
+public sealed class NavPanel : System.Windows.Controls.Panel
+{
+    protected override Size MeasureOverride(Size available)
+    {
+        double w = 0, h = 0;
+        foreach (UIElement c in InternalChildren)
+        {
+            c.Measure(new Size(available.Width, double.PositiveInfinity));
+            w = Math.Max(w, c.DesiredSize.Width);
+            h += c.DesiredSize.Height;
+        }
+        return new Size(double.IsInfinity(available.Width) ? w : Math.Min(w, available.Width), h);
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        double top = 0, pinnedHeight = 0;
+        foreach (UIElement c in InternalChildren) if (NavSection.GetPinned(c)) pinnedHeight += c.DesiredSize.Height;
+        foreach (UIElement c in InternalChildren)
+        {
+            if (NavSection.GetPinned(c)) continue;
+            c.Arrange(new Rect(0, top, final.Width, c.DesiredSize.Height));
+            top += c.DesiredSize.Height;
+        }
+        var bottom = Math.Max(top, final.Height - pinnedHeight);
+        foreach (UIElement c in InternalChildren)
+        {
+            if (!NavSection.GetPinned(c)) continue;
+            c.Arrange(new Rect(0, bottom, final.Width, c.DesiredSize.Height));
+            bottom += c.DesiredSize.Height;
+        }
+        return final;
+    }
+}
+
 public static class Narrow
 {
     public static readonly DependencyProperty IsOnProperty = DependencyProperty.RegisterAttached(
