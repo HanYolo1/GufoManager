@@ -442,7 +442,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="ServerLogTemplate" DataType="{x:Type vm:ServerViewModel}">
-            <Border Style="{StaticResource Card}" Margin="24,4,24,20" Padding="16,12,8,8">
+            <Border Style="{StaticResource Card}" Margin="28,4,28,20" Padding="16,12,8,8">
                             <DockPanel>
                                 <DockPanel DockPanel.Dock="Top" Margin="0,0,8,8">
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
@@ -508,7 +508,7 @@
              two to compare. History is read when the page opens; questions and answers when they're opened. -->
         <DataTemplate x:Key="ServerBenchmarksTemplate" DataType="{x:Type vm:ServerViewModel}">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="24,4,24,20">
+            <StackPanel Margin="28,4,28,20">
                 <TextBlock Text="Benchmarks are for text servers. Pick a text server on the Overview." Style="{StaticResource Hint}"
                            Visibility="{Binding IsText, Converter={StaticResource FalseToVisible}}"/>
 
@@ -791,7 +791,7 @@
         <!-- Test chat: a quick chat to check the server answers -->
         <DataTemplate x:Key="ServerChatTemplate" DataType="{x:Type vm:ServerViewModel}">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="24,4,24,20">
+            <StackPanel Margin="28,4,28,20">
                 <TextBlock Text="The test chat is for text servers. Pick a text server on the Overview." Style="{StaticResource Hint}"
                            Visibility="{Binding IsText, Converter={StaticResource FalseToVisible}}"/>
                 <Border Style="{StaticResource Card}" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
@@ -809,8 +809,11 @@
                             </Button>
                             <TextBlock Text="Test chat" Style="{StaticResource Section}"/>
                         </DockPanel>
-                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
-                                   Text="Ask the running server something to check it answers. Apps using it meanwhile get slower answers. These requests show as Gufo Manager on the Usage page."/>
+                        <WrapPanel Margin="0,0,0,8">
+                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Ask the running server something to check it answers."/>
+                            <Button Style="{StaticResource Info}" AutomationProperties.Name="More about this" Margin="2,-12,0,-12"
+                                    ToolTip="Ask the running server something to check it answers. Apps using it meanwhile get slower answers. These requests show as Gufo Manager on the Usage page."/>
+                        </WrapPanel>
                         <!-- 0.34.2: say why Send is greyed out while the server is stopped, with a way to start it. -->
                         <DockPanel Margin="0,0,0,8" Visibility="{Binding IsRunning, Converter={StaticResource FalseToVisible}}">
                             <Button DockPanel.Dock="Left" Content="Start" Style="{StaticResource Primary}" Command="{Binding ToggleCommand}" MinWidth="76" Margin="0,0,10,0"
@@ -942,7 +945,7 @@
             <TabItem Header="Server" Tag="&#xE7F4;" ui:NavSection.Text="Run">
                 <DockPanel>
                     <!-- Sub-pages, and which server Settings / Log / Benchmarks / Test chat are about -->
-                    <DockPanel DockPanel.Dock="Top" Margin="24,14,24,8">
+                    <DockPanel DockPanel.Dock="Top" Margin="28,10,28,8">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Content="Overview" Style="{StaticResource Segment}" GroupName="ServerPage"
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Overview}"/>
@@ -965,7 +968,7 @@
                         <!-- ===== Overview: one card per server -->
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
                                       Visibility="{Binding ServerPage, Converter={StaticResource EnumToVisible}, ConverterParameter=Overview}">
-                            <StackPanel Margin="24,0,24,20">
+                            <StackPanel Margin="28,0,28,20">
                                 <!-- 0.48.0: is everything OK? One line; a short list only when something needs the user -->
                                 <StackPanel Margin="0,0,0,12" Visibility="{Binding StatusLineText, Converter={StaticResource TextToVisible}}">
                                     <WrapPanel>
@@ -1303,9 +1306,11 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
-                                           Visibility="{Binding OtherServers.HasRows, Converter={StaticResource FalseToVisible}}"
-                                           Text="No other servers running. Speech, voice, embedding or image servers that an agent starts from the same Gufo folder show up here."/>
+                                <WrapPanel Margin="0,10,0,0" Visibility="{Binding OtherServers.HasRows, Converter={StaticResource FalseToVisible}}">
+                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="No other servers running."/>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="More about this" Margin="2,-12,0,-12"
+                                            ToolTip="No other servers running. Speech, voice, embedding or image servers that an agent starts from the same Gufo folder show up here."/>
+                                </WrapPanel>
                                 <Button Content="Add a server..." HorizontalAlignment="Left" Margin="0,12,0,0" ui:MenuButton.IsEnabled="True"
                                         ToolTip="Another server Gufo Manager starts and stops: speech, voice, embeddings, images or a second text model">
                                     <Button.ContextMenu>
@@ -1348,14 +1353,17 @@
                         </Grid>
 
                         <!-- A server started elsewhere: nothing to set here until it's managed -->
-                        <Border Style="{StaticResource Card}" Margin="24,4,24,20" VerticalAlignment="Top"
+                        <Border Style="{StaticResource Card}" Margin="28,4,28,20" VerticalAlignment="Top"
                                 DataContext="{Binding SelectedOutside}"
                                 Visibility="{Binding DataContext.OutsidePanelVisible, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
                                 <TextBlock Text="{Binding Title}" Style="{StaticResource Section}"/>
                                 <TextBlock Text="{Binding Tip}" Style="{StaticResource Hint}" FontFamily="{StaticResource Mono}"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,10"
-                                           Text="Another app started this server, so its options and log are that app's. Choose &quot;Manage this server&quot; to change its options here; it keeps running."/>
+                                <WrapPanel Margin="0,8,0,10">
+                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Another app started this server."/>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="More about this" Margin="2,-12,0,-12"
+                                            ToolTip="Another app started this server, so its options and log are that app's. Choose &quot;Manage this server&quot; to change its options here; it keeps running."/>
+                                </WrapPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <Button Content="Manage this server..." Margin="0,0,8,0"
                                             Command="{Binding DataContext.OtherServers.ManageCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
@@ -2154,8 +2162,11 @@
                             <StackPanel>
                                 <TextBlock Text="One address for all your servers" Style="{StaticResource Section}"/>
                                 <WrapPanel Margin="0,0,0,8">
-                                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"
-                                               Text="Apps send every request to one address and name a model (or an alias). Gufo Manager passes it to the server running it."/>
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Apps send every request to one address."/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="More about this" Margin="2,-12,0,-12"
+                                                ToolTip="Apps send every request to one address and name a model (or an alias). Gufo Manager passes it to the server running it."/>
+                                    </WrapPanel>
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="About the Gateway" Margin="2,-12,0,-12"
                                             ToolTip="Optional. Gufo Manager never picks a model on its own: only the model the app names, or your profiles' aliases. It listens on this PC only, stores nothing that's asked or answered, and each answer says which server gave it (X-Gufo-Served-By). Servers' own addresses keep working."/>
                                 </WrapPanel>
@@ -2226,8 +2237,11 @@
                         <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
                                 <TextBlock Text="Aliases" Style="{StaticResource Section}"/>
-                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
-                                           Text="Short names for a task profile's servers, such as code or fast. Apps keep the same name; switching profile changes the server it goes to."/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Short names for a profile's servers, such as code or fast."/>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="More about this" Margin="2,-12,0,-12"
+                                            ToolTip="Short names for a task profile's servers, such as code or fast. Apps keep the same name; switching profile changes the server it goes to."/>
+                                </WrapPanel>
                                 <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="Make a task profile on the Server page first."
                                            Visibility="{Binding HasProfiles, Converter={StaticResource FalseToVisible}}"/>
                                 <StackPanel Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}">
@@ -2341,8 +2355,11 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" MaxWidth="900" HorizontalAlignment="Left"
-                                           Text="The check only reads: the addresses your servers listen on, who is connected now, and Windows Firewall's settings. It changes nothing."/>
+                                <WrapPanel Margin="0,8,0,0" MaxWidth="900" HorizontalAlignment="Left">
+                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="The check only reads; it changes nothing."/>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="More about this" Margin="2,-12,0,-12"
+                                            ToolTip="The check only reads: the addresses your servers listen on, who is connected now, and Windows Firewall's settings. It changes nothing."/>
+                                </WrapPanel>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -3205,8 +3222,11 @@
                         <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                             <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
                                 <TextBlock Text="Activity" Style="{StaticResource Section}"/>
-                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"
-                                           Text="Starts, stops, crashes, updates, profile switches, restores and apps connecting, newest first. Copy diagnostics includes the latest 40."/>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="What happened, newest first."/>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="More about this" Margin="2,-12,0,-12"
+                                            ToolTip="Starts, stops, crashes, updates, profile switches, restores and apps connecting, newest first. Copy diagnostics includes the latest 40."/>
+                                </WrapPanel>
                                 <TextBox Text="{Binding ActivityText, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap" FontSize="12.5" FontWeight="Normal"
                                          MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Activity"/>
                             </StackPanel>
@@ -3215,8 +3235,11 @@
                         <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                             <StackPanel>
                                 <TextBlock Text="Your settings" Style="{StaticResource Section}"/>
-                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
-                                           Text="Moving to a new PC? Save your settings here, then load the file on the new PC: it offers your models to download there."/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Moving to a new PC? Save your settings here."/>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="More about this" Margin="2,-12,0,-12"
+                                            ToolTip="Moving to a new PC? Save your settings here, then load the file on the new PC: it offers your models to download there."/>
+                                </WrapPanel>
                                 <WrapPanel>
                                     <Button Content="Save to a file..." Command="{Binding ExportCommand}" Margin="0,0,8,8"
                                             ToolTip="Save the folders, options, servers and the list of your models to a file"/>
