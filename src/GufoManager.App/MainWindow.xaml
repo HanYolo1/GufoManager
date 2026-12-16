@@ -1098,7 +1098,7 @@
                                             <Button Content="{Binding ToggleText}" Style="{StaticResource Primary}" Command="{Binding ToggleCommand}" MinWidth="88">
                                                 <AutomationProperties.Name><MultiBinding StringFormat="{}{0} {1}"><Binding Path="ToggleText"/><Binding Path="Name"/></MultiBinding></AutomationProperties.Name>
                                             </Button>
-                                            <Button Content="..." Margin="8,0,0,0" MinWidth="44" ToolTip="More actions"
+                                            <Button Style="{StaticResource More}" Margin="8,0,0,0" MinWidth="44" ToolTip="More actions"
                                                     ui:MenuButton.IsEnabled="True" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
                                                 <AutomationProperties.Name><MultiBinding StringFormat="More actions for {0}"><Binding Path="Name"/></MultiBinding></AutomationProperties.Name>
                                                 <Button.ContextMenu>
@@ -1276,7 +1276,7 @@
                                                                 Command="{Binding DataContext.OtherServers.StopCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
                                                             <AutomationProperties.Name><MultiBinding StringFormat="Stop {0}, port {1}"><Binding Path="KindTitle"/><Binding Path="Port"/></MultiBinding></AutomationProperties.Name>
                                                         </Button>
-                                                        <Button Content="..." Margin="8,0,0,0" MinWidth="44" ToolTip="More actions"
+                                                        <Button Style="{StaticResource More}" Margin="8,0,0,0" MinWidth="44" ToolTip="More actions"
                                                                 ui:MenuButton.IsEnabled="True" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
                                                             <AutomationProperties.Name><MultiBinding StringFormat="More actions for {0}, port {1}"><Binding Path="KindTitle"/><Binding Path="Port"/></MultiBinding></AutomationProperties.Name>
                                                             <Button.ContextMenu>
@@ -1387,7 +1387,7 @@
                             <Button Content="Update all" Command="{Binding UpdateAllCommand}" Margin="0,0,6,4"
                                     ToolTip="gufo model update: move installed models to the files their extensions pin now"/>
                             <Button Content="Check all" Command="{Binding CheckAllCommand}" Margin="0,0,6,4" ToolTip="Check every installed model's files against Gufo's SHA-256 sums (also done monthly)"/>
-                            <Button Content="..." ui:MenuButton.IsEnabled="True" Margin="0,0,0,4" Padding="12,0" ToolTip="More actions" AutomationProperties.Name="More actions">
+                            <Button Style="{StaticResource More}" ui:MenuButton.IsEnabled="True" Margin="0,0,0,4" Padding="12,0" ToolTip="More actions" AutomationProperties.Name="More actions">
                                 <Button.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Read Gufo's model list again" Command="{Binding RefreshCommand}"/>
@@ -1485,7 +1485,7 @@
                                                                 </DataTemplate>
                                                             </ItemsControl.ItemTemplate>
                                                         </ItemsControl>
-                                                        <Button Content="..." ui:MenuButton.IsEnabled="True" Padding="12,0" AutomationProperties.Name="{Binding Name, StringFormat='More for {0}'}"
+                                                        <Button Style="{StaticResource More}" ui:MenuButton.IsEnabled="True" Padding="12,0" AutomationProperties.Name="{Binding Name, StringFormat='More for {0}'}"
                                                                 Tag="{Binding DataContext.Models, RelativeSource={RelativeSource AncestorType=Window}}">
                                                             <Button.ContextMenu>
                                                                 <ContextMenu>
@@ -1646,7 +1646,7 @@
                                                                 Command="{Binding DataContext.Models.AddOwnServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                                 AutomationProperties.Name="{Binding SpokenName, StringFormat='Add a server for {0}'}"
                                                                 ToolTip="A new text server of its own on a spare port; your other servers stay as they are"/>
-                                                        <Button Content="..." ui:MenuButton.IsEnabled="True" Padding="12,0" AutomationProperties.Name="{Binding SpokenName, StringFormat='More for {0}'}"
+                                                        <Button Style="{StaticResource More}" ui:MenuButton.IsEnabled="True" Padding="12,0" AutomationProperties.Name="{Binding SpokenName, StringFormat='More for {0}'}"
                                                                 Tag="{Binding DataContext.Models, RelativeSource={RelativeSource AncestorType=Window}}">
                                                             <Button.ContextMenu>
                                                                 <ContextMenu>
@@ -1847,7 +1847,7 @@
                                         </Grid.RowDefinitions>
                                         <TextBlock Text="Base URL" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                         <TextBox Grid.Column="1" Style="{StaticResource Value}" Text="{Binding BaseUrl, Mode=OneWay}" Margin="0,2" AutomationProperties.Name="Base URL"/>
-                                        <Button Grid.Column="2" Command="{Binding CopyBaseUrlCommand}" Margin="6,2,0,2" AutomationProperties.Name="Copy the base URL">
+                                        <Button Style="{StaticResource Quiet}" Grid.Column="2" Command="{Binding CopyBaseUrlCommand}" Margin="6,2,0,2" AutomationProperties.Name="Copy the base URL">
                                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
                                         </Button>
                                         <TextBlock Grid.Row="1" Text="Model name" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -1878,7 +1878,7 @@
                                         </Button>
                                         <TextBlock Grid.Row="2" Text="API key" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                         <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="none" Margin="0,2" AutomationProperties.Name="API key"/>
-                                        <Button Grid.Row="2" Grid.Column="2" Command="{Binding CopyApiKeyCommand}" Margin="6,2,0,2" AutomationProperties.Name="Copy the API key">
+                                        <Button Style="{StaticResource Quiet}" Grid.Row="2" Grid.Column="2" Command="{Binding CopyApiKeyCommand}" Margin="6,2,0,2" AutomationProperties.Name="Copy the API key">
                                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
                                         </Button>
                                     </Grid>
@@ -1920,7 +1920,7 @@
                                         </TextBlock>
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="vscode" AutomationProperties.Name="Copy for VS Code" ToolTip="Base URL, model and API key, in the order the Custom Endpoint dialog asks"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="vscode" AutomationProperties.Name="Copy for VS Code" ToolTip="Base URL, model and API key, in the order the Custom Endpoint dialog asks"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -1933,7 +1933,7 @@
                                                    Text="Open Continue's config.yaml (the gear in Continue's panel, then the config file) and paste the entry under models: (if the file already has a models: line, paste only the lines from the dash on). &quot;All roles&quot; gives a models: list with a model per role: chat, edit and apply on the text servers, embed on the embeddings server, rerank on the reranker."/>
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="continue" AutomationProperties.Name="Copy for Continue" Margin="0,0,6,0" ToolTip="A model entry for config.yaml: provider openai, apiBase, model, apiKey"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="continue" AutomationProperties.Name="Copy for Continue" Margin="0,0,6,0" ToolTip="A model entry for config.yaml: provider openai, apiBase, model, apiKey"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
                                         <Button Command="{Binding DataContext.CopyContinueRolesCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Copy Continue settings for all roles" ToolTip="A models: list with a model per role: chat, edit and apply on the text servers, embed on the embeddings server, rerank on the reranker (Cohere format, which Gufo answers). From the servers chosen under Fill &quot;All roles&quot; with."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="All roles"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
@@ -1960,7 +1960,7 @@
                                         </StackPanel>
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="hermes" AutomationProperties.Name="Copy for Hermes" Margin="0,0,6,0" ToolTip="Endpoint URL, model and API key"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="hermes" AutomationProperties.Name="Copy for Hermes" Margin="0,0,6,0" ToolTip="Endpoint URL, model and API key"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
                                         <Button Command="{Binding DataContext.CopyHermesRolesCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Copy Hermes settings for all roles" ToolTip="config.yaml lines: the main model, side tasks (compression, titles, search summaries) on a second text server if there is one, and speech to text. Subagents stay on the main model. Hermes has no setting for embeddings or a reranker."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="All roles"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
@@ -1977,7 +1977,7 @@
                                         <Button Command="{Binding ConnectForCommand}" CommandParameter="copilot" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
                                                 Visibility="{Binding CopilotInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect GitHub Copilot"
                                                 ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="copilot" AutomationProperties.Name="Copy for GitHub Copilot" ToolTip="providers.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="copilot" AutomationProperties.Name="Copy for GitHub Copilot" ToolTip="providers.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -1993,7 +1993,7 @@
                                         <Button Command="{Binding ConnectForCommand}" CommandParameter="opencode" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
                                                 Visibility="{Binding OpenCodeInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect OpenCode"
                                                 ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="opencode" AutomationProperties.Name="Copy for OpenCode" ToolTip="opencode.json: Gufo as an OpenAI-compatible provider, with the model's context and reply limits"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="opencode" AutomationProperties.Name="Copy for OpenCode" ToolTip="opencode.json: Gufo as an OpenAI-compatible provider, with the model's context and reply limits"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -2009,7 +2009,7 @@
                                         <Button Command="{Binding ConnectForCommand}" CommandParameter="cline" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
                                                 Visibility="{Binding ClineInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect Cline"
                                                 ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="cline" AutomationProperties.Name="Copy for Cline" ToolTip="models.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="cline" AutomationProperties.Name="Copy for Cline" ToolTip="models.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -2025,7 +2025,7 @@
                                         <Button Command="{Binding ConnectForCommand}" CommandParameter="openclaw" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
                                                 Visibility="{Binding OpenClawInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect OpenClaw"
                                                 ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="openclaw" AutomationProperties.Name="Copy for OpenClaw" ToolTip="A models.providers entry for openclaw.json, with the model's limits and reasoning sent back"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="openclaw" AutomationProperties.Name="Copy for OpenClaw" ToolTip="A models.providers entry for openclaw.json, with the model's limits and reasoning sent back"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -2050,7 +2050,7 @@
                                                    Text="Any OpenAI-compatible client works with the three values above. Many read OPENAI_BASE_URL and OPENAI_API_KEY from the environment: paste the copied lines into the PowerShell window you start the tool from. Agent tools send long prompts, so give the server a large context on the Server page."/>
                                     </Expander>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding CopyForCommand}" CommandParameter="env" AutomationProperties.Name="Copy environment variables" ToolTip="PowerShell lines: OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL (for this PowerShell window only)"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="env" AutomationProperties.Name="Copy environment variables" ToolTip="PowerShell lines: OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL (for this PowerShell window only)"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
                                     </WrapPanel>
                                 </Grid>
                                 <Separator Margin="0,1"/>
@@ -2646,7 +2646,7 @@
                                 <Button Content="{Binding PinButtonText}" Command="{Binding PinCommand}" Margin="0,0,6,0"
                                         Visibility="{Binding CanPin, Converter={StaticResource BoolToVis}}"
                                         ToolTip="Pinned: newer Gufo releases are listed but not offered or announced"/>
-                                <Button Content="..." ui:MenuButton.IsEnabled="True" Padding="12,0" MinWidth="44" ToolTip="More actions" AutomationProperties.Name="More actions">
+                                <Button Style="{StaticResource More}" ui:MenuButton.IsEnabled="True" Padding="12,0" MinWidth="44" ToolTip="More actions" AutomationProperties.Name="More actions">
                                     <Button.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="Install from ZIP file..." Command="{Binding InstallFromZipCommand}"

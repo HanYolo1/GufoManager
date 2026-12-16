@@ -70,9 +70,9 @@
         <ui:SpeedKindBrush x:Key="SpeedKindBrush"/>
 
         <!-- Spacing: 8 between controls, 14 inside cards, 12 between cards. -->
-        <Thickness x:Key="CardPadding">14,10,14,12</Thickness>
+        <Thickness x:Key="CardPadding">18,14,18,16</Thickness>
         <!-- Around a page's content. -->
-        <Thickness x:Key="PageMargin">20,12,20,16</Thickness>
+        <Thickness x:Key="PageMargin">28,18,28,24</Thickness>
 
         <Style x:Key="Console" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="FontFamily" Value="{StaticResource Mono}"/>
@@ -101,14 +101,14 @@
             <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="{StaticResource CardPadding}"/>
         </Style>
 
         <Style x:Key="Section" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="15"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
         </Style>
         <Style x:Key="Label" TargetType="TextBlock">
             <Setter Property="Margin" Value="0,0,0,4"/>
@@ -124,6 +124,22 @@
              on top of the Fluent styles, which load after this file. -->
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
             <Setter Property="MinHeight" Value="40"/>
+        </Style>
+        <!-- 0.59.0: a secondary action that doesn't compete with the page (Copy, More): no frame until pointed at. -->
+        <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="MinHeight" Value="40"/>
+        </Style>
+        <!-- 0.59.0: the "More actions" button: a quiet ellipsis icon. -->
+        <Style x:Key="More" TargetType="Button" BasedOn="{StaticResource Quiet}">
+            <Setter Property="Content" Value="&#xE712;"/>
+            <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="MinWidth" Value="40"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="AutomationProperties.Name" Value="More actions"/>
+            <Setter Property="ToolTip" Value="More actions"/>
         </Style>
         <!-- A small "changed · reset" mark beside a setting changed from Gufo's default.
              Its touch area is 40 px tall; the negative margins keep the label row from growing. -->
