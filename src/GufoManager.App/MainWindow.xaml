@@ -948,7 +948,7 @@
                         <StackPanel VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Style="{StaticResource Dot}" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
-                                <TextBlock Text="{Binding StateLabel}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding StateLabel}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Style.Triggers>
@@ -967,7 +967,7 @@
                             <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource Icons}" FontSize="14"/>
                         </Button>
                     </Grid>
-                    <TextBlock Text="{Binding AppVersion, Mode=OneTime}" Style="{StaticResource Hint}" FontSize="11.5"/>
+                    <TextBlock Text="{Binding AppVersion, Mode=OneTime}" Style="{StaticResource Hint}"/>
                 </StackPanel>
             </TabControl.Tag>
 
@@ -985,7 +985,7 @@
                                 <TextBlock Text="All servers" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                             </StackPanel>
                         </Button>
-                        <TextBlock Text="{Binding SelectedTitle}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,2,0,6"
+                        <TextBlock Text="{Binding SelectedTitle}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,2,0,6"
                                    AutomationProperties.HeadingLevel="Level2" ToolTip="{Binding SelectedTitle}"/>
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Content="Settings" Style="{StaticResource Segment}" GroupName="ServerPage"
@@ -1500,7 +1500,7 @@
                                                                     Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}" ToolTip="{Binding UpdateText}">
                                                                 <TextBlock Text="Update available" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
                                                             </Border>
-                                                            <TextBlock FontSize="12.5" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                                            <TextBlock FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                                                                        Text="Files damaged" ToolTip="{Binding CheckTip}"
                                                                        Visibility="{Binding CheckFailed, Converter={StaticResource BoolToVis}}"/>
                                                             <!-- 0.59.0: a small tag; the parts are its tooltip (it was an orange line on every row) -->
@@ -1521,7 +1521,7 @@
                                                         <TextBlock Text="{Binding StatusNote}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                                                    Visibility="{Binding StatusNote, Converter={StaticResource TextToVisible}}"/>
                                                         <StackPanel Margin="0,4,0,0" Visibility="{Binding IsNewKind, Converter={StaticResource BoolToVis}}">
-                                                            <TextBlock Text="{Binding NewKindText}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                            <TextBlock Text="{Binding NewKindText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                                                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                                                 <TextBlock Text="Server type:" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                                                 <ComboBox ItemsSource="{Binding KindChoices}" SelectedItem="{Binding PickedKind}" DisplayMemberPath="Name" MinWidth="170"
@@ -1621,7 +1621,7 @@
                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding Id}"/>
                                                             <TextBlock Text="{Binding Variant}" Style="{StaticResource Hint}" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding Description}"
                                                                        Visibility="{Binding Variant, Converter={StaticResource TextToVisible}}"/>
-                                                            <TextBlock Text="{Binding TooBig}" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                            <TextBlock Text="{Binding TooBig}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                                                        Visibility="{Binding TooBig, Converter={StaticResource TextToVisible}}"
                                                                        ToolTip="A model needs at least its size in GPU memory to run. Downloading doesn't use GPU memory."/>
                                                         </WrapPanel>
@@ -1637,7 +1637,7 @@
                                                         <ItemsControl ItemsSource="{Binding Parts}" Focusable="False" Margin="0,2,0,0">
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
-                                                                    <CheckBox Content="{Binding ChooseText}" IsChecked="{Binding IsChosen, UpdateSourceTrigger=PropertyChanged}" FontSize="12.5" MinWidth="0"
+                                                                    <CheckBox Content="{Binding ChooseText}" IsChecked="{Binding IsChosen, UpdateSourceTrigger=PropertyChanged}" FontSize="12" MinWidth="0"
                                                                               Visibility="{Binding CanChoose, Converter={StaticResource BoolToVis}}"
                                                                               ToolTip="Gufo installs this part only when asked. Leave it off if you're not sure."/>
                                                                 </DataTemplate>
@@ -1703,9 +1703,9 @@
                                                            Visibility="{Binding Added, Converter={StaticResource BoolToVis}}"/>
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Found.Path}"/>
-                                                    <TextBlock Text="{Binding GufoProblem}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                    <TextBlock Text="{Binding GufoProblem}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                                                Visibility="{Binding GufoProblem, Converter={StaticResource TextToVisible}}"/>
-                                                    <TextBlock Style="{StaticResource Hint}" FontSize="12.5" TextWrapping="Wrap">
+                                                    <TextBlock Style="{StaticResource Hint}" FontSize="12" TextWrapping="Wrap">
                                                         <Run Text="{Binding Facts, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding Folder, Mode=OneWay}"/>
                                                     </TextBlock>
                                                 </StackPanel>
@@ -1750,7 +1750,7 @@
                                                             </Border>
                                                         </WrapPanel>
                                                         <TextBlock Text="{Binding Facts}" Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                                                        <TextBlock Text="{Binding FileName}" Style="{StaticResource Hint}" FontSize="12.5" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Model.Path}"/>
+                                                        <TextBlock Text="{Binding FileName}" Style="{StaticResource Hint}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Model.Path}"/>
                                                     </StackPanel>
                                                 </DockPanel>
 
@@ -1766,10 +1766,10 @@
                                                     <TextBlock Text="Engine" Style="{StaticResource Label}" VerticalAlignment="Top" Margin="0,6,12,8"/>
                                                     <StackPanel Grid.Column="1" Margin="0,0,0,8">
                                                         <ComboBox ItemsSource="{Binding EngineChoices}" SelectedItem="{Binding Engine}" MinWidth="220" HorizontalAlignment="Left" AutomationProperties.Name="Engine"/>
-                                                        <TextBlock Text="{Binding GufoProblemText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,0" FontWeight="SemiBold"
+                                                        <TextBlock Text="{Binding GufoProblemText}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0" FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                                                    Visibility="{Binding ShowGufoProblem, Converter={StaticResource BoolToVis}}"/>
-                                                        <TextBlock Text="{Binding EngineNote}" Style="{StaticResource Hint}" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                                        <TextBlock Text="{Binding EngineNote}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                                     </StackPanel>
 
                                                     <TextBlock Grid.Row="1" Text="Speed-up" Style="{StaticResource Label}" VerticalAlignment="Top" Margin="0,6,12,8"/>
@@ -1782,7 +1782,7 @@
                                                                     Command="{Binding DataContext.Models.BrowseDrafterCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                                     AutomationProperties.Name="Browse for a DFlash2 drafter"/>
                                                         </WrapPanel>
-                                                        <TextBlock Text="{Binding SpeedUpNote}" Style="{StaticResource Hint}" FontSize="12.5" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding SpeedUpNote}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="Wrap"/>
                                                     </StackPanel>
 
                                                     <TextBlock Grid.Row="2" Text="Vision part" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,12,8"/>
@@ -1803,7 +1803,7 @@
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
                                                                     <StackPanel Margin="0,0,12,6">
-                                                                        <TextBlock Text="{Binding Label}" FontSize="12.5"/>
+                                                                        <TextBlock Text="{Binding Label}" FontSize="12"/>
                                                                         <TextBox Text="{Binding Text, UpdateSourceTrigger=LostFocus}" Width="90" AutomationProperties.Name="{Binding Label}"
                                                                                  ToolTip="Empty: the engine's default"/>
                                                                         <TextBlock Text="Not a number" FontSize="12" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
@@ -1812,7 +1812,7 @@
                                                                 </DataTemplate>
                                                             </ItemsControl.ItemTemplate>
                                                         </ItemsControl>
-                                                        <TextBlock Text="{Binding SamplerSource}" Style="{StaticResource Hint}" FontSize="12.5" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding SamplerSource}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="Wrap"/>
                                                     </StackPanel>
                                                 </Grid>
                                             </StackPanel>
@@ -1868,7 +1868,7 @@
                         <!-- One row per app: its name (open it for the steps) and its copy buttons, lined up in one column.
                              0.59.0: first on the page; what's connected now and the manual details follow. -->
                         <Border Style="{StaticResource Card}" Padding="14,8,14,8">
-                            <StackPanel Grid.IsSharedSizeScope="True">
+                            <StackPanel>
                                 <DockPanel Margin="0,0,0,4">
                                     <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                                         <TextBlock Text="Fill &quot;All roles&quot; with" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -1880,173 +1880,256 @@
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="Set up an app" Style="{StaticResource Section}" Margin="0"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About setting up an app" Margin="2,-12,0,-12"
-                                                ToolTip="Open an app's row for the steps. Its Copy button puts its settings on the clipboard, with the model the server is running now."/>
+                                                ToolTip="Pick an app for its steps. Connect writes its settings for you (with a preview, a backup and Undo); Copy puts them on the clipboard, with the model the server is running now."/>
                                     </StackPanel>
                                 </DockPanel>
 
+                                <!-- 0.59.1: a tile per app; the picked app's steps and its one main button (Connect where it works, else Copy) show below -->
+                                <WrapPanel Margin="0,4,0,4">
+                                    <RadioButton x:Name="AppTile_vscode" Style="{StaticResource AppTile}" GroupName="ConnectApp" ui:Remember.Section="connect.vscode"
+                                                 AutomationProperties.Name="VS Code (Copilot chat and agent mode)" ToolTip="VS Code (Copilot chat and agent mode)">
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="&#xE943;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,8" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="VS Code" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                            <Ellipse Width="8" Height="8" Fill="{DynamicResource SystemFillColorSuccessBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-6,0" ToolTip="Connected now"
+                                                     Visibility="{Binding DataContext.Apps.VsCodeConnected, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
+                                        </Grid>
+                                    </RadioButton>
+                                    <RadioButton x:Name="AppTile_continue" Style="{StaticResource AppTile}" GroupName="ConnectApp" ui:Remember.Section="connect.continue"
+                                                 AutomationProperties.Name="Continue (VS Code and JetBrains extension)" ToolTip="Continue (VS Code and JetBrains extension)">
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="&#xE8BD;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,8" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="Continue" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </RadioButton>
+                                    <RadioButton x:Name="AppTile_hermes" Style="{StaticResource AppTile}" GroupName="ConnectApp" ui:Remember.Section="connect.hermes"
+                                                 AutomationProperties.Name="Hermes (Nous Research agent)" ToolTip="Hermes (Nous Research agent)">
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="&#xE99A;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,8" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="Hermes" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                            <Ellipse Width="8" Height="8" Fill="{DynamicResource SystemFillColorSuccessBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-6,0" ToolTip="Connected now"
+                                                     Visibility="{Binding DataContext.Apps.HermesConnected, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
+                                        </Grid>
+                                    </RadioButton>
+                                    <RadioButton x:Name="AppTile_copilot" Style="{StaticResource AppTile}" GroupName="ConnectApp" ui:Remember.Section="connect.copilot"
+                                                 AutomationProperties.Name="GitHub Copilot app and Copilot CLI" ToolTip="GitHub Copilot app and Copilot CLI">
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="&#xE945;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,8" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="GitHub Copilot" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </RadioButton>
+                                    <RadioButton x:Name="AppTile_opencode" Style="{StaticResource AppTile}" GroupName="ConnectApp" ui:Remember.Section="connect.opencode"
+                                                 AutomationProperties.Name="OpenCode" ToolTip="OpenCode">
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="&#xEC7A;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,8" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="OpenCode" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </RadioButton>
+                                    <RadioButton x:Name="AppTile_cline" Style="{StaticResource AppTile}" GroupName="ConnectApp" ui:Remember.Section="connect.cline"
+                                                 AutomationProperties.Name="Cline (command line)" ToolTip="Cline (command line)">
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="&#xE9F5;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,8" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="Cline" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </RadioButton>
+                                    <RadioButton x:Name="AppTile_openclaw" Style="{StaticResource AppTile}" GroupName="ConnectApp" ui:Remember.Section="connect.openclaw"
+                                                 AutomationProperties.Name="OpenClaw" ToolTip="OpenClaw">
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="&#xEA86;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,8" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="OpenClaw" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </RadioButton>
+                                    <RadioButton x:Name="AppTile_unsloth" Style="{StaticResource AppTile}" GroupName="ConnectApp" ui:Remember.Section="connect.unsloth"
+                                                 AutomationProperties.Name="Unsloth Studio" ToolTip="Unsloth Studio">
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="&#xE9D9;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,8" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="Unsloth Studio" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </RadioButton>
+                                    <RadioButton x:Name="AppTile_other" Style="{StaticResource AppTile}" GroupName="ConnectApp" ui:Remember.Section="connect.other"
+                                                 AutomationProperties.Name="Other agent tools (environment variables)" ToolTip="Other agent tools (environment variables)">
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="&#xE756;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,8" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="Other tools" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </RadioButton>
+                                    <RadioButton x:Name="AppTile_serversjson" Style="{StaticResource AppTile}" GroupName="ConnectApp" ui:Remember.Section="connect.serversjson"
+                                                 AutomationProperties.Name="All your servers, for agent tools (servers.json)" ToolTip="All your servers, for agent tools (servers.json)">
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="&#xE8A5;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,8" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="servers.json" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </RadioButton>
+                                </WrapPanel>
                                 <!-- VS Code -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
-                                    <Expander IsExpanded="False" AutomationProperties.Name="VS Code (Copilot chat and agent mode)" ui:Remember.Section="connect.vscode" Margin="0,2">
-                                        <Expander.Header>
-                                            <StackPanel Orientation="Horizontal"><TextBlock Text="VS Code (Copilot chat and agent mode)"/><TextBlock Text="  ·  connected now" Foreground="{DynamicResource SystemFillColorSuccessBrush}"
-                                                Visibility="{Binding DataContext.Apps.VsCodeConnected, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/></StackPanel>
-                                        </Expander.Header>
-                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4">
-                                            1. Command Palette &gt; "Chat: Manage Language Models" &gt; Custom Endpoint.<LineBreak/>
-                                            2. Enter the base URL and model name. Turn on tool calling (tested: it works) and, if asked, vision.<LineBreak/>
-                                            3. If you're not signed in to GitHub, VS Code asks for "BYOK utility models": pick the same model.<LineBreak/>
-                                            4. Agents window sessions also need the setting chat.agentHost.byokModels.enabled (experimental).
-                                        </TextBlock>
-                                    </Expander>
-                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="vscode" AutomationProperties.Name="Copy for VS Code" ToolTip="Base URL, model and API key, in the order the Custom Endpoint dialog asks"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                    </WrapPanel>
-                                </Grid>
-                                <Separator Margin="0,1"/>
-
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=AppTile_vscode, Converter={StaticResource BoolToVis}}">
+                                    <Separator Margin="0,0,0,10"/>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource Primary}" Command="{Binding CopyForCommand}" CommandParameter="vscode" AutomationProperties.Name="Copy for VS Code" ToolTip="Base URL, model and API key, in the order the Custom Endpoint dialog asks"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        </WrapPanel>
+                                        <TextBlock Text="VS Code (Copilot chat and agent mode)" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                                                            <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4">
+                                        1. Command Palette &gt; "Chat: Manage Language Models" &gt; Custom Endpoint.<LineBreak/>
+                                        2. Enter the base URL and model name. Turn on tool calling (tested: it works) and, if asked, vision.<LineBreak/>
+                                        3. If you're not signed in to GitHub, VS Code asks for "BYOK utility models": pick the same model.<LineBreak/>
+                                        4. Agents window sessions also need the setting chat.agentHost.byokModels.enabled (experimental).
+                                    </TextBlock>
+                                </StackPanel>
                                 <!-- Continue -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
-                                    <Expander IsExpanded="False" ui:Remember.Section="connect.continue" Header="Continue (VS Code and JetBrains extension)" Margin="0,2">
-                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
-                                                   Text="Open Continue's config.yaml (the gear in Continue's panel, then the config file) and paste the entry under models: (if the file already has a models: line, paste only the lines from the dash on). &quot;All roles&quot; gives a models: list with a model per role: chat, edit and apply on the text servers, embed on the embeddings server, rerank on the reranker."/>
-                                    </Expander>
-                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="continue" AutomationProperties.Name="Copy for Continue" Margin="0,0,6,0" ToolTip="A model entry for config.yaml: provider openai, apiBase, model, apiKey"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                        <Button Command="{Binding DataContext.CopyContinueRolesCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Copy Continue settings for all roles" ToolTip="A models: list with a model per role: chat, edit and apply on the text servers, embed on the embeddings server, rerank on the reranker (Cohere format, which Gufo answers). From the servers chosen under Fill &quot;All roles&quot; with."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="All roles"/></StackPanel></Button>
-                                    </WrapPanel>
-                                </Grid>
-                                <Separator Margin="0,1"/>
-
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=AppTile_continue, Converter={StaticResource BoolToVis}}">
+                                    <Separator Margin="0,0,0,10"/>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource Primary}" Command="{Binding CopyForCommand}" CommandParameter="continue" AutomationProperties.Name="Copy for Continue" Margin="0,0,6,0" ToolTip="A model entry for config.yaml: provider openai, apiBase, model, apiKey"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                            <Button Command="{Binding DataContext.CopyContinueRolesCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Copy Continue settings for all roles" ToolTip="A models: list with a model per role: chat, edit and apply on the text servers, embed on the embeddings server, rerank on the reranker (Cohere format, which Gufo answers). From the servers chosen under Fill &quot;All roles&quot; with."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="All roles"/></StackPanel></Button>
+                                        </WrapPanel>
+                                        <TextBlock Text="Continue (VS Code and JetBrains extension)" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
+                                               Text="Open Continue's config.yaml (the gear in Continue's panel, then the config file) and paste the entry under models: (if the file already has a models: line, paste only the lines from the dash on). &quot;All roles&quot; gives a models: list with a model per role: chat, edit and apply on the text servers, embed on the embeddings server, rerank on the reranker."/>
+                                </StackPanel>
                                 <!-- Hermes -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
-                                    <Expander IsExpanded="False" AutomationProperties.Name="Hermes (Nous Research agent)" ui:Remember.Section="connect.hermes" Margin="0,2">
-                                        <Expander.Header>
-                                            <StackPanel Orientation="Horizontal"><TextBlock Text="Hermes (Nous Research agent)"/><TextBlock Text="  ·  connected now" Foreground="{DynamicResource SystemFillColorSuccessBrush}"
-                                                Visibility="{Binding DataContext.Apps.HermesConnected, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/></StackPanel>
-                                        </Expander.Header>
-                                        <StackPanel>
-                                            <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4">
-                                                Run "hermes model" (or the setup wizard), choose "Custom endpoint (enter URL manually)", enter the base URL,
-                                                then pick the model from the list it fetches. If Hermes runs inside WSL, 127.0.0.1 may not reach Windows.
-                                            </TextBlock>
-                                            <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,0,4,4" Style="{StaticResource Hint}">
-                                                Speech, voice, embedding, rerank or image servers: let Gufo Manager run them rather than Hermes (Server page, Other servers:
-                                                "Manage this server", then "Start with Gufo Manager" and "Restart if it stops") and give Hermes their addresses,
-                                                http://127.0.0.1:&lt;port&gt;/v1. They then survive Gufo updates and crashes, and the Server page shows what uses them.
-                                            </TextBlock>
-                                        </StackPanel>
-                                    </Expander>
-                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="hermes" AutomationProperties.Name="Copy for Hermes" Margin="0,0,6,0" ToolTip="Endpoint URL, model and API key"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                        <Button Command="{Binding DataContext.CopyHermesRolesCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Copy Hermes settings for all roles" ToolTip="config.yaml lines: the main model, side tasks (compression, titles, search summaries) on a second text server if there is one, and speech to text. Subagents stay on the main model. Hermes has no setting for embeddings or a reranker."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="All roles"/></StackPanel></Button>
-                                    </WrapPanel>
-                                </Grid>
-                                <Separator Margin="0,1"/>
-
-                                <!-- GitHub Copilot app and Copilot CLI -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
-                                    <Expander IsExpanded="False" ui:Remember.Section="connect.copilot" Header="GitHub Copilot app and Copilot CLI" Margin="0,2">
-                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
-                                                   Text="Both read %USERPROFILE%\.copilot\providers.json, your own models with no GitHub sign-in or Copilot plan. Save the copied text as that file (if it already exists, add the provider and model to its lists), then pick the model as gufo/&lt;model&gt;. It gives Copilot the server's real context, so it compacts the conversation in time. For Gufo Manager's tools in Copilot, use &quot;Add to Copilot&quot; below."/>
-                                    </Expander>
-                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="copilot" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
-                                                Visibility="{Binding CopilotInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect GitHub Copilot"
-                                                ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
-                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="copilot" AutomationProperties.Name="Copy for GitHub Copilot" ToolTip="providers.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                    </WrapPanel>
-                                </Grid>
-                                <Separator Margin="0,1"/>
-
-                                <!-- OpenCode -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
-                                    <Expander IsExpanded="False" ui:Remember.Section="connect.opencode" Header="OpenCode" Margin="0,2">
-                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
-                                                   Text="Save the copied text as %USERPROFILE%\.config\opencode\opencode.json, or add its gufo provider to the providers in the file you have (OpenCode 2). Then pick the model as gufo/&lt;model&gt;. The model's limits make OpenCode compact before the context is full."/>
-                                    </Expander>
-                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="opencode" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
-                                                Visibility="{Binding OpenCodeInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect OpenCode"
-                                                ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
-                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="opencode" AutomationProperties.Name="Copy for OpenCode" ToolTip="opencode.json: Gufo as an OpenAI-compatible provider, with the model's context and reply limits"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                    </WrapPanel>
-                                </Grid>
-                                <Separator Margin="0,1"/>
-
-                                <!-- Cline (command line) -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
-                                    <Expander IsExpanded="False" ui:Remember.Section="connect.cline" Header="Cline (command line)" Margin="0,2">
-                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
-                                                   Text="Save the copied text as %USERPROFILE%\.cline\data\settings\models.json, or add its gufo provider to the file you have. Then choose the Gufo provider and the model in Cline (or start it with cline -m &lt;model&gt;). Without the model's limits Cline never compacts and caps each reply at 32,000 tokens."/>
-                                    </Expander>
-                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="cline" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
-                                                Visibility="{Binding ClineInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect Cline"
-                                                ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
-                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="cline" AutomationProperties.Name="Copy for Cline" ToolTip="models.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                    </WrapPanel>
-                                </Grid>
-                                <Separator Margin="0,1"/>
-
-                                <!-- OpenClaw -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
-                                    <Expander IsExpanded="False" ui:Remember.Section="connect.openclaw" Header="OpenClaw" Margin="0,2">
-                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
-                                                   Text="Merge the copied models section into %USERPROFILE%\.openclaw\openclaw.json, then pick the model as gufo/&lt;model&gt;. It turns on sending the model's earlier reasoning back, which OpenClaw leaves off for servers it doesn't know; thinking models do better with it."/>
-                                    </Expander>
-                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding ConnectForCommand}" CommandParameter="openclaw" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
-                                                Visibility="{Binding OpenClawInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect OpenClaw"
-                                                ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
-                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="openclaw" AutomationProperties.Name="Copy for OpenClaw" ToolTip="A models.providers entry for openclaw.json, with the model's limits and reasoning sent back"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                    </WrapPanel>
-                                </Grid>
-                                <Separator Margin="0,1"/>
-
-                                <!-- Unsloth Studio -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
-                                    <Expander IsExpanded="False" ui:Remember.Section="connect.unsloth" Header="Unsloth Studio" Margin="0,2">
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=AppTile_hermes, Converter={StaticResource BoolToVis}}">
+                                    <Separator Margin="0,0,0,10"/>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource Primary}" Command="{Binding CopyForCommand}" CommandParameter="hermes" AutomationProperties.Name="Copy for Hermes" Margin="0,0,6,0" ToolTip="Endpoint URL, model and API key"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                            <Button Command="{Binding DataContext.CopyHermesRolesCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Copy Hermes settings for all roles" ToolTip="config.yaml lines: the main model, side tasks (compression, titles, search summaries) on a second text server if there is one, and speech to text. Subagents stay on the main model. Hermes has no setting for embeddings or a reranker."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="All roles"/></StackPanel></Button>
+                                        </WrapPanel>
+                                        <TextBlock Text="Hermes (Nous Research agent)" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                                                            <StackPanel>
                                         <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4">
-                                            Settings &gt; Connections &gt; Add Connection &gt; the llama.cpp / OpenAI-compatible server option &gt; the base URL.
-                                            If Unsloth also loads its own model, stop Gufo first: they share the GPU's memory.
+                                            Run "hermes model" (or the setup wizard), choose "Custom endpoint (enter URL manually)", enter the base URL,
+                                            then pick the model from the list it fetches. If Hermes runs inside WSL, 127.0.0.1 may not reach Windows.
                                         </TextBlock>
-                                    </Expander>
-                                </Grid>
-                                <Separator Margin="0,1"/>
-
+                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,0,4,4" Style="{StaticResource Hint}">
+                                            Speech, voice, embedding, rerank or image servers: let Gufo Manager run them rather than Hermes (Server page, Other servers:
+                                            "Manage this server", then "Start with Gufo Manager" and "Restart if it stops") and give Hermes their addresses,
+                                            http://127.0.0.1:&lt;port&gt;/v1. They then survive Gufo updates and crashes, and the Server page shows what uses them.
+                                        </TextBlock>
+                                    </StackPanel>
+                                </StackPanel>
+                                <!-- GitHub Copilot app and Copilot CLI -->
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=AppTile_copilot, Converter={StaticResource BoolToVis}}">
+                                    <Separator Margin="0,0,0,10"/>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Button Command="{Binding ConnectForCommand}" CommandParameter="copilot" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
+                                                    Visibility="{Binding CopilotInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect GitHub Copilot"
+                                                    ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
+                                            <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="copilot" AutomationProperties.Name="Copy for GitHub Copilot" ToolTip="providers.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        </WrapPanel>
+                                        <TextBlock Text="GitHub Copilot app and Copilot CLI" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
+                                               Text="Both read %USERPROFILE%\.copilot\providers.json, your own models with no GitHub sign-in or Copilot plan. Save the copied text as that file (if it already exists, add the provider and model to its lists), then pick the model as gufo/&lt;model&gt;. It gives Copilot the server's real context, so it compacts the conversation in time. For Gufo Manager's tools in Copilot, use &quot;Add to Copilot&quot; below."/>
+                                </StackPanel>
+                                <!-- OpenCode -->
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=AppTile_opencode, Converter={StaticResource BoolToVis}}">
+                                    <Separator Margin="0,0,0,10"/>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Button Command="{Binding ConnectForCommand}" CommandParameter="opencode" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
+                                                    Visibility="{Binding OpenCodeInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect OpenCode"
+                                                    ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
+                                            <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="opencode" AutomationProperties.Name="Copy for OpenCode" ToolTip="opencode.json: Gufo as an OpenAI-compatible provider, with the model's context and reply limits"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        </WrapPanel>
+                                        <TextBlock Text="OpenCode" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
+                                               Text="Save the copied text as %USERPROFILE%\.config\opencode\opencode.json, or add its gufo provider to the providers in the file you have (OpenCode 2). Then pick the model as gufo/&lt;model&gt;. The model's limits make OpenCode compact before the context is full."/>
+                                </StackPanel>
+                                <!-- Cline (command line) -->
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=AppTile_cline, Converter={StaticResource BoolToVis}}">
+                                    <Separator Margin="0,0,0,10"/>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Button Command="{Binding ConnectForCommand}" CommandParameter="cline" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
+                                                    Visibility="{Binding ClineInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect Cline"
+                                                    ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
+                                            <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="cline" AutomationProperties.Name="Copy for Cline" ToolTip="models.json: Gufo as an OpenAI-compatible provider, with the model's context window and reply limit"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        </WrapPanel>
+                                        <TextBlock Text="Cline (command line)" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
+                                               Text="Save the copied text as %USERPROFILE%\.cline\data\settings\models.json, or add its gufo provider to the file you have. Then choose the Gufo provider and the model in Cline (or start it with cline -m &lt;model&gt;). Without the model's limits Cline never compacts and caps each reply at 32,000 tokens."/>
+                                </StackPanel>
+                                <!-- OpenClaw -->
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=AppTile_openclaw, Converter={StaticResource BoolToVis}}">
+                                    <Separator Margin="0,0,0,10"/>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Button Command="{Binding ConnectForCommand}" CommandParameter="openclaw" Content="Connect" Margin="0,0,8,0" Style="{StaticResource Primary}"
+                                                    Visibility="{Binding OpenClawInstalled, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Connect OpenClaw"
+                                                    ToolTip="{Binding ConnectTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ConnectTip}"/>
+                                            <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="openclaw" AutomationProperties.Name="Copy for OpenClaw" ToolTip="A models.providers entry for openclaw.json, with the model's limits and reasoning sent back"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        </WrapPanel>
+                                        <TextBlock Text="OpenClaw" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
+                                               Text="Merge the copied models section into %USERPROFILE%\.openclaw\openclaw.json, then pick the model as gufo/&lt;model&gt;. It turns on sending the model's earlier reasoning back, which OpenClaw leaves off for servers it doesn't know; thinking models do better with it."/>
+                                </StackPanel>
+                                <!-- Unsloth Studio -->
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=AppTile_unsloth, Converter={StaticResource BoolToVis}}">
+                                    <Separator Margin="0,0,0,10"/>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                        </WrapPanel>
+                                        <TextBlock Text="Unsloth Studio" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4">
+                                        Settings &gt; Connections &gt; Add Connection &gt; the llama.cpp / OpenAI-compatible server option &gt; the base URL.
+                                        If Unsloth also loads its own model, stop Gufo first: they share the GPU's memory.
+                                    </TextBlock>
+                                </StackPanel>
                                 <!-- Other agent tools -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
-                                    <Expander IsExpanded="False" ui:Remember.Section="connect.other" Header="Other agent tools (environment variables)" Margin="0,2">
-                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
-                                                   Text="Any OpenAI-compatible client works with the three values above. Many read OPENAI_BASE_URL and OPENAI_API_KEY from the environment: paste the copied lines into the PowerShell window you start the tool from. Agent tools send long prompts, so give the server a large context on the Server page."/>
-                                    </Expander>
-                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Style="{StaticResource Quiet}" Command="{Binding CopyForCommand}" CommandParameter="env" AutomationProperties.Name="Copy environment variables" ToolTip="PowerShell lines: OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL (for this PowerShell window only)"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
-                                    </WrapPanel>
-                                </Grid>
-                                <Separator Margin="0,1"/>
-
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=AppTile_other, Converter={StaticResource BoolToVis}}">
+                                    <Separator Margin="0,0,0,10"/>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource Primary}" Command="{Binding CopyForCommand}" CommandParameter="env" AutomationProperties.Name="Copy environment variables" ToolTip="PowerShell lines: OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL (for this PowerShell window only)"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel></Button>
+                                        </WrapPanel>
+                                        <TextBlock Text="Other agent tools (environment variables)" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
+                                               Text="Any OpenAI-compatible client works with the three values above. Many read OPENAI_BASE_URL and OPENAI_API_KEY from the environment: paste the copied lines into the PowerShell window you start the tool from. Agent tools send long prompts, so give the server a large context on the Server page."/>
+                                </StackPanel>
                                 <!-- servers.json -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="AppButtons"/></Grid.ColumnDefinitions>
-                                    <Expander IsExpanded="False" ui:Remember.Section="connect.serversjson" Header="All your servers, for agent tools (servers.json)" Margin="0,2">
-                                        <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
-                                                   Text="Gufo Manager keeps a list of your servers in servers.json: each server's kind, base URL, model name, whether it's running and whether it was started elsewhere, plus your task profiles and which one is active. An agent tool can read it to see what's available and choose the model itself; Gufo Manager never picks a model or routes requests. The file is updated as things change, holds no tokens or keys, and is read-only for tools."/>
-                                    </Expander>
-                                    <WrapPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,6,0,0">
-                                        <Button Command="{Binding DataContext.CopyServerDirectoryPathCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,6,0" AutomationProperties.Name="Copy the path of servers.json"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy path"/></StackPanel></Button>
-                                        <Button Command="{Binding DataContext.OpenServerDirectoryCommand, RelativeSource={RelativeSource AncestorType=Window}}" Content="Open" AutomationProperties.Name="Open servers.json"/>
-                                    </WrapPanel>
-                                </Grid>
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=AppTile_serversjson, Converter={StaticResource BoolToVis}}">
+                                    <Separator Margin="0,0,0,10"/>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Button Command="{Binding DataContext.CopyServerDirectoryPathCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,6,0" AutomationProperties.Name="Copy the path of servers.json"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy path"/></StackPanel></Button>
+                                            <Button Command="{Binding DataContext.OpenServerDirectoryCommand, RelativeSource={RelativeSource AncestorType=Window}}" Content="Open" AutomationProperties.Name="Open servers.json"/>
+                                        </WrapPanel>
+                                        <TextBlock Text="All your servers, for agent tools (servers.json)" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
+                                               Text="Gufo Manager keeps a list of your servers in servers.json: each server's kind, base URL, model name, whether it's running and whether it was started elsewhere, plus your task profiles and which one is active. An agent tool can read it to see what's available and choose the model itself; Gufo Manager never picks a model or routes requests. The file is updated as things change, holds no tokens or keys, and is read-only for tools."/>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 
@@ -2248,7 +2331,7 @@
                                         Visibility="{Binding IsOn, Converter={StaticResource FalseToVisible}}"/>
                                 <StackPanel Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
                                     <WrapPanel>
-                                        <TextBlock Text="{Binding Address}" FontFamily="{StaticResource Mono}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                                        <TextBlock Text="{Binding Address}" FontFamily="{StaticResource Mono}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
                                                    Margin="0,0,12,8" AutomationProperties.Name="Gateway address"/>
                                         <Button Content="Copy" Command="{Binding CopyAddressCommand}" Margin="0,0,8,8" AutomationProperties.Name="Copy the Gateway address"/>
                                         <Button Content="Turn off" Command="{Binding TurnOffCommand}" Margin="0,0,8,8"/>
@@ -2396,7 +2479,7 @@
                                         <TextBlock TextWrapping="Wrap" Margin="0,0,12,0">
                                             <Run Text="{Binding Summary, Mode=OneWay}" FontWeight="SemiBold"/>
                                             <Run Text="  "/>
-                                            <Run Text="{Binding CheckedAt, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12.5"/>
+                                            <Run Text="{Binding CheckedAt, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"/>
                                         </TextBlock>
                                     </StackPanel>
                                 </DockPanel>
@@ -2455,7 +2538,7 @@
                                     <TextBlock VerticalAlignment="Center">
                                         <Run Text="Your week" FontWeight="SemiBold" FontSize="15"/>
                                         <Run Text="  "/>
-                                        <Run Text="{Binding WeekRange, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12.5"/>
+                                        <Run Text="{Binding WeekRange, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"/>
                                     </TextBlock>
                                 </DockPanel>
                                 <ItemsControl ItemsSource="{Binding WeekLines}" Focusable="False" Margin="0,8,0,0" AutomationProperties.Name="Your week">
@@ -2554,7 +2637,7 @@
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="GPU now" Style="{StaticResource Section}"/>
-                                <TextBlock Text="{Binding GpuNow}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.Name="GPU now"/>
+                                <TextBlock Text="{Binding GpuNow}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.Name="GPU now"/>
                                 <TextBlock Text="{Binding GpuProblem}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"
                                            Visibility="{Binding GpuProblem, Converter={StaticResource TextToVisible}}"/>
                                 <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0">
@@ -2683,7 +2766,7 @@
                                     <StackPanel>
                                         <TextBlock Text="{Binding ChangesTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                         <TextBlock Text="{Binding ChangesSummary}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                        <TextBlock Text="{Binding ChangesText}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12.5"/>
+                                        <TextBlock Text="{Binding ChangesText}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12"/>
                                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12"
                                                    Text="From Gufo's model list and server help, compared with the version before. Gufo's release notes have the rest."/>
                                     </StackPanel>
@@ -2716,7 +2799,7 @@
                                 <StackPanel VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
                                         <Ellipse Style="{StaticResource Dot}" Fill="{Binding CardTone, Converter={StaticResource ToneToBrush}}"/>
-                                        <TextBlock Text="{Binding CardTitle}" FontSize="16" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding CardTitle}" FontSize="15" FontWeight="SemiBold"/>
                                     </StackPanel>
                                     <TextBlock Text="{Binding CardDetail}" Style="{StaticResource Hint}" Margin="18,4,0,0"/>
                                 </StackPanel>
@@ -3134,7 +3217,7 @@
                                         </StackPanel>
                                         <StackPanel>
                                             <TextBlock Text="Release repository (GitHub owner/name)" Style="{StaticResource Label}"/>
-                                            <TextBox MinWidth="240" HorizontalAlignment="Left" Text="{Binding ReleaseRepo}" FontFamily="{StaticResource Mono}" FontSize="12.5" AutomationProperties.Name="Release repository"/>
+                                            <TextBox MinWidth="240" HorizontalAlignment="Left" Text="{Binding ReleaseRepo}" FontFamily="{StaticResource Mono}" FontSize="12" AutomationProperties.Name="Release repository"/>
                                         </StackPanel>
                                     </ui:ResponsiveColumns>
                                     <StackPanel Margin="0,6,0,4">
@@ -3285,12 +3368,12 @@
                                 <TextBlock Text="Terminal environment" Style="{StaticResource Label}" Margin="0,12,0,0"/>
                                 <!-- 0.34.2: one line and a Fix button; the variables fold away under Details. -->
                                 <WrapPanel>
-                                    <TextBlock Text="{Binding EnvironmentLine}" TextWrapping="Wrap" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBlock Text="{Binding EnvironmentLine}" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <Button Content="Fix environment variables..." Command="{Binding FixEnvironmentCommand}" Margin="0,4,0,0"
                                             Visibility="{Binding EnvironmentNeedsFix, Converter={StaticResource BoolToVis}}"/>
                                 </WrapPanel>
                                 <Expander Header="Details" Margin="0,4,0,0" Visibility="{Binding EnvironmentNeedsFix, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="{Binding EnvironmentText}" TextWrapping="Wrap" FontSize="12.5" Margin="0,4,0,0"/>
+                                    <TextBlock Text="{Binding EnvironmentText}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0"/>
                                 </Expander>
                             </StackPanel>
                         </Border>
@@ -3302,7 +3385,7 @@
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="More about this" Margin="2,-12,0,-12"
                                             ToolTip="Starts, stops, crashes, updates, profile switches, restores and apps connecting, newest first. Copy diagnostics includes the latest 40."/>
                                 </WrapPanel>
-                                <TextBox Text="{Binding ActivityText, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap" FontSize="12.5" FontWeight="Normal"
+                                <TextBox Text="{Binding ActivityText, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap" FontSize="12" FontWeight="Normal"
                                          MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Activity"/>
                             </StackPanel>
                         </Border>

@@ -43,7 +43,8 @@ public class PageScreenshots(AppUnderTest app)
         try
         {
             SetWindowPos(hwnd, IntPtr.Zero, 0, 0, (int)(width * scale), (int)(height * scale), 0x0014);
-            Thread.Sleep(800);
+            // The busy case: give the servers that start on their own time to answer.
+            Thread.Sleep(Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1" ? 15000 : 800);
             var n = 0;
             foreach (var (page, sub) in Pages())
             {

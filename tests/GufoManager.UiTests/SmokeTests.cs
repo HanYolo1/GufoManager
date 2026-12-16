@@ -42,6 +42,30 @@ public sealed class AppUnderTest : IDisposable
             ["McpEnabled"] = false,
             ["Servers"] = new[] { new Dictionary<string, object?> { ["Id"] = "text", ["Name"] = "Test text", ["Kind"] = "Llm", ["Model"] = "qwen27-q8", ["Port"] = 39281 } },
         };
+        // 0.59.1: GUFOMANAGER_BUSY=1 (with FAKE_GUFO_SERVE=1, so the fake gufo answers) is the busy case for the pictures:
+        // three servers that start on their own, a fourth that stays stopped, and a week of usage.
+        if (Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1")
+        {
+            Dictionary<string, object?> Server(string id, string name, string kind, string model, int port, bool auto) => new()
+            { ["Id"] = id, ["Name"] = name, ["Kind"] = kind, ["Model"] = model, ["Port"] = port, ["StartAutomatically"] = auto };
+            settings["Servers"] = new[]
+            {
+                Server("text", "Test text", "Llm", "qwen27-q8", 39281, true),
+                Server("asr", "Speech", "Asr", "qwen3-asr", 39282, true),
+                Server("embed", "Embeddings", "Embedding", "embeddinggemma-2", 39283, true),
+                Server("image", "Pictures", "Image", "qwen-image-2.1-turbo", 39284, false),
+            };
+            Directory.CreateDirectory(local);
+            var rows = new List<object>();
+            for (int d = 0; d < 7; d++)
+            {
+                var day = DateTime.Today.AddDays(-d).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                rows.Add(new { Day = day, Server = "Text: qwen27-q8", Client = "Code", Requests = 120 + 17 * d, PromptTokens = 900_000L + 40_000L * d, GeneratedTokens = 80_000L + 5_000L * d, DecodeSeconds = 2_600.0, TimedTokens = 80_000L });
+                rows.Add(new { Day = day, Server = "Text: qwen27-q8", Client = "hermes", Requests = 35 + 3 * d, PromptTokens = 210_000L, GeneratedTokens = 21_000L, DecodeSeconds = 700.0, TimedTokens = 21_000L });
+                rows.Add(new { Day = day, Server = "Embeddings: embeddinggemma-2", Client = "Code", Requests = 400 + 9 * d, PromptTokens = 160_000L, GeneratedTokens = 0L, DecodeSeconds = 0.0, TimedTokens = 0L });
+            }
+            File.WriteAllText(Path.Combine(local, "usage.json"), JsonSerializer.Serialize(rows));
+        }
         File.WriteAllText(Path.Combine(Root, "settings.json"), JsonSerializer.Serialize(settings));
 
         var psi = new ProcessStartInfo(Exe) { UseShellExecute = false };

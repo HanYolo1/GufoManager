@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.59.1
+
+Finishing touches to the new look.
+
+- **Connect apps**: a tile for each app. Pick one for its steps and its one main button: Connect where Gufo Manager can
+  set the app up for you (with a preview, a backup and Undo), otherwise Copy. The app you picked is remembered, and
+  a green dot marks an app that's connected now.
+- **One type scale** on every page: page titles, section headings, body text and small print, nothing in between.
+- Checked in dark mode and with several servers running: CI now also takes the page pictures that way.
+
 ## 0.59.0
 
 A calmer, more refined look. Nothing was taken away: every button and setting is still there, some one click deeper.
