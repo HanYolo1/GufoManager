@@ -2435,6 +2435,70 @@
             </TabItem>
 
             <!-- ============================================================ UPDATES -->
+            <!-- 0.57.0: Privacy: who can use the servers, and the privacy check -->
+            <TabItem Header="Privacy" Tag="&#xE72E;" DataContext="{Binding Privacy}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="{StaticResource PageMargin}">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Who can use your servers" Style="{StaticResource Section}"/>
+                                <CheckBox IsChecked="{Binding OnlyThisDevice}" AutomationProperties.Name="Only allow requests from this device">
+                                    <TextBlock Text="Only allow requests from this device" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <TextBlock Text="{Binding SwitchHint}" Style="{StaticResource Hint}" Margin="28,2,0,0" MaxWidth="900" HorizontalAlignment="Left"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Check again" Command="{Binding RunCheckCommand}" VerticalAlignment="Center"/>
+                                    <StackPanel>
+                                        <TextBlock Text="Privacy check" Style="{StaticResource Section}"/>
+                                        <TextBlock TextWrapping="Wrap" Margin="0,0,12,0">
+                                            <Run Text="{Binding Summary, Mode=OneWay}" FontWeight="SemiBold"/>
+                                            <Run Text="  "/>
+                                            <Run Text="{Binding CheckedAt, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12.5"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Items}" Focusable="False" Margin="0,10,0,0" AutomationProperties.Name="Privacy check results">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,6">
+                                                <TextBlock x:Name="Mark" DockPanel.Dock="Left" Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="14" Width="26" Margin="0,2,0,0"
+                                                           Foreground="{DynamicResource SystemFillColorSuccessBrush}" AutomationProperties.Name="Fine"/>
+                                                <Button DockPanel.Dock="Right" Content="{Binding ActionText}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                        Command="{Binding DataContext.ActCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                        Visibility="{Binding ActionText, Converter={StaticResource TextToVisible}}"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" MaxWidth="900" HorizontalAlignment="Left"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Tone}" Value="Note">
+                                                    <Setter TargetName="Mark" Property="Text" Value="&#xE946;"/>
+                                                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Note"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Tone}" Value="Problem">
+                                                    <Setter TargetName="Mark" Property="Text" Value="&#xE7BA;"/>
+                                                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                    <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Needs a look"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" MaxWidth="900" HorizontalAlignment="Left"
+                                           Text="The check only reads: the addresses your servers listen on, who is connected now, and Windows Firewall's settings. It changes nothing."/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <TabItem Header="Updates" Tag="&#xE895;" DataContext="{Binding Updates}">
                 <!-- Fills the page, but never shorter than 560: below that the page scrolls, so the release notes keep room.
                      0.55.1: the code-behind raises the 560 to what the other cards take plus room for the notes. -->

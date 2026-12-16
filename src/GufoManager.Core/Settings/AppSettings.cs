@@ -127,6 +127,15 @@ public sealed class AppSettings
     /// <summary>GPU memory each model used when it last ran here, by model (for the warning before a start).</summary>
     public Dictionary<string, long> MeasuredGpuBytes { get; set; } = new();
 
+    /// <summary>
+    /// 0.57.0: servers listen only on this PC, whatever a server's address or extra options say (Settings > Privacy).
+    /// On by default; turned off once when upgrading if a server already asked for a network address, so it keeps working.
+    /// </summary>
+    public bool OnlyThisDevice { get; set; } = true;
+
+    /// <summary>0.57.0: the upgrade check above has run.</summary>
+    public bool OnlyThisDeviceChecked { get; set; }
+
     /// <summary>0.56.0: the context and sessions each of those runs had ("131072x2"), for the context calculator.</summary>
     public Dictionary<string, string> MeasuredGpuShapes { get; set; } = new();
 

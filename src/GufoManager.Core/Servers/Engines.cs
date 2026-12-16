@@ -95,7 +95,7 @@ public static partial class Engines
     /// </summary>
     public static List<string> Arguments(EngineDef e, ServerProfile p)
     {
-        var host = string.IsNullOrWhiteSpace(p.Host) ? "127.0.0.1" : p.Host.Trim();
+        var host = string.IsNullOrWhiteSpace(p.Host) || (ServerArgs.OnlyThisDevice && !ServerArgs.IsThisDevice(p.Host)) ? "127.0.0.1" : p.Host.Trim();
         var values = new Dictionary<string, string?>
         {
             ["{model}"] = string.IsNullOrWhiteSpace(p.Model) ? null : p.Model.Trim(),
@@ -124,6 +124,7 @@ public static partial class Engines
             outArgs.Add(filled);
         }
         var extra = ServerArgs.Split(p.ExtraArgs);
+        if (ServerArgs.OnlyThisDevice) extra = ServerArgs.WithoutNetworkHost(extra, gufo: false);   // 0.57.0
         // 0.41.0: the user's own model brings its sampler settings and vision part to llama.cpp too.
         if (e.Preset == "llama.cpp" && Models.OwnModels.Find(p.OwnModel) is { } own)
         {

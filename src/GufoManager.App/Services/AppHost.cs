@@ -130,9 +130,31 @@ public sealed class AppHost
         if (Store.MovedFrom is { } movedFrom)
             Activity.Record($"Settings now live in {Path.GetDirectoryName(Store.FilePath)} (local AppData). The old settings.json in " +
                             $"{Path.GetDirectoryName(movedFrom)} is left as it was, for an older version; it's no longer changed. servers.json stays where it was.");
+        ApplyPrivacy();
         Apps.FirstSeenToday += (program, port) => Activity.Record($"{program} connected to port {port}");
         StartWatcher.Started += (p, parent, grand) => Origins.Seen(p, parent, grand, DateTime.Now);
         StartWatcher.Start();
+    }
+
+    /// <summary>
+    /// 0.57.0: "Only allow requests from this device" into force before any server starts. Once, on the upgrade to it: a
+    /// server that already asks for a network address keeps it (the switch starts off), and Activity says why.
+    /// </summary>
+    private void ApplyPrivacy()
+    {
+        if (!Settings.OnlyThisDeviceChecked)
+        {
+            var asking = Settings.Servers.Where(Core.Servers.ServerArgs.AsksForNetwork).Select(p => p.Name).ToList();
+            if (asking.Count > 0)
+            {
+                Settings.OnlyThisDevice = false;
+                Activity.Record($"\"Only allow requests from this device\" (Privacy page) starts off, because {string.Join(", ", asking)} " +
+                                $"already {(asking.Count == 1 ? "asks" : "ask")} for a network address. Turn it on there to keep every server on this PC.");
+            }
+            Settings.OnlyThisDeviceChecked = true;
+            Save();
+        }
+        Core.Servers.ServerArgs.OnlyThisDeviceSource = () => Settings.OnlyThisDevice;
     }
 
     private readonly Dictionary<int, string> _names = new();

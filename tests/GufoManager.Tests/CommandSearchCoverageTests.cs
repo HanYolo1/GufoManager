@@ -49,7 +49,7 @@ public class CommandSearchCoverageTests
         ["RollBackAfterSlowdown"] = InPage, ["UndoStop"] = InPage, ["ExportLogLines"] = InPage,
         ["Save"] = InPage, ["Browse"] = InPage, ["BrowseGufo"] = InPage, ["BrowseModels"] = InPage, ["BrowseGguf"] = InPage,
         ["BrowseHf"] = InPage, ["BrowseCache"] = InPage, ["BrowseLogs"] = InPage, ["RefreshModels"] = InPage,
-        ["ResetContext"] = InPage, ["ResetSessions"] = InPage, ["ToggleMemoryTable"] = InPage, ["UseMemoryCell"] = InPage, ["ResetSpeedUp"] = InPage, ["ResetToGufoDefaults"] = InPage,
+        ["ResetContext"] = InPage, ["ResetSessions"] = InPage, ["ToggleMemoryTable"] = InPage, ["Act"] = InPage, ["UseMemoryCell"] = InPage, ["ResetSpeedUp"] = InPage, ["ResetToGufoDefaults"] = InPage,
         ["QualityCancel"] = InPage, ["QualityCopyData"] = InPage, ["QualityShowRaw"] = Row, ["QualityDelete"] = Row,
         ["OpenQuestion"] = Row,
         ["DownloadMtpFile"] = InPage, ["CheckModelFiles"] = InPage, ["ActOnModelNotice"] = InPage, ["ForgetKind"] = Row, ["DismissChanges"] = InPage, ["OpenModelQuality"] = InPage, ["OpenStopGuide"] = InPage, ["AcceptRuleSuggestion"] = InPage, ["VoteBlind"] = InPage, ["FixAppFinding"] = Row, ["DismissRuleSuggestion"] = InPage,

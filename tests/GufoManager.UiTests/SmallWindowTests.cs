@@ -57,7 +57,7 @@ public class SmallWindowTests(AppUnderTest app)
     private static IEnumerable<(string Page, string? Sub)> AllPages()
     {
         foreach (var sub in new[] { "Overview", "Settings", "Log", "Benchmarks", "Test chat" }) yield return ("Server", sub);
-        foreach (var page in new[] { "Models", "Connect apps", "Gateway", "Usage", "Hardware", "Updates", "Settings", "Help" }) yield return (page, null);
+        foreach (var page in new[] { "Models", "Connect apps", "Gateway", "Usage", "Hardware", "Privacy", "Updates", "Settings", "Help" }) yield return (page, null);
     }
 
     private void Open(string page, string? sub)
