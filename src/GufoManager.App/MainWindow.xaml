@@ -2162,13 +2162,9 @@
                             <StackPanel>
                                 <TextBlock Text="One address for all your servers" Style="{StaticResource Section}"/>
                                 <WrapPanel Margin="0,0,0,8">
-                                    <WrapPanel VerticalAlignment="Center">
-                                        <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Apps send every request to one address."/>
-                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="More about this" Margin="2,-12,0,-12"
-                                                ToolTip="Apps send every request to one address and name a model (or an alias). Gufo Manager passes it to the server running it."/>
-                                    </WrapPanel>
+                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Apps send every request to one address."/>
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="About the Gateway" Margin="2,-12,0,-12"
-                                            ToolTip="Optional. Gufo Manager never picks a model on its own: only the model the app names, or your profiles' aliases. It listens on this PC only, stores nothing that's asked or answered, and each answer says which server gave it (X-Gufo-Served-By). Servers' own addresses keep working."/>
+                                            ToolTip="Apps send every request to one address and name a model (or an alias). Gufo Manager passes it to the server running it. Optional. Gufo Manager never picks a model on its own: only the model the app names, or your profiles' aliases. It listens on this PC only, stores nothing that's asked or answered, and each answer says which server gave it (X-Gufo-Served-By). Servers' own addresses keep working."/>
                                 </WrapPanel>
                                 <Button Content="Turn on" Style="{StaticResource Primary}" Command="{Binding TurnOnCommand}" HorizontalAlignment="Left"
                                         Visibility="{Binding IsOn, Converter={StaticResource FalseToVisible}}"/>

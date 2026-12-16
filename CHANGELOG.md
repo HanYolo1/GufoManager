@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.59.0
+
+A calmer, more refined look. Nothing was taken away: every button and setting is still there, some one click deeper.
+
+- **Sidebar** in three quiet groups: Run (Server, Models), Connect (Connect apps, Gateway, Privacy) and Insights
+  (Usage, Hardware). Updates, Settings and Help sit at the bottom. Privacy moved up, next to the Gateway.
+- **Page titles**: every page opens with its name in large type.
+- **The text server at a glance** moved from the strip across the top of every page to the foot of the sidebar,
+  with its Copy button for the base URL. Pages get that room back.
+- **Server page**: "Save as a profile", "Starter profiles" and "Profile rules" share one "…" menu beside Stop all.
+  The chosen server's card shows its address, GPU memory and the apps using it; the others stay short.
+- **Quieter buttons**: Copy and "…" buttons have no frame until pointed at, and "…" is a proper icon.
+- **Explanations** that took a paragraph keep one short line; the rest opens from the ⓘ beside it.
+- Roomier cards and page edges, and slightly larger section headings.
+
 ## 0.58.0
 
 Three features in one release: the context calculator (0.56.0), the Privacy page (0.57.0) and the weekly summary.
