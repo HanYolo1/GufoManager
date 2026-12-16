@@ -905,31 +905,6 @@
             </StackPanel>
         </Border>
 
-        <!-- Header: the text server at a glance, and what apps need to reach it -->
-        <!-- 0.34.2: one compact line (it was two, about 70 units tall on every page). -->
-        <Border Background="{DynamicResource HeaderBackground}" Padding="20,6,20,6" DataContext="{Binding TextServer}"
-                BorderBrush="{DynamicResource HeaderLine}" BorderThickness="0,0,0,1"
-                Visibility="{Binding DataContext.ShowHeader, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
-            <StackPanel>
-                <WrapPanel>
-                    <Ellipse Style="{StaticResource Dot}" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
-                    <TextBlock Text="{Binding StateLabel}" Foreground="{DynamicResource HeaderText}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <TextBlock Text="  ·  " Foreground="{DynamicResource HeaderSubtext}" FontSize="14" x:Name="Sep" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding ModelName}" Foreground="{DynamicResource HeaderText}" FontSize="14" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                    <TextBlock Text="{Binding ConnectLine}" Foreground="{DynamicResource HeaderSubtext}" FontFamily="{StaticResource Mono}" FontSize="12.5" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding GpuText, StringFormat='  ·  {0}'}" Foreground="{DynamicResource HeaderSubtext}" FontFamily="{StaticResource Mono}" FontSize="12.5" VerticalAlignment="Center"
-                               Visibility="{Binding GpuText, Converter={StaticResource TextToVisible}}"
-                               ToolTip="GPU memory in use on the whole GPU, and its total, as Gufo reported when the model loaded"/>
-                    <Button Style="{StaticResource HeaderButton}" Command="{Binding CopyBaseUrlCommand}" AutomationProperties.Name="Copy the base URL" Margin="12,0,0,0" ToolTip="Copy the base URL">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource Icons}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="Copy"/>
-                        </StackPanel>
-                    </Button>
-                </WrapPanel>
-            </StackPanel>
-        </Border>
-
         <!-- Warnings about how the app itself is running (e.g. as administrator) -->
         <Border Grid.Row="1" Padding="20,10" Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
                 BorderBrush="{DynamicResource SystemFillColorCriticalBrush}" BorderThickness="0,0,0,1"
@@ -938,8 +913,29 @@
         </Border>
 
         <TabControl Grid.Row="2" Style="{StaticResource Nav}" SelectedIndex="{Binding SelectedTab}">
+            <!-- 0.59.0: the sidebar's foot: the text server at a glance and its base URL to copy (this was a strip across
+                 the top of every page), then the version. -->
             <TabControl.Tag>
-                <TextBlock Text="{Binding AppVersion, Mode=OneTime}" Style="{StaticResource Hint}" FontSize="11.5"/>
+                <StackPanel>
+                    <Grid DataContext="{Binding TextServer}" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" ToolTip="{Binding ConnectLine}">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Style="{StaticResource Dot}" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
+                                <TextBlock Text="{Binding StateLabel}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding ModelName}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource Quiet}" Command="{Binding CopyBaseUrlCommand}" MinWidth="40" Padding="8,0"
+                                AutomationProperties.Name="Copy the base URL" ToolTip="Copy the base URL">
+                            <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource Icons}" FontSize="14"/>
+                        </Button>
+                    </Grid>
+                    <TextBlock Text="{Binding AppVersion, Mode=OneTime}" Style="{StaticResource Hint}" FontSize="11.5"/>
+                </StackPanel>
             </TabControl.Tag>
 
             <!-- ============================================================ SERVER -->
@@ -1039,29 +1035,32 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <Button Content="Save as a profile..." Command="{Binding SaveProfileCommand}" Margin="0,0,8,4" VerticalAlignment="Center"
-                                            ToolTip="Remember which servers run now as a profile (Coding, Voice...), to switch back in one click. Right-click a profile to update, rename or delete it."/>
-                                    <Button x:Name="StarterButton" Content="Starter profiles..." Margin="0,0,8,4" VerticalAlignment="Center"
-                                            ui:MenuButton.IsEnabled="True"
-                                            ToolTip="Ready-made profiles (Chat, Coding, Voice, Search/RAG, Art) with Gufo Manager's suggested models: shows the servers, downloads and disk space before adding anything">
+                                    <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,4,4" VerticalAlignment="Center" IsEnabled="{Binding AnyRunning}"
+                                            ToolTip="Stop every server Gufo Manager runs, after one question that lists them; servers other apps started are asked about separately"/>
+                                    <!-- 0.59.0: the profile tools in one menu (they were three buttons) -->
+                                    <Button x:Name="StarterButton" Style="{StaticResource More}" Margin="0,0,8,4" VerticalAlignment="Center"
+                                            ui:MenuButton.IsEnabled="True" AutomationProperties.Name="Profile tools" ToolTip="Save, add or set rules for profiles">
                                         <Button.ContextMenu>
-                                            <ContextMenu ItemsSource="{Binding Starters}">
-                                                <ContextMenu.ItemContainerStyle>
-                                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                                        <Setter Property="Header" Value="{Binding Name}"/>
-                                                        <Setter Property="ToolTip" Value="{Binding Use}"/>
-                                                        <Setter Property="Command" Value="{Binding DataContext.AddStarterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
-                                                        <Setter Property="CommandParameter" Value="{Binding}"/>
-                                                    </Style>
-                                                </ContextMenu.ItemContainerStyle>
+                                            <ContextMenu>
+                                                <MenuItem Header="Save as a profile..." Command="{Binding SaveProfileCommand}"
+                                                          ToolTip="Remember which servers run now as a profile (Coding, Voice...), to switch back in one click. Right-click a profile to update, rename or delete it."/>
+                                                <MenuItem Header="Starter profiles" ItemsSource="{Binding Starters}"
+                                                          ToolTip="Ready-made profiles (Chat, Coding, Voice, Search/RAG, Art) with Gufo Manager's suggested models: shows the servers, downloads and disk space before adding anything">
+                                                    <MenuItem.ItemContainerStyle>
+                                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                            <Setter Property="Header" Value="{Binding Name}"/>
+                                                            <Setter Property="ToolTip" Value="{Binding Use}"/>
+                                                            <Setter Property="Command" Value="{Binding DataContext.AddStarterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                                            <Setter Property="CommandParameter" Value="{Binding}"/>
+                                                        </Style>
+                                                    </MenuItem.ItemContainerStyle>
+                                                </MenuItem>
+                                                <MenuItem Header="Profile rules..." Command="{Binding EditProfileRulesCommand}"
+                                                          Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}"
+                                                          ToolTip="Suggest a profile at certain times, on battery or when plugged in; each rule can be allowed to switch on its own"/>
                                             </ContextMenu>
                                         </Button.ContextMenu>
                                     </Button>
-                                    <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,8,4" VerticalAlignment="Center" IsEnabled="{Binding AnyRunning}"
-                                            ToolTip="Stop every server Gufo Manager runs, after one question that lists them; servers other apps started are asked about separately"/>
-                                    <Button Content="Rules..." Command="{Binding EditProfileRulesCommand}" AutomationProperties.Name="Profile rules" Margin="0,0,8,4" VerticalAlignment="Center"
-                                            Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}"
-                                            ToolTip="Suggest a profile at certain times, on battery or when plugged in; each rule can be allowed to switch on its own"/>
                                     <TextBlock Text="{Binding SwitchText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="4,0,0,4"
                                                Visibility="{Binding SwitchText, Converter={StaticResource TextToVisible}}"/>
                                 </WrapPanel>
@@ -1085,7 +1084,7 @@
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                                     <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
-                                                    <Setter Property="BorderThickness" Value="2"/>
+                                                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -1124,7 +1123,7 @@
                                                         Visibility="{Binding ShowUndo, Converter={StaticResource BoolToVis}}"
                                                         ToolTip="Start it again with the same settings"/>
                                             </StackPanel>
-                                            <WrapPanel Margin="18,3,0,0">
+                                            <WrapPanel Margin="18,3,0,0" Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="{Binding ConnectLine}" Style="{StaticResource Hint}" Margin="0,0,10,0"/>
                                                 <TextBlock Text="{Binding GpuText}" Style="{StaticResource Hint}"
                                                            ToolTip="GPU memory in use on the whole GPU, and its total, as Gufo reported when the model loaded"/>
@@ -1147,7 +1146,7 @@
                                                 </TextBlock.Style>
                                             </TextBlock>
                                             <TextBlock Text="{Binding UsedByText}" Style="{StaticResource Hint}" Margin="18,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                                                       Visibility="{Binding HasUsedBy, Converter={StaticResource BoolToVis}}"/>
+                                                       Visibility="{Binding ShowUsedByLine, Converter={StaticResource BoolToVis}}"/>
                                             <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource Hint}" Margin="18,2,0,0" TextWrapping="Wrap" ToolTip="{Binding StatusDetailTip}"
                                                        Visibility="{Binding ShowStatusDetail, Converter={StaticResource BoolToVis}}"/>
                                             <!-- 0.31.2: the button follows its note (docked right, it sat by Start, lower than it, far from the note). -->
@@ -1248,7 +1247,7 @@
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                                                 <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
-                                                                <Setter Property="BorderThickness" Value="2"/>
+                                                                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>

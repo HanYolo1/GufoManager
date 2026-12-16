@@ -87,9 +87,8 @@ public sealed partial class MainViewModel : ObservableObject
     public ConnectedAppsViewModel Apps { get; }
     private DateTime _lastGpuLook;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowHeader))] private int _selectedTab;
+    [ObservableProperty] private int _selectedTab;
     /// <summary>0.41.1: the text server's status line shows above every page but the Server page, whose card says the same.</summary>
-    public bool ShowHeader => SelectedTab != Pages.Server;
 
     // ---- Server page: sub-page, and the server picked on the Overview for Settings and Log
     [ObservableProperty] private ServerPage _serverPage = ServerPage.Overview;
