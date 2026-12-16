@@ -95,17 +95,17 @@ public sealed partial class ServerViewModel
         long? room = plan is { Total: > 0 } p ? (long)(p.Total * p.WarnPercent / 100.0) - Math.Max(0, Math.Max(p.Used, p.ServersBytes) - own) : null;
         string RoomText(long bytes) => room is not { } r ? ""
             : bytes <= r ? $"fits under your {plan!.WarnPercent}% warning"
-            : $"past your {plan!.WarnPercent}% warning with what else uses the GPU now";
+            : $"goes past your {plan!.WarnPercent}% warning, with what else uses the GPU now";
 
         var source = measured is null
             ? "a rough estimate: the model part is its file size, which can be more than it keeps in GPU memory. It's measured after its first run here."
             : assumed ? "The model part comes from its last run here; the context part from the model file."
-            : $"The model part comes from its last run here (at {ContextMemory.ContextLabel(measuredShape!.Value.Context)} x {measuredShape.Value.SessionsOrDefault}); the context part from the model file.";
+            : $"The model part comes from its last run here (at {ContextMemory.ContextLabel(measuredShape!.Value.Context)} × {measuredShape.Value.SessionsOrDefault}); the context part from the model file.";
         var sessions = shape.SessionsOrDefault;
-        MemoryCalcText = $"GPU memory with these settings: about {MemoryPlan.Gb(need)}{(measured is null ? " (rough)" : "")}: "
-                         + $"the model {MemoryPlan.Gb(baseBytes)} + context {MemoryPlan.Gb(cache)} "
-                         + $"({ContextMemory.ContextLabel(shape.Context)} x {sessions} session{(sessions == 1 ? "" : "s")})"
-                         + (room is null ? "." : $". It {RoomText(need)}.");
+        MemoryCalcText = $"With these settings it needs {(measured is null ? "roughly" : "about")} {MemoryPlan.Gb(need)} of GPU memory: "
+                         + $"the model {MemoryPlan.Gb(baseBytes)}, plus {MemoryPlan.Gb(cache)} for "
+                         + $"{ContextMemory.ContextLabel(shape.Context)} of context × {sessions} session{(sessions == 1 ? "" : "s")}"
+                         + (room is null ? "." : $". That {RoomText(need)}.");
         MemoryCalcOver = room is { } rr && need > rr;
         MemoryCalcTip = $"{source} Each token of context takes {perToken:N0} bytes per session (from the model file's header).";
 

@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.58.0
+
+Three features in one release: the context calculator (0.56.0), the Privacy page (0.57.0) and the weekly summary.
+
+- **Your week**, at the top of the Usage page: this week or last week in a few lines. Requests per app, reply speed
+  against the week before, unexpected stops, updates, disk space, and models with no requests in 30 days. On Mondays,
+  last week's summary is also a notification; untick "Tell me about last week on Mondays" to stop it. Everything comes
+  from files already on this PC (usage, Activity, the models folder).
+- Usage now also keeps how long replies took to generate, so the summary can show real speed. Gufo Manager's own
+  updates are written to Activity, like Gufo's.
+
+## 0.57.0
+
+- **Privacy**, a new page in the sidebar.
+  - **Only allow requests from this device**, on by default. Servers then listen only on this PC (127.0.0.1),
+    whatever a server's address or extra options say. Gufo already listens on this PC only when no address is given,
+    so servers that don't set one are unchanged. If a server already asked for a network address when you update,
+    the switch starts off so it keeps working, and Activity says so. Turning it off asks first.
+  - **The privacy check**, which only reads: the address each running server listens on, any other device connected
+    now, Windows Firewall (on or off, and rules that let other devices reach Gufo), Gufo Manager's own addresses
+    (the Gateway and agent tools are always on this PC only), and what Gufo Manager itself sends over the internet.
+    A server open to the network gets a "Restart it on this PC only" button.
+
+## 0.56.0
+
+- **Context calculator**, under Context and Sessions on a text server's Settings page: how much GPU memory those
+  settings need, as the model's part plus the cache for the context and sessions, and whether that fits under your
+  GPU memory warning. "Compare contexts" opens a table of other contexts and session counts; a click on one sets it
+  (it applies at the next restart). The model's part is what it used when it last ran here; the cache per token comes
+  from the model file's header (22.5 KB per token per session for Qwen4 35B-A3B, which matches Gufo's own numbers on
+  a Strix Halo). Before a model has run here, the estimate uses its file size and says it's rough.
+- The question before a start that would pass your GPU memory warning now uses the same estimate, so it follows the
+  server's context and sessions.
+
 ## 0.55.3
 
 - The Text model's card no longer shows "Crashed" every time Gufo Manager opens. At start, Gufo Manager runs
