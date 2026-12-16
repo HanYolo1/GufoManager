@@ -316,7 +316,8 @@
                             </Grid.ColumnDefinitions>
                             <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10,0,0">
                                 <DockPanel>
-                                    <ContentPresenter x:Name="Footer" DockPanel.Dock="Bottom" Content="{TemplateBinding Tag}" Margin="16,0,12,12"/>
+                                    <ContentPresenter x:Name="Footer" DockPanel.Dock="Bottom" Content="{TemplateBinding Tag}" Margin="16,0,12,12"
+                                                      TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                                         <ui:NavPanel IsItemsHost="True" KeyboardNavigation.TabNavigation="Once" Margin="0,0,0,8"/>
                                     </ScrollViewer>
@@ -325,7 +326,7 @@
                             <!-- The name lets UI Automation (Narrator, test tools) see the page's content. -->
                             <!-- 0.59.0: every page opens with its name as a large title -->
                             <DockPanel Grid.Column="1">
-                                <TextBlock x:Name="PageTitle" DockPanel.Dock="Top" Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}"
+                                <TextBlock x:Name="PageTitle" DockPanel.Dock="Top" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}"
                                            FontSize="26" FontWeight="SemiBold" Margin="28,20,28,0" AutomationProperties.HeadingLevel="Level1"/>
                                 <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="0"/>
                             </DockPanel>
