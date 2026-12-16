@@ -54,13 +54,26 @@ jobs:
           name: test-results
           path: TestResults/*.trx
 
+      # 0.59.1: the same pictures in dark mode with several servers running and a week of usage (the fake gufo
+      # answers like a loaded server). Pictures only: the other UI tests ran above.
+      - name: Page pictures, dark and busy
+        if: always()
+        env:
+          GUFOMANAGER_THEME: Dark
+          GUFOMANAGER_BUSY: "1"
+          FAKE_GUFO_SERVE: "1"
+          GUFOMANAGER_SCREENS: ${{ github.workspace }}\TestResults\screens-dark-busy
+        run: dotnet test tests/GufoManager.UiTests -c Release --no-build --filter "FullyQualifiedName~PageScreenshots"
+
       # 0.59.0: a picture of every page at 1280x752 and 1920x1040, for the design review.
       - name: Upload page pictures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens
-          path: TestResults/screens/*.png
+          path: |
+            TestResults/screens/*.png
+            TestResults/screens-dark-busy/*.png
   installer:
     # Builds the setup program and checks install, upgrade (with Gufo Manager running) and silent uninstall
     # on the runner, a throwaway machine.

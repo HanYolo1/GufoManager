@@ -127,7 +127,16 @@ public static class Remember
 
     private static void OnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is not Expander x || e.NewValue is not string key) return;
+        if (e.NewValue is not string key) return;
+        // 0.59.1: also an app tile (a radio button): picked or not
+        if (d is System.Windows.Controls.Primitives.ToggleButton t)
+        {
+            if (Get?.Invoke(key) is { } on) t.IsChecked = on;
+            t.Checked += (_, _) => Set?.Invoke(key, true);
+            t.Unchecked += (_, _) => Set?.Invoke(key, false);
+            return;
+        }
+        if (d is not Expander x) return;
         if (Get?.Invoke(key) is { } open) x.IsExpanded = open;
         x.Expanded += (_, a) => { if (a.OriginalSource == x) Set?.Invoke(key, true); };
         x.Collapsed += (_, a) => { if (a.OriginalSource == x) Set?.Invoke(key, false); };
