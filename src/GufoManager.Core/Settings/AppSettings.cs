@@ -136,6 +136,12 @@ public sealed class AppSettings
     /// <summary>0.57.0: the upgrade check above has run.</summary>
     public bool OnlyThisDeviceChecked { get; set; }
 
+    /// <summary>0.58.0: last week's summary as a notification on Mondays (Usage page).</summary>
+    public bool WeeklySummaryNotify { get; set; } = true;
+
+    /// <summary>0.58.0: the Monday ("2026-12-14") whose week's summary was last announced.</summary>
+    public string? WeeklySummaryShown { get; set; }
+
     /// <summary>0.56.0: the context and sessions each of those runs had ("131072x2"), for the context calculator.</summary>
     public Dictionary<string, string> MeasuredGpuShapes { get; set; } = new();
 

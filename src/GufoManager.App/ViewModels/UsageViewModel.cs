@@ -32,6 +32,7 @@ public sealed partial class UsageViewModel : ObservableObject
 
     public void Refresh()
     {
+        RefreshWeek();
         var totals = _host.UsageBook.Totals(From);
         Lines.Clear();
         foreach (var t in totals)

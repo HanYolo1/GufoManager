@@ -92,7 +92,10 @@ public sealed class UsageTracker
 }
 
 /// <summary>One day's totals for one program on one server.</summary>
-public sealed record UsageRow(string Day, string Server, string Client, int Requests, long PromptTokens, long GeneratedTokens);
+/// <param name="DecodeSeconds">0.58.0: seconds spent generating the requests whose speed Gufo logged (for the weekly summary's speed).</param>
+/// <param name="TimedTokens">0.58.0: the tokens those requests generated.</param>
+public sealed record UsageRow(string Day, string Server, string Client, int Requests, long PromptTokens, long GeneratedTokens,
+    double DecodeSeconds = 0, long TimedTokens = 0);
 
 /// <summary>A program's totals over a period, for the table.</summary>
 public sealed record UsageTotal(string Client, string Server, int Requests, long PromptTokens, long GeneratedTokens);
@@ -133,6 +136,8 @@ public sealed class UsageBook
             PromptTokens = old.PromptTokens + (r.Request.PromptTokens ?? 0),
             GeneratedTokens = old.GeneratedTokens + (r.Request.GeneratedTokens ?? 0),
         };
+        if (r.Request.DecodeTps is > 0 and var tps && r.Request.GeneratedTokens is > 1 and var gen)
+            row = row with { DecodeSeconds = row.DecodeSeconds + gen / tps, TimedTokens = row.TimedTokens + gen };
         if (i >= 0) _rows[i] = row; else _rows.Add(row);
         _dirty = true;
     }

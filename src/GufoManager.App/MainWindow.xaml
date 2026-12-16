@@ -2291,6 +2291,41 @@
             <TabItem Header="Usage" Tag="&#xE9D2;" DataContext="{Binding Usage}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="{StaticResource PageMargin}">
+                        <!-- 0.58.0: the weekly summary -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <RadioButton Content="This week" Style="{StaticResource Segment}" GroupName="UsageWeek" IsChecked="{Binding ThisWeek}"/>
+                                        <RadioButton Content="Last week" Style="{StaticResource Segment}" GroupName="UsageWeek" IsChecked="{Binding LastWeek}"/>
+                                    </StackPanel>
+                                    <TextBlock VerticalAlignment="Center">
+                                        <Run Text="Your week" FontWeight="SemiBold" FontSize="15"/>
+                                        <Run Text="  "/>
+                                        <Run Text="{Binding WeekRange, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12.5"/>
+                                    </TextBlock>
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding WeekLines}" Focusable="False" Margin="0,8,0,0" AutomationProperties.Name="Your week">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,3">
+                                                <TextBlock Text="{Binding Topic}" Style="{StaticResource Hint}" Width="90" DockPanel.Dock="Left"/>
+                                                <TextBlock x:Name="T" Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left"/>
+                                            </DockPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Problem}" Value="True">
+                                                    <Setter TargetName="T" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <CheckBox IsChecked="{Binding WeeklyNotify}" Margin="0,8,0,0" MinWidth="0" HorizontalAlignment="Left">
+                                    <TextBlock Text="Tell me about last week on Mondays (a notification)" TextWrapping="Wrap"/>
+                                </CheckBox>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <DockPanel>
