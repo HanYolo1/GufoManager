@@ -114,7 +114,7 @@ public class SmokeTests(AppUnderTest app)
     /// <summary>Each page, and a control that's always on it.</summary>
     public static TheoryData<string, string> Pages => new()
     {
-        { "Server", "Stop all..." },
+        { "Server", "Add a server..." },
         { "Models", "Get models" },
         { "Connect apps", "About connected apps" },
         { "Usage", "Clear..." },
@@ -149,7 +149,7 @@ public class SmokeTests(AppUnderTest app)
     {
         { "Benchmarks", "Measure speed" },
         { "Test chat", "New chat" },
-        { "Overview", "Stop all..." },
+        { "Overview", "Add a server..." },
     };
 
     [Theory, MemberData(nameof(ServerPages))]

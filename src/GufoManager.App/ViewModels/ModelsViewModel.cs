@@ -45,10 +45,13 @@ public sealed partial class ModelRowViewModel : ObservableObject
         Parts = m.OptionalComponents.Select(c => new ModelPartViewModel(this, c, partInstalled?.Invoke(c.Role) == true)).ToList();
         // Recommended setup: an installed model should have every required and default part on disk.
         if (m.IsInstalled && partInstalled is not null)
+        {
             // A part the newer pinned files add isn't "missing": Update brings it.
-            Missing = m.Components.Where(c => !c.Install.Equals("optional", StringComparison.OrdinalIgnoreCase) && !partInstalled(c.Role) &&
-                                             update?.Added.Contains(c.Role) != true)
-                                  .Select(c => $"{ModelParts.Describe(c.Role)} ({Format.Size(c.Bytes)})").ToList();
+            var missing = m.Components.Where(c => !c.Install.Equals("optional", StringComparison.OrdinalIgnoreCase) && !partInstalled(c.Role) &&
+                                                  update?.Added.Contains(c.Role) != true).ToList();
+            Missing = missing.Select(c => $"{ModelParts.Describe(c.Role)} ({Format.Size(c.Bytes)})").ToList();
+            MissingBytes = missing.Sum(c => c.Bytes);
+        }
     }
 
     /// <summary>Installed parts whose pinned files changed (e.g. after a Gufo update).</summary>
@@ -63,6 +66,8 @@ public sealed partial class ModelRowViewModel : ObservableObject
     /// <summary>Required or default parts of an installed model that aren't on disk.</summary>
     public IReadOnlyList<string> Missing { get; } = Array.Empty<string>();
     public string MissingText => Missing.Count == 0 ? "" : "Missing: " + string.Join(", ", Missing);
+    /// <summary>0.59.0: the size of what's missing, for a short headline ("Needs 33.5 GB of downloads").</summary>
+    public long MissingBytes { get; }
     /// <summary>Something Download again would fix: damaged files or missing parts.</summary>
     public bool NeedsRepair => CheckFailed || Missing.Count > 0;
     public string RepairTip => string.Join("\n\n", new[] { CheckFailed ? CheckTip : "", MissingText }.Where(s => s.Length > 0));

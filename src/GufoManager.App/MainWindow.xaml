@@ -66,6 +66,9 @@
                                     Command="{Binding DataContext.GetSelectedModelCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                     Visibility="{Binding DataContext.SelectedNeedsDownload, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"
                                     ToolTip="Opens the model on the Models page"/>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Info}" AutomationProperties.Name="What's missing" Margin="4,-12,0,-12"
+                                    ToolTip="{Binding DataContext.SelectedMissingDetail, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    Visibility="{Binding DataContext.SelectedMissingDetail, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource TextToVisible}}"/>
                             <TextBlock Text="{Binding DataContext.SelectedStartText, RelativeSource={RelativeSource AncestorType=Window}}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                         </DockPanel>
                     </Border>
@@ -92,13 +95,18 @@
                                         <TextBlock Text="saved as you change them" Style="{StaticResource Hint}" VerticalAlignment="Center"
                                                    Visibility="{Binding DataContext.SelectedStopped, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource FalseToVisible}}"/>
                                     </WrapPanel>
-                                    <TextBlock Text="{Binding ChangedText}" Style="{StaticResource Hint}"/>
+                                    <!-- 0.59.0: a small badge, not a sentence -->
+                                    <Border HorizontalAlignment="Left" CornerRadius="4" Padding="7,2" Margin="0,4,0,0" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                            Visibility="{Binding ChangedText, Converter={StaticResource TextToVisible}}">
+                                        <TextBlock Text="{Binding ChangedText}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                                    </Border>
                                     <TextBlock Text="{Binding RunningWithText}" Style="{StaticResource Hint}" Margin="0,2,0,0"
                                                Visibility="{Binding RunningWithText, Converter={StaticResource TextToVisible}}"/>
                                 </StackPanel>
                             </DockPanel>
 
                             <!-- ===== Model -->
+                            <TextBlock Text="Model" Style="{StaticResource Group}" Margin="0,6,0,8"/>
                             <!-- 0.36.0: what runs it: Gufo, or an engine registered under Settings > Other engines -->
                             <StackPanel Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
                                 <StackPanel Orientation="Horizontal">
@@ -179,7 +187,8 @@
                             </WrapPanel>
 
                             <!-- ===== The everyday settings, in columns that fill the width -->
-                            <ui:ResponsiveColumns MinColumnWidth="250" MaxColumns="4" ColumnGap="24" RowGap="10" Margin="0,12,0,0">
+                            <TextBlock Text="Performance" Style="{StaticResource Group}"/>
+                            <ui:ResponsiveColumns MinColumnWidth="250" MaxColumns="4" ColumnGap="24" RowGap="10">
                                 <!-- Port -->
                                 <StackPanel Style="{StaticResource Tile}">
                                     <StackPanel Orientation="Horizontal">
@@ -262,14 +271,30 @@
                                     <WrapPanel Margin="0,4,0,0" Visibility="{Binding MtpOfferVisible, Converter={StaticResource BoolToVis}}">
                                         <TextBlock Text="{Binding MtpOfferText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,4"/>
                                         <Button Content="Download it" Command="{Binding DownloadMtpFileCommand}" Margin="0,0,0,4"
-                                                ToolTip="Downloads just this file; the server keeps running and can switch to it at a restart"/>
+                                                ToolTip="Downloads just this file; the server keeps running and can switch to it at a restart">
+                                            <!-- 0.59.0: not when the Download button at the top already gets the model's missing files -->
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding DataContext.SelectedNeedsDownload, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
                                     </WrapPanel>
                                 </StackPanel>
                                 </Border>
 
+                            </ui:ResponsiveColumns>
+
+                            <!-- ===== 0.59.0: its own group -->
+                            <TextBlock Text="When it runs" Style="{StaticResource Group}"/>
+                            <ui:ResponsiveColumns MinColumnWidth="250" MaxColumns="4" ColumnGap="24" RowGap="10">
                                 <!-- When it runs -->
                                 <StackPanel Style="{StaticResource Tile}">
-                                    <TextBlock Text="When it runs" Style="{StaticResource Label}"/>
+                                    <TextBlock Text="Start and restart" Style="{StaticResource Label}"/>
                                     <CheckBox Content="Start with Gufo Manager" IsChecked="{Binding StartAutomatically}" MinWidth="0"/>
                                     <WrapPanel>
                                         <CheckBox Content="Restart if it stops" IsChecked="{Binding RestartOnCrash}" MinWidth="0" VerticalAlignment="Center"/>
@@ -881,14 +906,6 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Status line under every page: servers, GPU memory, Gufo version -->
-        <Border Grid.Row="3" Padding="20,6" BorderBrush="{DynamicResource HeaderLine}" BorderThickness="0,1,0,0" Background="{DynamicResource HeaderBackground}">
-            <StackPanel Orientation="Horizontal">
-                <Ellipse Style="{StaticResource Dot}" Fill="{Binding StatusTone, Converter={StaticResource ToneToBrush}}"/>
-                <TextBlock Text="{Binding StatusLine}" Foreground="{DynamicResource HeaderSubtext}" FontSize="12.5" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding StatusLine}"/>
-            </StackPanel>
-        </Border>
 
         <!-- 0.49.0: Undo bar, at the bottom of the page for 15 seconds after a change that can be taken back -->
         <Border Grid.Row="2" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,16" Padding="16,8,8,8" CornerRadius="8"
@@ -920,12 +937,15 @@
                  the top of every page), then the version. -->
             <TabControl.Tag>
                 <StackPanel>
-                    <Grid DataContext="{Binding TextServer}" Margin="0,0,0,10">
+                    <!-- 0.59.0: the status bar under every page said the same; its line (servers, GPU memory, Gufo's version)
+                         is this block's tooltip now. -->
+                    <Grid DataContext="{Binding TextServer}" Margin="0,0,0,10"
+                          ToolTip="{Binding DataContext.StatusLine, RelativeSource={RelativeSource AncestorType=Window}}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" ToolTip="{Binding ConnectLine}">
+                        <StackPanel VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Style="{StaticResource Dot}" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
                                 <TextBlock Text="{Binding StateLabel}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -1038,7 +1058,8 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,4,4" VerticalAlignment="Center" IsEnabled="{Binding AnyRunning}"
+                                    <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,4,4" VerticalAlignment="Center"
+                                            Visibility="{Binding AnyRunning, Converter={StaticResource BoolToVis}}"
                                             ToolTip="Stop every server Gufo Manager runs, after one question that lists them; servers other apps started are asked about separately"/>
                                     <!-- 0.59.0: the profile tools in one menu (they were three buttons) -->
                                     <Button x:Name="StarterButton" Style="{StaticResource More}" Margin="0,0,8,4" VerticalAlignment="Center"

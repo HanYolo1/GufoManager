@@ -264,9 +264,12 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>An installed Gufo model with files missing (often an optional part such as a drafter): a warning, Start stays.</summary>
-    private string SelectedMissing =>
-        SelectedServer.Profile is { IsOtherEngine: false } p && Models.Rows.FirstOrDefault(r => r.Id == p.Model) is { Installed: true, Missing.Count: > 0 } row
-            ? row.MissingText + ". It may not start until it's downloaded again." : "";
+    private ModelRowViewModel? SelectedMissingRow =>
+        SelectedServer.Profile is { IsOtherEngine: false } p && Models.Rows.FirstOrDefault(r => r.Id == p.Model) is { Installed: true, Missing.Count: > 0 } row ? row : null;
+    /// <summary>0.59.0: a short headline; the parts, one by one, are in SelectedMissingDetail (behind the info button).</summary>
+    private string SelectedMissing => SelectedMissingRow is { } row
+        ? (row.MissingBytes > 0 ? $"Needs {Format.Size(row.MissingBytes)} of downloads." : "Some of its files are missing.") : "";
+    public string SelectedMissingDetail => SelectedMissingRow is { } row ? row.MissingText + ". It may not start until it's downloaded again." : "";
     public bool SelectedCanStart => SelectedStartBlock.Length == 0;
     public bool SelectedNeedsDownload => SelectedStartBlock.Length > 0 && SelectedServer.Profile.Model.Length > 0 || SelectedMissing.Length > 0;
     public string SelectedStartText => !SelectedCanStart ? SelectedStartBlock
@@ -276,7 +279,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void NotifySelectedStart()
     {
         OnPropertyChanged(nameof(SelectedStopped)); OnPropertyChanged(nameof(SelectedStartBlock)); OnPropertyChanged(nameof(SelectedCanStart));
-        OnPropertyChanged(nameof(SelectedNeedsDownload)); OnPropertyChanged(nameof(SelectedStartText));
+        OnPropertyChanged(nameof(SelectedNeedsDownload)); OnPropertyChanged(nameof(SelectedStartText)); OnPropertyChanged(nameof(SelectedMissingDetail));
     }
 
     /// <summary>The Start bar's Download: the model on the Models page (Installed to download lost files again, else Get models).</summary>
