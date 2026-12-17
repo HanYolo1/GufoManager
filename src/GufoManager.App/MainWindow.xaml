@@ -941,7 +941,7 @@
                          is this block's tooltip now. -->
                     <!-- 0.59.2: lined up with the page icons and names above (dot in the icon column, text in the name
                          column), with room to breathe; the copy button only while the server runs. -->
-                    <Grid DataContext="{Binding TextServer}" Margin="0,0,0,14"
+                    <Grid DataContext="{Binding TextServer}" Margin="0,0,0,18"
                           ToolTip="{Binding DataContext.StatusLine, RelativeSource={RelativeSource AncestorType=Window}}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="16"/>
@@ -963,8 +963,9 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </StackPanel>
-                            <TextBlock Text="{Binding ModelName}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"
-                                       ToolTip="{Binding ModelName}"/>
+                            <!-- 0.59.2: long model names wrap onto a second line instead of being cut short -->
+                            <TextBlock Text="{Binding ModelName}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"
+                                       LineHeight="17" LineStackingStrategy="BlockLineHeight" MaxHeight="34" ToolTip="{Binding ModelName}"/>
                         </StackPanel>
                         <Button Grid.Column="2" Style="{StaticResource Quiet}" Command="{Binding CopyBaseUrlCommand}" MinWidth="36" Padding="8,4" VerticalAlignment="Center"
                                 Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
