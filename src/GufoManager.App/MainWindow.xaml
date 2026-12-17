@@ -2601,8 +2601,8 @@
                                         <ColumnDefinition Width="3*"/>
                                         <ColumnDefinition Width="4*"/>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="1.5*"/>
+                                        <ColumnDefinition Width="1.2*"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="Program" Style="{StaticResource Hint}"/>
                                     <TextBlock Grid.Column="1" Text="Server" Style="{StaticResource Hint}"/>
@@ -2626,8 +2626,8 @@
                                                     <ColumnDefinition Width="3*"/>
                                                     <ColumnDefinition Width="4*"/>
                                                     <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="1.5*"/>
+                                                    <ColumnDefinition Width="1.2*"/>
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="{Binding Client}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Grid.Column="1" Text="{Binding Server}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Server}" Margin="0,0,8,0"/>
