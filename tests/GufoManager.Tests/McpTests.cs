@@ -162,6 +162,38 @@ public class McpTests
         Assert.Equal((HttpStatusCode)413, big.StatusCode);
     }
 
+    [Fact]
+    public async Task One_connection_past_the_limit_is_told_it_is_busy()
+    {
+        using var host = StartHost(new McpServer(new FakeTools(), "x"));
+        var idle = new List<TcpClient>();
+        try
+        {
+            for (int i = 0; i < McpHttpHost.MaxConnections; i++)
+            {
+                var c = new TcpClient();
+                await c.ConnectAsync(IPAddress.Loopback, host.Port);
+                idle.Add(c);
+            }
+            await Task.Delay(300);   // let the listener take them all
+
+            using var extra = new TcpClient();
+            await extra.ConnectAsync(IPAddress.Loopback, host.Port);
+            var answer = await new StreamReader(extra.GetStream()).ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.StartsWith("HTTP/1.1 503", answer);
+            Assert.Contains("Busy", answer);
+
+            // Once one closes, the next is served again.
+            idle[0].Dispose();
+            idle.RemoveAt(0);
+            await Task.Delay(300);
+            using var http = new HttpClient();
+            var ok = await http.PostAsync(McpHttpHost.Url(host.Port), new StringContent("""{"jsonrpc":"2.0","id":1,"method":"ping"}"""));
+            Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        }
+        finally { foreach (var c in idle) c.Dispose(); }
+    }
+
     [Theory]
     [InlineData("zz")]
     [InlineData("FFFFFFFF")]

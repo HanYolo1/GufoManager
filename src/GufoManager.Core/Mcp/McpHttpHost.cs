@@ -14,6 +14,12 @@ public sealed class McpHttpHost : IDisposable
 {
     public const string PathName = "/mcp";
     public const int MaxBody = 1 << 20;
+    /// <summary>
+    /// 0.59.4: at most this many connections are served at once (each listener counts its own). One more gets
+    /// "503 busy" at once and is closed, so a local program can't tie up the listener or its memory.
+    /// </summary>
+    public const int MaxConnections = 32;
+    private int _active;
     public static string Url(int port) => $"http://127.0.0.1:{port}{PathName}";
 
     private readonly Func<string, bool, CancellationToken, Task<string?>> _handle;
@@ -74,7 +80,37 @@ public sealed class McpHttpHost : IDisposable
             TcpClient client;
             try { client = await listener.AcceptTcpClientAsync(ct); }
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
-            _ = Task.Run(() => ServeAsync(client, ct), CancellationToken.None);
+            if (Interlocked.Increment(ref _active) > MaxConnections)
+            {
+                Interlocked.Decrement(ref _active);
+                _ = RefuseBusyAsync(client, "Busy: Gufo Manager's MCP endpoint is serving " + MaxConnections + " connections. Try again shortly.");
+                continue;
+            }
+            _ = Task.Run(async () =>
+            {
+                try { await ServeAsync(client, ct); }
+                finally { Interlocked.Decrement(ref _active); }
+            }, CancellationToken.None);
+        }
+    }
+
+    /// <summary>0.59.4: answers "503 busy" when <see cref="MaxConnections"/> are already being served, then closes.</summary>
+    internal static async Task RefuseBusyAsync(TcpClient client, string text)
+    {
+        using (client)
+        {
+            try
+            {
+                var stream = client.GetStream();
+                var body = Encoding.UTF8.GetBytes(text);
+                var head = Encoding.ASCII.GetBytes("HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/plain; charset=utf-8\r\n" +
+                    $"Content-Length: {body.Length}\r\nRetry-After: 1\r\nConnection: close\r\n\r\n");
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                await stream.WriteAsync(head, cts.Token);
+                await stream.WriteAsync(body, cts.Token);
+                await DrainAsync(client, stream);
+            }
+            catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
         }
     }
 
@@ -155,7 +191,7 @@ public sealed class McpHttpHost : IDisposable
     /// After refusing a body that's too large: stop sending, then read and drop what the client still sends (a few
     /// seconds at most), so closing doesn't reset the connection before the client has read the refusal.
     /// </summary>
-    private static async Task DrainAsync(TcpClient client, Stream stream)
+    internal static async Task DrainAsync(TcpClient client, Stream stream)
     {
         try
         {

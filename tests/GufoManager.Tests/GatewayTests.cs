@@ -383,6 +383,30 @@ public class GatewayTests
     }
 
     [Fact]
+    public async Task One_request_past_the_limit_is_told_it_is_busy()
+    {
+        using var gw = new GatewayHost(0, _ => Task.FromResult(Now(null)));
+        gw.Start();
+        var idle = new List<TcpClient>();
+        try
+        {
+            for (int i = 0; i < McpHttpHost.MaxConnections; i++)
+            {
+                var c = new TcpClient();
+                await c.ConnectAsync(IPAddress.Loopback, gw.Port);
+                idle.Add(c);
+            }
+            await Task.Delay(300);
+            using var extra = new TcpClient();
+            await extra.ConnectAsync(IPAddress.Loopback, gw.Port);
+            var answer = await new StreamReader(extra.GetStream()).ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.StartsWith("HTTP/1.1 503", answer);
+            Assert.Contains("Gateway", answer);
+        }
+        finally { foreach (var c in idle) c.Dispose(); }
+    }
+
+    [Fact]
     public void A_taken_port_throws()
     {
         var holder = new TcpListener(IPAddress.Loopback, 0);
