@@ -42,6 +42,34 @@ public sealed class AppUnderTest : IDisposable
             ["McpEnabled"] = false,
             ["Servers"] = new[] { new Dictionary<string, object?> { ["Id"] = "text", ["Name"] = "Test text", ["Kind"] = "Llm", ["Model"] = "qwen27-q8", ["Port"] = 39281 } },
         };
+        // 0.59.1: GUFOMANAGER_BUSY=1 (with FAKE_GUFO_SERVE=1, so the fake gufo answers) is the busy case for the pictures:
+        // three servers that start on their own, a fourth that stays stopped, and a week of usage.
+        if (Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1")
+        {
+            Dictionary<string, object?> Server(string id, string name, string kind, string model, int port, bool auto) => new()
+            { ["Id"] = id, ["Name"] = name, ["Kind"] = kind, ["Model"] = model, ["Port"] = port, ["StartAutomatically"] = auto };
+            settings["Servers"] = new[]
+            {
+                Server("text", "Test text", "Llm", "qwen27-q8", 39281, true),
+                Server("asr", "Speech", "Asr", "qwen3-asr", 39282, true),
+                Server("embed", "Embeddings", "Embedding", "embeddinggemma-2", 39283, true),
+                Server("image", "Pictures", "Image", "qwen-image-2.1-turbo", 39284, false),
+                // 0.59.2: a long GGUF file name, stopped, to show it ends in an ellipsis instead of being cut mid-letter
+                Server("gguf", "Fine-tune", "Llm", @"C:\Models\Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-IQ4_XS-imatrix-v2.gguf", 39285, false),
+            };
+            // 0.59.2: a nickname, shown on the text card, in the sidebar and in Usage
+            settings["ModelNicknames"] = new Dictionary<string, string> { ["qwen27-q8"] = "Qwen 27 Main" };
+            Directory.CreateDirectory(local);
+            var rows = new List<object>();
+            for (int d = 0; d < 7; d++)
+            {
+                var day = DateTime.Today.AddDays(-d).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                rows.Add(new { Day = day, Server = "Text: qwen27-q8", Client = "Code", Requests = 120 + 17 * d, PromptTokens = 900_000L + 40_000L * d, GeneratedTokens = 80_000L + 5_000L * d, DecodeSeconds = 2_600.0, TimedTokens = 80_000L });
+                rows.Add(new { Day = day, Server = "Text: qwen27-q8", Client = "hermes", Requests = 35 + 3 * d, PromptTokens = 210_000L, GeneratedTokens = 21_000L, DecodeSeconds = 700.0, TimedTokens = 21_000L });
+                rows.Add(new { Day = day, Server = "Embeddings: embeddinggemma-2", Client = "Code", Requests = 400 + 9 * d, PromptTokens = 160_000L, GeneratedTokens = 0L, DecodeSeconds = 0.0, TimedTokens = 0L });
+            }
+            File.WriteAllText(Path.Combine(local, "usage.json"), JsonSerializer.Serialize(rows));
+        }
         File.WriteAllText(Path.Combine(Root, "settings.json"), JsonSerializer.Serialize(settings));
 
         var psi = new ProcessStartInfo(Exe) { UseShellExecute = false };
@@ -81,6 +109,32 @@ public sealed class AppUnderTest : IDisposable
         return root.FindFirst(TreeScope.Descendants, c);
     }
 
+    /// <summary>
+    /// 0.59.0: the Server page is a list; each server opens its own page (Settings, Log, Benchmarks, Test chat) with a
+    /// way back. "Overview" goes back to the list; any other name opens the test server's page on that tab.
+    /// </summary>
+    public void OpenServerPage(string sub)
+    {
+        var tab = Find(Window, "Server", ControlType.TabItem)!;
+        ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        Thread.Sleep(400);
+        if (sub == "Overview")
+        {
+            if (Find(Window, "Back to all servers", ControlType.Button) is { } back)
+                ((InvokePattern)back.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            Thread.Sleep(400);
+            return;
+        }
+        if (Find(Window, sub, ControlType.RadioButton) is null && Find(Window, "Open Test text", ControlType.Button) is { } open)
+        {
+            ((InvokePattern)open.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            Thread.Sleep(600);
+        }
+        if (Find(Window, sub, ControlType.RadioButton) is { } segment)
+            ((SelectionItemPattern)segment.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        Thread.Sleep(400);
+    }
+
     public static string RepoRoot()
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
@@ -114,11 +168,12 @@ public class SmokeTests(AppUnderTest app)
     /// <summary>Each page, and a control that's always on it.</summary>
     public static TheoryData<string, string> Pages => new()
     {
-        { "Server", "Stop all..." },
+        { "Server", "Add a server..." },
         { "Models", "Get models" },
         { "Connect apps", "About connected apps" },
         { "Usage", "Clear..." },
-        { "Hardware", "Measure this mode" },
+        { "Hardware", "About power modes" },
+        { "Privacy", "Only allow requests from this device" },
         { "Gateway", "About the Gateway" },
         { "Updates", "Check now" },
         { "Settings", "Reset to defaults..." },
@@ -128,6 +183,7 @@ public class SmokeTests(AppUnderTest app)
     [Theory, MemberData(nameof(Pages))]
     public void EveryPageOpens(string page, string control)
     {
+        if (page == "Server") app.OpenServerPage("Overview");
         var tab = AppUnderTest.Find(app.Window, page, ControlType.TabItem);
         Assert.NotNull(tab);
         ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
@@ -148,18 +204,15 @@ public class SmokeTests(AppUnderTest app)
     {
         { "Benchmarks", "Measure speed" },
         { "Test chat", "New chat" },
-        { "Overview", "Stop all..." },
+        { "Overview", "Add a server..." },
     };
 
     [Theory, MemberData(nameof(ServerPages))]
     public void EveryServerSubPageOpens(string subPage, string control)
     {
-        var tab = AppUnderTest.Find(app.Window, "Server", ControlType.TabItem)!;
-        ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        Thread.Sleep(400);
-        var segment = AppUnderTest.Find(app.Window, subPage, ControlType.RadioButton);
-        Assert.True(segment is not null, $"no \"{subPage}\" on the Server page");
-        ((SelectionItemPattern)segment.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        app.OpenServerPage(subPage);
+        if (subPage != "Overview")
+            Assert.True(AppUnderTest.Find(app.Window, subPage, ControlType.RadioButton) is not null, $"no \"{subPage}\" on the server's page");
         AutomationElement? found = null;
         for (int i = 0; i < 20 && found is null; i++)
         {

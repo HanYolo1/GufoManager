@@ -148,6 +148,17 @@ public sealed class ServerProfile
     /// </summary>
     public int StopWhenIdleMinutes { get; set; }
 
+    /// <summary>
+    /// 0.59.2: the name the server answered to the last time it ran (Gufo's own name for the model, such as
+    /// "Qwen4-35B-A3B", not the install id), and the <see cref="Model"/> it ran then. Lets Copy, the apps' settings check
+    /// and the Gateway use the right name while the server is stopped.
+    /// </summary>
+    public string LastServedModel { get; set; } = "";
+    public string LastServedFor { get; set; } = "";
+
+    /// <summary>The remembered served name, when it is for the model this server runs now; else null.</summary>
+    public string? KnownServedName => LastServedModel.Length > 0 && string.Equals(LastServedFor, Model, StringComparison.OrdinalIgnoreCase) ? LastServedModel : null;
+
     public ServerProfile Clone() => (ServerProfile)MemberwiseClone();
 
     /// <summary>An id no existing server has: the kind ("asr"), then "asr-2", "asr-3"...</summary>

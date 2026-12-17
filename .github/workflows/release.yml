@@ -33,7 +33,7 @@ jobs:
           $zip = "GufoManager-${{ github.ref_name }}-win-x64.zip"
           Compress-Archive -Path publish/* -DestinationPath $zip
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-          "$hash  $zip" | Set-Content -Path "$zip.sha256" -Encoding ascii
+          [IO.File]::WriteAllText("$PWD/$zip.sha256", "$hash  $zip`n")   # LF, so sha256sum -c reads it
 
       - name: Setup program
         shell: pwsh
@@ -46,7 +46,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
           $setup = "GufoManager-${{ github.ref_name }}-setup.exe"
           $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
-          "$hash  $setup" | Set-Content -Path "$setup.sha256" -Encoding ascii
+          [IO.File]::WriteAllText("$PWD/$setup.sha256", "$hash  $setup`n")   # LF, so sha256sum -c reads it
 
       - name: Draft release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5

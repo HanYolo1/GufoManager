@@ -141,6 +141,29 @@ public class UsedByTests
     }
 
     [Fact]
+    public void Every_running_Gufo_Manager_is_left_out()
+    {
+        // 99 is this Gufo Manager, 20 another one (a test copy checking the same server): neither is a user.
+        var use = ServerUsers.Find(Table, 8080, new HashSet<int> { 99, 20 });
+        Assert.Equal(new Dictionary<int, int> { [30] = 1 }, use.ClientPids);
+        Assert.Equal(1, use.FromOtherComputers);
+    }
+
+    [Fact]
+    public void Another_Gufo_Manager_shares_this_ones_usage_row()
+    {
+        var rows = new[]
+        {
+            new UsageRow("2026-12-15", "Text: q", UsageTracker.Self, 2, 10, 20),
+            new UsageRow("2026-12-15", "Text: q", "GufoManager", 1, 5, 5),
+            new UsageRow("2026-12-15", "Text: q", "Hermes", 1, 1, 1),
+        };
+        var totals = UsageBook.Sum(rows);
+        Assert.Equal(new[] { UsageTracker.Self, "Hermes" }, totals.Select(t => t.Client));
+        Assert.Equal(3, totals[0].Requests);
+    }
+
+    [Fact]
     public void Text_shows_now_then_last_used()
     {
         var users = new ServerUsers();

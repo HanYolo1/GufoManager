@@ -17,7 +17,7 @@ public static class SettingsTransfer
         copy.Window = null;
         copy.Move = move;
         copy.McpToken = null; // 0.44.0: a secret; the PC that loads the file makes its own
-        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.ScheduledUpdate = null; copy.LastGpuDriver = null; // about this PC, not settings
+        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.MeasuredGpuShapes = new(); copy.WeeklySummaryShown = null; copy.ScheduledUpdate = null; copy.LastGpuDriver = null; // about this PC, not settings
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
 
@@ -66,11 +66,11 @@ public static class SettingsTransfer
     {
         var lines = new List<string>();
         if (imported.McpEnabled && !current.McpEnabled)
-            lines.Add("Agent tools (MCP) were on on the other PC. They stay off here: turn them on in Settings if you want them.");
+            lines.Add("On the other PC, agent tools (MCP) were on. They stay off here: turn them on in Settings if you want them.");
         if (imported.McpControl && !current.McpControl)
-            lines.Add("Agent control (start, stop, switch) was on on the other PC. It stays off here: turning it on asks first, in Settings.");
+            lines.Add("On the other PC, agent control (start, stop, switch) was on. It stays off here: turning it on asks first, in Settings.");
         if (imported.GatewayEnabled && !current.GatewayEnabled)
-            lines.Add("The Gateway was on on the other PC. It stays off here: turn it on from the Gateway page if you want it.");
+            lines.Add("On the other PC, the Gateway was on. It stays off here: turn it on from the Gateway page if you want it.");
         if (imported.ProfileRules.Any(r => r.SwitchOnItsOwn))
             lines.Add("Some profile rules switched on their own on the other PC. Here they only suggest: allow switching per rule in Server > Rules.");
         return lines;
@@ -80,7 +80,7 @@ public static class SettingsTransfer
     {
         CopyProperties(imported, target, nameof(AppSettings.Servers), nameof(AppSettings.Window),
             nameof(AppSettings.HardwareProblem), nameof(AppSettings.HardwareCheckedFor),
-            nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.ScheduledUpdate),
+            nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.MeasuredGpuShapes), nameof(AppSettings.WeeklySummaryShown), nameof(AppSettings.ScheduledUpdate),
             nameof(AppSettings.Move), nameof(AppSettings.McpToken),
             // Agent tools stay as this PC has them: turning them on (control above all) asks first, in Settings.
             nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpTokenRequired),

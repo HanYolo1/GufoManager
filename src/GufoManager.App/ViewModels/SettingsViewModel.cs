@@ -125,25 +125,23 @@ public sealed partial class SettingsViewModel : ObservableObject
         SavedText = "Token copied. Send it as the header \"Authorization: Bearer <token>\"; apps set up from Connect apps already have it.";
     }
 
-    // ---- 0.47.0: Simple or Advanced view (applies at once; not part of the save-after-a-pause settings)
-    public bool AdvancedView
+    // 0.59.2: the Simple/Advanced view is gone (one view); AppSettings.AdvancedView is kept for older settings files.
+
+    // ---- 0.59.2: the theme (applies at once, like the view)
+    private static readonly string[] ThemeValues = { "System", "Light", "Dark" };
+    public IReadOnlyList<string> ThemeChoices { get; } = new[] { "Same as Windows", "Light", "Dark" };
+    public int ThemeIndex
     {
-        get => ViewMode.Instance.Advanced;
+        get => Math.Max(0, Array.IndexOf(ThemeValues, _host.Settings.Theme));
         set
         {
-            if (ViewMode.Instance.Advanced == value) return;
-            ViewMode.Instance.Advanced = value;
-            _host.Settings.AdvancedView = value;
+            if (value < 0 || value >= ThemeValues.Length || ThemeValues[value] == _host.Settings.Theme) return;
+            _host.Settings.Theme = ThemeValues[value];
             _host.Save();
-            OnPropertyChanged(nameof(AdvancedView)); OnPropertyChanged(nameof(SimpleView)); OnPropertyChanged(nameof(ViewHint));
+            Services.Backdrop.SetTheme(_host.Settings.Theme);
+            OnPropertyChanged(nameof(ThemeIndex));
         }
     }
-    public bool SimpleView { get => !AdvancedView; set => AdvancedView = !value; }
-    public string ViewHint => AdvancedView
-        ? "Every option shows."
-        : "Speed-up modes, sessions, the server's advanced options, log filters and samplers are hidden. They keep their settings.";
-
-    [RelayCommand] private void ShowAdvanced() => AdvancedView = true;
 
     public void Load()
     {
@@ -213,7 +211,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         var plan = EnvironmentSetup.Plan(_host.Settings);
         EnvironmentNeedsFix = plan.Count > 0;
         EnvironmentLine = plan.Count == 0 ? "gufo in a terminal uses the same folders as Gufo Manager."
-            : $"gufo in a terminal uses other folders than Gufo Manager: {plan.Count} {(plan.Count == 1 ? "variable" : "variables")} to change.";
+            : $"gufo in a terminal uses different folders from Gufo Manager: {plan.Count} {(plan.Count == 1 ? "variable" : "variables")} to change.";
         EnvironmentText = plan.Count == 0
             ? "gufo in a terminal uses the same folders as Gufo Manager."
             : "Gufo Manager uses these folders, but gufo in a terminal doesn't yet. To match, these user environment variables would change:\n" +
@@ -303,7 +301,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (!Shell.Confirm(
             "Put the options on this page back to their defaults?\n\n" +
             "The folders, starting with Windows, closing to the tray, stopping servers on quit and the update options are reset. " +
-            "Each server's Gufo options (context, sessions, speed-up, extra options and so on) go back to Gufo's defaults; which model and port it serves stay. Running servers keep their settings until they restart.\n\n" +
+            "Each server's Gufo options (context, sessions, speed-up, extra options and so on) go back to Gufo's defaults; its model and port stay. Running servers keep their settings until they restart.\n\n" +
             "A copy of your current settings is saved first, next to settings.json.", "Reset to defaults")) return;
         string backup;
         try { backup = _host.Store.Backup(_host.Settings, DateTime.Now); }

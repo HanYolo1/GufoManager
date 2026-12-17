@@ -69,7 +69,7 @@ public static class StarterProfiles
             if (instead is not null)
             {
                 parts.Add(part with { Model = instead });
-                notes.Add($"{part.Model} isn't in this Gufo's catalog, so {instead} is used instead.");
+                notes.Add($"{part.Model} isn't in this Gufo's catalog, so {instead} is used in its place.");
             }
             else notes.Add($"{part.Model} isn't in this Gufo's catalog and it has no other model of that kind, so that server is left out.");
         }

@@ -5,7 +5,10 @@ namespace GufoManager.Core.Util;
 public enum TcpState { Other = 0, Listen = 2, Established = 5 }
 
 /// <summary>One TCP connection or listener on this PC and the process that owns it.</summary>
-public sealed record TcpRow(int LocalPort, int RemotePort, int Pid, TcpState State);
+/// <param name="Local">0.57.0: the address it listens or connects on (null where not read), for the privacy check.</param>
+/// <param name="Remote">0.57.0: the other end's address (null where not read).</param>
+public sealed record TcpRow(int LocalPort, int RemotePort, int Pid, TcpState State,
+    System.Net.IPAddress? Local = null, System.Net.IPAddress? Remote = null);
 
 /// <summary>This PC's TCP connections with their owning processes (GetExtendedTcpTable; no admin needed).</summary>
 public static class TcpTable
@@ -46,15 +49,23 @@ public static class TcpTable
                     var row = buf + 4 + i * rowSize;
                     if (af == AfInet)
                         rows.Add(new TcpRow(Port(Marshal.ReadInt32(row, 8)), Port(Marshal.ReadInt32(row, 16)),
-                            Marshal.ReadInt32(row, 20), State(Marshal.ReadInt32(row, 0))));
+                            Marshal.ReadInt32(row, 20), State(Marshal.ReadInt32(row, 0)),
+                            new System.Net.IPAddress((uint)Marshal.ReadInt32(row, 4)), new System.Net.IPAddress((uint)Marshal.ReadInt32(row, 12))));
                     else
                         rows.Add(new TcpRow(Port(Marshal.ReadInt32(row, 20)), Port(Marshal.ReadInt32(row, 44)),
-                            Marshal.ReadInt32(row, 52), State(Marshal.ReadInt32(row, 48))));
+                            Marshal.ReadInt32(row, 52), State(Marshal.ReadInt32(row, 48)), V6(row, 0), V6(row, 24)));
                 }
                 return;
             }
             finally { Marshal.FreeHGlobal(buf); }
         }
+    }
+
+    private static System.Net.IPAddress V6(IntPtr row, int offset)
+    {
+        var b = new byte[16];
+        Marshal.Copy(row + offset, b, 0, 16);
+        return new System.Net.IPAddress(b);
     }
 
     /// <summary>Ports are stored in network byte order in the low 16 bits.</summary>

@@ -10,7 +10,7 @@ public sealed record ModelUpdate(CatalogModel Model, IReadOnlyList<string> Chang
 {
     public string Id => Model.Id;
 
-    /// <summary>"newer weights, separate MTP file and image input (mmproj); adds DFlash2 draft model".</summary>
+    /// <summary>"newer weights, separate MTP file and image input; adds speed-up model (DFlash2)".</summary>
     public string What
     {
         get

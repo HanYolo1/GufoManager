@@ -104,18 +104,23 @@ public sealed partial class MainViewModel
         _lastGpu = byPid;
         _memoryAt = DateTime.Now;
         var s = _host.Settings;
-        var servers = new List<(MemoryUse Use, ServerProfile? Profile, bool Running)>();
-        if (TextServer.Pid is { } tp && byPid.TryGetValue(tp, out var tb))
-            servers.Add((new MemoryUse("Text server", tb), TextServer.Profile, TextServer.State == ServerState.Running));
+        var servers = new List<(MemoryUse Use, ServerProfile? Profile, bool Running, int Pid)>();
+        // 0.59.2: when Windows reports less GPU memory than the text server's own log says it took, the Windows
+        // reading is wrong (it showed 0.0 GB beside a card saying 31 GB): use the log's figure, for the text server.
+        var logged = TextServer.LogGpuBytes;
+        if (TextServer.Pid is { } tp && (byPid.TryGetValue(tp, out var tb) | logged is not null))
+            servers.Add((new MemoryUse("Text server", Math.Max(tb, logged ?? 0)), TextServer.Profile, TextServer.State == ServerState.Running, tp));
+        if (used is { } u0 && logged is { } lg && lg > u0) used = lg;
         foreach (var r in OtherServers.Rows.ToList())
             if (r.Pid is { } pid && byPid.TryGetValue(pid, out var b))
-                servers.Add((new MemoryUse($"{r.KindTitle} ({r.Port})", b), r.Profile, r.IsRunning));
-        RecordMeasured(servers.Where(x => x.Profile is not null && x.Running).Select(x => (x.Profile!, x.Use.Bytes)));
+                servers.Add((new MemoryUse($"{r.KindTitle} ({r.Port})", b), r.Profile, r.IsRunning, pid));
+        RecordMeasured(servers.Where(x => x.Profile is not null && x.Running).Select(x => (x.Profile!, x.Use.Bytes, x.Pid)));
 
         if (used is null || s.GpuTotalBytes <= 0)
         {
             _memory = null; HasMemory = false; MemorySegments.Clear();
             MemoryNote = used is null ? "" : "GPU memory shows here after a server's first start.";
+            _host.SetGpuMemory(null, byPid);
             return;
         }
         var plan = _memory = new MemoryPlan(s.GpuTotalBytes, used.Value, servers.Select(x => x.Use), s.GpuWarnPercent);
@@ -131,22 +136,31 @@ public sealed partial class MainViewModel
             ? $"past your {plan.WarnPercent}% warning: starting another server may fail or slow Windows down"
             : $"Gufo Manager asks before a start would pass {plan.WarnPercent}% (Settings)");
         HasMemory = true;
+        _host.SetGpuMemory(plan, byPid);
     }
 
     /// <summary>
     /// Remembers what each model used when it last ran here, for the check before a start. Kept apart from
     /// Gufo's own numbers; saved only when it moves by more than 5%.
     /// </summary>
-    private void RecordMeasured(IEnumerable<(ServerProfile Profile, long Bytes)> running)
+    private void RecordMeasured(IEnumerable<(ServerProfile Profile, long Bytes, int Pid)> running)
     {
         var m = _host.Settings.MeasuredGpuBytes;
+        var shapes = _host.Settings.MeasuredGpuShapes;
         bool changed = false;
-        foreach (var (p, bytes) in running)
+        foreach (var (p, bytes, pid) in running)
         {
             var key = p.Model.Trim();
             if (key.Length == 0 || bytes < 50_000_000) continue;
-            if (m.TryGetValue(key, out var old) && Math.Abs(old - bytes) <= old * 0.05) continue;
-            m[key] = bytes; changed = true;
+            // 0.56.0: the context and sessions it runs with, from its command line (not the form, which may have
+            // changed since the start), so the context calculator can tell the model's part from the cache's.
+            var cmd = _lastProcs.FirstOrDefault(x => x.Pid == pid)?.CommandLine;
+            var shape = cmd is { Length: > 0 } ? Core.Servers.ServerArgs.Shape(cmd).Key : null;
+            bool sameShape = shape is null || (shapes.TryGetValue(key, out var oldShape) && oldShape == shape);
+            if (sameShape && m.TryGetValue(key, out var old) && Math.Abs(old - bytes) <= old * 0.05) continue;
+            m[key] = bytes;
+            if (shape is not null) shapes[key] = shape;
+            changed = true;
         }
         if (changed) _host.Save();
     }
@@ -161,6 +175,9 @@ public sealed partial class MainViewModel
         // 0.36.0: another engine's model is a file or folder of GGUF files; its size is the estimate until it ran here.
         var files = p.IsOtherEngine ? Core.Servers.Engines.ModelBytes(p.Model) is > 0 and var b ? b : (long?)null : Models.FileBytes(p.Model);
         var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, files);
+        // 0.56.0: the text server's estimate follows its context and sessions (the context calculator).
+        if (p == TextServer.Profile && TextServer.CalcEstimate is { } calc) estimate = calc;
+        else if (SelectedServer.Profile == p && SelectedServer.CalcEstimate is { } sel) estimate = sel;
         var what = p == TextServer.Profile ? $"the text server ({TextServer.ModelName})" : $"the {p.Kind.DisplayName()} server ({p.Model})";
         var question = plan.StartWarning(what, estimate);
         return question is null || Shell.ConfirmRisky(question, "Start server: GPU memory");

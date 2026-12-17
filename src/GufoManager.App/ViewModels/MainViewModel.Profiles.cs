@@ -20,6 +20,8 @@ public sealed partial class MainViewModel
     private string _chipsKey = "";
     private DateTime _chipsAt;
     private Dictionary<int, long> _lastGpu = new();
+    /// <summary>The gufo processes at the last poll (0.56.0: for the context and sessions a measured server runs with).</summary>
+    private IReadOnlyList<GufoProcess> _lastProcs = Array.Empty<GufoProcess>();
 
     /// <summary>Every managed server as it is now, for planning a switch and saving a profile.</summary>
     private List<ServerNow> ServersNow(bool details = true)

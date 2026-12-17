@@ -15,7 +15,7 @@ public enum ServerPage { Overview, Settings, Log, Benchmarks, Chat }
 /// <summary>The sidebar pages, in their order in MainWindow.xaml.</summary>
 public static class Pages
 {
-    public const int Server = 0, Models = 1, Connect = 2, Gateway = 3, Usage = 4, Hardware = 5, Updates = 6, Settings = 7, Help = 8;
+    public const int Server = 0, Models = 1, Connect = 2, Gateway = 3, Privacy = 4, Usage = 5, Hardware = 6, Updates = 7, Settings = 8, Help = 9;
 }
 
 /// <summary>An entry of the "Add a server" menu.</summary>
@@ -60,14 +60,35 @@ public sealed partial class MainViewModel : ObservableObject
     public UsageViewModel Usage { get; }
     /// <summary>0.43.0: the Hardware page (the GPU now, power modes).</summary>
     public HardwareViewModel Hardware { get; }
+    public PrivacyViewModel Privacy { get; }
+
+    /// <summary>0.57.0: the managed servers for the privacy check.</summary>
+    private IReadOnlyList<PrivacyServer> PrivacyServers()
+    {
+        var rows = OtherServers.Rows.ToList();
+        return _host.Settings.Servers.Select(p =>
+        {
+            int? pid = p == TextServer.Profile ? TextServer.Pid : rows.FirstOrDefault(r => r.Profile == p)?.Pid;
+            return new PrivacyServer(p.Name, p.Port, pid, pid is not null, ServerArgs.AsksForNetwork(p));
+        }).ToList();
+    }
+
+    /// <summary>0.57.0: the privacy check's "Restart it on this PC only": the same as Restart on the server's page.</summary>
+    private void RestartOnPort(int port)
+    {
+        var p = _host.Settings.Servers.FirstOrDefault(x => x.Port == port);
+        if (p is null) return;
+        var vm = p == TextServer.Profile ? TextServer : ExtraServer(p);
+        if (vm.RestartCommand.CanExecute(null)) vm.RestartCommand.Execute(null);
+        else Shell.Info($"{p.Name} can't be restarted right now. Stop and start it on the Server page.");
+    }
     /// <summary>0.45.0: the Gateway page.</summary>
     public GatewayViewModel Gateway { get; }
     public ConnectedAppsViewModel Apps { get; }
     private DateTime _lastGpuLook;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowHeader))] private int _selectedTab;
+    [ObservableProperty] private int _selectedTab;
     /// <summary>0.41.1: the text server's status line shows above every page but the Server page, whose card says the same.</summary>
-    public bool ShowHeader => SelectedTab != Pages.Server;
 
     // ---- Server page: sub-page, and the server picked on the Overview for Settings and Log
     [ObservableProperty] private ServerPage _serverPage = ServerPage.Overview;
@@ -84,25 +105,29 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly Dictionary<ServerProfile, ServerViewModel> _extraServers = new();
 
     /// <summary>"Text  ·  Qwen4 35B-A3B" or "Speech to text  ·  port 8081", above Settings and Log.</summary>
-    public string SelectedTitle => SelectedOutside?.Title ?? SelectedServer.CardTitle;
+    public string SelectedTitle => SelectedOutside?.Title
+        ?? (SelectedServer.ModelName.Length > 0 ? $"{SelectedServer.CardTitle}  ·  {SelectedServer.ModelName}" : SelectedServer.CardTitle);
+    /// <summary>0.59.2: the Server page's large title: "Server" on the list, the server's name on its own page.</summary>
+    public string? ServerPageTitle => ServerPage == ServerPage.Overview ? null : SelectedTitle;
     public bool OutsideSelected => SelectedOutside is not null;
     public bool ManagedSelected => SelectedOutside is null;
     /// <summary>The "started elsewhere" panel shows on Settings, Log and Speed when such a server is picked.</summary>
     public bool OutsidePanelVisible => SelectedOutside is not null && ServerPage != ServerPage.Overview;
     partial void OnServerPageChanged(ServerPage value)
     {
+        OnPropertyChanged(nameof(ServerPageTitle));
         OnPropertyChanged(nameof(OutsidePanelVisible));
         if (value == ServerPage.Benchmarks) SelectedServer.LoadBenchmarks();
     }
     partial void OnSelectedServerChanged(ServerViewModel value)
     {
-        OnPropertyChanged(nameof(SelectedTitle)); NotifySelectedStart(); MarkSelection();
+        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); NotifySelectedStart(); MarkSelection();
         if (value != TextServer) value.RefreshLog();
         if (ServerPage == ServerPage.Benchmarks) value.LoadBenchmarks();
     }
     partial void OnSelectedOutsideChanged(OtherServerRow? value)
     {
-        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(OutsideSelected)); OnPropertyChanged(nameof(ManagedSelected)); OnPropertyChanged(nameof(OutsidePanelVisible));
+        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); OnPropertyChanged(nameof(OutsideSelected)); OnPropertyChanged(nameof(ManagedSelected)); OnPropertyChanged(nameof(OutsidePanelVisible));
         MarkSelection();
     }
 
@@ -121,6 +146,8 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The Server page's Overview (from an empty state elsewhere, such as the Gateway's names).</summary>
     [RelayCommand] private void OpenServers() { SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; }
     [RelayCommand] private void OpenSettingsFor(object? card) { SelectServer(card); ServerPage = ServerPage.Settings; }
+    /// <summary>0.59.0: from a server's own page back to the list of servers.</summary>
+    [RelayCommand] private void BackToServers() => ServerPage = ServerPage.Overview;
     [RelayCommand] private void OpenLogFor(object? card) { SelectServer(card); ServerPage = ServerPage.Log; }
 
     /// <summary>The settings view model of a managed extra server (made once, kept while it's managed).</summary>
@@ -243,9 +270,12 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>An installed Gufo model with files missing (often an optional part such as a drafter): a warning, Start stays.</summary>
-    private string SelectedMissing =>
-        SelectedServer.Profile is { IsOtherEngine: false } p && Models.Rows.FirstOrDefault(r => r.Id == p.Model) is { Installed: true, Missing.Count: > 0 } row
-            ? row.MissingText + ". It may not start until it's downloaded again." : "";
+    private ModelRowViewModel? SelectedMissingRow =>
+        SelectedServer.Profile is { IsOtherEngine: false } p && Models.Rows.FirstOrDefault(r => r.Id == p.Model) is { Installed: true, Missing.Count: > 0 } row ? row : null;
+    /// <summary>0.59.0: a short headline; the parts, one by one, are in SelectedMissingDetail (behind the info button).</summary>
+    private string SelectedMissing => SelectedMissingRow is { } row
+        ? (row.MissingBytes > 0 ? $"Needs {Format.Size(row.MissingBytes)} of downloads." : "Some of its files are missing.") : "";
+    public string SelectedMissingDetail => SelectedMissingRow is { } row ? row.MissingText + ". It may not start until it's downloaded again." : "";
     public bool SelectedCanStart => SelectedStartBlock.Length == 0;
     public bool SelectedNeedsDownload => SelectedStartBlock.Length > 0 && SelectedServer.Profile.Model.Length > 0 || SelectedMissing.Length > 0;
     public string SelectedStartText => !SelectedCanStart ? SelectedStartBlock
@@ -255,7 +285,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void NotifySelectedStart()
     {
         OnPropertyChanged(nameof(SelectedStopped)); OnPropertyChanged(nameof(SelectedStartBlock)); OnPropertyChanged(nameof(SelectedCanStart));
-        OnPropertyChanged(nameof(SelectedNeedsDownload)); OnPropertyChanged(nameof(SelectedStartText));
+        OnPropertyChanged(nameof(SelectedNeedsDownload)); OnPropertyChanged(nameof(SelectedStartText)); OnPropertyChanged(nameof(SelectedMissingDetail));
     }
 
     /// <summary>The Start bar's Download: the model on the Models page (Installed to download lost files again, else Get models).</summary>
@@ -440,7 +470,9 @@ public sealed partial class MainViewModel : ObservableObject
     // ---- The status line under every page, and the tray menu's server list
     /// <summary>"2 of 3 servers running  ·  GPU 38.8 / 115.7 GB  ·  Gufo 0.40.0, up to date".</summary>
     [ObservableProperty] private string _statusLine = "";
-    [ObservableProperty] private StatusTone _statusTone = StatusTone.Off;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ServerNavBadge))] private StatusTone _statusTone = StatusTone.Off;
+    /// <summary>0.59.0: a red "!" on Server in the sidebar while a server crashed or needs the user (the bottom bar that said so is gone).</summary>
+    public string ServerNavBadge => StatusTone == StatusTone.Bad ? "!" : "";
     /// <summary>The servers part alone ("2 of 3 servers running"), for the tray icon's tooltip.</summary>
     public string ServersSummary { get; private set; } = "";
     /// <summary>0.41.1: any server runs (Gufo Manager's or another app's): "Stop all..." is greyed out otherwise.</summary>
@@ -461,7 +493,7 @@ public sealed partial class MainViewModel : ObservableObject
         AnyRunning = running + elsewhere > 0 || TextServer.State != ServerState.Stopped;
         var gpuPart = _memory is { } m ? $"GPU {MemoryPlan.Gb(Math.Max(m.Used, m.ServersBytes))} / {MemoryPlan.Gb(m.Total)}" : TextServer.GpuText;
         StatusLine = string.Join("  ·  ", new[] { servers, gpuPart, KeepingAwake ? "keeping the PC awake" : "", Updates.StatusShort }.Where(x => x.Length > 0));
-        StatusTone = TextServer.StateTone == StatusTone.Bad ? StatusTone.Bad
+        StatusTone = TextServer.StateTone == StatusTone.Bad || OtherServers.Rows.Any(r => r.Tone == StatusTone.Bad) ? StatusTone.Bad
             : TextServer.StateTone == StatusTone.Busy ? StatusTone.Busy
             : running > 0 ? StatusTone.Good : StatusTone.Off;
     }
@@ -543,9 +575,11 @@ public sealed partial class MainViewModel : ObservableObject
         _selectedServer = TextServer;
         TextServer.IsSelected = true;
         Models = new ModelsViewModel(host);
+        host.ModelFileBytes = Models.FileBytes;
         Updates = new UpdatesViewModel(host);
         Usage = new UsageViewModel(host);
         Hardware = new HardwareViewModel(host, () => TextServer);
+        Privacy = new PrivacyViewModel(host, PrivacyServers, RestartOnPort, page => SelectedTab = page);
         Gateway = new GatewayViewModel(host, GatewayNow, GatewayStartAsync);
         WireGateway();
         Apps = new ConnectedAppsViewModel(host);
@@ -554,9 +588,10 @@ public sealed partial class MainViewModel : ObservableObject
         Services.UndoBar.Instance.AskFirst = () => host.Settings.AskBeforeReversible;
         // A required MCP token that's missing (settings.json edited by hand) is made now; until then control is refused.
         if (host.Settings.EnsureMcpToken()) host.Save();
-        // 0.47.0: a new install starts in Simple view; an existing one keeps everything it showed (Advanced).
-        if (host.Settings.AdvancedView is null) { host.Settings.AdvancedView = !host.Store.IsNew; host.Save(); }
-        Services.ViewMode.Instance.Advanced = host.Settings.AdvancedView.Value;
+        // 0.59.2: one view (the Simple/Advanced switch is gone); rarely used options are folded on their pages instead.
+        Services.ViewMode.Instance.Advanced = true;
+        Services.Backdrop.SetTheme(host.Settings.Theme);
+        host.NicknamesChanged += () => { OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); };
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();
         // 0.37.0: once Gufo's help says which servers can run on the NPU, the switch shows on their Settings pages.
@@ -622,6 +657,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); TextServer.RefreshInstalledApps(); _ = RunAppCheckAsync(notify: false); }
         if (value == Pages.Usage) Usage.Refresh();
         Hardware.Shown(value == Pages.Hardware);
+        Privacy.Shown(value == Pages.Privacy);
         Gateway.Shown(value == Pages.Gateway);
         if (value == Pages.Help) { Settings.RefreshEnvironment(); RefreshActivity(); }
     }
@@ -664,6 +700,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             var procs = await Task.Run(GufoProcesses.List);
+            _lastProcs = procs;
             var st = await _host.Servers.GetStatusAsync(TextServer.Profile, procs);
             TextServer.ApplyStatus(st);
             if (SelectedTab == Pages.Server) TextServer.RefreshLog();
@@ -741,11 +778,31 @@ public sealed partial class MainViewModel : ObservableObject
             .Distinct();
         var uses = new Dictionary<int, ServerUse>();
         foreach (var port in ports)
-            _host.Users.Record(port, uses[port] = ServerUsers.Find(tcp, port, Environment.ProcessId), _host.ProgramName, now);
+            _host.Users.Record(port, uses[port] = ServerUsers.Find(tcp, port, GufoManagerPids(now)), _host.ProgramName, now);
         _host.Apps.Record(uses, _host.ProgramName, now);
         _anyConnected = uses.Values.Any(u => u.Any);
         if (SelectedTab == Pages.Connect) Apps.Refresh();
         await CountUsageAsync(uses, now);
+    }
+
+    private HashSet<int> _managerPids = new() { Environment.ProcessId };
+    private DateTime _managerPidsAt;
+
+    /// <summary>
+    /// This Gufo Manager and any other running one (looked up every 15 seconds): another copy, such as a test copy beside
+    /// the installed one, checks the same servers, and its checks aren't a program using them.
+    /// </summary>
+    private HashSet<int> GufoManagerPids(DateTime now)
+    {
+        if (!Clock.Due(_managerPidsAt, now, TimeSpan.FromSeconds(15))) return _managerPids;
+        _managerPidsAt = now;
+        var pids = new HashSet<int> { Environment.ProcessId };
+        try
+        {
+            foreach (var p in System.Diagnostics.Process.GetProcessesByName("GufoManager")) using (p) pids.Add(p.Id);
+        }
+        catch (InvalidOperationException) { }
+        return _managerPids = pids;
     }
 
     private readonly Dictionary<string, (long Length, DateTime Written, IReadOnlyList<GufoLogLine> Lines)> _usageLogs = new();
@@ -771,7 +828,7 @@ public sealed partial class MainViewModel : ObservableObject
             var names = uses.TryGetValue(p.Port, out var use) ? UsageTracker.Names(use, _host.ProgramName) : new HashSet<string>();
             foreach (var r in _host.Usage.Check(p.Port, cached.Lines, names, now))
             {
-                _host.UsageBook.Add(now, UsageServerName(p), r);
+                _host.UsageBook.Add(now, UsageServerName(p, _host.Settings), r);
                 added = true;
             }
         }
@@ -806,8 +863,8 @@ public sealed partial class MainViewModel : ObservableObject
     public Action<string, IReadOnlyList<SummarySection>> ShowSummary { get; set; } = (_, _) => { };
 
     /// <summary>"Text: Qwen4-35B-A3B": the server's kind and model, as the usage table shows it.</summary>
-    private static string UsageServerName(ServerProfile p) =>
-        $"{(p.Kind == ServerKind.Llm ? "Text" : p.Kind.DisplayName())}: {(p.Model.Contains('\\') || p.Model.Contains('/') ? Path.GetFileNameWithoutExtension(p.Model) : p.Model)}";
+    private static string UsageServerName(ServerProfile p, Core.Settings.AppSettings s) =>
+        $"{(p.Kind == ServerKind.Llm ? "Text" : p.Kind.DisplayName())}: {Core.Settings.ModelNicknames.For(s, p.Model) ?? (p.Model.Contains('\\') || p.Model.Contains('/') ? Path.GetFileNameWithoutExtension(p.Model) : p.Model)}";
 
     public void StopPolling() => _timer.Stop();
 

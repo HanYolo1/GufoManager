@@ -1,5 +1,156 @@
 # Changelog
 
+## 0.59.2
+
+- **Nicknames for models**: give any model, such as a fine-tune with a long GGUF file name, a short name (Nickname...
+  in its ... menu on Models, or beside Model in a server's Settings). Server cards, the sidebar, Usage and
+  notifications show it; Models shows the full name with the nickname beside it. It's kept in settings (and in the
+  move-to-a-new-PC file), files aren't renamed, and apps and the API still use the name the server answers to. Each
+  change is logged to Activity; an empty nickname shows the model's own name again.
+- **Copy buttons say so**: for a moment each one reads "Copied" with a check mark. Before, a Copy that worked gave
+  no sign, and when it couldn't copy, the reason showed at the very bottom of the page.
+- **Copy works while the server is stopped**: Gufo Manager remembers the model name the server answered to the last
+  time it ran (such as Qwen4-35B-A3B), and copies that. The Manual setup box shows it too.
+- **No more false "settings no longer match"** for an app while its server is stopped. The check compared the app's
+  model name with the install id (qwen4-35b-a3b-q8) instead of the name the server answers to.
+- **The Gateway finds a stopped server by that name too**, so with "start servers apps ask for" on, an app asking for
+  Qwen4-35B-A3B gets its server started.
+- **Connect apps** says what it's for in one line, and the "All roles" choice sits in Continue and Hermes, the two
+  apps that use it.
+- **Sidebar foot**: the text server is one row shaped like the page items above it: a status dot, the model (or its
+  nickname) and, under it, Running or Stopped. A click opens its page; a long name ends in "..." and shows whole in
+  its tooltip. The copy button shows only while the server runs. Gufo Manager's version moved to Help, About.
+- **Stop is red** on every server (Start keeps the accent colour). Stop all... stays plain: it asks first.
+- **Server page**: the text server is the large card; the other servers are compact rows under it, one per line. A
+  running server's card no longer repeats its address. Every card is titled by its type ("Text", "Embeddings") with
+  the model on the line under it; long names end in "..." with the full name in a tooltip. Stop all... and the
+  profile tools moved up beside the status line, so the cards start higher.
+- **GPU memory bar**: when Windows reports less in use than the text server's own log says it took, the bar uses the
+  log's figure (it could show 0.0 GB beside a card saying 31 GB).
+- **Usage**: apps by their proper names (VS Code, Hermes), the Server column wide enough for its names, and the total
+  names its period ("Last 7 days, in all"), so it isn't read against "Your week" (Monday to Sunday).
+- **One view**: the Simple/Advanced switch is gone. Every option shows where it belongs, and the rarely changed ones
+  stay folded (Folders, Updates, Other engines, GPU split, and now agent tools' port and token). The server's
+  Sessions, Speed-up, Benchmarks and Test chat always show. ⓘ buttons on Settings stay beside their text.
+- **A server's own page** has one title, its type and model ("Text · Qwen 27 Main"), with a small "All servers" link
+  and its tabs under it. The server list's cards no longer have an accent border, and every card says "Running"
+  (the once-a-minute check shows only when a server isn't answering).
+- **Calmer red**: the compact server rows' Stop is red text and outline; the text server's card keeps the solid red.
+- **Settings**: shorter labels ("Start with Windows", "Keep running when I close the window"), the detail behind ⓘ.
+  Agent tools' "Port and token" is a plain link that shows them. On a server's settings, the group names (Model,
+  Performance) are larger.
+- **"Every option is at Gufo's default"** no longer sits beside what Gufo chose: with nothing changed and the server
+  running, one line says "Running with Gufo's defaults: 128k context, ...".
+- **Models**: the tab says "Installed (8)"; the line under it no longer repeats the banner; optional parts such as a
+  separate MTP file are added from the row's ... menu (Add an optional part).
+- **Theme**: Settings, General has a Theme choice: Same as Windows (as before), Light or Dark. It applies at once.
+- **Mica Alt**: the window takes Windows 11's Mica Alt material (a stronger tint of the wallpaper than Mica), with the
+  pages on a layer, as in Windows' own Settings. Windows 10, and Windows 11 with transparency effects off, keep a
+  solid background.
+- **Connect apps**: servers.json moved under Manual setup: it's a file, not an app.
+- **Wording**: grammar fixes across the app ("was on on the other PC" and a few comma splices), and a crash
+  hint now names the real "Restart if it stops" box.
+
+## 0.59.1
+
+Finishing touches to the new look.
+
+- **Connect apps**: a tile for each app. Pick one for its steps and its one main button: Connect where Gufo Manager can
+  set the app up for you (with a preview, a backup and Undo), otherwise Copy. The app you picked is remembered, and
+  a green dot marks an app that's connected now.
+- **One type scale** on every page: page titles, section headings, body text and small print, nothing in between.
+- Checked in dark mode and with several servers running: CI now also takes the page pictures that way.
+
+## 0.59.0
+
+A calmer, more refined look. Nothing was taken away: every button and setting is still there, some one click deeper.
+
+- **Sidebar** in three quiet groups: Run (Server, Models), Connect (Connect apps, Gateway, Privacy) and Insights
+  (Usage, Hardware). Updates, Settings and Help sit at the bottom. Privacy moved up, next to the Gateway.
+- **Page titles**: every page opens with its name in large type.
+- **The text server at a glance** moved from the strip across the top of every page to the foot of the sidebar,
+  with its Copy button for the base URL. Pages get that room back.
+- **Server page**: a list of your servers. A click on one opens its own page, with "All servers" to go back and its
+  Settings, Log, Benchmarks and Test chat as tabs. "Save as a profile", "Starter profiles" and "Profile rules" share
+  one "…" menu; Stop all shows only while something runs.
+- **Tabs** are underlined text instead of a row of buttons. Solid blue now marks only a page's main action.
+- **One status**: the bar along the bottom of the window is gone. It said the same as the server status at the foot
+  of the sidebar, which shows its line (servers, GPU memory, Gufo's version) when pointed at.
+- **A server's settings** come in three groups: Model, Performance and When it runs. A model with missing files says
+  how much there is to download ("Needs 33.5 GB of downloads"), with the list behind ⓘ.
+- **Quieter buttons**: Copy and "…" buttons have no frame until pointed at, and "…" is a proper icon.
+- **Explanations** that took a paragraph keep one short line; the rest opens from the ⓘ beside it.
+- **Models**: when several models need files, one banner says how much there is to download, with **Download all**
+  (one question lists them first). Each row has a small "Not fully downloaded" tag instead of an orange line. Update
+  all shows only when there are updates; Check all models' files and each model's quality report moved into the
+  "…" menus.
+- **Connect apps** starts with Set up an app. What's connected now and the manual details (base URL, model name,
+  API key, now called Manual setup) follow.
+- **Hardware**: Start, then the mode and Measure, one step at a time; the table shows once a mode is measured.
+- **A server that needs you** puts a red "!" on Server in the sidebar, and the status there turns red.
+- In the **Simple view**, Benchmarks and Test chat are under Advanced.
+- Plainer part names: "Image input" and "speed-up model (DFlash2)".
+- Roomier cards and page edges, and slightly larger section headings.
+
+## 0.58.0
+
+Three features in one release: the context calculator (0.56.0), the Privacy page (0.57.0) and the weekly summary.
+
+- **Your week**, at the top of the Usage page: this week or last week in a few lines. Requests per app, reply speed
+  against the week before, unexpected stops, updates, disk space, and models with no requests in 30 days. On Mondays,
+  last week's summary is also a notification; untick "Tell me about last week on Mondays" to stop it. Everything comes
+  from files already on this PC (usage, Activity, the models folder).
+- Usage now also keeps how long replies took to generate, so the summary can show real speed. Gufo Manager's own
+  updates are written to Activity, like Gufo's.
+
+## 0.57.0
+
+- **Privacy**, a new page in the sidebar.
+  - **Only allow requests from this device**, on by default. Servers then listen only on this PC (127.0.0.1),
+    whatever a server's address or extra options say. Gufo already listens on this PC only when no address is given,
+    so servers that don't set one are unchanged. If a server already asked for a network address when you update,
+    the switch starts off so it keeps working, and Activity says so. Turning it off asks first.
+  - **The privacy check**, which only reads: the address each running server listens on, any other device connected
+    now, Windows Firewall (on or off, and rules that let other devices reach Gufo), Gufo Manager's own addresses
+    (the Gateway and agent tools are always on this PC only), and what Gufo Manager itself sends over the internet.
+    A server open to the network gets a "Restart it on this PC only" button.
+
+## 0.56.0
+
+- **Context calculator**, under Context and Sessions on a text server's Settings page: how much GPU memory those
+  settings need, as the model's part plus the cache for the context and sessions, and whether that fits under your
+  GPU memory warning. "Compare contexts" opens a table of other contexts and session counts; a click on one sets it
+  (it applies at the next restart). The model's part is what it used when it last ran here; the cache per token comes
+  from the model file's header (22.5 KB per token per session for Qwen4 35B-A3B, which matches Gufo's own numbers on
+  a Strix Halo). Before a model has run here, the estimate uses its file size and says it's rough.
+- The question before a start that would pass your GPU memory warning now uses the same estimate, so it follows the
+  server's context and sessions.
+
+## 0.55.3
+
+- The Text model's card no longer shows "Crashed" every time Gufo Manager opens. At start, Gufo Manager runs
+  `gufo serve llm --help` to read Gufo's options. That command names no port, so it was taken for a server on the
+  default port 8080, and when it ended a moment later the server on 8080 was reported as stopped by itself. Nothing
+  had actually started or crashed.
+
+## 0.55.2
+
+- Updating Gufo Manager from the Updates page no longer depends on the old copy closing within 20 seconds. The setup
+  now waits until the program file is free, up to a minute more. Before, a slower close made the silent update give
+  up, and Gufo Manager wasn't running afterwards. If the file is still in use after that, the setup stops before
+  changing anything and the running copy keeps running.
+
+## 0.55.1
+
+Fixes found while retaking the screenshots.
+
+- Usage, "Used by" and Connect apps no longer count another running Gufo Manager (for example a test copy beside the
+  installed one) as a program using your servers. It checks the same servers, so its checks showed as "GufoManager",
+  and a request from an app that connected only briefly could be credited to it.
+- Usage shows "Gufo Manager" and "GufoManager" as one row (earlier days included).
+- Updates: on a short window the release notes kept only their heading, with "What changed for you" and nothing
+  under it. The page now keeps room for them and scrolls instead.
+
 ## 0.55.0
 
 One-click Connect.

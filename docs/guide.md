@@ -32,7 +32,7 @@ Then:
 
 ## Servers
 
-![The Server page in use: the text server running, with its last answer, how much of its context the last request filled and the app using it; a speech-to-text server running and an embeddings server stopped; the GPU memory bar; and the task profiles, with Voice ticked](screenshots/overview.png)
+![The Server page: "All good: 2 servers running, 52.9 GB free, no updates" at the top; the Voice profile ticked; the text server running Qwen4 35B-A3B, its last answer at 108 tokens/s and the app that sent it; the GPU memory bar with each server's share; a speech-to-text server running and an embeddings server stopped](screenshots/overview.png)
 
 The **Server** page has a card for each server: the text (LLM) server first, then the others (speech to text,
 text to speech, embeddings, reranker, image, video). Each card says what the server is doing: "Loading",
@@ -97,7 +97,7 @@ one table, newest first:
   - Each run is saved with the date, Gufo version, model, quantization, the server's settings, the score, each
     question's result and speed, next to gufo eval's own JSON ("Open gufo eval's output").
 
-![The Benchmarks sub-page at the Z13 size: five speed and quality runs in one table, with a Q8_0 and a UD-Q4_K_XL quality check of Qwen4 35B-A3B ticked; the verdict line "Q8_0 vs UD-Q4_K_XL: +1 question (3 gained, 2 lost), same speed, +9.6 GiB"; the metrics table (score 60/75 and 59/75, answers cut off, time and tokens per question, generation and prompt speed, time to first token, draft tokens accepted, GPU memory 43.3 and 33.7 GiB, total time, Gufo version and settings); the five questions graded differently, in green and red; and question 43 open, passed by Q8_0 and cut off at the token limit by UD-Q4_K_XL](screenshots/benchmarks.png)
+![The Benchmarks sub-page: a speed measurement (107.7 tokens/s, 63% of draft tokens accepted, GPU 95 °C and 71 W) and a 20-question quality check of Qwen4 35B-A3B (18 of 20 passed) in one table, the quality run ticked with its settings and the questions not passed](screenshots/benchmarks.png)
 
 **Reading the results.** Tick one run in the table to see its numbers, or two to compare them (ticking a third
 unticks the oldest). A comparison starts with one line, for example "Q8_0 vs UD-Q4_K_XL: +1 question (3 gained,
@@ -187,7 +187,7 @@ yours afterwards: it isn't changed when the suggestions change.
 
 ## Models
 
-![The Models page, Installed: four models with their type, size and quality report, and the servers that use them](screenshots/models.png)
+![The Models page, Installed: seven models with their type, size, quality report and the servers that use them; one is missing its DFlash2 drafter, with Download again](screenshots/models.png)
 
 - **Installed** lists your models with the servers that use them, and whether newer files are available or files
   are damaged. Each has Update, Download again or Add an optional part; its "..." menu has Check files, Open
@@ -259,7 +259,7 @@ removed there; remove the one you don't use the usual way (Models page, Bring yo
 
 ## Connect apps
 
-![Connect apps: an app connected to the text server now, the connection details, and ready-made settings for VS Code, Continue, Hermes and other tools](screenshots/connect-apps.png)
+![Connect apps: the apps seen today and which server each used, the connection details to copy, and ready-made settings for VS Code, Continue, Hermes, GitHub Copilot and OpenCode](screenshots/connect-apps.png)
 
 Each server's base URL (`http://127.0.0.1:<port>/v1`), model name and API key, with ready-to-paste settings for
 VS Code, Continue, Hermes and other OpenAI-compatible tools. Open an app's row for the steps.
@@ -291,7 +291,11 @@ VS Code, Continue, Hermes and other OpenAI-compatible tools. Open an app's row f
 The **Usage** page shows requests and tokens per program and server, over a day to 90 days. Gufo's log doesn't
 say who sent a request, so each one counts for the program connected to that server at the time.
 
+![The Usage page, last 7 days: requests, prompt tokens and generated tokens per program and server (sample data)](screenshots/usage.png)
+
 ## Gateway
+
+![The Gateway page: one address for every server, on for apps on this PC only; the names apps can use now (the alias code and each running model); and "When a model isn't running", with start on demand ticked, wait up to 2 minutes and stop again after 15 minutes unused](screenshots/gateway.png)
 
 Optional, off until you press **Turn on** on the **Gateway** page. Apps then use one base URL,
 `http://127.0.0.1:41100/v1`, and name a model. Gufo Manager passes each request to the Gufo server running that
@@ -341,7 +345,7 @@ only: it can't load Gufo's models.
 
 ## Updates
 
-![The Updates page: the installed and latest Gufo, what changed for you and previous versions](screenshots/updates.png)
+![The Updates page: Gufo up to date, what's new in 0.42.0, the known-good setup, and previous versions kept for rollback](screenshots/updates.png)
 
 **Gufo.** The Updates page checks Gufo's GitHub releases. An update is downloaded, its SHA-256 checked, tested
 in a staging folder, then swapped in; servers restart afterwards. The previous version is kept for rollback.
@@ -408,6 +412,8 @@ going on now and lists likely reasons, most likely first, each with what to do:
 
 ## Hardware: power and heat
 
+![The Hardware page: the GPU now (temperature, power, clock, load and Windows' power mode), and Power modes with one mode measured: 103.8 tokens/s at 60 W and 96 °C](screenshots/hardware.png)
+
 The **Hardware** page reads the AMD GPU's temperature, power, clock and use through AMD's own monitoring library
 (ADLX, installed with the AMD driver), read-only, every 2 seconds while the page shows. If the library is missing
 or a version Gufo Manager doesn't know, the page says so and shows no readings.
@@ -447,7 +453,7 @@ keep their settings and still apply. **Advanced** shows everything. New installs
   **Activity** list: what happened lately (starts, stops, profile switches, notifications, updates, and from
   0.35.0 each settings change, in words).
 
-![The Settings page: startup and closing, GPU memory and sleep, and agent tools (MCP)](screenshots/settings.png)
+![The Settings page: general (startup, closing and the theme), GPU memory and sleep, and agent tools (MCP)](screenshots/settings.png)
 
 ## Moving to a new PC
 

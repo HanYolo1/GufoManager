@@ -15,11 +15,13 @@ public class CommandSearchCoverageTests
     /// <summary>Commands without a Ctrl+K entry of their own, and why.</summary>
     private static readonly Dictionary<string, string> NotInSearch = new()
     {
+        ["BackToServers"] = "the back link on a server's own page; Go to Server opens the list",
         // Rows, cards and items.
         ["NewMcpToken"] = "replaces the MCP token, cutting off connected apps: kept to its own button beside Copy token on purpose",
         ["OpenServers"] = "the Gateway's empty state button; Ctrl+K already lists the Server page",
         ["StartText"] = "the Start button beside \"Start the text server to measure\" on the Hardware page; the server starts from its card too",
         ["UpdateProfile"] = Row, ["RenameProfile"] = Row, ["DeleteProfile"] = Row,
+        ["RenameModel"] = Row + " (a model's nickname: its ... menu on Models, or Nickname beside Model in a server's Settings)", ["RenameOwn"] = Row,
         ["StartFromSettings"] = "the picked server's Start on its Settings page; the Overview cards start servers",
         ["OpenStatusItem"] = "a button on each line under the Overview's status line; it opens that line's page",
         ["AddAlias"] = "needs a name and a server typed beside it (Gateway page)",
@@ -49,7 +51,7 @@ public class CommandSearchCoverageTests
         ["RollBackAfterSlowdown"] = InPage, ["UndoStop"] = InPage, ["ExportLogLines"] = InPage,
         ["Save"] = InPage, ["Browse"] = InPage, ["BrowseGufo"] = InPage, ["BrowseModels"] = InPage, ["BrowseGguf"] = InPage,
         ["BrowseHf"] = InPage, ["BrowseCache"] = InPage, ["BrowseLogs"] = InPage, ["RefreshModels"] = InPage,
-        ["ResetContext"] = InPage, ["ResetSessions"] = InPage, ["ResetSpeedUp"] = InPage, ["ResetToGufoDefaults"] = InPage,
+        ["ResetContext"] = InPage, ["ResetSessions"] = InPage, ["ToggleMemoryTable"] = InPage, ["Act"] = InPage, ["UseMemoryCell"] = InPage, ["ResetSpeedUp"] = InPage, ["ResetToGufoDefaults"] = InPage,
         ["QualityCancel"] = InPage, ["QualityCopyData"] = InPage, ["QualityShowRaw"] = Row, ["QualityDelete"] = Row,
         ["OpenQuestion"] = Row,
         ["DownloadMtpFile"] = InPage, ["CheckModelFiles"] = InPage, ["ActOnModelNotice"] = InPage, ["ForgetKind"] = Row, ["DismissChanges"] = InPage, ["OpenModelQuality"] = InPage, ["OpenStopGuide"] = InPage, ["AcceptRuleSuggestion"] = InPage, ["VoteBlind"] = InPage, ["FixAppFinding"] = Row, ["DismissRuleSuggestion"] = InPage,

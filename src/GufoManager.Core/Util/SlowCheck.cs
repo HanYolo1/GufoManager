@@ -76,7 +76,7 @@ public static class SlowCheck
         // Windows' power state.
         check.Add("Windows power: " + (f.Power.Length > 0 ? f.Power : "not reported"));
         if (f.Power.Contains("on battery", StringComparison.OrdinalIgnoreCase))
-            reasons.Add(new("The PC is on battery", "On battery Windows and the GPU hold power back, so answers come more slowly.", "Plug it in", null));
+            reasons.Add(new("The PC is on battery", "On battery, Windows and the GPU hold power back, so answers come more slowly.", "Plug it in", null));
         else if (f.Power.Contains("best power efficiency", StringComparison.OrdinalIgnoreCase))
             reasons.Add(new("Windows is set to best power efficiency", "That mode holds the CPU and GPU back.",
                 "Pick Balanced or Best performance in Windows' power settings (Armoury Crate's mode matters too)", null));
@@ -86,7 +86,7 @@ public static class SlowCheck
         check.Add(f.Others.Count == 0 ? "Other programs on the GPU: none worth naming" : "Other programs on the GPU: " + string.Join(", ", f.Others.Take(4).Select(o => o.Name)));
         if (busy.Count > 0)
             reasons.Add(new($"{string.Join(" and ", busy.Take(2).Select(o => $"{o.Name} ({o.Percent:N0}%)"))} {(busy.Count == 1 ? "is" : "are")} using the GPU",
-                "Every program on the GPU shares it; while they're busy the server answers more slowly.", "Close or pause them while you need speed", null));
+                "Every program on the GPU shares it; while they're busy, the server answers more slowly.", "Close or pause them while you need speed", null));
 
         // GPU memory: past the GPU's own share, the rest lives in slower shared memory.
         if (f.ServerBytes is { } sb && f.Dedicated is { } d && d > 0)
@@ -129,7 +129,7 @@ public static class SlowCheck
         if (f.Driver is { } driverNow && f.MeasuredDriver is { } then && driverNow != then)
             reasons.Add(new("The AMD driver changed since the last speed measurement",
                 $"It was {then}" + (f.MeasuredWhen is { } w ? $" ({w})" : "") + $", and is {driverNow} now. A new driver can be slower (or faster) for the same model.",
-                "Measure speed again to compare; if it's slower, going back to the earlier driver tells it apart", null));
+                "Measure speed again to compare; if it's slower, going back to the earlier driver shows whether it is the cause", null));
 
         return new(reasons, check);
     }
