@@ -18,7 +18,7 @@
 - **Connect apps** says what it's for in one line, and the "All roles" choice sits in Continue and Hermes, the two
   apps that use it.
 - **Sidebar foot**: more room around the text server's status, lined up with the page icons and names above. Its copy
-  button shows only while the server runs and says what it copies. The version line is a quieter grey. A long model
+  button sits beside the status, shows only while the server runs and says what it copies. The version line is a quieter grey. A long model
   name ends in "..." and shows whole in its tooltip.
 - **Stop is red** on every server (Start keeps the accent colour). Stop all... stays plain: it asks first.
 - **Server page**: the text server is the large card; the other servers are compact rows under it, one per line. A
