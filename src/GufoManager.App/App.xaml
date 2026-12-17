@@ -386,7 +386,7 @@
                                 <ColumnDefinition x:Name="NavColumn" Width="176"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10,0,0">
+                            <Border Padding="0,10,0,0"><!-- Mica preview: no divider; the pages' layer edge separates them -->
                                 <DockPanel>
                                     <ContentPresenter x:Name="Footer" DockPanel.Dock="Bottom" Content="{TemplateBinding Tag}" Margin="18,20,10,16"
                                                       TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
@@ -397,6 +397,10 @@
                             </Border>
                             <!-- The name lets UI Automation (Narrator, test tools) see the page's content. -->
                             <!-- 0.59.0: every page opens with its name as a large title -->
+                            <!-- Mica preview: the sidebar sits on the backdrop itself; the pages on Windows 11's layer fill, with
+                                 a rounded top-left corner, as in Windows' own Settings. -->
+                            <Border Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}" CornerRadius="8,0,0,0"
+                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0"/>
                             <DockPanel Grid.Column="1">
                                 <!-- 0.59.2: a page may put a small control at the right of its title (ui:PageTools.Tools) -->
                                 <DockPanel DockPanel.Dock="Top">
