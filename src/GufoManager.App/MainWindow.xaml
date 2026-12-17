@@ -939,15 +939,18 @@
                 <StackPanel>
                     <!-- 0.59.0: the status bar under every page said the same; its line (servers, GPU memory, Gufo's version)
                          is this block's tooltip now. -->
-                    <Grid DataContext="{Binding TextServer}" Margin="0,0,0,10"
+                    <!-- 0.59.2: lined up with the page icons and names above (dot in the icon column, text in the name
+                         column), with room to breathe; the copy button only while the server runs. -->
+                    <Grid DataContext="{Binding TextServer}" Margin="0,0,0,14"
                           ToolTip="{Binding DataContext.StatusLine, RelativeSource={RelativeSource AncestorType=Window}}">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="16"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center">
+                        <Ellipse Width="8" Height="8" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,5,0,0" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,8,0">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse Style="{StaticResource Dot}" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
                                 <TextBlock Text="{Binding StateLabel}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
@@ -960,14 +963,17 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </StackPanel>
-                            <TextBlock Text="{Binding ModelName}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding ModelName}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"
+                                       ToolTip="{Binding ModelName}"/>
                         </StackPanel>
-                        <Button Grid.Column="1" Style="{StaticResource Quiet}" Command="{Binding CopyBaseUrlCommand}" MinWidth="40" Padding="8,0"
-                                AutomationProperties.Name="Copy the base URL" ToolTip="Copy the base URL">
+                        <Button Grid.Column="2" Style="{StaticResource Quiet}" Command="{Binding CopyBaseUrlCommand}" MinWidth="36" Padding="8,4" VerticalAlignment="Center"
+                                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
+                                AutomationProperties.Name="Copy the server address" ToolTipService.InitialShowDelay="300">
+                            <Button.ToolTip><TextBlock Text="{Binding BaseUrl, StringFormat='Copy the server address ({0})'}"/></Button.ToolTip>
                             <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource Icons}" FontSize="14"/>
                         </Button>
                     </Grid>
-                    <TextBlock Text="{Binding AppVersion, Mode=OneTime}" Style="{StaticResource Hint}"/>
+                    <TextBlock Text="{Binding AppVersion, Mode=OneTime}" FontSize="12" Margin="28,0,0,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
                 </StackPanel>
             </TabControl.Tag>
 

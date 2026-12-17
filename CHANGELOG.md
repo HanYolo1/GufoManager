@@ -12,6 +12,8 @@
   Qwen4-35B-A3B gets its server started.
 - **Connect apps** says what it's for in one line, and the "All roles" choice sits in Continue and Hermes, the two
   apps that use it.
+- **Sidebar foot**: more room around the text server's status, lined up with the page icons and names above. Its copy
+  button shows only while the server runs and says what it copies. The version line is a quieter grey.
 
 ## 0.59.1
 
