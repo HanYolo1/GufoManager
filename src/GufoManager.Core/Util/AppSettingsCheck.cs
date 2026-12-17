@@ -3,7 +3,9 @@ using System.Text.RegularExpressions;
 namespace GufoManager.Core.Util;
 
 /// <summary>A Gufo server as the check sees it: where it listens, the model it serves, its context.</summary>
-public sealed record CheckServer(string Name, int Port, string Model, bool Running, int? Context);
+/// <param name="NameKnown">0.59.2: whether <paramref name="Model"/> is the name the server answers to (it runs, or ran
+/// it before); a stopped server's install id isn't, so the file's model name isn't compared then.</param>
+public sealed record CheckServer(string Name, int Port, string Model, bool Running, int? Context, bool NameKnown = true);
 
 /// <summary>An app settings file the check reads (never writes).</summary>
 public sealed record AppConfigFile(string App, string Path);
@@ -112,7 +114,9 @@ public static class AppSettingsCheck
                     Add(true, $"points at port {port}, where there's no Gufo server any more. Copy its settings again from the server it should use.");
                 continue;
             }
-            if (server.Model.Length > 0 && !text.Contains(server.Model, StringComparison.OrdinalIgnoreCase))
+            if (!server.NameKnown)
+                Add(false, $"uses {server.Name} (port {port}), which is stopped now. Its model name is checked once it runs.");
+            else if (server.Model.Length > 0 && !text.Contains(server.Model, StringComparison.OrdinalIgnoreCase))
                 Add(true, $"uses {server.Name} (port {port}) but doesn't name the model it serves, {server.Model}. Gufo refuses requests for any other model: connect it again, or copy its settings again.");
             else
                 Add(false, $"uses {server.Name} (port {port}, {server.Model})" + (server.Running ? "." : ", which is stopped now."));

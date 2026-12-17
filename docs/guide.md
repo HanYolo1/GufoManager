@@ -453,7 +453,7 @@ keep their settings and still apply. **Advanced** shows everything. New installs
   **Activity** list: what happened lately (starts, stops, profile switches, notifications, updates, and from
   0.35.0 each settings change, in words).
 
-![The Settings page, Advanced view: startup and closing, GPU memory and sleep, and agent tools (MCP)](screenshots/settings.png)
+![The Settings page: general (startup, closing and the theme), GPU memory and sleep, and agent tools (MCP)](screenshots/settings.png)
 
 ## Moving to a new PC
 

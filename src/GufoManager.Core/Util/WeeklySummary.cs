@@ -50,10 +50,10 @@ public static class WeeklySummary
 
         // Use: requests and tokens, the busiest apps.
         int requests = week.Sum(r => r.Requests);
-        if (requests == 0) lines.Add(new WeekLine("Use", "No requests were counted."));
+        if (requests == 0) lines.Add(new WeekLine("Use", "No requests were counted."));   // 0.59.2: this week's own count; Use by app has its own period
         else
         {
-            var apps = UsageBook.Sum(week).GroupBy(t => t.Client, StringComparer.OrdinalIgnoreCase)
+            var apps = UsageBook.Sum(week).GroupBy(t => AppNames.Display(t.Client), StringComparer.OrdinalIgnoreCase)
                 .Select(g => (App: g.Key, Requests: g.Sum(t => t.Requests))).OrderByDescending(a => a.Requests).ToList();
             long tokens = week.Sum(r => r.PromptTokens + r.GeneratedTokens);
             var top = string.Join(", ", apps.Take(3).Select(a => $"{a.App} {a.Requests:N0}"));

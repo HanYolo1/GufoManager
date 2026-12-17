@@ -72,6 +72,28 @@ public sealed class AppHost
     public void SetModelUpdates(IReadOnlyList<ModelUpdate> updates) { ModelUpdates = updates; ModelNoticesChanged?.Invoke(); }
     /// <summary>A server card's note for its model, or null.</summary>
     public ModelNotice? ModelNoticeFor(string model) => Core.Gufo.ModelUpdates.NoticeFor(model, ModelUpdates, Servers.Catalog);
+    /// <summary>0.59.2: raised after a model's nickname changed, so cards, the sidebar and the Models page show it.</summary>
+    public event Action? NicknamesChanged;
+
+    /// <summary>
+    /// 0.59.2: asks for a model's nickname (empty: its own name again), saves it and logs it to Activity. The file and
+    /// the name apps use stay as they are. False when the user cancelled.
+    /// </summary>
+    public bool AskNickname(string model, string fullName)
+    {
+        if (string.IsNullOrWhiteSpace(model)) return false;
+        var old = Core.Settings.ModelNicknames.For(Settings, model) ?? "";
+        if (Services.Shell.AskText("Nickname", $"A short name for {fullName}, shown on server cards, in the sidebar, in Usage and in notifications.\n\n" +
+                "Leave it empty to show its own name. The file isn't renamed, and apps still use the name the server answers to.", old) is not { } typed) return false;
+        Core.Settings.ModelNicknames.Set(Settings, model, typed);
+        var now = Core.Settings.ModelNicknames.For(Settings, model) ?? "";
+        if (now == old) return false;
+        Save();
+        Activity.Record(now.Length > 0 ? $"Nickname for {fullName}: {now}" : $"Nickname for {fullName} removed");
+        NicknamesChanged?.Invoke();
+        return true;
+    }
+
     /// <summary>A server card's note button was pressed: the Models page acts on it.</summary>
     public event Action<ModelNotice>? ModelNoticeActed;
     public void ActOn(ModelNotice notice) => ModelNoticeActed?.Invoke(notice);

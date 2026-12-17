@@ -115,6 +115,9 @@ public sealed class AppSettings
     /// </summary>
     public Dictionary<string, string> ExtensionKinds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>0.59.2: models' nicknames, by <see cref="ModelNicknames.Key"/> (see <see cref="ModelNicknames"/>).</summary>
+    public Dictionary<string, string> ModelNicknames { get; set; } = new();
+
     /// <summary>The Gufo version a model type this version doesn't know was first seen with (0.30.0).</summary>
     public Dictionary<string, string> NewKindsSeen { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -163,6 +166,9 @@ public sealed class AppSettings
     public bool McpControl { get; set; }
     /// <summary>0.47.0: Advanced view (every option) or Simple (expert options hidden). Null until first decided: Simple for a new install, Advanced for an existing one.</summary>
     public bool? AdvancedView { get; set; }
+
+    /// <summary>0.59.2: "System" (follow Windows), "Light" or "Dark".</summary>
+    public string Theme { get; set; } = "System";
     /// <summary>0.49.0: ask before reversible changes (deleting a profile, resetting options...) instead of offering Undo after them.</summary>
     public bool AskBeforeReversible { get; set; }
     /// <summary>

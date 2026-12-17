@@ -50,9 +50,16 @@ public sealed partial class OtherServerRow : ObservableObject
         ? (Core.Servers.Engines.Find(Profile.Engine)?.Name ?? "engine not registered") is var engine && engine == Profile.Name
             ? $"Text  ·  {engine}" : $"{Profile.Name}  ·  {engine}"
         : Kind.DisplayName();
+    /// <summary>
+    /// 0.59.2: the card's title, by type, as on the text server's card: "Text", "Embeddings", "Text  ·  llama.cpp".
+    /// The model is on the line under it.
+    /// </summary>
+    public string CardTitle => Profile?.IsOtherEngine == true
+        ? $"Text  ·  {Core.Servers.Engines.Find(Profile.Engine)?.Name ?? "engine not registered"}"
+        : Kind == Core.Servers.ServerKind.Llm ? "Text" : Kind.DisplayName();
     /// <summary>0.36.0: "not a Gufo model" on the card of a server another engine runs.</summary>
     public bool IsOtherEngine => Profile?.IsOtherEngine == true;
-    public void EngineChanged() { OnPropertyChanged(nameof(KindTitle)); OnPropertyChanged(nameof(BaseUrl)); OnPropertyChanged(nameof(CardLine1)); }
+    public void EngineChanged() { OnPropertyChanged(nameof(KindTitle)); OnPropertyChanged(nameof(CardTitle)); OnPropertyChanged(nameof(BaseUrl)); OnPropertyChanged(nameof(CardLine1)); }
     public string Detail => string.Join("  ·  ", new[]
     {
         ModelDisplay,
@@ -61,7 +68,8 @@ public sealed partial class OtherServerRow : ObservableObject
     }.Where(x => x.Length > 0));
 
     /// <summary>The model for people: a GGUF file by its name, an experimental one by its name and "(experimental)".</summary>
-    public string ModelDisplay => Core.Models.RetiredDownloads.ForFileName(Model) is { } x ? x.Name + " (experimental)"
+    public string ModelDisplay => NicknameFor?.Invoke(Model) is { } nick ? nick   // 0.59.2
+        : Core.Models.RetiredDownloads.ForFileName(Model) is { } x ? x.Name + " (experimental)"
         : Core.Servers.ServerArgs.IsGgufPath(Model) ? Path.GetFileNameWithoutExtension(Model.Trim())
         : IsOtherEngine && Path.IsPathFullyQualified(Model.Trim()) ? Path.GetFileName(Model.Trim().TrimEnd('\\', '/'))
         : Model;
@@ -80,7 +88,8 @@ public sealed partial class OtherServerRow : ObservableObject
             var state = UsedBy.Length > 0 ? UsedBy
                 : IsManaged ? (IsRunning ? "running" : IdleNote ?? "stopped")
                 : StartedBy;
-            return Sentence(IsRunning && Health.Length > 0 ? $"{state}  ·  {Health}" : state);
+            // 0.59.2: "Running", as on the text server's card; the status check shows only when it isn't answering
+            return Sentence(IsRunning && Health.Length > 0 && !Health.StartsWith("answering", StringComparison.Ordinal) ? $"{state}  ·  {Health}" : state);
         }
     }
 
@@ -110,6 +119,10 @@ public sealed partial class OtherServerRow : ObservableObject
 
     /// <summary>The note for its model (0.29.0): newer files from Gufo, or Gufo's own build of an experimental model.</summary>
     public Func<string, GufoManager.Core.Gufo.ModelNotice?>? NoticeFor { get; init; }
+    /// <summary>0.59.2: the model's nickname, or null.</summary>
+    public Func<string, string?>? NicknameFor { get; init; }
+    /// <summary>After a nickname changes: the card shows it.</summary>
+    public void NicknameChanged() { OnPropertyChanged(nameof(ModelDisplay)); OnPropertyChanged(nameof(CardLine1)); OnPropertyChanged(nameof(Detail)); }
     public string ModelNote => NoticeFor?.Invoke(Model)?.Brief ?? "";
     public string ModelNoteTip => NoticeFor?.Invoke(Model)?.Text ?? "";
     public bool HasModelNote => ModelNote.Length > 0;
@@ -156,6 +169,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         _textServer = textServer;
         Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasRows));
         _host.ModelNoticesChanged += () => { foreach (var r in Rows) r.RefreshModelNote(); };
+        _host.NicknamesChanged += () => { foreach (var r in Rows) r.NicknameChanged(); };
     }
 
     /// <summary>Updates the rows from a process list; GPU memory only when asked (it's a slower query).</summary>
@@ -176,7 +190,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
             _key = key;
             Rows.Clear();
             foreach (var w in wanted.OrderBy(w => w.Port))
-                Rows.Add(new OtherServerRow { Port = w.Port, Kind = w.Kind, Profile = w.Profile, Outside = w.Outside, SaveSettings = _host.Save, NoticeFor = _host.ModelNoticeFor });
+                Rows.Add(new OtherServerRow { Port = w.Port, Kind = w.Kind, Profile = w.Profile, Outside = w.Outside, SaveSettings = _host.Save, NoticeFor = _host.ModelNoticeFor, NicknameFor = m => Core.Settings.ModelNicknames.For(_host.Settings, m) });
         }
         foreach (var r in Rows)
         {
@@ -405,7 +419,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         if (r?.Outside is not { } o) return;
         var p = OutsideServers.ToProfile(o, _host.Settings.Servers);
         if (!Shell.Confirm($"Let Gufo Manager manage the {r.Kind.DisplayName()} server on port {r.Port}?\n\n" +
-                           $"It keeps running as it is. Gufo Manager then starts and stops it here, and starts it again after Gufo updates " +
+                           $"It keeps running as it is. Gufo Manager then starts and stops it here, and starts it again after Gufo updates, " +
                            $"with the same options:\n   gufo {ServerArgs.Join(ServerArgs.Build(p, null, null))}\n" +
                            $"From its next start its log is {_host.Settings.LogFileFor(p)}.", "Manage this server")) return;
         _host.Settings.Servers.Add(p);

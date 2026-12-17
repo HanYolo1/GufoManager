@@ -23,7 +23,10 @@ public sealed partial class MainViewModel
         var contexts = new Dictionary<int, int?>();
         foreach (var p in _host.Settings.Servers.Where(p => p.Kind == ServerKind.Llm)) contexts[p.Port] = p.Context;
         contexts[TextServer.Profile.Port] = TextServer.ServedContext ?? TextServer.Profile.Context;
-        return DirectoryServers().Select(s => new CheckServer(s.Name, s.Port, s.Model, s.Running, contexts.GetValueOrDefault(s.Port))).ToList();
+        // 0.59.2: the model name is known while a server runs, and for the text server from the last time it ran.
+        var t = TextServer;
+        bool NameKnown(DirectoryServer s) => s.Running || (s.Port == t.Profile.Port && t.ModelForApps.Length > 0);
+        return DirectoryServers().Select(s => new CheckServer(s.Name, s.Port, s.Model, s.Running, contexts.GetValueOrDefault(s.Port), NameKnown(s))).ToList();
     }
 
     private static IReadOnlyList<AppConfigFile> CheckFiles() => AppSettingsCheck.Files(

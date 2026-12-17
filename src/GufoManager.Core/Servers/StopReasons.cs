@@ -79,7 +79,7 @@ public static class StopReasons
             "Start it again. If it keeps happening, check the Updates page for a newer Gufo.", StopFix.None, GuideInternal),
         new(new[] { "event=shutdown_requested" },
             "Something asked it to shut down.",
-            "Another program, or a command typed elsewhere, stopped it. Untick \"Restart it if it stops unexpectedly\" if that's expected.", StopFix.None, GuideShutdown),
+            "Another program, or a command typed elsewhere, stopped it. Untick \"Restart if it stops\" if that's expected.", StopFix.None, GuideShutdown),
     };
 
     /// <summary>The lines of the last run: after the last "==== " header (all lines if there's none).</summary>

@@ -16,6 +16,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Services.CopyFlash.Register();
+        Services.Backdrop.Register(this);
         // Ctrl+K: find a page, server, action or setting by typing.
         PreviewKeyDown += (_, e) =>
         {

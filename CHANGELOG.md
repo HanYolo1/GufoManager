@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.59.2
+
+- **Nicknames for models**: give any model, such as a fine-tune with a long GGUF file name, a short name (Nickname...
+  in its ... menu on Models, or beside Model in a server's Settings). Server cards, the sidebar, Usage and
+  notifications show it; Models shows the full name with the nickname beside it. It's kept in settings (and in the
+  move-to-a-new-PC file), files aren't renamed, and apps and the API still use the name the server answers to. Each
+  change is logged to Activity; an empty nickname shows the model's own name again.
+- **Copy buttons say so**: for a moment each one reads "Copied" with a check mark. Before, a Copy that worked gave
+  no sign, and when it couldn't copy, the reason showed at the very bottom of the page.
+- **Copy works while the server is stopped**: Gufo Manager remembers the model name the server answered to the last
+  time it ran (such as Qwen4-35B-A3B), and copies that. The Manual setup box shows it too.
+- **No more false "settings no longer match"** for an app while its server is stopped. The check compared the app's
+  model name with the install id (qwen4-35b-a3b-q8) instead of the name the server answers to.
+- **The Gateway finds a stopped server by that name too**, so with "start servers apps ask for" on, an app asking for
+  Qwen4-35B-A3B gets its server started.
+- **Connect apps** says what it's for in one line, and the "All roles" choice sits in Continue and Hermes, the two
+  apps that use it.
+- **Sidebar foot**: the text server is one row shaped like the page items above it: a status dot, the model (or its
+  nickname) and, under it, Running or Stopped. A click opens its page; a long name ends in "..." and shows whole in
+  its tooltip. The copy button shows only while the server runs. Gufo Manager's version moved to Help, About.
+- **Stop is red** on every server (Start keeps the accent colour). Stop all... stays plain: it asks first.
+- **Server page**: the text server is the large card; the other servers are compact rows under it, one per line. A
+  running server's card no longer repeats its address. Every card is titled by its type ("Text", "Embeddings") with
+  the model on the line under it; long names end in "..." with the full name in a tooltip. Stop all... and the
+  profile tools moved up beside the status line, so the cards start higher.
+- **GPU memory bar**: when Windows reports less in use than the text server's own log says it took, the bar uses the
+  log's figure (it could show 0.0 GB beside a card saying 31 GB).
+- **Usage**: apps by their proper names (VS Code, Hermes), the Server column wide enough for its names, and the total
+  names its period ("Last 7 days, in all"), so it isn't read against "Your week" (Monday to Sunday).
+- **One view**: the Simple/Advanced switch is gone. Every option shows where it belongs, and the rarely changed ones
+  stay folded (Folders, Updates, Other engines, GPU split, and now agent tools' port and token). The server's
+  Sessions, Speed-up, Benchmarks and Test chat always show. ⓘ buttons on Settings stay beside their text.
+- **A server's own page** has one title, its type and model ("Text · Qwen 27 Main"), with a small "All servers" link
+  and its tabs under it. The server list's cards no longer have an accent border, and every card says "Running"
+  (the once-a-minute check shows only when a server isn't answering).
+- **Calmer red**: the compact server rows' Stop is red text and outline; the text server's card keeps the solid red.
+- **Settings**: shorter labels ("Start with Windows", "Keep running when I close the window"), the detail behind ⓘ.
+  Agent tools' "Port and token" is a plain link that shows them. On a server's settings, the group names (Model,
+  Performance) are larger.
+- **"Every option is at Gufo's default"** no longer sits beside what Gufo chose: with nothing changed and the server
+  running, one line says "Running with Gufo's defaults: 128k context, ...".
+- **Models**: the tab says "Installed (8)"; the line under it no longer repeats the banner; optional parts such as a
+  separate MTP file are added from the row's ... menu (Add an optional part).
+- **Theme**: Settings, General has a Theme choice: Same as Windows (as before), Light or Dark. It applies at once.
+- **Mica Alt**: the window takes Windows 11's Mica Alt material (a stronger tint of the wallpaper than Mica), with the
+  pages on a layer, as in Windows' own Settings. Windows 10, and Windows 11 with transparency effects off, keep a
+  solid background.
+- **Connect apps**: servers.json moved under Manual setup: it's a file, not an app.
+- **Wording**: grammar fixes across the app ("was on on the other PC" and a few comma splices), and a crash
+  hint now names the real "Restart if it stops" box.
+
 ## 0.59.1
 
 Finishing touches to the new look.

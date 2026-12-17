@@ -66,11 +66,11 @@ public static class SettingsTransfer
     {
         var lines = new List<string>();
         if (imported.McpEnabled && !current.McpEnabled)
-            lines.Add("Agent tools (MCP) were on on the other PC. They stay off here: turn them on in Settings if you want them.");
+            lines.Add("On the other PC, agent tools (MCP) were on. They stay off here: turn them on in Settings if you want them.");
         if (imported.McpControl && !current.McpControl)
-            lines.Add("Agent control (start, stop, switch) was on on the other PC. It stays off here: turning it on asks first, in Settings.");
+            lines.Add("On the other PC, agent control (start, stop, switch) was on. It stays off here: turning it on asks first, in Settings.");
         if (imported.GatewayEnabled && !current.GatewayEnabled)
-            lines.Add("The Gateway was on on the other PC. It stays off here: turn it on from the Gateway page if you want it.");
+            lines.Add("On the other PC, the Gateway was on. It stays off here: turn it on from the Gateway page if you want it.");
         if (imported.ProfileRules.Any(r => r.SwitchOnItsOwn))
             lines.Add("Some profile rules switched on their own on the other PC. Here they only suggest: allow switching per rule in Server > Rules.");
         return lines;

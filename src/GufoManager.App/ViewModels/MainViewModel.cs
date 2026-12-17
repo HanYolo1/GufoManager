@@ -105,25 +105,29 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly Dictionary<ServerProfile, ServerViewModel> _extraServers = new();
 
     /// <summary>"Text  ·  Qwen4 35B-A3B" or "Speech to text  ·  port 8081", above Settings and Log.</summary>
-    public string SelectedTitle => SelectedOutside?.Title ?? SelectedServer.CardTitle;
+    public string SelectedTitle => SelectedOutside?.Title
+        ?? (SelectedServer.ModelName.Length > 0 ? $"{SelectedServer.CardTitle}  ·  {SelectedServer.ModelName}" : SelectedServer.CardTitle);
+    /// <summary>0.59.2: the Server page's large title: "Server" on the list, the server's name on its own page.</summary>
+    public string? ServerPageTitle => ServerPage == ServerPage.Overview ? null : SelectedTitle;
     public bool OutsideSelected => SelectedOutside is not null;
     public bool ManagedSelected => SelectedOutside is null;
     /// <summary>The "started elsewhere" panel shows on Settings, Log and Speed when such a server is picked.</summary>
     public bool OutsidePanelVisible => SelectedOutside is not null && ServerPage != ServerPage.Overview;
     partial void OnServerPageChanged(ServerPage value)
     {
+        OnPropertyChanged(nameof(ServerPageTitle));
         OnPropertyChanged(nameof(OutsidePanelVisible));
         if (value == ServerPage.Benchmarks) SelectedServer.LoadBenchmarks();
     }
     partial void OnSelectedServerChanged(ServerViewModel value)
     {
-        OnPropertyChanged(nameof(SelectedTitle)); NotifySelectedStart(); MarkSelection();
+        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); NotifySelectedStart(); MarkSelection();
         if (value != TextServer) value.RefreshLog();
         if (ServerPage == ServerPage.Benchmarks) value.LoadBenchmarks();
     }
     partial void OnSelectedOutsideChanged(OtherServerRow? value)
     {
-        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(OutsideSelected)); OnPropertyChanged(nameof(ManagedSelected)); OnPropertyChanged(nameof(OutsidePanelVisible));
+        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); OnPropertyChanged(nameof(OutsideSelected)); OnPropertyChanged(nameof(ManagedSelected)); OnPropertyChanged(nameof(OutsidePanelVisible));
         MarkSelection();
     }
 
@@ -584,9 +588,10 @@ public sealed partial class MainViewModel : ObservableObject
         Services.UndoBar.Instance.AskFirst = () => host.Settings.AskBeforeReversible;
         // A required MCP token that's missing (settings.json edited by hand) is made now; until then control is refused.
         if (host.Settings.EnsureMcpToken()) host.Save();
-        // 0.47.0: a new install starts in Simple view; an existing one keeps everything it showed (Advanced).
-        if (host.Settings.AdvancedView is null) { host.Settings.AdvancedView = !host.Store.IsNew; host.Save(); }
-        Services.ViewMode.Instance.Advanced = host.Settings.AdvancedView.Value;
+        // 0.59.2: one view (the Simple/Advanced switch is gone); rarely used options are folded on their pages instead.
+        Services.ViewMode.Instance.Advanced = true;
+        Services.Backdrop.SetTheme(host.Settings.Theme);
+        host.NicknamesChanged += () => { OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); };
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();
         // 0.37.0: once Gufo's help says which servers can run on the NPU, the switch shows on their Settings pages.
@@ -823,7 +828,7 @@ public sealed partial class MainViewModel : ObservableObject
             var names = uses.TryGetValue(p.Port, out var use) ? UsageTracker.Names(use, _host.ProgramName) : new HashSet<string>();
             foreach (var r in _host.Usage.Check(p.Port, cached.Lines, names, now))
             {
-                _host.UsageBook.Add(now, UsageServerName(p), r);
+                _host.UsageBook.Add(now, UsageServerName(p, _host.Settings), r);
                 added = true;
             }
         }
@@ -858,8 +863,8 @@ public sealed partial class MainViewModel : ObservableObject
     public Action<string, IReadOnlyList<SummarySection>> ShowSummary { get; set; } = (_, _) => { };
 
     /// <summary>"Text: Qwen4-35B-A3B": the server's kind and model, as the usage table shows it.</summary>
-    private static string UsageServerName(ServerProfile p) =>
-        $"{(p.Kind == ServerKind.Llm ? "Text" : p.Kind.DisplayName())}: {(p.Model.Contains('\\') || p.Model.Contains('/') ? Path.GetFileNameWithoutExtension(p.Model) : p.Model)}";
+    private static string UsageServerName(ServerProfile p, Core.Settings.AppSettings s) =>
+        $"{(p.Kind == ServerKind.Llm ? "Text" : p.Kind.DisplayName())}: {Core.Settings.ModelNicknames.For(s, p.Model) ?? (p.Model.Contains('\\') || p.Model.Contains('/') ? Path.GetFileNameWithoutExtension(p.Model) : p.Model)}";
 
     public void StopPolling() => _timer.Stop();
 
