@@ -399,7 +399,7 @@
                             <!-- 0.59.0: every page opens with its name as a large title -->
                             <!-- Mica preview: the sidebar sits on the backdrop itself; the pages on Windows 11's layer fill, with
                                  a rounded top-left corner, as in Windows' own Settings. -->
-                            <Border Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}" CornerRadius="8,0,0,0"
+                            <Border Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}" CornerRadius="8,0,0,0" Visibility="{x:Static ui:Backdrop.PageLayerVisibility}"
                                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0"/>
                             <DockPanel Grid.Column="1">
                                 <!-- 0.59.2: a page may put a small control at the right of its title (ui:PageTools.Tools) -->
