@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GufoManager.App.Services;
 using GufoManager.Core.Servers;
+using GufoManager.Core.Util;
 
 namespace GufoManager.App.ViewModels;
 
@@ -36,9 +37,10 @@ public sealed partial class UsageViewModel : ObservableObject
         var totals = _host.UsageBook.Totals(From);
         Lines.Clear();
         foreach (var t in totals)
-            Lines.Add(new UsageLine(t.Client, t.Server, t.Requests.ToString("N0", CultureInfo.CurrentCulture), Tokens(t.PromptTokens), Tokens(t.GeneratedTokens), TipFor(t.Client)));
+            Lines.Add(new UsageLine(AppNames.Display(t.Client), t.Server, t.Requests.ToString("N0", CultureInfo.CurrentCulture), Tokens(t.PromptTokens), Tokens(t.GeneratedTokens), TipFor(t.Client)));
         TotalText = totals.Count == 0 ? "" :
-            $"In all: {totals.Sum(t => t.Requests):N0} requests, {Tokens(totals.Sum(t => t.PromptTokens))} prompt tokens, {Tokens(totals.Sum(t => t.GeneratedTokens))} generated.";
+            // 0.59.2: names the period, so it isn't read against "Your week", which counts Monday to Sunday.
+            $"{Periods[PeriodIndex]}, in all: {totals.Sum(t => t.Requests):N0} requests, {Tokens(totals.Sum(t => t.PromptTokens))} prompt tokens, {Tokens(totals.Sum(t => t.GeneratedTokens))} generated.";
         OnPropertyChanged(nameof(HasLines));
     }
 

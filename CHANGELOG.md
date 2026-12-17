@@ -13,7 +13,17 @@
 - **Connect apps** says what it's for in one line, and the "All roles" choice sits in Continue and Hermes, the two
   apps that use it.
 - **Sidebar foot**: more room around the text server's status, lined up with the page icons and names above. Its copy
-  button shows only while the server runs and says what it copies. The version line is a quieter grey.
+  button shows only while the server runs and says what it copies. The version line is a quieter grey. Long model
+  names wrap onto a second line.
+- **Stop is red** on every server (Start keeps the accent colour). Stop all... stays plain: it asks first.
+- **Server page**: the text server is the large card; the other servers are compact rows under it, one per line. A
+  running server's card no longer repeats its address.
+- **GPU memory bar**: when Windows reports less in use than the text server's own log says it took, the bar uses the
+  log's figure (it could show 0.0 GB beside a card saying 31 GB).
+- **Usage**: apps by their proper names (VS Code, Hermes), the Server column wide enough for its names, and the total
+  names its period ("Last 7 days, in all"), so it isn't read against "Your week" (Monday to Sunday).
+- **Settings**: the Simple/Advanced switch sits beside the page title, and ⓘ buttons stay beside their text.
+- **Connect apps**: servers.json moved under Manual setup: it's a file, not an app.
 
 ## 0.59.1
 

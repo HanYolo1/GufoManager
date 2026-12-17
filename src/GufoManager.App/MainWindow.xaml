@@ -11,6 +11,13 @@
         Title="Gufo Manager" Icon="Assets/gufo.ico"
         Width="1180" Height="860" MinWidth="820" MinHeight="560">
     <Window.Resources>
+        <!-- 0.59.2: Settings' Simple/Advanced switch, shown beside its page title (ui:PageTools.Tools) -->
+        <StackPanel x:Key="SettingsViewTools" Orientation="Horizontal" x:Shared="False">
+                        <TextBlock Text="View" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <RadioButton Content="Simple" Style="{StaticResource Segment}" GroupName="ViewMode" IsChecked="{Binding Settings.SimpleView}"/>
+                        <RadioButton Content="Advanced" Style="{StaticResource Segment}" GroupName="ViewMode" IsChecked="{Binding Settings.AdvancedView}"/>
+                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About the view" Margin="2,-12,0,-12" ToolTip="{Binding Settings.ViewHint}"/>
+                    </StackPanel>
         <!-- A quiet button for the dark header. -->
         <Style x:Key="HeaderButton" TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource HeaderText}"/>
@@ -1140,7 +1147,7 @@
                                             <Button Content="Apply now" Command="{Binding RestartCommand}" Margin="0,0,8,0"
                                                     Visibility="{Binding PendingRestart, Converter={StaticResource BoolToVis}}"
                                                     ToolTip="Saved settings apply after a restart: restart it now"/>
-                                            <Button Content="{Binding ToggleText}" Style="{StaticResource Primary}" Command="{Binding ToggleCommand}" MinWidth="88">
+                                            <Button Content="{Binding ToggleText}" Tag="{Binding ToggleText}" Style="{StaticResource StartStop}" Command="{Binding ToggleCommand}" MinWidth="88">
                                                 <AutomationProperties.Name><MultiBinding StringFormat="{}{0} {1}"><Binding Path="ToggleText"/><Binding Path="Name"/></MultiBinding></AutomationProperties.Name>
                                             </Button>
                                             <Button Style="{StaticResource More}" Margin="8,0,0,0" MinWidth="44" ToolTip="More actions"
@@ -1279,11 +1286,11 @@
                                 <TextBlock Text="{Binding OtherGpuText}" Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
                                            Visibility="{Binding OtherGpuText, Converter={StaticResource TextToVisible}}"
                                            ToolTip="Programs other than the servers that keep the GPU busy (5% of the time or more) or hold 1 GB or more of its memory, from Windows' GPU counters. They share the GPU's memory bandwidth with the servers."/>
-                                <!-- Other servers: cards that share the row (0.34.2), at least 288 wide, wrapping when there's no room -->
+                                <!-- Other servers: 0.59.2: one compact row each under the text server's card (was tiles of mixed widths) -->
                                 <ItemsControl ItemsSource="{Binding OtherServers.Rows}" Margin="0,12,0,0" Focusable="False">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
-                                            <ui:ResponsiveColumns MinColumnWidth="288" MaxColumns="4" ColumnGap="12" RowGap="12"/>
+                                            <ui:ResponsiveColumns MinColumnWidth="288" MaxColumns="1" ColumnGap="12" RowGap="8"/>
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
@@ -1302,18 +1309,8 @@
                                                         </Style.Triggers>
                                                     </Style>
                                                 </Border.Style>
-                                                <StackPanel>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Ellipse Style="{StaticResource Dot}" Fill="{Binding Tone, Converter={StaticResource ToneToBrush}}"/>
-                                                        <TextBlock Text="{Binding KindTitle}" FontWeight="SemiBold"/>
-                                                    </StackPanel>
-                                                    <TextBlock Text="{Binding CardLine1}" Style="{StaticResource Hint}" Margin="18,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
-                                                    <TextBlock Text="{Binding CardLine2}" Style="{StaticResource Hint}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
-                                                    <TextBlock Text="{Binding Activity}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                                                               Visibility="{Binding HasActivity, Converter={StaticResource BoolToVis}}" ToolTip="{Binding Activity}"/>
-                                                    <TextBlock Text="{Binding ModelNote}" ToolTip="{Binding ModelNoteTip}" Margin="18,2,0,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Visibility="{Binding HasModelNote, Converter={StaticResource BoolToVis}}"/>
-                                                    <StackPanel Orientation="Horizontal" Margin="18,8,0,0">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                                                         <Button Content="Undo" MinWidth="76" Margin="0,0,8,0" Visibility="{Binding ShowUndo, Converter={StaticResource BoolToVis}}"
                                                                 ToolTip="Stopped just now: start it again with the same settings"
                                                                 Command="{Binding DataContext.OtherServers.UndoCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
@@ -1321,7 +1318,7 @@
                                                                 Command="{Binding DataContext.OtherServers.StartCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
                                                             <AutomationProperties.Name><MultiBinding StringFormat="Start {0}, port {1}"><Binding Path="KindTitle"/><Binding Path="Port"/></MultiBinding></AutomationProperties.Name>
                                                         </Button>
-                                                        <Button Content="Stop" MinWidth="76" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
+                                                        <Button Content="Stop" MinWidth="76" Style="{StaticResource Danger}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
                                                                 Command="{Binding DataContext.OtherServers.StopCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
                                                             <AutomationProperties.Name><MultiBinding StringFormat="Stop {0}, port {1}"><Binding Path="KindTitle"/><Binding Path="Port"/></MultiBinding></AutomationProperties.Name>
                                                         </Button>
@@ -1353,7 +1350,19 @@
                                                             <TextBlock Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                                         </Button>
                                                     </StackPanel>
-                                                </StackPanel>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Style="{StaticResource Dot}" Fill="{Binding Tone, Converter={StaticResource ToneToBrush}}"/>
+                                                        <TextBlock Text="{Binding KindTitle}" FontWeight="SemiBold"/>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding CardLine1}" Style="{StaticResource Hint}" Margin="18,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                                    <TextBlock Text="{Binding CardLine2}" Style="{StaticResource Hint}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                                    <TextBlock Text="{Binding Activity}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                                               Visibility="{Binding HasActivity, Converter={StaticResource BoolToVis}}" ToolTip="{Binding Activity}"/>
+                                                    <TextBlock Text="{Binding ModelNote}" ToolTip="{Binding ModelNoteTip}" Margin="18,2,0,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Visibility="{Binding HasModelNote, Converter={StaticResource BoolToVis}}"/>
+                                                    </StackPanel>
+                                                </DockPanel>
                                             </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -1972,15 +1981,6 @@
                                             </StackPanel>
                                         </Grid>
                                     </RadioButton>
-                                    <RadioButton x:Name="AppTile_serversjson" Style="{StaticResource AppTile}" GroupName="ConnectApp" ui:Remember.Section="connect.serversjson"
-                                                 AutomationProperties.Name="All your servers, for agent tools (servers.json)" ToolTip="All your servers, for agent tools (servers.json)">
-                                        <Grid>
-                                            <StackPanel>
-                                                <TextBlock Text="&#xE8A5;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,8" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                                <TextBlock Text="servers.json" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                            </StackPanel>
-                                        </Grid>
-                                    </RadioButton>
                                 </WrapPanel>
                                 <!-- VS Code -->
                                 <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=AppTile_vscode, Converter={StaticResource BoolToVis}}">
@@ -2132,19 +2132,6 @@
                                     <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
                                                Text="Any OpenAI-compatible client works with the three values above. Many read OPENAI_BASE_URL and OPENAI_API_KEY from the environment: paste the copied lines into the PowerShell window you start the tool from. Agent tools send long prompts, so give the server a large context on the Server page."/>
                                 </StackPanel>
-                                <!-- servers.json -->
-                                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=AppTile_serversjson, Converter={StaticResource BoolToVis}}">
-                                    <Separator Margin="0,0,0,10"/>
-                                    <DockPanel Margin="0,0,0,4">
-                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                                            <Button Command="{Binding DataContext.CopyServerDirectoryPathCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,6,0" AutomationProperties.Name="Copy the path of servers.json"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy path"/></StackPanel></Button>
-                                            <Button Command="{Binding DataContext.OpenServerDirectoryCommand, RelativeSource={RelativeSource AncestorType=Window}}" Content="Open" AutomationProperties.Name="Open servers.json"/>
-                                        </WrapPanel>
-                                        <TextBlock Text="All your servers, for agent tools (servers.json)" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                                    </DockPanel>
-                                    <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4"
-                                               Text="Gufo Manager keeps a list of your servers in servers.json: each server's kind, base URL, model name, whether it's running and whether it was started elsewhere, plus your task profiles and which one is active. An agent tool can read it to see what's available and choose the model itself; Gufo Manager never picks a model or routes requests. The file is updated as things change, holds no tokens or keys, and is read-only for tools."/>
-                                </StackPanel>
                                 <!-- 0.59.2: what Copy did (or why it didn't), next to the buttons rather than at the bottom of the page -->
                                 <TextBlock Text="{Binding CopiedText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="4,8,4,0" Visibility="{Binding CopiedText, Converter={StaticResource TextToVisible}}"/>
                             </StackPanel>
@@ -2251,6 +2238,18 @@
                                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
                                         </Button>
                                     </Grid>
+                                    <!-- 0.59.2: servers.json is a file, not an app: here with the other values to paste, not a tile -->
+                                    <DockPanel Margin="0,10,0,0">
+                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Button Command="{Binding DataContext.CopyServerDirectoryPathCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,6,0" Style="{StaticResource Quiet}" AutomationProperties.Name="Copy the path of servers.json"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy path"/></StackPanel></Button>
+                                            <Button Style="{StaticResource Quiet}" Command="{Binding DataContext.OpenServerDirectoryCommand, RelativeSource={RelativeSource AncestorType=Window}}" Content="Open" AutomationProperties.Name="Open servers.json"/>
+                                        </WrapPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="All your servers (servers.json)" VerticalAlignment="Center"/>
+                                            <Button Style="{StaticResource Info}" AutomationProperties.Name="About servers.json" Margin="2,-12,0,-12"
+                                                    ToolTip="Gufo Manager keeps a list of your servers in servers.json: each server's kind, base URL, model name, whether it's running and whether it was started elsewhere, plus your task profiles and which one is active. An agent tool can read it to see what's available and choose the model itself; Gufo Manager never picks a model or routes requests. The file is updated as things change, holds no tokens or keys, and is read-only for tools."/>
+                                        </StackPanel>
+                                    </DockPanel>
                                 </StackPanel>
                             </Border>
                         </ui:ResponsiveColumns>
@@ -2599,8 +2598,8 @@
                                            Visibility="{Binding HasLines, Converter={StaticResource FalseToVisible}}"/>
                                 <Grid Visibility="{Binding HasLines, Converter={StaticResource BoolToVis}}" Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="2*"/>
-                                        <ColumnDefinition Width="2*"/>
+                                        <ColumnDefinition Width="3*"/>
+                                        <ColumnDefinition Width="4*"/>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="*"/>
@@ -2624,14 +2623,14 @@
                                                     </Style>
                                                 </Grid.Style>
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="2*"/>
-                                                    <ColumnDefinition Width="2*"/>
+                                                    <ColumnDefinition Width="3*"/>
+                                                    <ColumnDefinition Width="4*"/>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="{Binding Client}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Grid.Column="1" Text="{Binding Server}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Server}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Server}" Margin="0,0,8,0"/>
                                                 <TextBlock Grid.Column="2" Text="{Binding Requests}" HorizontalAlignment="Right"/>
                                                 <TextBlock Grid.Column="3" Text="{Binding PromptTokens}" HorizontalAlignment="Right"/>
                                                 <TextBlock Grid.Column="4" Text="{Binding GeneratedTokens}" HorizontalAlignment="Right"/>
@@ -2983,7 +2982,7 @@
             </TabItem>
 
             <!-- ============================================================ SETTINGS -->
-            <TabItem Header="Settings" Tag="&#xE713;" ui:NavSection.Pinned="True" DataContext="{Binding Settings}">
+            <TabItem Header="Settings" Tag="&#xE713;" ui:NavSection.Pinned="True" DataContext="{Binding Settings}" ui:PageTools.Tools="{StaticResource SettingsViewTools}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="{StaticResource PageMargin}">
                         <StackPanel.Resources>
@@ -2994,15 +2993,7 @@
                             </Style>
                         </StackPanel.Resources>
 
-                        <!-- 0.47.0: Simple or Advanced view -->
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                            <WrapPanel>
-                                <TextBlock Text="View" Style="{StaticResource Section}" Margin="0,0,16,0" VerticalAlignment="Center"/>
-                                <RadioButton Content="Simple" Style="{StaticResource Segment}" GroupName="ViewMode" IsChecked="{Binding SimpleView}"/>
-                                <RadioButton Content="Advanced" Style="{StaticResource Segment}" GroupName="ViewMode" IsChecked="{Binding AdvancedView}"/>
-                                <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0" Text="{Binding ViewHint}"/>
-                            </WrapPanel>
-                        </Border>
+                        <!-- 0.47.0: Simple or Advanced view; 0.59.2: moved beside the page title (PageTools above) -->
 
                         <!-- The everyday sections as cards that fill the width; the set-once ones folded below. -->
                         <ui:ResponsiveColumns MinColumnWidth="360" MaxColumns="2" ColumnGap="12" RowGap="12">
@@ -3044,12 +3035,14 @@
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About notifications" Margin="0,-12,0,-12"
                                                 ToolTip="A server ready, an update found, a download finished..."/>
                                     </WrapPanel>
-                                    <WrapPanel Margin="28,1,0,1">
-                                        <CheckBox Content="Still show problems when notifications are off" IsChecked="{Binding NotifyProblems}" MinWidth="0" VerticalAlignment="Center"
-                                                  IsEnabled="{Binding ProblemsChoiceEnabled}"/>
+                                    <ui:InfoAfter Margin="28,1,0,1">
+                                        <CheckBox IsChecked="{Binding NotifyProblems}" MinWidth="0" VerticalAlignment="Center"
+                                                  IsEnabled="{Binding ProblemsChoiceEnabled}" AutomationProperties.Name="Still show problems when notifications are off">
+                                            <TextBlock Text="Still show problems when notifications are off" TextWrapping="Wrap"/>
+                                        </CheckBox>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About problem notifications" Margin="0,-12,0,-12"
                                                 ToolTip="A server that stops by itself, keeps stopping or can't start. Only matters while Show notifications is off."/>
-                                    </WrapPanel>
+                                    </ui:InfoAfter>
                                     <WrapPanel Margin="0,6,0,1">
                                         <CheckBox Content="Ask before changes that can be undone" IsChecked="{Binding AskBeforeReversible}" MinWidth="0" VerticalAlignment="Center"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About Undo" Margin="0,-12,0,-12"
@@ -3096,13 +3089,13 @@
                                             <TextBox Width="80" Text="{Binding McpPort, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="MCP port" IsEnabled="{Binding McpEnabled}"/>
                                             <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" Text="default 41180"/>
                                         </StackPanel>
-                                        <WrapPanel Margin="0,4,0,1">
+                                        <ui:InfoAfter Margin="0,4,0,1">
                                             <CheckBox IsChecked="{Binding McpControl}" MinWidth="0" VerticalAlignment="Center">
                                                 <TextBlock Text="Let them start and stop servers and switch profiles" TextWrapping="Wrap"/>
                                             </CheckBox>
                                             <Button Style="{StaticResource Info}" AutomationProperties.Name="About letting agent tools control servers" Margin="0,-12,0,-12"
                                                     ToolTip="Off by default. When on, Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would pass your GPU memory warning."/>
-                                        </WrapPanel>
+                                        </ui:InfoAfter>
                                         <!-- 0.44.0: the token, only while control is on -->
                                         <WrapPanel Margin="28,0,0,1" Visibility="{Binding McpControl, Converter={StaticResource BoolToVis}}">
                                             <CheckBox IsChecked="{Binding McpTokenRequired}" MinWidth="0" VerticalAlignment="Center">

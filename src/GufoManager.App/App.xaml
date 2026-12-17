@@ -134,6 +134,58 @@
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
             <Setter Property="MinHeight" Value="40"/>
         </Style>
+        <!-- 0.59.2: Stop is red, Start stays the accent. One red for light and dark: white text on it reads at 5.6:1. -->
+        <SolidColorBrush x:Key="StopFill" Color="#C42B1C"/>
+        <SolidColorBrush x:Key="StopFillHover" Color="#B02719"/>
+        <SolidColorBrush x:Key="StopFillPressed" Color="#9C2216"/>
+        <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource Primary}">
+            <Setter Property="Background" Value="{StaticResource StopFill}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource StopFill}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource StopFillHover}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource StopFillHover}"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource StopFillPressed}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource StopFillPressed}"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="{DynamicResource AccentFillColorDisabledBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDisabledBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorDisabledBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- The text server's one button: Start (accent) or Stop (red); its Tag carries the word. -->
+        <Style x:Key="StartStop" TargetType="Button" BasedOn="{StaticResource Primary}">
+            <Style.Triggers>
+                <Trigger Property="Tag" Value="Stop">
+                    <Setter Property="Background" Value="{StaticResource StopFill}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource StopFill}"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+                <MultiTrigger>
+                    <MultiTrigger.Conditions><Condition Property="Tag" Value="Stop"/><Condition Property="IsMouseOver" Value="True"/></MultiTrigger.Conditions>
+                    <Setter Property="Background" Value="{StaticResource StopFillHover}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource StopFillHover}"/>
+                </MultiTrigger>
+                <MultiTrigger>
+                    <MultiTrigger.Conditions><Condition Property="Tag" Value="Stop"/><Condition Property="IsPressed" Value="True"/></MultiTrigger.Conditions>
+                    <Setter Property="Background" Value="{StaticResource StopFillPressed}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource StopFillPressed}"/>
+                </MultiTrigger>
+                <MultiTrigger>
+                    <MultiTrigger.Conditions><Condition Property="Tag" Value="Stop"/><Condition Property="IsEnabled" Value="False"/></MultiTrigger.Conditions>
+                    <Setter Property="Background" Value="{DynamicResource AccentFillColorDisabledBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDisabledBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorDisabledBrush}"/>
+                </MultiTrigger>
+            </Style.Triggers>
+        </Style>
         <!-- 0.59.0: a secondary action that doesn't compete with the page (Copy, More): no frame until pointed at. -->
         <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="Transparent"/>
@@ -339,8 +391,13 @@
                             <!-- The name lets UI Automation (Narrator, test tools) see the page's content. -->
                             <!-- 0.59.0: every page opens with its name as a large title -->
                             <DockPanel Grid.Column="1">
-                                <TextBlock x:Name="PageTitle" DockPanel.Dock="Top" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}"
-                                           FontSize="26" FontWeight="SemiBold" Margin="28,20,28,0" AutomationProperties.HeadingLevel="Level1"/>
+                                <!-- 0.59.2: a page may put a small control at the right of its title (ui:PageTools.Tools) -->
+                                <DockPanel DockPanel.Dock="Top">
+                                    <ContentPresenter x:Name="PageToolsHost" DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="0,20,28,0"
+                                                      Content="{Binding SelectedItem.(ui:PageTools.Tools), RelativeSource={RelativeSource TemplatedParent}}"/>
+                                    <TextBlock x:Name="PageTitle" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}"
+                                               FontSize="26" FontWeight="SemiBold" Margin="28,20,28,0" AutomationProperties.HeadingLevel="Level1"/>
+                                </DockPanel>
                                 <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="0"/>
                             </DockPanel>
                         </Grid>

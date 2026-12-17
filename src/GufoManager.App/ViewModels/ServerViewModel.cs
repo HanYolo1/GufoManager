@@ -84,7 +84,7 @@ public sealed partial class ServerViewModel : ObservableObject
     [ObservableProperty] private ServerState _state = ServerState.Stopped;
     [ObservableProperty] private string _stateLabel = "Checking";
     [ObservableProperty] private StatusTone _stateTone = StatusTone.Off;
-    [ObservableProperty] private string _statusDetail = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowStatusDetail))] private string _statusDetail = "";
     /// <summary>The log line a crash explanation came from, as the status line's tooltip (null for none).</summary>
     [ObservableProperty] private string? _statusDetailTip;
     /// <summary>0.52.0: the guide section explaining why it stopped, or null when it didn't crash.</summary>
@@ -153,7 +153,7 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>True while a restart waits for requests in progress to finish.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowStatusDetail))] private bool _waitingForRequests;
     /// <summary>The card shows the detail line instead of "used by", except while waiting to restart (then both).</summary>
-    public bool ShowStatusDetail => !HasUsedBy || WaitingForRequests;
+    public bool ShowStatusDetail => StatusDetail.Length > 0 && (!HasUsedBy || WaitingForRequests);
     partial void OnUsedByTextChanged(string value)
     {
         if (value.Length > 0 && char.IsLower(value[0])) UsedByText = char.ToUpper(value[0]) + value[1..];
@@ -232,6 +232,9 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>The Reliability section's folded summary ("restart on crash on, hang timeout off").</summary>
     [ObservableProperty] private string _advancedSummary = "";
     private LoadSummary? _lastLoad;
+
+    /// <summary>0.59.2: GPU memory the running server's log says it uses (bytes), else null.</summary>
+    public long? LogGpuBytes => State == ServerState.Running && _lastLoad?.GpuUsedMiB is { } g ? g * 1048576L : null;
 
     /// <summary>What the running server loaded with, from Gufo's log; nothing while it's stopped or loading.</summary>
     private void UpdateLoadTexts()
@@ -968,7 +971,8 @@ public sealed partial class ServerViewModel : ObservableObject
                 ServedContext = st.ContextLength;
                 RememberServedName();
                 StateLabel = "Running"; StateTone = StatusTone.Good;
-                StatusDetail = IsText ? $"Serving {string.Join(", ", st.ServedModels)}. Apps connect to {BaseUrl}." : $"Apps connect to {BaseUrl}.";
+                // 0.59.2: nothing more to say: the card's first line already shows the model and the address.
+                StatusDetail = "";
                 if (st.CommandLine != _runningCommandLine) { _runningCommandLine = st.CommandLine; UpdatePendingRestart(); }
                 if (prev == ServerState.Starting && !WatchedElsewhere) _host.RaiseNotify(ServerNoun + " ready", $"{Name}: {ServedModel} is answering on port {Profile.Port}.", page: Pages.Server);
                 break;

@@ -107,6 +107,9 @@ public sealed partial class MainViewModel
         var servers = new List<(MemoryUse Use, ServerProfile? Profile, bool Running, int Pid)>();
         if (TextServer.Pid is { } tp && byPid.TryGetValue(tp, out var tb))
             servers.Add((new MemoryUse("Text server", tb), TextServer.Profile, TextServer.State == ServerState.Running, tp));
+        // 0.59.2: when Windows reports less GPU memory in use than the text server's own log says it took, the
+        // Windows reading is wrong (it showed 0.0 GB beside a card saying 31 GB); use the log's figure.
+        if (used is { } u0 && TextServer.LogGpuBytes is { } logged && logged > u0) used = logged;
         foreach (var r in OtherServers.Rows.ToList())
             if (r.Pid is { } pid && byPid.TryGetValue(pid, out var b))
                 servers.Add((new MemoryUse($"{r.KindTitle} ({r.Port})", b), r.Profile, r.IsRunning, pid));
