@@ -50,6 +50,9 @@ public sealed class AppSettings
     /// <summary>Task profiles: named sets of servers to run (Server page, tray menu).</summary>
     public List<TaskProfile> Profiles { get; set; } = new();
 
+    /// <summary>0.53.0: when to suggest (or, per rule, switch to) a profile.</summary>
+    public List<ProfileRule> ProfileRules { get; set; } = new();
+
     public bool StartWithWindows { get; set; }
     /// <summary>Started with Windows: seconds to wait before starting servers (0 to 600).</summary>
     public int LoginStartDelaySeconds { get; set; } = GufoManager.Core.Util.LoginStart.DefaultDelaySeconds;
@@ -112,6 +115,9 @@ public sealed class AppSettings
     /// </summary>
     public Dictionary<string, string> ExtensionKinds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>0.59.2: models' nicknames, by <see cref="ModelNicknames.Key"/> (see <see cref="ModelNicknames"/>).</summary>
+    public Dictionary<string, string> ModelNicknames { get; set; } = new();
+
     /// <summary>The Gufo version a model type this version doesn't know was first seen with (0.30.0).</summary>
     public Dictionary<string, string> NewKindsSeen { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -123,6 +129,24 @@ public sealed class AppSettings
 
     /// <summary>GPU memory each model used when it last ran here, by model (for the warning before a start).</summary>
     public Dictionary<string, long> MeasuredGpuBytes { get; set; } = new();
+
+    /// <summary>
+    /// 0.57.0: servers listen only on this PC, whatever a server's address or extra options say (Settings > Privacy).
+    /// On by default; turned off once when upgrading if a server already asked for a network address, so it keeps working.
+    /// </summary>
+    public bool OnlyThisDevice { get; set; } = true;
+
+    /// <summary>0.57.0: the upgrade check above has run.</summary>
+    public bool OnlyThisDeviceChecked { get; set; }
+
+    /// <summary>0.58.0: last week's summary as a notification on Mondays (Usage page).</summary>
+    public bool WeeklySummaryNotify { get; set; } = true;
+
+    /// <summary>0.58.0: the Monday ("2026-12-14") whose week's summary was last announced.</summary>
+    public string? WeeklySummaryShown { get; set; }
+
+    /// <summary>0.56.0: the context and sessions each of those runs had ("131072x2"), for the context calculator.</summary>
+    public Dictionary<string, string> MeasuredGpuShapes { get; set; } = new();
 
     /// <summary>GitHub repository the Gufo releases come from (owner/name).</summary>
     public string ReleaseRepo { get; set; } = "gufo-org/gufo";
@@ -140,11 +164,73 @@ public sealed class AppSettings
 
     /// <summary>Let agents start and stop servers and switch task profiles through MCP (off until the user turns it on).</summary>
     public bool McpControl { get; set; }
+    /// <summary>0.47.0: Advanced view (every option) or Simple (expert options hidden). Null until first decided: Simple for a new install, Advanced for an existing one.</summary>
+    public bool? AdvancedView { get; set; }
+
+    /// <summary>0.59.2: "System" (follow Windows), "Light" or "Dark".</summary>
+    public string Theme { get; set; } = "System";
+    /// <summary>0.49.0: ask before reversible changes (deleting a profile, resetting options...) instead of offering Undo after them.</summary>
+    public bool AskBeforeReversible { get; set; }
+    /// <summary>
+    /// 0.44.0: ask for <see cref="McpToken"/> before the control tools act (turned on with them; the user may turn it
+    /// off). The reading tools never need it.
+    /// </summary>
+    public bool McpTokenRequired { get; set; }
+    /// <summary>0.45.0: the Gateway, one local address for every Gufo server (off by default; 127.0.0.1 only).</summary>
+    public bool GatewayEnabled { get; set; }
+    public int GatewayPort { get; set; } = GufoManager.Core.Gateway.GatewayHost.DefaultPort;
+    /// <summary>0.46.0: start a stopped server of the task profile when an app asks the Gateway for it (off by default).</summary>
+    public bool GatewayStartOnDemand { get; set; }
+    /// <summary>How long a request waits for a start (and for GPU memory), in seconds.</summary>
+    public int GatewayWaitSeconds { get; set; } = 120;
+    /// <summary>Stop servers the Gateway started after this many minutes unused (0: never).</summary>
+    public int GatewayIdleMinutes { get; set; } = 15;
+    /// <summary>0.46.0: the task profile last switched to; the Gateway's profile when what runs matches none.</summary>
+    public string? LastProfileId { get; set; }
+    /// <summary>0.44.0: the MCP token, made when first needed. Left out of saved settings files and diagnostics.</summary>
+    public string? McpToken { get; set; }
+
+    /// <summary>The token to ask for now, or null when none is asked for.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? McpTokenInUse => McpTokenAsked && !string.IsNullOrEmpty(McpToken) ? McpToken : null;
+
+    /// <summary>Whether control requests must bring the token (control on and the token required).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool McpTokenAsked => McpControl && McpTokenRequired;
+
+    /// <summary>
+    /// What the MCP endpoint checks: null when no token is asked for; "" when one is asked for but there is none,
+    /// which refuses every control request (fails closed); else the token.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? McpTokenToCheck => McpTokenAsked ? McpToken ?? "" : null;
+
+    /// <summary>Makes the token when it's required and missing (a loaded file or a hand-edited settings.json). True when it made one.</summary>
+    public bool EnsureMcpToken()
+    {
+        if (!McpTokenRequired || !string.IsNullOrEmpty(McpToken)) return false;
+        McpToken = NewMcpToken();
+        return true;
+    }
+
+    /// <summary>A new random token (32 bytes, URL-safe base64).</summary>
+    public static string NewMcpToken() =>
+        Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    /// <summary>
+    /// 0.42.0: only in a saved settings file: the PC it came from and its Gufo models, for setting up another PC.
+    /// Never kept in settings.json.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public MoveInfo? Move { get; set; }
 
     public string GufoExe => Path.Combine(GufoDir, "gufo.exe");
 
     /// <summary>Previous versions are kept next to the Gufo folder, e.g. C:\Gufo.backups.</summary>
-    public string BackupRoot => GufoDir.TrimEnd('\\', '/') + ".backups";
+    /// <summary>Beside Gufo's folder ("C:\\Gufo.backups"); for a drive's root, which has nothing beside it, inside it.</summary>
+    public string BackupRoot => GufoDir.TrimEnd('\\', '/') is { } d && (d.Length == 0 || d.EndsWith(':'))
+        ? Path.Combine(GufoDir.Length == 0 ? "" : d + "\\", "Gufo.backups")
+        : GufoDir.TrimEnd('\\', '/') + ".backups";
 
     public string LogFileFor(ServerProfile p) => Path.Combine(LogDir, p.Id + ".log");
 

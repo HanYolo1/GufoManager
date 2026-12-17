@@ -36,13 +36,30 @@ public static class Shell
         catch (System.ComponentModel.Win32Exception e) { Error($"Windows couldn't open {what}: {e.Message}"); }
     }
 
+    /// <summary>0.59.2: copies made since the last button click (for <see cref="CopyFlash"/>).</summary>
+    public static int Copies;
+
     public static void Copy(string? text)
     {
         if (string.IsNullOrEmpty(text)) return;
-        try { Clipboard.SetText(text); } catch (System.Runtime.InteropServices.COMException) { }
+        // SetDataObject tries again for a moment when another program holds the clipboard.
+        try { Clipboard.SetDataObject(text, true); Copies++; }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            Error("Windows didn't let Gufo Manager use the clipboard just now (another program had it open). Try Copy again.");
+        }
     }
 
-    public static void Info(string text) => Show(text, "Gufo Manager", MessageBoxButton.OK, MessageBoxImage.Information);
+    public static void Info(string text, string title = "Gufo Manager") => Show(text, title, MessageBoxButton.OK, MessageBoxImage.Information);
+
+    /// <summary>0.55.0: Connect's preview in the app's own window (theme, monospace JSON); true for Connect.</summary>
+    public static bool ConfirmConnect(string title, string intro, string path, string entryLabel, string entry, string? oldLabel, string? oldEntry, string outro, string okText)
+    {
+        var w = new ConnectWindow(title, intro, path, entryLabel, entry, oldLabel, oldEntry, outro, okText);
+        if (Application.Current?.MainWindow is { IsVisible: true } owner) w.Owner = owner;
+        else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        return w.ShowDialog() == true;
+    }
 
     public static void Error(string text) => Show(text, "Gufo Manager", MessageBoxButton.OK, MessageBoxImage.Warning);
 

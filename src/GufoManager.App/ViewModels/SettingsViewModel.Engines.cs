@@ -101,10 +101,16 @@ public sealed partial class SettingsViewModel
             ? $"Remove {row.Def.Name}? Only Gufo Manager's entry goes; the program stays where it is."
             : $"Remove {row.Def.Name}? {string.Join(", ", users)} {(users.Count == 1 ? "uses" : "use")} it and can't start until you pick another engine in {(users.Count == 1 ? "its" : "their")} settings. " +
               "The program itself stays where it is.";
-        if (!Shell.Confirm(question, "Remove an engine")) return;
+        if (!UndoBar.Instance.Proceed(question, "Remove an engine")) return;
+        int at = _host.Settings.Engines.IndexOf(row.Def), rowAt = EngineRows.IndexOf(row);
         _host.Settings.Engines.Remove(row.Def);
         EngineRows.Remove(row);
-        _host.Activity.Record($"Removed the engine {row.Def.Name}");
         SaveEngines();
+        UndoBar.Instance.Offer($"Removed the engine {row.Def.Name} (the program stays where it is).", () =>
+        {
+            if (!_host.Settings.Engines.Contains(row.Def)) _host.Settings.Engines.Insert(Math.Clamp(at, 0, _host.Settings.Engines.Count), row.Def);
+            if (!EngineRows.Contains(row)) EngineRows.Insert(Math.Clamp(rowAt, 0, EngineRows.Count), row);
+            SaveEngines();
+        });
     }
 }

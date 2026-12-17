@@ -79,6 +79,15 @@ public class ServerArgsTests
         Assert.Null(ServerArgs.ParseServe("\"C:\\Gufo\\gufo.exe\" model install qwen27-q8"));
     }
 
+    [Theory]
+    [InlineData("\"C:\\Gufo\\gufo.exe\" serve llm --help")]
+    [InlineData("\"C:\\Gufo\\gufo.exe\" serve embedding --help")]
+    [InlineData("gufo.exe serve -h")]
+    [InlineData("gufo.exe serve --port 8080 llm --version")]
+    public void A_help_command_is_not_a_server(string commandLine) =>
+        // Gufo Manager runs these at start; read as a server on 8080, they made the Text model "crash" on every launch.
+        Assert.Null(ServerArgs.ParseServe(commandLine));
+
     [Fact]
     public void Mtp_follows_the_catalog_components_not_the_model_name()
     {

@@ -70,9 +70,10 @@ public static class ModelParts
     public static string Describe(string role, string? option) => role.ToLowerInvariant() switch
     {
         "mtp" => "separate MTP file",
-        "dflash" or "dflash2" => "DFlash2 draft model",
-        "dspark" => "DSpark draft model",
-        "mmproj" => "Image input (mmproj)",
+        // 0.59.0: plain words first; the technical name in brackets for anyone looking it up
+        "dflash" or "dflash2" => "speed-up model (DFlash2)",
+        "dspark" => "speed-up model (DSpark)",
+        "mmproj" => "Image input",
         _ => ServerArgs.SpeculativeMode(role, option) is not null ? role + " draft model" : role,
     };
 

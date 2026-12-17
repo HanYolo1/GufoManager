@@ -81,7 +81,7 @@ public static partial class QualityCheck
     public static readonly int[] QuestionCounts = { 20, 75 };
 
     /// <summary>
-    /// Where Gufo 0.40.0's eval looks for its questions on Windows: a path fixed when Gufo was built, not the Gufo
+    /// Where Gufo's eval (0.40.0 to 0.42.0) looks for its questions on Windows: a path fixed when Gufo was built, not the Gufo
     /// folder. The file itself ships in the Gufo folder (share\gufo\eval).
     /// </summary>
     /// <summary>Where gufo eval looks for its questions: Program Files (x86) on the system drive, not always C: (0.34.1).</summary>

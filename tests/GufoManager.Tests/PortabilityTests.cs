@@ -98,6 +98,78 @@ public class ExistingSettingsTests
         """;
 
     [Fact]
+    public void Settings_move_once_from_roaming_to_local_AppData()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gm-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var roaming = Path.Combine(dir, "Roaming", "settings.json");
+            var local = Path.Combine(dir, "Local", "settings.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(roaming)!);
+            File.WriteAllText(roaming, ThisPcSettings);
+
+            var store = new SettingsStore(local, roaming) { Machine = FakePc.Make(), PathVariable = "", LegacyLauncherConfig = null };
+            Assert.Equal(roaming, store.FilePath);   // read where it is until the move
+            var s = store.Load();
+            Assert.Equal(roaming, store.MovedFrom);
+            Assert.Equal(local, store.FilePath);
+            Assert.Equal(ThisPcSettings, File.ReadAllText(local));
+            Assert.Equal(ThisPcSettings, File.ReadAllText(roaming));   // left as it was, for an older version after a downgrade
+            Assert.Equal(@"C:\llm\gufo", s.ModelsDir);
+
+            // Next start: local is there, nothing moves.
+            var again = new SettingsStore(local, roaming) { Machine = FakePc.Make(), PathVariable = "", LegacyLauncherConfig = null };
+            again.Load();
+            Assert.Null(again.MovedFrom);
+            Assert.Equal(local, again.FilePath);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void A_failed_move_reads_the_roaming_file_and_tries_again_later()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gm-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var roaming = Path.Combine(dir, "Roaming", "settings.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(roaming)!);
+            File.WriteAllText(roaming, ThisPcSettings);
+            // A file where the Local folder should be: the copy can't be made.
+            File.WriteAllText(Path.Combine(dir, "Local"), "not a folder");
+            var store = new SettingsStore(Path.Combine(dir, "Local", "settings.json"), roaming) { Machine = FakePc.Make(), PathVariable = "", LegacyLauncherConfig = null };
+            var s = store.Load();
+            Assert.Null(store.MovedFrom);
+            Assert.Equal(roaming, store.FilePath);
+            Assert.Equal(@"C:\llm\gufo", s.ModelsDir);
+            Assert.True(File.Exists(roaming));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void A_locked_settings_file_gives_defaults_and_is_never_overwritten()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gm-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, "settings.json");
+            File.WriteAllText(file, ThisPcSettings);
+            var store = new SettingsStore(file) { Machine = FakePc.Make(), PathVariable = "", LegacyLauncherConfig = null };
+            AppSettings s;
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None)) s = store.Load();
+            Assert.NotNull(store.ReadError);
+            Assert.Null(store.CorruptCopy);
+            Assert.NotEqual(@"C:\llm\gufo", s.ModelsDir);   // defaults, not the file's
+            store.Save(s);
+            Assert.Equal(ThisPcSettings, File.ReadAllText(file));
+            Assert.Single(Directory.GetFiles(dir));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void An_existing_settings_file_keeps_its_folders_and_servers()
     {
         var dir = Path.Combine(Path.GetTempPath(), "gm-test-" + Guid.NewGuid().ToString("N"));

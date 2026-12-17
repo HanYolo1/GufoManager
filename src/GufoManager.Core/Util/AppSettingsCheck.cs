@@ -3,7 +3,9 @@ using System.Text.RegularExpressions;
 namespace GufoManager.Core.Util;
 
 /// <summary>A Gufo server as the check sees it: where it listens, the model it serves, its context.</summary>
-public sealed record CheckServer(string Name, int Port, string Model, bool Running, int? Context);
+/// <param name="NameKnown">0.59.2: whether <paramref name="Model"/> is the name the server answers to (it runs, or ran
+/// it before); a stopped server's install id isn't, so the file's model name isn't compared then.</param>
+public sealed record CheckServer(string Name, int Port, string Model, bool Running, int? Context, bool NameKnown = true);
 
 /// <summary>An app settings file the check reads (never writes).</summary>
 public sealed record AppConfigFile(string App, string Path);
@@ -12,6 +14,12 @@ public sealed record AppConfigFile(string App, string Path);
 public sealed record AppFinding(string App, string Path, bool Problem, string Text)
 {
     public string Line => $"{App}: {Text}";
+    /// <summary>0.55.0: the app one-click Connect can fix, for a problem in a file it writes (else null).</summary>
+    public string? FixApp => Problem && !Text.StartsWith("Gufo Manager's tools", StringComparison.Ordinal) ? AppConnect.IdForCheckedApp(App) : null;
+    /// <summary>Only the app's first finding shows Fix (one Fix per app); set by the page.</summary>
+    public bool FirstForApp { get; init; } = true;
+    public bool CanFix => FixApp is not null && FirstForApp;
+    public override string ToString() => Line;
 }
 
 /// <summary>
@@ -19,7 +27,7 @@ public sealed record AppFinding(string App, string Path, bool Problem, string Te
 /// addresses in it and checks each against the servers: is there still a Gufo server on that port, does the file name
 /// the model it serves (Gufo refuses requests for any other model: "model '...' is not served by this process"), is
 /// the context the app was told no larger than the server's, and do Gufo Manager's tools (MCP) point at the port the
-/// endpoint uses now. Read only: Gufo Manager never changes these files here.
+/// endpoint uses now. Read only: the check never changes these files (0.55.0: Fix goes through one-click Connect).
 /// </summary>
 public static class AppSettingsCheck
 {
@@ -63,6 +71,24 @@ public static class AppSettingsCheck
         return !EntryStart.IsMatch(text[(key + Mcp.McpServer.Name.Length)..at]);
     }
 
+    /// <summary>
+    /// 0.42.0 (move file): what an app's settings file uses Gufo for, as short names ("Text model", "Gufo Manager's
+    /// tools"): the servers whose ports it names, and Gufo Manager's MCP entry. No paths, no other content.
+    /// </summary>
+    public static List<string> Uses(string text, IReadOnlyList<CheckServer> servers, int mcpPort)
+    {
+        var uses = new List<string>();
+        foreach (Match m in LocalUrl.Matches(text))
+        {
+            int port = int.Parse(m.Groups["port"].Value, System.Globalization.CultureInfo.InvariantCulture);
+            string? use = m.Groups["path"].Value.StartsWith("/mcp", StringComparison.OrdinalIgnoreCase)
+                ? (InGufoManagerEntry(text, m.Index) ? "Gufo Manager's tools" : null)
+                : servers.FirstOrDefault(sv => sv.Port == port)?.Name;
+            if (use is not null && !uses.Contains(use)) uses.Add(use);
+        }
+        return uses;
+    }
+
     public static List<AppFinding> Check(AppConfigFile file, string text, IReadOnlyList<CheckServer> servers, int mcpPort)
     {
         var found = new List<AppFinding>();
@@ -88,17 +114,19 @@ public static class AppSettingsCheck
                     Add(true, $"points at port {port}, where there's no Gufo server any more. Copy its settings again from the server it should use.");
                 continue;
             }
-            if (server.Model.Length > 0 && !text.Contains(server.Model, StringComparison.OrdinalIgnoreCase))
-                Add(true, $"uses {server.Name} (port {port}) but doesn't name the model it serves, {server.Model}. Gufo refuses requests for any other model: copy the settings again.");
+            if (!server.NameKnown)
+                Add(false, $"uses {server.Name} (port {port}), which is stopped now. Its model name is checked once it runs.");
+            else if (server.Model.Length > 0 && !text.Contains(server.Model, StringComparison.OrdinalIgnoreCase))
+                Add(true, $"uses {server.Name} (port {port}) but doesn't name the model it serves, {server.Model}. Gufo refuses requests for any other model: connect it again, or copy its settings again.");
             else
                 Add(false, $"uses {server.Name} (port {port}, {server.Model})" + (server.Running ? "." : ", which is stopped now."));
-            if (server.Context is { } ctx)
+            if (server.Context is { } ctx && ctx > 0)   // 0: not known, nothing to compare
                 foreach (Match c in ContextKey.Matches(near))
                 {
                     int told = int.Parse(c.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
                     if (told > ctx)
                     {
-                        Add(true, $"was told the model's context is {told:N0} tokens, but {server.Name} runs with {ctx:N0}. Long conversations will fail: copy the settings again.");
+                        Add(true, $"was told the model's context is {told:N0} tokens, but {server.Name} runs with {ctx:N0}. Long conversations will fail: connect it again, or copy its settings again.");
                         break;
                     }
                 }

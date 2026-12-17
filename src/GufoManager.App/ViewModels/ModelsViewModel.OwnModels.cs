@@ -65,6 +65,8 @@ public sealed partial class OwnModelRowViewModel : ObservableObject
     public GgufInfo? Info { get; }
 
     [ObservableProperty] private string _name;
+    /// <summary>0.59.2: its nickname (for the file), shown beside the file name; empty when it has none.</summary>
+    [ObservableProperty] private string _nickname = "";
     partial void OnNameChanged(string value) { if (value.Trim().Length > 0) { Model.Name = value.Trim(); Save(); } }
 
     public string SpokenName => Model.Name.Replace("_", "__", StringComparison.Ordinal);
@@ -238,6 +240,7 @@ public sealed partial class ModelsViewModel
         foreach (var m in _host.Settings.OwnModels)
             OwnRows.Add(new OwnModelRowViewModel(m, infos.GetValueOrDefault(m.Id), engines, _drafters, () => _host.Save(),
                 infos.GetValueOrDefault(m.Id) is { } i ? OwnModels.GufoTemplateProblem(i, known) : null));
+        ShowNicknames();
         RefreshOwnUsedBy();
         foreach (var f in FoundRows) f.Added = _host.Settings.OwnModels.Any(m => string.Equals(m.Path, f.Found.Path, StringComparison.OrdinalIgnoreCase));
         OnPropertyChanged(nameof(HasOwnRows));
@@ -259,7 +262,7 @@ public sealed partial class ModelsViewModel
     {
         if (Finding) return;
         Finding = true;
-        var folders = OwnModels.SearchFolders(_host.Settings.GgufDir, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        var folders = OwnModels.SearchFolders(_host.Settings.GgufDir, Core.Mcp.McpClientConfig.Home);   // a test copy: its own Home, never the real LM Studio folder
         FindStatus = folders.Count == 0 ? "No folder to look in: set the GGUF folder in Settings, or use Add a file..." : "Looking in " + string.Join(" and ", folders) + "...";
         try
         {
@@ -354,6 +357,19 @@ public sealed partial class ModelsViewModel
     }
 
     [RelayCommand] private void ClearMmproj(OwnModelRowViewModel? row) => row?.SetMmproj("");
+
+    [RelayCommand]
+    private void RenameOwn(OwnModelRowViewModel? row) { if (row is not null) _host.AskNickname(row.Model.Path, row.FileName); }
+
+    /// <summary>0.59.2: copies the nicknames onto the rows (installed and your own).</summary>
+    private void ShowNicknames()
+    {
+        foreach (var r in Rows) r.Nickname = Core.Settings.ModelNicknames.For(_host.Settings, r.Id) ?? "";
+        foreach (var r in OwnRows) r.Nickname = Core.Settings.ModelNicknames.For(_host.Settings, r.Model.Path) ?? "";
+    }
+
+    [RelayCommand]
+    private void RenameModel(ModelRowViewModel? row) { if (row is not null) _host.AskNickname(row.Id, row.Name); }
 
     [RelayCommand]
     private void OpenOwnFolder(OwnModelRowViewModel? row)

@@ -25,6 +25,36 @@ public class AppSettingsCheckTests
     }
 
     [Fact]
+    public void A_stopped_server_whose_served_name_is_not_known_is_not_a_problem()
+    {
+        // 0.59.2: stopped, the server's install id isn't the name apps send ("Qwen4-35B-A3B"), so it isn't compared.
+        var servers = new[] { Text with { Running = false, Model = "qwen4-35b-a3b-q8", NameKnown = false } };
+        var f = AppSettingsCheck.Check(File, AgentApps.OpenCode("http://127.0.0.1:8080/v1", "Qwen4-35B-A3B", 131072), servers, 41180);
+        var one = Assert.Single(f);
+        Assert.False(one.Problem);
+        Assert.Contains("stopped now", one.Text);
+    }
+
+    [Fact]
+    public void A_stopped_server_is_compared_by_the_name_it_answered_to_last()
+    {
+        var servers = new[] { Text with { Running = false, Model = "Qwen4-35B-A3B" } };
+        var ok = AppSettingsCheck.Check(File, AgentApps.OpenCode("http://127.0.0.1:8080/v1", "Qwen4-35B-A3B", 131072), servers, 41180);
+        Assert.DoesNotContain(ok, x => x.Problem);
+        var other = AppSettingsCheck.Check(File, AgentApps.OpenCode("http://127.0.0.1:8080/v1", "Something-Else", 131072), servers, 41180);
+        Assert.Contains(other, x => x.Problem);
+    }
+
+    [Fact]
+    public void The_served_name_is_remembered_only_for_the_model_it_ran()
+    {
+        var p = new GufoManager.Core.Servers.ServerProfile { Model = "qwen4-35b-a3b-q8", LastServedModel = "Qwen4-35B-A3B", LastServedFor = "qwen4-35b-a3b-q8" };
+        Assert.Equal("Qwen4-35B-A3B", p.KnownServedName);
+        p.Model = "qwen3.8-27b-q8";
+        Assert.Null(p.KnownServedName);
+    }
+
+    [Fact]
     public void A_larger_context_than_the_server_runs_is_a_problem()
     {
         var servers = new[] { Text with { Context = 65536 } };

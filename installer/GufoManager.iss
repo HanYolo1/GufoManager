@@ -24,6 +24,8 @@ DefaultDirName={localappdata}\Programs\GufoManager
 DisableDirPage=auto
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+; .NET 10 needs Windows 10 1607 or later; older Windows gets a clear message instead of an app that won't start.
+MinVersion=10.0.14393
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
@@ -58,27 +60,56 @@ begin
   Result := ExpandConstant('{param:RESTARTAPP|0}') = '1';
 end;
 
-// Closes a running Gufo Manager from this folder and waits until it has closed (it waits up to 20 s itself).
-// Gufo's servers keep running.
-procedure QuitRunning();
+// True when nothing has the file open: a running program's file can't be opened for writing.
+// Opening it changes nothing.
+function FileFree(FileName: String): Boolean;
 var
-  Exe: String;
-  Code: Integer;
+  S: TFileStream;
 begin
-  Exe := ExpandConstant('{app}\GufoManager.exe');
-  if FileExists(Exe) then
-    Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := True;
+  if not FileExists(FileName) then exit;
+  try
+    S := TFileStream.Create(FileName, fmOpenReadWrite or fmShareExclusive);
+    S.Free;
+  except
+    Result := False;
+  end;
 end;
 
+// Closes a running Gufo Manager from this folder (its --quit waits up to 20 s for it to close), then waits until
+// its program file is free, up to a minute more. Gufo's servers keep running. 0.55.2: before, a silent update
+// went on after the 20 s even if the old copy was still closing, failed on the file in use, and left no Gufo
+// Manager running. False when the file is still in use.
+function QuitRunning(): Boolean;
+var
+  Exe: String;
+  Code, I: Integer;
+begin
+  Result := True;
+  Exe := ExpandConstant('{app}\GufoManager.exe');
+  if not FileExists(Exe) then exit;
+  Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  for I := 1 to 120 do
+  begin
+    if FileFree(Exe) then exit;
+    Sleep(500);
+  end;
+  Result := not FileExists(Exe) or FileFree(Exe);
+end;
+
+// A message here stops the setup before anything is changed (a silent one exits with code 7); the running copy
+// keeps running.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  QuitRunning();
   Result := '';
+  if not QuitRunning() then
+    Result := 'Gufo Manager is still running (or another program has its file open), so nothing was changed. ' +
+              'Close Gufo Manager (right-click its icon by the clock, then Quit) and run the setup again.';
 end;
 
 function InitializeUninstall(): Boolean;
 begin
-  QuitRunning();
+  QuitRunning();   // the uninstaller asks about a file still in use itself
   Result := True;
 end;
 

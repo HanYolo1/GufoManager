@@ -64,8 +64,22 @@ public static class McpJson
 /// message goes to the running Gufo Manager's endpoint; when that can't be reached, it's answered from servers.json
 /// (read-only). Nothing but MCP messages is written to stdout.
 /// </summary>
-public sealed class McpBridge(Uri? endpoint, McpServer fallback, HttpClient http)
+public sealed class McpBridge(Uri? endpoint, McpServer fallback, HttpClient http, string? token = null)
 {
+    /// <summary>0.44.0: the MCP token from settings.json when the user asks for one (null otherwise), so apps that start
+    /// Gufo Manager with --mcp need no token of their own.</summary>
+    public static string? TokenFrom(string settingsPath)
+    {
+        try
+        {
+            if (JsonNode.Parse(File.ReadAllText(settingsPath)) is not JsonObject s) return null;
+            JsonNode? Get(string key) => s.FirstOrDefault(kv => string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
+            if (Get("McpTokenRequired") is not JsonValue r || r.GetValueKind() != JsonValueKind.True) return null;
+            return Get("McpToken") is JsonValue t && t.GetValueKind() == JsonValueKind.String && (string?)t is { Length: > 0 } v ? v : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
     /// <summary>Reads the endpoint from settings.json without changing anything (null when turned off).</summary>
     public static Uri? EndpointFrom(string settingsPath)
     {
@@ -108,6 +122,7 @@ public sealed class McpBridge(Uri? endpoint, McpServer fallback, HttpClient http
             using var req = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = new StringContent(line, Encoding.UTF8, "application/json") };
             req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+            if (token is not null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var res = await http.SendAsync(req, ct);
             if (res.StatusCode == System.Net.HttpStatusCode.Accepted) return ForwardedNothing;
             if (!res.IsSuccessStatusCode) return null;   // something else on that port

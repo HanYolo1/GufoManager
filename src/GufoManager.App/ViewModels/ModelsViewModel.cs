@@ -27,6 +27,8 @@ public sealed partial class ModelPartViewModel : ObservableObject
     /// <summary>For a model not yet downloaded: a tick box, off by default.</summary>
     public bool CanChoose => !Row.Installed && Row.Model.CanDownload;
     public string ChooseText => $"Also download: {Label} ({Size}, optional)";
+    /// <summary>0.59.2: its line in the model's ... menu.</summary>
+    public string MenuText => $"{Label} ({Size})";
     public string StateText => Installed ? ": installed" : "";
 
     [ObservableProperty] private bool _isChosen;
@@ -45,10 +47,13 @@ public sealed partial class ModelRowViewModel : ObservableObject
         Parts = m.OptionalComponents.Select(c => new ModelPartViewModel(this, c, partInstalled?.Invoke(c.Role) == true)).ToList();
         // Recommended setup: an installed model should have every required and default part on disk.
         if (m.IsInstalled && partInstalled is not null)
+        {
             // A part the newer pinned files add isn't "missing": Update brings it.
-            Missing = m.Components.Where(c => !c.Install.Equals("optional", StringComparison.OrdinalIgnoreCase) && !partInstalled(c.Role) &&
-                                             update?.Added.Contains(c.Role) != true)
-                                  .Select(c => $"{ModelParts.Describe(c.Role)} ({Format.Size(c.Bytes)})").ToList();
+            var missing = m.Components.Where(c => !c.Install.Equals("optional", StringComparison.OrdinalIgnoreCase) && !partInstalled(c.Role) &&
+                                                  update?.Added.Contains(c.Role) != true).ToList();
+            Missing = missing.Select(c => $"{ModelParts.Describe(c.Role)} ({Format.Size(c.Bytes)})").ToList();
+            MissingBytes = missing.Sum(c => c.Bytes);
+        }
     }
 
     /// <summary>Installed parts whose pinned files changed (e.g. after a Gufo update).</summary>
@@ -63,6 +68,8 @@ public sealed partial class ModelRowViewModel : ObservableObject
     /// <summary>Required or default parts of an installed model that aren't on disk.</summary>
     public IReadOnlyList<string> Missing { get; } = Array.Empty<string>();
     public string MissingText => Missing.Count == 0 ? "" : "Missing: " + string.Join(", ", Missing);
+    /// <summary>0.59.0: the size of what's missing, for a short headline ("Needs 33.5 GB of downloads").</summary>
+    public long MissingBytes { get; }
     /// <summary>Something Download again would fix: damaged files or missing parts.</summary>
     public bool NeedsRepair => CheckFailed || Missing.Count > 0;
     public string RepairTip => string.Join("\n\n", new[] { CheckFailed ? CheckTip : "", MissingText }.Where(s => s.Length > 0));
@@ -71,6 +78,10 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public IReadOnlyList<ModelPartViewModel> Parts { get; }
 
     public string Id => Model.Id;
+    /// <summary>0.59.2: an optional part can be added (in the ... menu, under "Add an optional part").</summary>
+    public bool HasAddableParts => Parts.Any(p => p.CanAdd);
+    /// <summary>0.59.2: its nickname, shown beside its name; empty when it has none.</summary>
+    [ObservableProperty] private string _nickname = "";
     public string Name => ShowQuant && Quant.Length > 0 ? BaseName + " · " + Quant : BaseName;
     public string BaseName => GufoManager.Core.Util.Display.ModelName(Model.Id, Model.Description);
     public string Quant => GufoManager.Core.Util.Display.ModelQuant(Model.Description);
@@ -175,9 +186,14 @@ public sealed partial class ModelsViewModel : ObservableObject
     [ObservableProperty] private string _kind = ModelBrowse.AllKinds;
     partial void OnKindChanged(string value) => FilterCatalog();
     /// <summary>0.41.1: models whose files are missing don't count as installed; the title says how many need files.</summary>
-    public string InstalledTitle => InstalledRows.Count(r => r.Missing.Count > 0) is var missing and > 0
-        ? $"Installed ({InstalledRows.Count - missing}, {missing} need files)"
-        : $"Installed ({InstalledRows.Count})";
+    /// <summary>0.59.2: just the count; the banner and each row's tag say which need files.</summary>
+    public string InstalledTitle => $"Installed ({InstalledRows.Count})";
+    /// <summary>0.59.0: one banner for every model with missing files, instead of a warning on each row.</summary>
+    public bool HasRepairs => InstalledRows.Count(r => r.Missing.Count > 0) > 1;
+    public string RepairAllText => InstalledRows.Where(r => r.Missing.Count > 0).ToList() is { Count: > 1 } rows
+        ? $"{rows.Count} models need downloading ({Format.Size(rows.Sum(r => r.MissingBytes))})." : "";
+    /// <summary>0.59.0: Update all shows only when there's something to update.</summary>
+    public bool HasUpdates => Rows.Any(r => r.HasUpdate);
     /// <summary>Under the Installed view's header: updates, problems and when the files were last checked.</summary>
     [ObservableProperty] private string _installedSummary = "";
     /// <summary>The Get models view when nothing matches.</summary>
@@ -209,6 +225,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     public ModelsViewModel(AppHost host)
     {
         _host = host;
+        host.NicknamesChanged += ShowNicknames;
         Jobs = new JobQueue(host.Cli);
         Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(EmptyText));
         Jobs.JobFinished += async (job, code) =>
@@ -277,7 +294,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                 : "Gufo lists no models that work without an extra extension. Tick 'Also show models that need an extra extension' to see the others.";
             OnPropertyChanged(nameof(EmptyText));
             Split();
-            _ = MeasureDiskUseAsync(Rows.Where(r => r.Installed).ToList());
+            _ = MeasureDiskUseAsync(Rows.Where(r => r.Installed).ToList()).ContinueWith(t => App.LogError("Measuring the models' disk use failed", t.Exception!), TaskContinuationOptions.OnlyOnFaulted);
         }
         finally { Loading = false; }
     }
@@ -305,6 +322,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     private void Split()
     {
         InstalledRows.Clear();
+        ShowNicknames();
         foreach (var r in Rows.Where(r => r.Installed).OrderBy(r => !r.HasUpdate).ThenBy(r => r.UsedBy.Length == 0).ThenBy(r => r.Kind).ThenBy(r => r.Name)) InstalledRows.Add(r);
         var kinds = Rows.Where(r => !r.Installed).Select(r => r.Kind).Distinct().OrderBy(k => k).ToList();
         var kind = Kind;
@@ -314,13 +332,14 @@ public sealed partial class ModelsViewModel : ObservableObject
         Kind = Kinds.Contains(kind) ? kind : ModelBrowse.AllKinds;
         FilterCatalog();
         OnPropertyChanged(nameof(InstalledTitle));
+        OnPropertyChanged(nameof(RepairAllText)); OnPropertyChanged(nameof(HasRepairs)); OnPropertyChanged(nameof(HasUpdates));
         var updates = InstalledRows.Count(r => r.HasUpdate);
         var broken = InstalledRows.Count(r => r.NeedsRepair);
         var last = _host.Checks.LastFullCheck;
         InstalledSummary = string.Join(" · ", new[]
         {
             updates == 1 ? "1 update" : updates > 1 ? $"{updates} updates" : "",
-            broken > 0 ? $"{broken} to download again" : "",
+            broken > 0 && !HasRepairs ? $"{broken} to download again" : "",   // 0.59.2: not when the banner says it
             InstalledRows.Count == 0 ? "" : last is { } t ? $"checked {Format.When(t)}" : "not all checked yet",
         }.Where(s => s.Length > 0));
         if (!_viewChosen && Rows.Count > 0 && InstalledRows.Count == 0 && ShowInstalled)
@@ -328,7 +347,6 @@ public sealed partial class ModelsViewModel : ObservableObject
             View = ModelsView.Catalog;
             _viewChosen = false;
         }
-        RefreshExperimental();
     }
 
     /// <summary>The Get models view: models not installed that match the search box and type.</summary>
@@ -343,6 +361,8 @@ public sealed partial class ModelsViewModel : ObservableObject
 
     /// <summary>"Free up disk space..." (set by the main view model, which knows the servers and updates).</summary>
     public System.Windows.Input.ICommand? FreeUpSpace { get; set; }
+    /// <summary>0.51.0: "Find duplicate models..." (set by the main view model).</summary>
+    public System.Windows.Input.ICommand? FindDuplicates { get; set; }
 
     [RelayCommand] private void HideOutput() => OutputVisible = false;
     [RelayCommand] private void OpenQualityReport(ModelRowViewModel? row) { if (row?.QualityUrl is { } u) Shell.OpenUrl(u); }
@@ -377,6 +397,28 @@ public sealed partial class ModelsViewModel : ObservableObject
 
     private static GufoJob VerifyJob(IReadOnlyList<string> ids, string label) =>
         new(label, new[] { "model", "verify" }.Concat(ids).ToArray(), ids.Count == 1 ? ids[0] : null);
+
+    /// <summary>0.59.0: downloads the missing files of every model that has some, after one question that lists them.</summary>
+    [RelayCommand]
+    private void RepairAll()
+    {
+        var rows = InstalledRows.Where(r => r.Missing.Count > 0).ToList();
+        if (rows.Count == 0) return;
+        var bytes = rows.Sum(r => r.MissingBytes);
+        if (DiskSpace.FreeBytes(ModelsDir) is { } free && free < bytes)
+        {
+            Shell.Error($"These downloads need {Format.Size(bytes)}, and the models folder's drive has {Format.Size(free)} free. Free up space first (Models, More, Free up disk space).");
+            return;
+        }
+        var list = string.Join("\n", rows.Select(r => $"• {r.Name}: {string.Join(", ", r.Missing)}"));
+        if (!Shell.Confirm($"Download the missing files of {rows.Count} models ({Format.Size(bytes)})?\n\n{list}\n\nGufo fetches them one model at a time; each model's files are checked afterwards.")) return;
+        foreach (var row in rows)
+        {
+            var parts = row.Parts.Where(p => p.Installed).Select(p => p.Role);
+            Jobs.Enqueue(new GufoJob($"Repairing {row.Id}", ModelParts.InstallArgs(row.Id, parts), row.Id));
+            row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
+        }
+    }
 
     /// <summary>Downloads a damaged model again (Gufo repairs it), with the optional parts it has.</summary>
     [RelayCommand]
@@ -434,6 +476,13 @@ public sealed partial class ModelsViewModel : ObservableObject
 
     /// <summary>Checks one model (offered after its server stopped unexpectedly).</summary>
     public void CheckModel(string id) => Jobs.Enqueue(VerifyJob(new[] { id }, $"Checking the files of {id}"));
+
+    /// <summary>0.42.0: queues the models another PC had (Load settings), each with the optional parts it had there.</summary>
+    public void GetMoved(IReadOnlyList<Core.Settings.MoveModel> models)
+    {
+        foreach (var m in models)
+            Jobs.Enqueue(new GufoJob($"Downloading {m.Id}", ModelParts.InstallArgs(m.Id, m.Parts), m.Id));
+    }
 
     private void SetRowStatus(string id, string status)
     {

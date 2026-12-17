@@ -4,11 +4,11 @@ namespace GufoManager.Core.Util;
 public sealed record MemoryUse(string Name, long Bytes);
 
 /// <summary>How much GPU memory starting a model is expected to take, and where the number comes from.</summary>
-public sealed record MemoryEstimate(long Bytes, bool Measured)
+public sealed record MemoryEstimate(long Bytes, bool Measured, string? Note = null)
 {
-    public string Source => Measured
+    public string Source => Note ?? (Measured
         ? "measured on this PC when it last ran"
-        : "the size of its model files; the context and sessions add more";
+        : "the size of its model files; the context and sessions add more");
 }
 
 /// <summary>

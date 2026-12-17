@@ -59,7 +59,7 @@ public partial class App : Application
         try
         {
             var store = new SettingsStore();
-            var servers = Path.Combine(Path.GetDirectoryName(store.FilePath)!, ServerDirectory.FileName);
+            var servers = store.ServersJsonPath;
             var fallback = new GufoManager.Core.Mcp.McpServer(new GufoManager.Core.Mcp.DirectoryFileTools(servers),
                 MainViewModel.AppVersion.Replace("Gufo Manager ", ""), MainViewModel.McpInstructions);
             using var http = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(3), UseProxy = false })
@@ -67,7 +67,8 @@ public partial class App : Application
             var utf8 = new System.Text.UTF8Encoding(false);
             using var input = new StreamReader(Console.OpenStandardInput(), utf8);
             using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { NewLine = "\n" };
-            var bridge = new GufoManager.Core.Mcp.McpBridge(GufoManager.Core.Mcp.McpBridge.EndpointFrom(store.FilePath), fallback, http);
+            var bridge = new GufoManager.Core.Mcp.McpBridge(GufoManager.Core.Mcp.McpBridge.EndpointFrom(store.FilePath), fallback, http,
+                GufoManager.Core.Mcp.McpBridge.TokenFrom(store.FilePath));
             Task.Run(() => bridge.RunAsync(input, output)).GetAwaiter().GetResult();
             return 0;
         }
@@ -245,7 +246,12 @@ public partial class App : Application
         if (!background) ShowWindow();
         if (notWritable is not null)
             Shell.Error("Gufo Manager can't save to these folders, so settings or logs may be lost:\n\n" + notWritable);
-        if (_host.Store.CorruptCopy is { } corrupt)
+        if (_host.Store.ReadError is { } readError)
+            Shell.Error($"Gufo Manager couldn't open its settings file, so it started with default settings and won't save any changes this time, " +
+                        $"so the file is left as it is:\n\n{_host.Store.FilePath}\n{readError}\n\n" +
+                        "Another program (a backup tool or antivirus) may be holding it. Close Gufo Manager and start it again; " +
+                        "if it keeps happening, check that you can open the file, or restore a backup from Settings, Updates.");
+        else if (_host.Store.CorruptCopy is { } corrupt)
             Shell.Error($"Gufo Manager couldn't read its settings file, so it started with default settings.\n\n" +
                         $"The unreadable file was kept as {corrupt}. Your folders and server settings are in it; " +
                         "fix it in a text editor and copy it back over settings.json (with Gufo Manager closed), or set things up again.");
@@ -260,6 +266,19 @@ public partial class App : Application
         else if (_host.RestoreError is { } why)
             Shell.Error($"Couldn't restore the backup ({why}). Gufo Manager started with the settings it had.");
         _vm.ShowSummary = (heading, sections) => new SummaryWindow(heading, sections) { Owner = _window }.ShowDialog();
+        _vm.Settings.PickSections = PickSections;
+        // Guide links follow the release the app was built from (local builds: main).
+        if (typeof(App).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+                .OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "ReleaseTag")?.Value is { Length: > 0 } tag)
+            Core.Servers.StopReasons.GuideRef = tag;
+        _vm.EditRules = (rules, profiles) => new ProfileRulesWindow(rules, profiles) { Owner = _window } is var w && w.ShowDialog() == true ? w.Result : null;
+        _vm.ShowSlow = (name, report, again, open) => new SlowWindow(name, report, again, open) { Owner = _window }.ShowDialog();
+        _vm.Settings.ShowLoad = (imported, name, extra) =>
+        {
+            var w = new LoadSettingsWindow(_host.Settings, imported, name, _host.Servers.Catalog, extra) { Owner = _window };
+            if (w.NothingToDo) return new LoadChoice(true, w.Imported, Array.Empty<Core.Settings.MoveModel>());
+            return w.ShowDialog() == true ? new LoadChoice(false, w.Imported, w.ToDownload) : null;
+        };
         _vm.ShowCleanup = items => { var w = new CleanupWindow(items) { Owner = _window }; return w.ShowDialog() == true ? w.Chosen : Array.Empty<Core.Util.CleanupItem>(); };
         await _vm.StartAsync();
         if (!background && !File.Exists(_host.Settings.GufoExe)) await SetUpGufoAsync();
@@ -425,13 +444,53 @@ public partial class App : Application
         await QuitAsync(stopServers: false);
     }
 
+    /// <summary>
+    /// 0.42.0: before saving settings to a file, which optional parts to include. The settings themselves always are.
+    /// Null when cancelled.
+    /// </summary>
+    private IReadOnlyList<string>? PickSections(IReadOnlyList<(string Key, string Title, string Summary, bool Ticked)> sections)
+    {
+        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new System.Windows.Controls.TextBlock { Text = "Your settings, servers and folders are always saved. Also include:", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        var boxes = new List<(string Key, System.Windows.Controls.CheckBox Box)>();
+        foreach (var s in sections)
+        {
+            var box = new System.Windows.Controls.CheckBox { IsChecked = s.Ticked, Margin = new Thickness(0, 0, 0, 8) };
+            var text = new System.Windows.Controls.TextBlock { TextWrapping = TextWrapping.Wrap };
+            text.Inlines.Add(new System.Windows.Documents.Run(s.Title));
+            text.Inlines.Add(new System.Windows.Documents.Run($"  ({s.Summary})") { Foreground = SystemColors.GrayTextBrush });
+            box.Content = text;
+            System.Windows.Automation.AutomationProperties.SetName(box, s.Title);
+            boxes.Add((s.Key, box));
+            panel.Children.Add(box);
+        }
+        var buttons = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
+        var save = new System.Windows.Controls.Button { Content = "Save...", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new System.Windows.Controls.Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
+        buttons.Children.Add(save); buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+        var w = new Window
+        {
+            Title = "Save settings to a file", Content = panel, Owner = _window, SizeToContent = SizeToContent.WidthAndHeight,
+            MaxWidth = 560, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
+        };
+        save.Click += (_, _) => w.DialogResult = true;
+        return w.ShowDialog() == true ? boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Key).ToList() : null;
+    }
+
     private async Task QuitAsync(bool stopServers = true)
     {
         if (_quitting) return;
+        // 0.45.0: apps waiting on the Gateway lose their answers when it closes; ask first (not when Windows or an update closes the app).
+        if (stopServers && _vm?.Gateway.InFlight is > 0 and var n &&
+            !Shell.ConfirmRisky($"{n} request(s) through the Gateway are still being answered. Quit anyway? Those apps lose their answers; " +
+                                "apps using a server's own address keep working.", "Quit Gufo Manager"))
+            return;
         _quitting = true;
         _vm?.Settings.SaveNow();
         _vm?.StopPolling();
         _vm?.StopMcp();
+        _vm?.Gateway.Stop();
         if (stopServers && _host?.Settings.StopServersOnExit == true)
             foreach (var p in _host.Settings.Servers) await _host.Servers.StopAsync(p);
         _vm?.WriteServerDirectory(managerRunning: false);

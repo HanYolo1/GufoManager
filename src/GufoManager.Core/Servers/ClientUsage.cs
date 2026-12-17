@@ -92,7 +92,10 @@ public sealed class UsageTracker
 }
 
 /// <summary>One day's totals for one program on one server.</summary>
-public sealed record UsageRow(string Day, string Server, string Client, int Requests, long PromptTokens, long GeneratedTokens);
+/// <param name="DecodeSeconds">0.58.0: seconds spent generating the requests whose speed Gufo logged (for the weekly summary's speed).</param>
+/// <param name="TimedTokens">0.58.0: the tokens those requests generated.</param>
+public sealed record UsageRow(string Day, string Server, string Client, int Requests, long PromptTokens, long GeneratedTokens,
+    double DecodeSeconds = 0, long TimedTokens = 0);
 
 /// <summary>A program's totals over a period, for the table.</summary>
 public sealed record UsageTotal(string Client, string Server, int Requests, long PromptTokens, long GeneratedTokens);
@@ -133,6 +136,8 @@ public sealed class UsageBook
             PromptTokens = old.PromptTokens + (r.Request.PromptTokens ?? 0),
             GeneratedTokens = old.GeneratedTokens + (r.Request.GeneratedTokens ?? 0),
         };
+        if (r.Request.DecodeTps is > 0 and var tps && r.Request.GeneratedTokens is > 1 and var gen)
+            row = row with { DecodeSeconds = row.DecodeSeconds + gen / tps, TimedTokens = row.TimedTokens + gen };
         if (i >= 0) _rows[i] = row; else _rows.Add(row);
         _dirty = true;
     }
@@ -142,10 +147,17 @@ public sealed class UsageBook
         Sum(_rows.Where(r => string.CompareOrdinal(r.Day, DayOf(fromDay)) >= 0));
 
     public static IReadOnlyList<UsageTotal> Sum(IEnumerable<UsageRow> rows) =>
-        rows.GroupBy(r => (Client: r.Client.ToLowerInvariant(), r.Server))
+        rows.Select(r => IsGufoManager(r.Client) ? r with { Client = UsageTracker.Self } : r)
+            .GroupBy(r => (Client: r.Client.ToLowerInvariant(), r.Server))
             .Select(g => new UsageTotal(g.First().Client, g.Key.Server, g.Sum(r => r.Requests), g.Sum(r => r.PromptTokens), g.Sum(r => r.GeneratedTokens)))
             .OrderByDescending(t => t.PromptTokens + t.GeneratedTokens).ThenByDescending(t => t.Requests).ThenBy(t => t.Client, StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+    /// <summary>
+    /// 0.55.1: another running Gufo Manager (a test copy) was counted under its process name, "GufoManager", beside
+    /// this one's "Gufo Manager"; both are shown as one row.
+    /// </summary>
+    private static bool IsGufoManager(string client) => string.Equals(client, "GufoManager", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Writes the file if anything changed, dropping days older than <see cref="KeepDays"/>.</summary>
     public void Save(DateTime now)
@@ -163,4 +175,20 @@ public sealed class UsageBook
     }
 
     public void Clear() { _rows.Clear(); _dirty = true; }
+
+    /// <summary>0.49.0: puts cleared rows back (Undo), added to any counted since.</summary>
+    public void Restore(IEnumerable<UsageRow> old)
+    {
+        foreach (var o in old)
+        {
+            int i = _rows.FindIndex(r => r.Day == o.Day && r.Server == o.Server && r.Client == o.Client);
+            if (i < 0) _rows.Add(o);
+            else
+            {
+                var r = _rows[i];
+                _rows[i] = r with { Requests = r.Requests + o.Requests, PromptTokens = r.PromptTokens + o.PromptTokens, GeneratedTokens = r.GeneratedTokens + o.GeneratedTokens };
+            }
+        }
+        _dirty = true;
+    }
 }

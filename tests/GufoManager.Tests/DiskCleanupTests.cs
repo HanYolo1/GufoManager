@@ -6,6 +6,22 @@ namespace GufoManager.Tests;
 public class DiskCleanupTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("gm-cleanup").FullName;
+    [Fact]
+    public void An_old_Experimental_download_is_offered_only_while_no_server_uses_it()
+    {
+        var gguf = Path.Combine(_root, "gguf");
+        var m = Core.Models.RetiredDownloads.All[0];
+        Directory.CreateDirectory(m.Dir(gguf));
+        var file = Path.Combine(m.Dir(gguf), m.FileNames[0]);
+        System.IO.File.WriteAllBytes(file, new byte[10]);
+
+        var item = Assert.Single(DiskCleanup.RetiredDownloads(gguf, new[] { "qwen4-35b-a3b-q4" }));
+        Assert.Equal(m.Dir(gguf), item.Path);
+        Assert.Contains(m.SupersededBy, item.Note);
+        Assert.Empty(DiskCleanup.RetiredDownloads(gguf, new[] { file }));
+        Assert.Empty(DiskCleanup.RetiredDownloads(Path.Combine(_root, "empty"), Array.Empty<string>()));
+    }
+
     public void Dispose() => Directory.Delete(_root, true);
 
     private string File(string rel, int bytes)

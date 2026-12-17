@@ -17,6 +17,7 @@ public static class OwnData
         var list = new List<OwnFolder>
         {
             new("Settings", Path.GetDirectoryName(store.FilePath)!),
+            new("The server list for agent tools (servers.json)", Path.GetDirectoryName(store.ServersJsonPath)!),
             new("Logs, usage counts, speed history and model checks", store.Machine.AppData),
             new("Server logs", s.LogDir),
             new("Prompt cache", ServerManager.DiskCacheDirFor(new ServerProfile(), s)),

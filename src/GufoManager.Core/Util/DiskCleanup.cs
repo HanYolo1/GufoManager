@@ -3,7 +3,8 @@ using GufoManager.Core.Updates;
 namespace GufoManager.Core.Util;
 
 /// <summary>Something the disk clean-up can delete: a file or a folder, its size, and what it is.</summary>
-public sealed record CleanupItem(string Group, string Label, string Path, long Bytes, string Note = "");
+/// <param name="SameAs">0.51.0: for a duplicate model file, the copy that's kept; it's compared in full before this one is deleted.</param>
+public sealed record CleanupItem(string Group, string Label, string Path, long Bytes, string Note = "", string? SameAs = null);
 
 /// <summary>
 /// The disk clean-up helper's list. Only things Gufo Manager or Gufo can do without: old Gufo backups, downloaded
@@ -17,6 +18,25 @@ public static class DiskCleanup
     public const string Unfinished = "Unfinished model downloads";
     public const string HfCache = "Hugging Face cache";
     public const string PromptCache = "Prompt caches";
+    public const string Duplicates = "Duplicate model files";
+    public const string Retired = "Old Experimental downloads";
+
+    /// <summary>
+    /// 0.55.0: models an older Gufo Manager downloaded from its Experimental list, now that Gufo's catalog has its own
+    /// build. Left out while a server is set up with one of its files: its card offers Gufo's build first.
+    /// </summary>
+    public static IEnumerable<CleanupItem> RetiredDownloads(string ggufDir, IEnumerable<string> serverModels) =>
+        Models.RetiredDownloads.All
+            .Where(m => Models.RetiredDownloads.OnDisk(m, ggufDir))
+            .Where(m => !serverModels.Any(s => Models.RetiredDownloads.ForFileName(s) == m))
+            .Select(m => new CleanupItem(Retired, m.Name, m.Dir(ggufDir), Size(m.Dir(ggufDir)),
+                $"Downloaded by an older Gufo Manager; Gufo's catalog has its own build, {m.SupersededBy}, on the Models page. No server uses these files"));
+
+    /// <summary>0.51.0: the extra copies of model files found in more than one place; the kept copy is never listed.</summary>
+    public static IEnumerable<CleanupItem> DuplicateModels(IEnumerable<Models.DuplicateGroup> groups) =>
+        groups.SelectMany(g => g.Extra.Select(c => new CleanupItem(Duplicates, $"{g.Name} in {c.Where}", c.Path, c.Bytes,
+            $"The same file is kept in {g.Kept.Where} ({g.Kept.Path}). Apps that use this copy (such as {c.Where}) no longer list it",
+            g.Kept.Path)));
 
     public static IEnumerable<CleanupItem> GufoBackups(IEnumerable<BackupInfo> backups) =>
         backups.Select(b => new CleanupItem(Backups, $"Gufo {b.Version} (saved {b.Created.ToString("d MMM yyyy", CultureInfo.CurrentCulture)})",
@@ -50,6 +70,9 @@ public static class DiskCleanup
     /// <summary>Deletes one item; returns an error message, or null when it's gone.</summary>
     public static string? Delete(CleanupItem item)
     {
+        // A duplicate goes only if it's still byte for byte the same as the copy that's kept.
+        if (item.SameAs is { } kept && !Models.DuplicateModels.SameBytes(item.Path, kept))
+            return $"{item.Label}: not deleted, because it no longer matches {kept} byte for byte (or one of them can't be read)";
         try
         {
             if (Directory.Exists(item.Path)) Directory.Delete(item.Path, recursive: true);

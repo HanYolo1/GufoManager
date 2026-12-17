@@ -14,7 +14,20 @@ public sealed class SettingsStore
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public string FilePath { get; }
+    /// <summary>settings.json: in %LOCALAPPDATA%\GufoManager (0.55.0: it was in the roaming %APPDATA%, see <see cref="MoveFromRoaming"/>).</summary>
+    public string FilePath { get; private set; }
+
+    /// <summary>servers.json, for agent tools: it stays in %APPDATA%\GufoManager, where apps were told to read it.</summary>
+    public string ServersJsonPath { get; }
+
+    /// <summary>Where settings.json was before 0.55.0 (roaming AppData), when it still has to be moved; null otherwise.</summary>
+    public string? RoamingFile { get; private set; }
+
+    /// <summary>Set by <see cref="Load"/> when it copied settings.json out of roaming AppData: where the old file is.</summary>
+    public string? MovedFrom { get; private set; }
+
+    /// <summary>Where settings.json goes when it's moved out of roaming AppData.</summary>
+    private string? _localTarget;
 
     /// <summary>The PowerShell launcher's settings, imported on first run.</summary>
     public string? LegacyLauncherConfig { get; init; }
@@ -39,14 +52,55 @@ public sealed class SettingsStore
         if (filePath is null && TestRoot is { } root)
         {
             FilePath = Path.Combine(root, "settings.json");
+            ServersJsonPath = Path.Combine(root, Servers.ServerDirectory.FileName);
             Machine = Machine.Current() with { LocalAppData = Path.Combine(root, "Local") };
             PathVariable = Environment.GetEnvironmentVariable("PATH");
             return;
         }
-        FilePath = filePath ?? Path.Combine(roaming, "GufoManager", "settings.json");
-        LegacyLauncherConfig = Path.Combine(roaming, "GufoLauncher", "config.json");
         Machine = Machine.Current();
         PathVariable = Machine.CurrentPath();
+        LegacyLauncherConfig = Path.Combine(roaming, "GufoLauncher", "config.json");
+        ServersJsonPath = Path.Combine(roaming, "GufoManager", Servers.ServerDirectory.FileName);
+        if (filePath is not null) { FilePath = filePath; return; }
+        // Settings hold this PC's folders, ports and GPU: they belong in local AppData, which doesn't roam.
+        FilePath = Path.Combine(Machine.AppData, "settings.json");
+        var old = Path.Combine(roaming, "GufoManager", "settings.json");
+        _localTarget = FilePath;
+        if (!File.Exists(FilePath) && File.Exists(old)) { RoamingFile = old; FilePath = old; }   // read there until Load moves it
+    }
+
+    /// <summary>
+    /// For a test: settings.json at <paramref name="localFile"/>, moved from <paramref name="roamingFile"/> when only that exists.
+    /// </summary>
+    public SettingsStore(string localFile, string roamingFile) : this(localFile)
+    {
+        _localTarget = localFile;
+        if (!File.Exists(localFile) && File.Exists(roamingFile)) { RoamingFile = roamingFile; FilePath = roamingFile; }
+    }
+
+    /// <summary>
+    /// 0.55.0: copies settings.json from roaming AppData to local AppData; from then on the local file is the one read
+    /// and written. The roaming file is left as it was, so an older Gufo Manager (after a downgrade) still finds its
+    /// settings, as they were at the move. If the copy fails, this run reads the old file and the copy is tried again
+    /// next time. Returns where the old file is, or null.
+    /// </summary>
+    public void MoveToLocal()
+    {
+        if (RoamingFile is not null && _localTarget is not null) MovedFrom = MoveFromRoaming(_localTarget);
+    }
+
+    private string? MoveFromRoaming(string local)
+    {
+        if (RoamingFile is not { } old) return null;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(local)!);
+            File.Copy(old, local, overwrite: false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        FilePath = local;
+        RoamingFile = null;
+        return old;
     }
 
     /// <summary>
@@ -58,18 +112,40 @@ public sealed class SettingsStore
     /// <summary>settings.json couldn't be read and no copy could be made of it.</summary>
     public bool CorruptCopyFailed { get; private set; }
 
+    /// <summary>
+    /// Set by <see cref="Load"/> when settings.json is there but couldn't be opened (locked by another program, or no
+    /// permission). The app then runs on defaults and <see cref="Save"/> doesn't write, so the file isn't replaced.
+    /// </summary>
+    public string? ReadError { get; private set; }
+
     /// <summary>Set by <see cref="Load"/> when there was no settings.json yet: Gufo Manager's first start here.</summary>
     public bool IsNew { get; private set; }
 
     public AppSettings Load()
     {
+        MoveToLocal();
         AppSettings? s = null;
         IsNew = !File.Exists(FilePath);
         if (File.Exists(FilePath))
         {
-            try { s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json); }
-            catch (JsonException) { s = null; }
-            if (s is null) { CorruptCopy = KeepCorrupt(DateTime.Now); CorruptCopyFailed = CorruptCopy is null; }
+            string? text = null;
+            // A backup tool or antivirus may hold the file for a moment: try a few times before giving up.
+            for (int attempt = 0; attempt < 3 && text is null; attempt++)
+            {
+                try { text = File.ReadAllText(FilePath); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                {
+                    ReadError = Util.ErrorHints.Explain(e);
+                    if (attempt < 2) Thread.Sleep(300);
+                }
+            }
+            if (text is not null)
+            {
+                ReadError = null;
+                try { s = JsonSerializer.Deserialize<AppSettings>(text, Json); }
+                catch (JsonException) { s = null; }
+                if (s is null) { CorruptCopy = KeepCorrupt(DateTime.Now); CorruptCopyFailed = CorruptCopy is null; }
+            }
         }
         if (s is null)
         {
@@ -97,8 +173,9 @@ public sealed class SettingsStore
     /// <summary>Writes settings.json and returns the JSON written.</summary>
     public string Save(AppSettings s)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         var json = JsonSerializer.Serialize(s, Json);
+        if (ReadError is not null) return json;   // the real file couldn't be read: don't replace it with defaults
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         var tmp = FilePath + ".tmp";
         File.WriteAllText(tmp, json);
         File.Move(tmp, FilePath, overwrite: true);

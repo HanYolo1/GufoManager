@@ -7,7 +7,8 @@ public enum StopFix { None, CheckFiles }
 /// <param name="Cause">"The GPU ran out of memory."</param>
 /// <param name="Fix">What to try, or "".</param>
 /// <param name="Evidence">The log line it was read from ("" when the log said nothing).</param>
-public sealed record StopReason(string Cause, string Fix, StopFix Action, string Evidence);
+/// <param name="Guide">0.52.0: the guide section that explains it (a heading's anchor in docs/guide.md).</param>
+public sealed record StopReason(string Cause, string Fix, StopFix Action, string Evidence, string Guide = StopReasons.GuideOther);
 
 /// <summary>
 /// Reads the end of a server's log after it stopped by itself and names the cause. The patterns are messages and
@@ -17,44 +18,68 @@ public sealed record StopReason(string Cause, string Fix, StopFix Action, string
 /// </summary>
 public static class StopReasons
 {
-    private sealed record Rule(string[] Needles, string Cause, string Fix, StopFix Action);
+    private sealed record Rule(string[] Needles, string Cause, string Fix, StopFix Action, string Guide);
+
+    // 0.52.0: the guide's sections for each cause (headings under "Why a server stopped").
+    public const string GuidePort = "its-port-is-in-use";
+    public const string GuideOption = "gufo-didnt-accept-an-option";
+    public const string GuideTemplate = "gufo-doesnt-run-this-file";
+    public const string GuideFiles = "its-model-is-missing-or-damaged";
+    public const string GuideDriver = "the-graphics-driver-reset-the-gpu";
+    public const string GuideMemory = "the-gpu-ran-out-of-memory";
+    public const string GuideInternal = "gufo-stopped-with-an-internal-error";
+    public const string GuideShutdown = "something-asked-it-to-shut-down";
+    public const string GuideOther = "it-ended-without-a-reason";
+
+    /// <summary>Every section a stop reason can link to.</summary>
+    public static readonly IReadOnlyList<string> GuideSections =
+        new[] { GuidePort, GuideOption, GuideTemplate, GuideFiles, GuideDriver, GuideMemory, GuideInternal, GuideShutdown, GuideOther };
+
+    /// <summary>
+    /// The git ref the guide is read from: the release tag the app was built from ("v0.55.0"), so the guide matches
+    /// the installed version and later renames don't break old installs; "main" for local builds (set at start).
+    /// </summary>
+    public static string GuideRef { get; set; } = "main";
+
+    /// <summary>The guide's address for a section (the guide on GitHub; it opens in the browser).</summary>
+    public static string GuideUrl(string section) => $"https://github.com/{Updates.AppUpdate.Repo}/blob/{GuideRef}/docs/guide.md#{section}";
 
     // First match wins, so the most specific causes come first.
     private static readonly Rule[] Rules =
     {
         new(new[] { "address in use", "address already in use", "only one usage of each socket address" },
             "Another program is using its port.",
-            "Change the port in this server's settings, or stop the program that holds it.", StopFix.None),
+            "Change the port in this server's settings, or stop the program that holds it.", StopFix.None, GuidePort),
         new(new[] { "unexpected argument", "unrecognized subcommand", "invalid value '", "unknown option" },
             "Gufo didn't accept one of its options.",
-            "Check \"Extra options\" in this server's settings: an option may be misspelled or not exist in this Gufo version.", StopFix.None),
+            "Check \"Extra options\" in this server's settings: an option may be misspelled or not exist in this Gufo version.", StopFix.None, GuideOption),
         // 0.41.0: Gufo runs some model families (Qwen3.8) only with a chat template it knows; fine-tunes often change it.
         new(new[] { "chat template sha-256 is not a recognized pinned version" },
             "Gufo doesn't run this file: its built-in chat template isn't one Gufo knows (fine-tunes often change it).",
-            "Run it on llama.cpp instead: choose the engine on its card in Models > Bring your own model (Settings > Other engines adds one).", StopFix.None),
+            "Run it on llama.cpp instead: choose the engine on its card in Models > Bring your own model (Settings > Other engines adds one).", StopFix.None, GuideTemplate),
         new(new[] { "is not installed; run gufo model install", "is neither installed nor offered by an extension" },
             "Its model isn't installed.",
-            "Download the model on the Models page, or choose another one in this server's settings.", StopFix.None),
+            "Download the model on the Models page, or choose another one in this server's settings.", StopFix.None, GuideFiles),
         new(new[] { "sha-256 mismatch", "failed to open gguf", "failed to open or map file", "failed to open mtp model",
                     "failed to open dflash gguf", "failed to open dspark model" },
             "Gufo couldn't read the model's files: one may be missing or damaged.",
-            "Check the model's files; Gufo Manager downloads a damaged part again.", StopFix.CheckFiles),
+            "Check the model's files; Gufo Manager downloads a damaged part again.", StopFix.CheckFiles, GuideFiles),
         new(new[] { "event=device_lost", "device lost", "hiperrorlaunchfailure", "hiperrorillegaladdress" },
             "The graphics driver reset the GPU while it was working.",
-            "Start it again. If it keeps happening, update the AMD graphics driver, or go back to the one that worked.", StopFix.None),
+            "Start it again. If it keeps happening, update the AMD graphics driver, or go back to the one that worked.", StopFix.None, GuideDriver),
         new(new[] { "event=memory_exhausted", "event=staging_exhausted", "hiperroroutofmemory", "out of device memory",
                     "ran out of gpu memory", "insufficient memory", "failed to map model views", "out of memory" },
             "The GPU ran out of memory.",
-            "Stop another server, or lower its context or sessions in this server's settings. The GPU memory card below shows what uses it.", StopFix.None),
+            "Stop another server, or lower its context or sessions in this server's settings. The GPU memory card below shows what uses it.", StopFix.None, GuideMemory),
         new(new[] { "event=load_failed" },
             "The model didn't load.",
-            "The log's last lines say why. Checking the model's files rules out a damaged download.", StopFix.CheckFiles),
+            "The log's last lines say why. Checking the model's files rules out a damaged download.", StopFix.CheckFiles, GuideFiles),
         new(new[] { "panicked at", "fatal internal error", "fatal runtime error" },
             "Gufo itself stopped with an internal error.",
-            "Start it again. If it keeps happening, check the Updates page for a newer Gufo.", StopFix.None),
+            "Start it again. If it keeps happening, check the Updates page for a newer Gufo.", StopFix.None, GuideInternal),
         new(new[] { "event=shutdown_requested" },
             "Something asked it to shut down.",
-            "Another program, or a command typed elsewhere, stopped it. Untick \"Restart it if it stops unexpectedly\" if that's expected.", StopFix.None),
+            "Another program, or a command typed elsewhere, stopped it. Untick \"Restart if it stops\" if that's expected.", StopFix.None, GuideShutdown),
     };
 
     /// <summary>The lines of the last run: after the last "==== " header (all lines if there's none).</summary>
@@ -73,7 +98,7 @@ public static class StopReasons
         foreach (var rule in Rules)
             for (int i = run.Count - 1; i >= 0; i--)
                 if (rule.Needles.Any(n => run[i].Contains(n, StringComparison.OrdinalIgnoreCase)))
-                    return new StopReason(rule.Cause, rule.Fix, rule.Action, Shorten(run[i]));
+                    return new StopReason(rule.Cause, rule.Fix, rule.Action, Shorten(run[i]), rule.Guide);
 
         var lastError = run.LastOrDefault(l => l.Contains("[ERROR]", StringComparison.Ordinal) || l.StartsWith("Error:", StringComparison.OrdinalIgnoreCase)
                                                || l.StartsWith("error:", StringComparison.Ordinal));
@@ -104,7 +129,7 @@ public static class StopReasons
                                               || r.Cause.StartsWith("The graphics driver", StringComparison.Ordinal)))
             for (int i = run.Count - 1; i >= 0; i--)
                 if (rule.Needles.Any(n => run[i].Contains(n, StringComparison.OrdinalIgnoreCase)))
-                    return new StopReason(rule.Cause, rule.Fix.Replace(" or sessions", "", StringComparison.Ordinal), StopFix.None, Shorten(run[i]));
+                    return new StopReason(rule.Cause, rule.Fix.Replace(" or sessions", "", StringComparison.Ordinal), StopFix.None, Shorten(run[i]), rule.Guide);
         var last = run.LastOrDefault(l => l.Contains("error", StringComparison.OrdinalIgnoreCase) || l.Contains("fail", StringComparison.OrdinalIgnoreCase));
         if (last is not null) return new StopReason($"{engine} stopped. Its log's last error: {Shorten(last)}", "", StopFix.None, Shorten(last));
         return run.Count == 0

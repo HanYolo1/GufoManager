@@ -148,6 +148,17 @@ public sealed class ServerProfile
     /// </summary>
     public int StopWhenIdleMinutes { get; set; }
 
+    /// <summary>
+    /// 0.59.2: the name the server answered to the last time it ran (Gufo's own name for the model, such as
+    /// "Qwen4-35B-A3B", not the install id), and the <see cref="Model"/> it ran then. Lets Copy, the apps' settings check
+    /// and the Gateway use the right name while the server is stopped.
+    /// </summary>
+    public string LastServedModel { get; set; } = "";
+    public string LastServedFor { get; set; } = "";
+
+    /// <summary>The remembered served name, when it is for the model this server runs now; else null.</summary>
+    public string? KnownServedName => LastServedModel.Length > 0 && string.Equals(LastServedFor, Model, StringComparison.OrdinalIgnoreCase) ? LastServedModel : null;
+
     public ServerProfile Clone() => (ServerProfile)MemberwiseClone();
 
     /// <summary>An id no existing server has: the kind ("asr"), then "asr-2", "asr-3"...</summary>
@@ -170,6 +181,15 @@ public sealed class ServerProfile
         StallTimeout = d.StallTimeout; StallTimeoutSeconds = d.StallTimeoutSeconds;
         DiskCache = d.DiskCache; DiskCacheDir = d.DiskCacheDir; DiskCacheGb = d.DiskCacheGb;
         ExtraArgs = d.ExtraArgs;
+    }
+
+    /// <summary>0.49.0: puts back the Gufo options of an earlier copy (Undo of <see cref="ResetGufoOptions"/>).</summary>
+    public void RestoreGufoOptions(ServerProfile from)
+    {
+        Context = from.Context; Sessions = from.Sessions; Mtp = from.Mtp; UseSeparateMtpFile = from.UseSeparateMtpFile;
+        StallTimeout = from.StallTimeout; StallTimeoutSeconds = from.StallTimeoutSeconds;
+        DiskCache = from.DiskCache; DiskCacheDir = from.DiskCacheDir; DiskCacheGb = from.DiskCacheGb;
+        ExtraArgs = from.ExtraArgs;
     }
 
     /// <summary>The Gufo options changed from Gufo's defaults, in words ("128k context", "2 sessions").</summary>

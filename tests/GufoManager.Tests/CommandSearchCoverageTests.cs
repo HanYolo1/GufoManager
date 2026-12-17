@@ -15,19 +15,27 @@ public class CommandSearchCoverageTests
     /// <summary>Commands without a Ctrl+K entry of their own, and why.</summary>
     private static readonly Dictionary<string, string> NotInSearch = new()
     {
+        ["BackToServers"] = "the back link on a server's own page; Go to Server opens the list",
         // Rows, cards and items.
+        ["NewMcpToken"] = "replaces the MCP token, cutting off connected apps: kept to its own button beside Copy token on purpose",
+        ["OpenServers"] = "the Gateway's empty state button; Ctrl+K already lists the Server page",
+        ["StartText"] = "the Start button beside \"Start the text server to measure\" on the Hardware page; the server starts from its card too",
         ["UpdateProfile"] = Row, ["RenameProfile"] = Row, ["DeleteProfile"] = Row,
+        ["RenameModel"] = Row + " (a model's nickname: its ... menu on Models, or Nickname beside Model in a server's Settings)", ["RenameOwn"] = Row,
         ["StartFromSettings"] = "the picked server's Start on its Settings page; the Overview cards start servers",
+        ["OpenStatusItem"] = "a button on each line under the Overview's status line; it opens that line's page",
+        ["AddAlias"] = "needs a name and a server typed beside it (Gateway page)",
+        ["RemoveAlias"] = "a button on each alias's own row (Gateway page)",
+        ["SavePort"] = "needs the port typed beside it (Gateway page, Port)",
+        ["CopyMcpToken"] = "a secret: copied only from beside its setting (Settings, Agent tools), never from search",
         ["GetSelectedModel"] = "the Download beside that Start when the model isn't downloaded; Models has the download",
         ["SelectServer"] = Row, ["OpenSettingsFor"] = Row, ["OpenLogFor"] = Row, ["CopyUrl"] = Row,
         ["AddServer"] = "takes the kind of server, picked from the Add a server menu",
         ["BrowseEngineFolder"] = Row, ["AddEngineFromServer"] = "the Engine row of a server's Settings; Ctrl+K has Add another engine", ["BrowseExe"] = Row, ["RemoveEngine"] = Row,
         ["OpenQualityReport"] = Row, ["Repair"] = Row, ["UpdateModel"] = Row, ["DownloadModel"] = Row, ["AddPart"] = Row,
         ["RemoveModel"] = Row, ["CheckFiles"] = Row, ["OpenModelFolder"] = Row,
-        ["DownloadExperimental"] = Row, ["StopExperimental"] = Row, ["CheckExperimental"] = Row, ["AddExperimentalServer"] = Row,
         ["AddFoundModel"] = Row, ["AddOwnServer"] = Row, ["BrowseDrafter"] = Row, ["BrowseMmproj"] = Row, ["ClearMmproj"] = Row,
         ["OpenOwnFolder"] = Row, ["RemoveOwn"] = Row,
-        ["RemoveExperimental"] = Row, ["OpenExperimentalFolder"] = Row, ["OpenExperimentalSource"] = Row, ["ShowOfficial"] = Row,
         ["ViewLog"] = Row, ["Stop"] = Row, ["Start"] = Row, ["Undo"] = Row, ["Manage"] = Row, ["Forget"] = Row,
         ["Rollback"] = "takes the kept version, picked from Previous versions",
 
@@ -43,10 +51,10 @@ public class CommandSearchCoverageTests
         ["RollBackAfterSlowdown"] = InPage, ["UndoStop"] = InPage, ["ExportLogLines"] = InPage,
         ["Save"] = InPage, ["Browse"] = InPage, ["BrowseGufo"] = InPage, ["BrowseModels"] = InPage, ["BrowseGguf"] = InPage,
         ["BrowseHf"] = InPage, ["BrowseCache"] = InPage, ["BrowseLogs"] = InPage, ["RefreshModels"] = InPage,
-        ["ResetContext"] = InPage, ["ResetSessions"] = InPage, ["ResetSpeedUp"] = InPage, ["ResetToGufoDefaults"] = InPage,
+        ["ResetContext"] = InPage, ["ResetSessions"] = InPage, ["ToggleMemoryTable"] = InPage, ["Act"] = InPage, ["UseMemoryCell"] = InPage, ["ResetSpeedUp"] = InPage, ["ResetToGufoDefaults"] = InPage,
         ["QualityCancel"] = InPage, ["QualityCopyData"] = InPage, ["QualityShowRaw"] = Row, ["QualityDelete"] = Row,
         ["OpenQuestion"] = Row,
-        ["DownloadMtpFile"] = InPage, ["CheckModelFiles"] = InPage, ["ActOnModelNotice"] = InPage, ["ForgetKind"] = Row, ["DismissChanges"] = InPage, ["OpenModelQuality"] = InPage,
+        ["DownloadMtpFile"] = InPage, ["CheckModelFiles"] = InPage, ["ActOnModelNotice"] = InPage, ["ForgetKind"] = Row, ["DismissChanges"] = InPage, ["OpenModelQuality"] = InPage, ["OpenStopGuide"] = InPage, ["AcceptRuleSuggestion"] = InPage, ["VoteBlind"] = InPage, ["FixAppFinding"] = Row, ["DismissRuleSuggestion"] = InPage,
         ["ResetToDefaults"] = "resets every setting: kept to its own button on the Settings page on purpose",
         ["FixEnvironment"] = "changes the user's environment variables: kept to its own button on the Help page on purpose",
     };

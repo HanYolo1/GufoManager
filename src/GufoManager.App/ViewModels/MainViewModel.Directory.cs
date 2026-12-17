@@ -13,8 +13,8 @@ public sealed partial class MainViewModel
 {
     // ---- servers.json: the read-only server list for agent harnesses
     private string? _directoryJson;
-    /// <summary>servers.json beside settings.json.</summary>
-    public string ServerDirectoryPath => Path.Combine(Path.GetDirectoryName(_host.Store.FilePath)!, ServerDirectory.FileName);
+    /// <summary>servers.json in %APPDATA%\GufoManager (it stayed there when settings.json moved to local AppData).</summary>
+    public string ServerDirectoryPath => _host.Store.ServersJsonPath;
 
     [RelayCommand] private void CopyServerDirectoryPath() { Shell.Copy(ServerDirectoryPath); TextServer.CopiedText = "Copied the path of servers.json."; }
     [RelayCommand] private void OpenServerDirectory() => Shell.OpenFile(ServerDirectoryPath);
@@ -26,13 +26,34 @@ public sealed partial class MainViewModel
         var servers = new List<DirectoryServer>
         {
             new(t.State == ServerState.External ? null : t.Profile.Id, t.Profile.Name, t.Profile.Kind.Subcommand(), t.Profile.Kind.DisplayName(),
-                t.Profile.Port, t.BaseUrl, t.ServedModel.Length > 0 ? t.ServedModel : t.Profile.Model,
+                t.Profile.Port, t.BaseUrl, t.State == ServerState.External ? (t.ServedModel.Length > 0 ? t.ServedModel : t.Profile.Model)
+                    : t.ModelForApps.Length > 0 ? t.ModelForApps : t.Profile.Model,   // 0.59.2: stopped, the name it answered to last
                 t.State is ServerState.Running or ServerState.Starting or ServerState.External, t.State == ServerState.External),
         };
         foreach (var r in OtherServers.Rows.ToList())
             servers.Add(new DirectoryServer(r.Profile?.Id, r.Profile?.Name ?? $"{r.KindTitle} (started elsewhere)", r.Kind.Subcommand(), r.KindTitle,
                 r.Port, r.BaseUrl, r.Model.Length > 0 ? r.Model : r.Profile?.Model ?? "", r.IsRunning, !r.IsManaged));
         return servers;
+    }
+
+    /// <summary>0.45.0: what the Gateway may use now (on the UI thread): the servers, and the active task profile.</summary>
+    private Core.Gateway.GatewaySnapshot GatewayNow()
+    {
+        var t = TextServer;
+        var servers = new List<Core.Gateway.GatewayServer>
+        {
+            new(t.State == ServerState.External ? null : t.Profile.Id, t.Profile.Name, t.Profile.Kind.Subcommand(), t.BaseUrl,
+                t.State == ServerState.External ? t.ServedModel : t.ModelForApps,   // 0.59.2: a stopped server is found by its served name too
+                t.Profile.Model, t.State is ServerState.Running or ServerState.External),
+        };
+        foreach (var r in OtherServers.Rows.ToList())
+            servers.Add(new Core.Gateway.GatewayServer(r.Profile?.Id, r.Profile?.Name ?? $"{r.KindTitle} (started elsewhere)", r.Kind.Subcommand(),
+                r.BaseUrl, r.Model, r.Profile?.Model ?? "", r.IsRunning));
+        var profiles = _host.Settings.Profiles;
+        var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
+        var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now))
+                     ?? profiles.FirstOrDefault(p => p.Id == _host.Settings.LastProfileId);
+        return new Core.Gateway.GatewaySnapshot(servers, active, profiles.ToList());
     }
 
     // ---- Per-harness setup (Connect apps): role-to-model settings from the running servers or a task profile

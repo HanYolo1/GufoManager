@@ -57,18 +57,15 @@ public class SmallWindowTests(AppUnderTest app)
     private static IEnumerable<(string Page, string? Sub)> AllPages()
     {
         foreach (var sub in new[] { "Overview", "Settings", "Log", "Benchmarks", "Test chat" }) yield return ("Server", sub);
-        foreach (var page in new[] { "Models", "Connect apps", "Usage", "Updates", "Settings", "Help" }) yield return (page, null);
+        foreach (var page in new[] { "Models", "Connect apps", "Gateway", "Privacy", "Usage", "Hardware", "Updates", "Settings", "Help" }) yield return (page, null);
     }
 
     private void Open(string page, string? sub)
     {
+        if (page == "Server") { app.OpenServerPage(sub ?? "Overview"); return; }
         var tab = AppUnderTest.Find(app.Window, page, ControlType.TabItem)!;
         ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        Thread.Sleep(500);
-        if (sub is null) return;
-        var segment = AppUnderTest.Find(app.Window, sub, ControlType.RadioButton);
-        if (segment is not null) ((SelectionItemPattern)segment.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        Thread.Sleep(500);
+        Thread.Sleep(600);
     }
 
     private List<string> Check(string where, double scale)

@@ -45,8 +45,11 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         _host = host;
         Profile = profile;
+        HookNicknames();
         LoadFromProfile();
         RefreshModelNotice();
+        host.GpuMemoryChanged += () => { if (IsGufoText) RefreshMemoryCalc(); };
+        RefreshMemoryCalc();
     }
 
     // ---- settings as shown in the form; saved as they change
@@ -82,11 +85,23 @@ public sealed partial class ServerViewModel : ObservableObject
     [ObservableProperty] private ServerState _state = ServerState.Stopped;
     [ObservableProperty] private string _stateLabel = "Checking";
     [ObservableProperty] private StatusTone _stateTone = StatusTone.Off;
-    [ObservableProperty] private string _statusDetail = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowStatusDetail))] private string _statusDetail = "";
     /// <summary>The log line a crash explanation came from, as the status line's tooltip (null for none).</summary>
     [ObservableProperty] private string? _statusDetailTip;
-    [ObservableProperty] private string _servedModel = "";
-    [ObservableProperty] private int? _servedContext;
+    /// <summary>0.52.0: the guide section explaining why it stopped, or null when it didn't crash.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasStopGuide), nameof(StopGuideUrl), nameof(StopGuideTip))] private string? _stopGuide;
+    public bool HasStopGuide => StopGuide is not null;
+    public string? StopGuideUrl => StopGuide is null ? null : StopReasons.GuideUrl(StopGuide);
+    /// <summary>Says where the link goes before it's clicked.</summary>
+    public string? StopGuideTip => StopGuideUrl is { } u ? "Opens Gufo Manager's guide on GitHub in your browser:\n" + u : null;
+
+    [RelayCommand]
+    private void OpenStopGuide()
+    {
+        if (StopGuideUrl is { } url) Shell.OpenUrl(url);
+    }
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ConnectForCommand)), NotifyPropertyChangedFor(nameof(ConnectTip))] private string _servedModel = "";
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ConnectForCommand)), NotifyPropertyChangedFor(nameof(ConnectTip))] private int? _servedContext;
     [ObservableProperty] private bool _busy;
 
     // ---- log
@@ -101,7 +116,8 @@ public sealed partial class ServerViewModel : ObservableObject
     public bool IsExtra => !IsText;
 
     /// <summary>Picked on the Overview, for the Settings and Log sub-pages.</summary>
-    [ObservableProperty] private bool _isSelected;
+    /// <summary>0.59.0: the chosen server's card also shows its address, GPU memory and the apps using it.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowUsedByLine))] private bool _isSelected;
 
     private static readonly IReadOnlyList<KeyValuePair<int, string>> AllIdleChoices =
         IdleStop.Choices.Select(m => new KeyValuePair<int, string>(m, IdleStop.Describe(m))).ToList();
@@ -115,7 +131,8 @@ public sealed partial class ServerViewModel : ObservableObject
     }
 
     /// <summary>The Overview card's title: "Text  ·  Qwen4 35B-A3B".</summary>
-    public string CardTitle => $"{(IsText ? "Text" : KindName)}  ·  {ModelName}";
+    /// <summary>0.59.2: by type only ("Text"), like the other servers' cards; the model is on the line under it.</summary>
+    public string CardTitle => IsText ? "Text" : KindName;
     public string BaseUrl => $"http://127.0.0.1:{Profile.Port}{Profile.ApiPath}";
 
     /// <summary>Ports the other gufo servers use, so this one isn't moved onto one of them.</summary>
@@ -131,13 +148,14 @@ public sealed partial class ServerViewModel : ObservableObject
     public string ToggleText => IsManagedRunning ? "Stop" : "Start";
 
     /// <summary>"Used by Hermes (2)", "Last used by Hermes, 5 min ago", or "" (set by the poll).</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUsedBy), nameof(ShowStatusDetail))] private string _usedByText = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUsedBy), nameof(ShowStatusDetail), nameof(ShowUsedByLine))] private string _usedByText = "";
     public bool HasUsedBy => UsedByText.Length > 0;
+    public bool ShowUsedByLine => HasUsedBy && IsSelected;
 
     /// <summary>True while a restart waits for requests in progress to finish.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowStatusDetail))] private bool _waitingForRequests;
     /// <summary>The card shows the detail line instead of "used by", except while waiting to restart (then both).</summary>
-    public bool ShowStatusDetail => !HasUsedBy || WaitingForRequests;
+    public bool ShowStatusDetail => StatusDetail.Length > 0 && (!HasUsedBy || WaitingForRequests);
     partial void OnUsedByTextChanged(string value)
     {
         if (value.Length > 0 && char.IsLower(value[0])) UsedByText = char.ToUpper(value[0]) + value[1..];
@@ -200,7 +218,10 @@ public sealed partial class ServerViewModel : ObservableObject
     public static readonly TimeSpan WaitForRequests = TimeSpan.FromMinutes(2);
 
     /// <summary>The model's friendly name, for the header.</summary>
-    public string ModelName => ModelChoices.FirstOrDefault(c => c.Value == Profile.Model)?.Name
+    /// <summary>The model for people: its nickname (0.59.2) when it has one, else its name.</summary>
+    public string ModelName => Core.Settings.ModelNicknames.For(_host.Settings, Profile.Model) ?? FullModelName;
+    /// <summary>The model's own name, whatever its nickname.</summary>
+    public string FullModelName => ModelChoices.FirstOrDefault(c => c.Value == Profile.Model)?.Name
                                ?? (ServerArgs.IsGgufPath(Profile.Model) ? Path.GetFileNameWithoutExtension(Profile.Model) : Profile.Model);
 
     /// <summary>"http://127.0.0.1:8080/v1 · 128k context": what apps need, for the header.</summary>
@@ -217,12 +238,16 @@ public sealed partial class ServerViewModel : ObservableObject
     [ObservableProperty] private string _advancedSummary = "";
     private LoadSummary? _lastLoad;
 
+    /// <summary>0.59.2: GPU memory the running server's log says it uses (bytes), else null.</summary>
+    public long? LogGpuBytes => State == ServerState.Running && _lastLoad?.GpuUsedMiB is { } g ? g * 1048576L : null;
+
     /// <summary>What the running server loaded with, from Gufo's log; nothing while it's stopped or loading.</summary>
     private void UpdateLoadTexts()
     {
         var load = State == ServerState.Running ? _lastLoad : null;
+        // 0.59.2: with nothing changed, one line says both (the badge "at Gufo's default" beside "128k context" read as a contradiction)
         RunningWithText = load is null ? "" :
-            "Running with: " + string.Join(", ", new[]
+            (HasChanges || Profile.IsOtherEngine ? "Running with: " : "Running with Gufo's defaults: ") + string.Join(", ", new[]
             {
                 load.Context is { } c ? $"{Display.ContextShort(c)} context" : null,
                 load.Sessions is { } n ? (n == 1 ? "1 session" : $"{n} sessions") : null,
@@ -236,6 +261,7 @@ public sealed partial class ServerViewModel : ObservableObject
                 } : null,
                 load.GpuUsedMiB is { } g ? $"{g / 1024.0:0.0} GB GPU memory in use" : null,
             }.Where(x => x is not null)) + " (from Gufo's log).";
+        if (!HasChanges && !Profile.IsOtherEngine) ChangedText = RunningWithText.Length > 0 ? "" : "Every option is at Gufo's default.";
         GpuText = load?.GpuUsedMiB is { } used
             ? (load.GpuTotalMiB is { } total ? $"GPU {used / 1024.0:0.0} / {total / 1024.0:0.0} GB" : $"GPU {used / 1024.0:0.0} GB")
             : "";
@@ -261,7 +287,9 @@ public sealed partial class ServerViewModel : ObservableObject
         var c = Profile.ChangesFromGufoDefaults();
         HasChanges = c.Count > 0 && !Profile.IsOtherEngine;
         ChangedText = Profile.IsOtherEngine ? EngineNote + "." :
-            HasChanges ? "Changed from Gufo's defaults: " + string.Join(", ", c) + "." : "Every option is at Gufo's default.";
+            HasChanges ? "Changed from Gufo's defaults: " + string.Join(", ", c) + "."
+            : State == ServerState.Running && _lastLoad is not null ? "" : "Every option is at Gufo's default.";
+        UpdateLoadTexts();   // its first words depend on whether anything changed
         ContextChanged = Profile.Context > 0;
         SessionsChanged = Profile.Sessions > 0;
         SpeedUpChanged = Profile.Mtp is not null;
@@ -293,14 +321,23 @@ public sealed partial class ServerViewModel : ObservableObject
     [RelayCommand]
     private void ResetToGufoDefaults()
     {
-        if (!Shell.Confirm("Put this server's options back to Gufo's defaults?\n\n" +
+        if (!UndoBar.Instance.Proceed("Put this server's options back to Gufo's defaults?\n\n" +
                            "Changed now: " + string.Join(", ", Profile.ChangesFromGufoDefaults()) + ".\n\n" +
                            "The model, port and the start and restart options stay. A running server keeps its settings until it restarts.",
                            "Reset to Gufo defaults")) return;
+        var changed = string.Join(", ", Profile.ChangesFromGufoDefaults());
+        var before = Profile.Clone();
         Profile.ResetGufoOptions();
         _host.Save();
         LoadFromProfile();
         UpdatePendingRestart();
+        UndoBar.Instance.Offer($"{Name}: options back to Gufo's defaults (was {changed}).", () =>
+        {
+            Profile.RestoreGufoOptions(before);
+            _host.Save();
+            LoadFromProfile();
+            UpdatePendingRestart();
+        });
     }
 
     /// <summary>Call when the catalog has been (re)read, so MTP and model names follow it.</summary>
@@ -323,8 +360,8 @@ public sealed partial class ServerViewModel : ObservableObject
     };
     public string HandPickedText => Core.Models.OwnModels.Find(Profile.OwnModel) is { } own
         ? $"Your model {own.Name}: speed-up {OwnSpeedUp(own)}, samplers {Core.Models.OwnModels.DescribeSampling(own.Sampling)}. Change them in Models > Bring your own model; they apply at the next start."
-        : Core.Models.ExperimentalModels.ForFileName(Model) is { } x
-        ? $"Experimental model, not in Gufo's catalog and not provided or supported by Gufo: tested by Gufo Manager to load with Gufo {x.TestedWith}, and {QualityReports.NotChecked}."
+        : Core.Models.RetiredDownloads.ForFileName(Model) is { } x
+        ? $"An older Experimental download, not provided or supported by Gufo: tested by Gufo Manager to load with Gufo {x.TestedWith}, and {QualityReports.NotChecked}. Gufo's catalog now has its own build, {x.SupersededBy}."
         : $"A GGUF file you picked: {QualityReports.NotChecked}.";
     /// <summary>Gufo's quality report for the chosen model, when Gufo publishes one.</summary>
     public string? ModelQualityUrl => ModelIsHandPicked ? null : QualityReports.Url(_host.Servers.Catalog?.Find(Model));
@@ -352,7 +389,22 @@ public sealed partial class ServerViewModel : ObservableObject
     partial void OnPortTextChanged(string value) => Save();
     partial void OnSpeedUpIndexChanged(int value) => Save();
     partial void OnUseSeparateMtpFileChanged(bool value) => Save();
-    partial void OnServedModelChanged(string value) { MeasureSpeedCommand.NotifyCanExecuteChanged(); QualityRunCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(QualityEstimate)); }
+    partial void OnServedModelChanged(string value) { MeasureSpeedCommand.NotifyCanExecuteChanged(); QualityRunCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(QualityEstimate)); OnPropertyChanged(nameof(ModelForApps)); }
+
+    /// <summary>
+    /// 0.59.2: the model name apps must send: what the running server reports, else the name it answered to the last
+    /// time it ran this model; "" when it never has (Gufo's name isn't the install id, so it can't be guessed).
+    /// </summary>
+    public string ModelForApps => ServedModel.Length > 0 ? ServedModel : Profile.KnownServedName ?? "";
+
+    /// <summary>Keeps the served name with the server's settings (saved only when it changed).</summary>
+    private void RememberServedName()
+    {
+        if (ServedModel.Length == 0 || (Profile.LastServedModel == ServedModel && Profile.LastServedFor == Profile.Model)) return;
+        Profile.LastServedModel = ServedModel;
+        Profile.LastServedFor = Profile.Model;
+        _host.Save();
+    }
     partial void OnStartAutomaticallyChanged(bool value) => Save();
     partial void OnRestartOnCrashChanged(bool value) => Save();
     partial void OnStallTimeoutChanged(bool value) => Save();
@@ -488,6 +540,7 @@ public sealed partial class ServerViewModel : ObservableObject
         OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle));
         if (IsOtherEngine) OnPropertyChanged(nameof(EngineCommandText));
         UpdatePendingRestart();
+        RefreshMemoryCalc();
     }
 
     /// <summary>Whether the running server was started with different settings from the saved ones.</summary>
@@ -623,7 +676,7 @@ public sealed partial class ServerViewModel : ObservableObject
         : " This usually takes 10 to 20 seconds; the log shows progress.";
 
     private static ModelChoice GgufChoice(string path) =>
-        Core.Models.ExperimentalModels.ForFileName(path) is { } x
+        Core.Models.RetiredDownloads.ForFileName(path) is { } x
             ? new(path, x.Name + " (experimental)", "Not from Gufo's catalog  ·  " + Path.GetDirectoryName(path))
             : new(path, Engines.ModelName(path),
                   (GgufFiles.Parts(path) is > 1 and var n ? $"GGUF file, {n} parts" : "GGUF file") + "  ·  " + Path.GetDirectoryName(path));
@@ -769,15 +822,30 @@ public sealed partial class ServerViewModel : ObservableObject
             var why = _stopReason ?? StopReasons.ExplainLog(LogFile, IsOtherEngine ? EngineDef?.Name ?? "The engine" : null);
             StatusDetail = "It stopped by itself. " + StopReasons.Describe(why);
             StatusDetailTip = why.Evidence.Length > 0 ? "From its log: " + why.Evidence : null;
+            StopGuide = why.Guide;
             CrashCheckOffered = why.Action == StopFix.CheckFiles && !ServerArgs.IsGgufPath(Profile.Model);
         }
         else
         {
             CrashCheckOffered = false;
             StatusDetailTip = null;
+            StopGuide = null;
             StateLabel = "Stopped"; StateTone = StatusTone.Off;
             StatusDetail = "Press Start to load the model.";
         }
+    }
+
+    /// <summary>0.59.2: the model's nickname, from beside Model in its Settings.</summary>
+    [RelayCommand]
+    private void RenameModel() => _host.AskNickname(Profile.Model, FullModelName);
+
+    private bool _nickHooked;
+    /// <summary>Shows a changed nickname (hooked once, from the constructor).</summary>
+    private void HookNicknames()
+    {
+        if (_nickHooked) return;
+        _nickHooked = true;
+        _host.NicknamesChanged += () => { OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle)); };
     }
 
     [RelayCommand]
@@ -822,38 +890,68 @@ public sealed partial class ServerViewModel : ObservableObject
     [RelayCommand] private void OpenLog() => Shell.OpenFile(LogFile);
     [RelayCommand] private void OpenLogFolder() => Shell.OpenFolder(Path.GetDirectoryName(LogFile)!);
     [RelayCommand] private void CopyBaseUrl() => Shell.Copy(BaseUrl);
-    [RelayCommand] private void CopyModelName() { if (ServedModel.Length > 0) Shell.Copy(ServedModel); }
+    [RelayCommand] private void CopyModelName() { if (ModelForApps.Length > 0) Shell.Copy(ModelForApps); }
     [RelayCommand] private void CopyApiKey() => Shell.Copy("none");
 
     /// <summary>What the last "Copy for ..." button put on the clipboard (shown under the buttons).</summary>
     [ObservableProperty] private string _copiedText = "";
 
-    /// <summary>The context the server runs with now, for apps that need the model's window.</summary>
-    private int AppContext => ServedContext ?? Profile.Context;
-    private string Limits => $"{AppContext:N0}-token context, replies up to {Core.Util.AgentApps.ReplyLimit(AppContext):N0}";
+    /// <summary>
+    /// The context window to tell apps: what the server reports; else this server's setting; else the model file's
+    /// trained context. Null when none is known: then nothing is written or copied (never a 0-token window).
+    /// </summary>
+    private int? AppContext =>
+        ServedContext is > 0 ? ServedContext : Profile.Context > 0 ? Profile.Context : TrainedContext();
+    private string Limits => AppContext is { } c ? $"{c:N0}-token context, replies up to {Core.Util.AgentApps.ReplyLimit(c):N0}" : "context not known";
+    private const string NoContext = "The model's context isn't known (the server didn't report it, its settings use the model's default, and the model file doesn't say), so Gufo Manager doesn't write a guess. Set the context in this server's settings, or start it from Gufo Manager, then try again.";
+
+    private (string Model, int? Context)? _trained;
+    private int? TrainedContext()
+    {
+        if (_trained is { } t && t.Model == Profile.Model) return t.Context;
+        int? ctx = null;
+        try
+        {
+            var dir = _host.Settings.ModelsDir;
+            var path = ServerArgs.IsGgufPath(Profile.Model) ? Profile.Model : InstalledManifest.Load(dir)?.WeightsPath(dir, Profile.Model);
+            if (path is not null && File.Exists(path) && Core.Models.GgufHeader.Read(path).ContextLength is > 0 and var n) ctx = (int)Math.Min(n, int.MaxValue);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { }
+        _trained = (Profile.Model, ctx);
+        return ctx;
+    }
 
     /// <summary>Copies ready-to-paste settings for one app (vscode, hermes, continue, copilot, opencode, cline, openclaw, env).</summary>
     [RelayCommand]
     private void CopyFor(string app)
     {
-        if (ServedModel.Length == 0)
+        // 0.59.2: a stopped server copies the name it answered to last time; one that never ran says so.
+        var model = ModelForApps;
+        if (model.Length == 0)
         {
-            CopiedText = "Start the text server first: the model name comes from the running server.";
+            CopiedText = "Nothing copied: start the text server once first. Apps need the model name Gufo gives it, which Gufo Manager learns when it runs.";
             return;
+        }
+        int ctx = 0;
+        if (app is "copilot" or "opencode" or "cline" or "openclaw")
+        {
+            if (AppContext is not { } known) { Shell.Info(NoContext); return; }
+            ctx = known;
         }
         var (text, what) = app switch
         {
-            "vscode" => (Core.Util.AppSnippets.VsCode(BaseUrl, ServedModel), "the values VS Code's Custom Endpoint asks for"),
-            "hermes" => (Core.Util.AppSnippets.Hermes(BaseUrl, ServedModel), "the values Hermes' custom endpoint asks for"),
-            "continue" => (Core.Util.AppSnippets.Continue(BaseUrl, ServedModel), "a model entry for Continue's config.yaml"),
-            "copilot" => (Core.Util.AgentApps.Copilot(BaseUrl, ServedModel, AppContext), $"Copilot's providers.json, {Limits}"),
-            "opencode" => (Core.Util.AgentApps.OpenCode(BaseUrl, ServedModel, AppContext), $"OpenCode's opencode.json, {Limits}"),
-            "cline" => (Core.Util.AgentApps.Cline(BaseUrl, ServedModel, AppContext), $"Cline's models.json, {Limits}"),
-            "openclaw" => (Core.Util.AgentApps.OpenClaw(BaseUrl, ServedModel, AppContext), $"OpenClaw's model provider, {Limits}"),
-            _ => (Core.Util.AppSnippets.EnvironmentVariables(BaseUrl, ServedModel), "PowerShell lines setting OPENAI_BASE_URL, OPENAI_API_KEY and OPENAI_MODEL"),
+            "vscode" => (Core.Util.AppSnippets.VsCode(BaseUrl, model), "the values VS Code's Custom Endpoint asks for"),
+            "hermes" => (Core.Util.AppSnippets.Hermes(BaseUrl, model), "the values Hermes's custom endpoint asks for"),
+            "continue" => (Core.Util.AppSnippets.Continue(BaseUrl, model), "a model entry for Continue's config.yaml"),
+            "copilot" => (Core.Util.AgentApps.Copilot(BaseUrl, model, ctx), $"Copilot's providers.json, {Limits}"),
+            "opencode" => (Core.Util.AgentApps.OpenCode(BaseUrl, model, ctx), $"OpenCode's opencode.json, {Limits}"),
+            "cline" => (Core.Util.AgentApps.Cline(BaseUrl, model, ctx), $"Cline's models.json, {Limits}"),
+            "openclaw" => (Core.Util.AgentApps.OpenClaw(BaseUrl, model, ctx), $"OpenClaw's model provider, {Limits}"),
+            _ => (Core.Util.AppSnippets.EnvironmentVariables(BaseUrl, model), "PowerShell lines setting OPENAI_BASE_URL, OPENAI_API_KEY and OPENAI_MODEL"),
         };
         Shell.Copy(text);
-        CopiedText = $"Copied {what} ({ServedModel}).";
+        CopiedText = $"Copied {what} ({model}).";
+        if (ServedModel.Length == 0) CopiedText += " The server is stopped: start it before the app connects.";
     }
 
     private void RefreshCommands()
@@ -893,10 +991,12 @@ public sealed partial class ServerViewModel : ObservableObject
             case ServerState.Running:
                 ServedModel = st.ServedModels.FirstOrDefault() ?? "";
                 ServedContext = st.ContextLength;
+                RememberServedName();
                 StateLabel = "Running"; StateTone = StatusTone.Good;
-                StatusDetail = IsText ? $"Serving {string.Join(", ", st.ServedModels)}. Apps connect to {BaseUrl}." : $"Apps connect to {BaseUrl}.";
+                // 0.59.2: nothing more to say: the card's first line already shows the model and the address.
+                StatusDetail = "";
                 if (st.CommandLine != _runningCommandLine) { _runningCommandLine = st.CommandLine; UpdatePendingRestart(); }
-                if (prev == ServerState.Starting && !WatchedElsewhere) _host.RaiseNotify(ServerNoun + " ready", $"{Name}: {ServedModel} is answering on port {Profile.Port}.", page: Pages.Server);
+                if (prev == ServerState.Starting && !WatchedElsewhere) _host.RaiseNotify(ServerNoun + " ready", $"{Name}: {Core.Settings.ModelNicknames.For(_host.Settings, Profile.Model) ?? ServedModel} is answering on port {Profile.Port}.", page: Pages.Server);
                 break;
             case ServerState.Starting:
                 StateLabel = "Loading"; StateTone = StatusTone.Busy;

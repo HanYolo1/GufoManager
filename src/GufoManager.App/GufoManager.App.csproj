@@ -12,7 +12,7 @@
     <RootNamespace>GufoManager.App</RootNamespace>
     <ApplicationIcon>Assets\gufo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.41.1</Version>
+    <Version>0.59.2</Version>
     <Product>Gufo Manager</Product>
     <!-- The Fluent theme (ThemeMode) is still marked experimental. -->
     <!-- WFO0003 wants DPI set through Windows Forms' API; this is a WPF app (Windows Forms only for the tray icon),
@@ -22,8 +22,11 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- WPF's native DLLs sit beside the exe instead of being unpacked to %TEMP% at each start: AppLocker and WDAC
+         often block code there, and nothing is unpacked or decompressed at start. The installer and the ZIP already
+         carry a folder; both compress it themselves. -->
+    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
   </PropertyGroup>
 
   <ItemGroup>
@@ -52,4 +55,8 @@
   </ItemGroup>
 
 
+  <!-- 0.55.0: set by the release workflow (the tag being released); guide links use it, local builds use main. -->
+  <ItemGroup Condition="'$(ReleaseTag)' != ''">
+    <AssemblyMetadata Include="ReleaseTag" Value="$(ReleaseTag)" />
+  </ItemGroup>
 </Project>

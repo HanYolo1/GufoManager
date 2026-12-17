@@ -36,6 +36,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Windows notifications; off still shows problems while <see cref="NotifyProblems"/> is ticked.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ProblemsChoiceEnabled))] private bool _showNotifications = true;
     [ObservableProperty] private bool _notifyProblems = true;
+    /// <summary>0.49.0: ask before changes that can be undone, instead of offering Undo after them.</summary>
+    [ObservableProperty] private bool _askBeforeReversible;
     public bool ProblemsChoiceEnabled => !ShowNotifications;
     [ObservableProperty] private string _environmentText = "";
     [ObservableProperty] private bool _environmentNeedsFix;
@@ -46,6 +48,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _mcpEnabled = true;
     [ObservableProperty] private int _mcpPort = GufoManager.Core.Mcp.McpSettings.DefaultPort;
     [ObservableProperty] private bool _mcpControl;
+    /// <summary>0.44.0: ask for the MCP token before the control tools act; turned on with them.</summary>
+    [ObservableProperty] private bool _mcpTokenRequired;
 
     /// <summary>Raised after settings were saved.</summary>
     public event Action? Saved;
@@ -68,8 +72,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         nameof(GufoDir), nameof(ModelsDir), nameof(GgufDir), nameof(HfHome), nameof(LogDir), nameof(CacheDir),
         nameof(StartWithWindows), nameof(LoginStartDelaySeconds), nameof(LoginStartOnlyOnPower), nameof(CloseToTray), nameof(StopServersOnExit),
         nameof(CheckForUpdatesOnStart), nameof(CheckForAppUpdates), nameof(CheckSpeedAfterGufoUpdate), nameof(IncludePrereleases),
-        nameof(KeepBackups), nameof(ReleaseRepo), nameof(GpuWarnPercent), nameof(KeepAwakeIndex), nameof(ShowNotifications), nameof(NotifyProblems),
-        nameof(McpEnabled), nameof(McpPort), nameof(McpControl),
+        nameof(KeepBackups), nameof(ReleaseRepo), nameof(GpuWarnPercent), nameof(KeepAwakeIndex), nameof(ShowNotifications), nameof(NotifyProblems), nameof(AskBeforeReversible),
+        nameof(McpEnabled), nameof(McpPort), nameof(McpControl), nameof(McpTokenRequired),
     };
     private bool _loading;
     private System.Windows.Threading.DispatcherTimer? _saveTimer;
@@ -93,8 +97,50 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_loading || !value || _host.Settings.McpControl) return;
         if (!Shell.ConfirmRisky("Let agent tools connected through MCP start and stop Gufo servers and switch task profiles?\n\n" +
                 "Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would take GPU memory past your warning. " +
-                "Each time an agent does one of these, a notification says so (when notifications are on).", "Agent control"))
+                "Each time an agent does one of these, a notification says so (when notifications are on).\n\n" +
+                "Only apps with the MCP token can do this (you can turn that off). Apps you set up before need setting up again " +
+                "from Connect apps, so they get the token; until then they can still read but not control.", "Agent control"))
             McpControl = false;
+        else McpTokenRequired = true; // 0.44.0: protected by a token from the start; the user may turn it off
+    }
+
+    /// <summary>Review fix: replaces the MCP token, so apps with the old one can no longer control servers.</summary>
+    [RelayCommand]
+    private void NewMcpToken()
+    {
+        if (!Shell.Confirm("Make a new MCP token?\n\nApps with the old token can no longer start, stop or switch servers " +
+                           "(they can still read). Set them up again from Connect apps to give them the new one.", "New MCP token")) return;
+        _host.Settings.McpToken = AppSettings.NewMcpToken();
+        _host.Save();
+        _host.Activity.Record("Made a new MCP token; the old one no longer works");
+        SavedText = "New token made. Set apps up again from Connect apps, or copy it.";
+    }
+
+    /// <summary>0.44.0: copies the MCP token, for an app set up by hand ("Authorization: Bearer ...").</summary>
+    [RelayCommand]
+    private void CopyMcpToken()
+    {
+        if (_host.Settings.McpTokenInUse is not { } t) { Shell.Info("No token is asked for now."); return; }
+        Shell.Copy(t);
+        SavedText = "Token copied. Send it as the header \"Authorization: Bearer <token>\"; apps set up from Connect apps already have it.";
+    }
+
+    // 0.59.2: the Simple/Advanced view is gone (one view); AppSettings.AdvancedView is kept for older settings files.
+
+    // ---- 0.59.2: the theme (applies at once, like the view)
+    private static readonly string[] ThemeValues = { "System", "Light", "Dark" };
+    public IReadOnlyList<string> ThemeChoices { get; } = new[] { "Same as Windows", "Light", "Dark" };
+    public int ThemeIndex
+    {
+        get => Math.Max(0, Array.IndexOf(ThemeValues, _host.Settings.Theme));
+        set
+        {
+            if (value < 0 || value >= ThemeValues.Length || ThemeValues[value] == _host.Settings.Theme) return;
+            _host.Settings.Theme = ThemeValues[value];
+            _host.Save();
+            Services.Backdrop.SetTheme(_host.Settings.Theme);
+            OnPropertyChanged(nameof(ThemeIndex));
+        }
     }
 
     public void Load()
@@ -114,8 +160,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         CheckForUpdatesOnStart = s.CheckForUpdatesOnStart; IncludePrereleases = s.IncludePrereleases; CheckForAppUpdates = s.CheckForAppUpdates; CheckSpeedAfterGufoUpdate = s.CheckSpeedAfterGufoUpdate;
         KeepBackups = s.KeepBackups; ReleaseRepo = s.ReleaseRepo;
         GpuWarnPercent = s.GpuWarnPercent; KeepAwakeIndex = (int)s.KeepAwake;
-        ShowNotifications = s.ShowNotifications; NotifyProblems = !s.HideProblemNotices;
-        McpEnabled = s.McpEnabled; McpPort = s.McpPort; McpControl = s.McpControl;
+        ShowNotifications = s.ShowNotifications; NotifyProblems = !s.HideProblemNotices; AskBeforeReversible = s.AskBeforeReversible;
+        McpEnabled = s.McpEnabled; McpPort = s.McpPort; McpControl = s.McpControl; McpTokenRequired = s.McpTokenRequired;
         RefreshEnvironment();
         RefreshBackups();
     }
@@ -165,7 +211,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         var plan = EnvironmentSetup.Plan(_host.Settings);
         EnvironmentNeedsFix = plan.Count > 0;
         EnvironmentLine = plan.Count == 0 ? "gufo in a terminal uses the same folders as Gufo Manager."
-            : $"gufo in a terminal uses other folders than Gufo Manager: {plan.Count} {(plan.Count == 1 ? "variable" : "variables")} to change.";
+            : $"gufo in a terminal uses different folders from Gufo Manager: {plan.Count} {(plan.Count == 1 ? "variable" : "variables")} to change.";
         EnvironmentText = plan.Count == 0
             ? "gufo in a terminal uses the same folders as Gufo Manager."
             : "Gufo Manager uses these folders, but gufo in a terminal doesn't yet. To match, these user environment variables would change:\n" +
@@ -209,9 +255,16 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.KeepBackups = Math.Clamp(KeepBackups, 0, 10); s.ReleaseRepo = ReleaseRepo.Trim();
         s.GpuWarnPercent = GpuWarnPercent = MemoryPlan.ClampWarn(GpuWarnPercent);
         s.KeepAwake = Enum.IsDefined((KeepAwakeMode)KeepAwakeIndex) ? (KeepAwakeMode)KeepAwakeIndex : KeepAwakeMode.Off;
-        s.ShowNotifications = ShowNotifications; s.HideProblemNotices = !NotifyProblems;
-        bool mcpChanged = s.McpEnabled != McpEnabled || s.McpPort != McpPort || s.McpControl != McpControl;
-        s.McpEnabled = McpEnabled; s.McpPort = McpPort; s.McpControl = McpControl;
+        s.ShowNotifications = ShowNotifications; s.HideProblemNotices = !NotifyProblems; s.AskBeforeReversible = AskBeforeReversible;
+        bool mcpChanged = s.McpEnabled != McpEnabled || s.McpPort != McpPort || s.McpControl != McpControl || s.McpTokenRequired != McpTokenRequired;
+        // Transparency: switching agent control or its token is written to Activity in words, with who may control.
+        if (s.McpControl != McpControl)
+            _host.Activity.Record(McpControl ? "Agent control turned on (start, stop and profile switches through MCP" + (McpTokenRequired ? ", for apps with the token)" : ")")
+                                             : "Agent control turned off");
+        else if (McpControl && s.McpTokenRequired != McpTokenRequired)
+            _host.Activity.Record(McpTokenRequired ? "Agent control now asks for the MCP token" : "Agent control no longer asks for the MCP token: any app on this PC can use it");
+        s.McpEnabled = McpEnabled; s.McpPort = McpPort; s.McpControl = McpControl; s.McpTokenRequired = McpTokenRequired;
+        if (s.McpTokenRequired && string.IsNullOrEmpty(s.McpToken)) s.McpToken = AppSettings.NewMcpToken();
         bool autostartChanged = s.StartWithWindows != StartWithWindows || Autostart.IsEnabled() != StartWithWindows;
         s.StartWithWindows = StartWithWindows;
         if (autostartChanged)
@@ -248,7 +301,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (!Shell.Confirm(
             "Put the options on this page back to their defaults?\n\n" +
             "The folders, starting with Windows, closing to the tray, stopping servers on quit and the update options are reset. " +
-            "Each server's Gufo options (context, sessions, speed-up, extra options and so on) go back to Gufo's defaults; which model and port it serves stay. Running servers keep their settings until they restart.\n\n" +
+            "Each server's Gufo options (context, sessions, speed-up, extra options and so on) go back to Gufo's defaults; its model and port stay. Running servers keep their settings until they restart.\n\n" +
             "A copy of your current settings is saved first, next to settings.json.", "Reset to defaults")) return;
         string backup;
         try { backup = _host.Store.Backup(_host.Settings, DateTime.Now); }
@@ -273,50 +326,95 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private static string Documents => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
-    /// <summary>Saves the settings (folders, options, servers) to a file to keep or move to another PC.</summary>
+    /// <summary>
+    /// 0.42.0: shows what loading a settings file does here (folders, models to download, what's left by hand) and
+    /// returns the user's choice, or null when they cancel. Set by the app.
+    /// </summary>
+    public Func<AppSettings, string, IReadOnlyList<string>, LoadChoice?>? ShowLoad { get; set; }
+    /// <summary>0.42.0: asks which optional parts go in a saved file (null: cancelled).</summary>
+    public Func<IReadOnlyList<(string Key, string Title, string Summary, bool Ticked)>, IReadOnlyList<string>?>? PickSections { get; set; }
+    /// <summary>0.42.0: this PC's servers and connected apps, for the file's optional parts.</summary>
+    public Func<MoveContext>? MoveHere { get; set; }
+
+    /// <summary>0.42.0: queues the other PC's models to download, one at a time (the Models page's queue).</summary>
+    public Action<IReadOnlyList<MoveModel>>? GetModels { get; set; }
+
+    /// <summary>
+    /// Saves the settings (folders, options, servers) to a file to keep or move to another PC. 0.42.0: the file
+    /// also lists this PC's Gufo models, so loading it on another PC can offer them for download.
+    /// </summary>
     [RelayCommand]
     private void Export()
     {
-        var path = Shell.PickSaveFile("Export Gufo Manager settings", "Gufo Manager settings (*.json)|*.json",
+        var here = MoveHere?.Invoke() ?? new MoveContext(Array.Empty<CheckServer>(), _host.Settings.McpPort, Array.Empty<(string, string)>());
+        var keys = MoveFile.Sections.Where(x => x.TickedByDefault).Select(x => x.Key).ToList();
+        if (PickSections is { } pick && MoveFile.Sections.Count > 0)
+        {
+            if (pick(MoveFile.Sections.Select(x => (x.Key, x.Title, x.Summary(here), x.TickedByDefault)).ToList()) is not { } chosen) return;
+            keys = chosen.ToList();
+        }
+        var path = Shell.PickSaveFile("Save Gufo Manager settings", "Gufo Manager settings (*.json)|*.json",
             $"gufo-manager-settings-{DateTime.Now:yyyy-MM-dd}.json", Documents);
         if (path is null) return;
         try
         {
-            File.WriteAllText(path, SettingsTransfer.Export(_host.Settings));
-            SavedText = $"Exported to {path}.";
+            var move = SettingsMove.Describe(Environment.MachineName, DateTime.Now, AppVersion,
+                Core.Gufo.InstalledManifest.Load(_host.Settings.ModelsDir), _host.Servers.Catalog);
+            File.WriteAllText(path, MoveFile.Write(_host.Settings, move, here, keys));
+            var n = move.Models.Count;
+            SavedText = $"Saved to {path}" + (n > 0 ? $", with the list of your {n} {(n == 1 ? "model" : "models")}" : "") +
+                        ". To move to another PC, load this file there.";
         }
-        catch (Exception e) { Shell.Error("Couldn't export the settings: " + ErrorHints.Explain(e)); }
+        catch (Exception e) { Shell.Error("Couldn't save the settings: " + ErrorHints.Explain(e)); }
     }
 
     /// <summary>
-    /// Reads an exported file, shows what would change, keeps a copy of the current settings,
-    /// then applies it. Servers running now keep their settings until they restart.
+    /// Reads a saved file and shows what loading it does here (0.42.0: a window with the folders that aren't on this
+    /// PC, the other PC's models to download and what's left by hand), keeps a copy of the current settings, then
+    /// applies it and queues the ticked downloads. Servers running now keep their settings until they restart.
     /// </summary>
     [RelayCommand]
     private void Import()
     {
-        var path = Shell.PickFile("Import Gufo Manager settings", "Gufo Manager settings (*.json)|*.json", Documents);
+        var path = Shell.PickFile("Load Gufo Manager settings", "Gufo Manager settings (*.json)|*.json", Documents);
         if (path is null) return;
         AppSettings imported;
-        try { imported = SettingsTransfer.Read(File.ReadAllText(path)); }
+        var extra = new List<string>();
+        try
+        {
+            var file = MoveFile.Read(File.ReadAllText(path));
+            imported = file.Settings;
+            var here = MoveHere?.Invoke() ?? new MoveContext(Array.Empty<CheckServer>(), _host.Settings.McpPort, Array.Empty<(string, string)>());
+            foreach (var section in MoveFile.Sections)
+                if (file.Sections.TryGetValue(section.Key, out var node))
+                    extra.AddRange(section.Preview(node, here).Where(l => !l.EndsWith("already set up on this PC.", StringComparison.Ordinal)));
+            extra.AddRange(file.Notes);
+            extra.AddRange(SettingsTransfer.KeptHere(_host.Settings, imported));
+        }
         catch (InvalidDataException e) { Shell.Error(e.Message); return; }
         catch (Exception e) { Shell.Error("Couldn't read the file: " + ErrorHints.Explain(e)); return; }
 
-        var diff = SettingsTransfer.Differences(_host.Settings, imported);
-        if (diff.Count == 0) { Shell.Info("These settings are the same as the ones in use. Nothing to import."); return; }
-        if (!Shell.Confirm($"Import the settings from {Path.GetFileName(path)}?\n\nThese change:\n   " + string.Join("\n   ", diff) +
-            "\n\nA copy of your current settings is saved first, next to settings.json. Running servers keep their settings until they restart.",
-            "Import settings")) return;
+        if (ShowLoad?.Invoke(imported, Path.GetFileName(path), extra) is not { } choice) return;
+        if (choice.NothingToDo) { Shell.Info("These settings are the same as the ones in use, and this PC already has the models. Nothing to load."); return; }
 
         string backup;
         try { backup = _host.Store.Backup(_host.Settings, DateTime.Now); }
-        catch (Exception e) { Shell.Error("Couldn't save a copy of the current settings, so nothing was imported: " + ErrorHints.Explain(e)); return; }
-        SettingsTransfer.ApplyInto(_host.Settings, imported);
+        catch (Exception e) { Shell.Error("Couldn't save a copy of the current settings, so nothing was loaded: " + ErrorHints.Explain(e)); return; }
+        SettingsTransfer.ApplyInto(_host.Settings, choice.Settings);
         try { Autostart.Set(_host.Settings.StartWithWindows, AppHost.ExePath); }
         catch (Exception e) { Shell.Error("Couldn't change starting with Windows: " + ErrorHints.Explain(e)); }
         _host.Save();
         Load();
-        SavedText = $"Imported at {DateTime.Now:HH:mm:ss}. Your previous settings: {Path.GetFileName(backup)}";
+        var n = choice.Downloads.Count;
+        _host.Activity.Record($"Loaded settings from {Path.GetFileName(path)}" +
+                              (n > 0 ? $", downloading {n} {(n == 1 ? "model" : "models")}" : "") + $"; previous settings saved as {Path.GetFileName(backup)}");
+        if (n > 0) GetModels?.Invoke(choice.Downloads);
+        SavedText = $"Loaded at {DateTime.Now:HH:mm:ss}" +
+                    (n > 0 ? $"; {n} {(n == 1 ? "model is" : "models are")} downloading (Models page)" : "") +
+                    $". Your previous settings: {Path.GetFileName(backup)}";
         Saved?.Invoke();
     }
 }
+
+/// <summary>0.42.0: what the user chose in the Load settings window.</summary>
+public sealed record LoadChoice(bool NothingToDo, AppSettings Settings, IReadOnlyList<MoveModel> Downloads);

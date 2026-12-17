@@ -10,7 +10,7 @@ public sealed record ModelUpdate(CatalogModel Model, IReadOnlyList<string> Chang
 {
     public string Id => Model.Id;
 
-    /// <summary>"newer weights, separate MTP file and image input (mmproj); adds DFlash2 draft model".</summary>
+    /// <summary>"newer weights, separate MTP file and image input; adds speed-up model (DFlash2)".</summary>
     public string What
     {
         get
@@ -87,7 +87,7 @@ public static class ModelUpdates
             return new ModelNotice(
                 "Newer files for this model" + (u.DownloadBytes > 0 ? $", up to {Format.Size(u.DownloadBytes)} to download" : ""),
                 "Newer model files available", "Update...", u.Id, IsUpdate: true, Detail: u.Text);
-        if (Models.ExperimentalModels.ForFileName(id) is { } x && x.OfficialIn(catalog) is { } o)
+        if (Models.RetiredDownloads.ForFileName(id) is { } x && x.OfficialIn(catalog) is { } o)
             return new ModelNotice(
                 "Gufo now has its own build of this model",
                 "Gufo now has its own build", "Show it", o.Id, IsUpdate: false,

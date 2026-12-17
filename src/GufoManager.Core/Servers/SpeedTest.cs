@@ -6,12 +6,14 @@ namespace GufoManager.Core.Servers;
 
 /// <summary>
 /// One saved speed measurement. 0.28.0 added the quantization, prompt speed, time to first token and GPU memory
-/// (null in older lines); 0.38.0 the AMD driver (<see cref="Util.GpuDriver"/>).
+/// (null in older lines); 0.38.0 the AMD driver (<see cref="Util.GpuDriver"/>); 0.43.0 the GPU's hottest temperature
+/// and average power during the runs (<see cref="Util.GpuSensors"/>).
 /// </summary>
 public sealed record SpeedResult(
     DateTime Time, string Model, string MtpSource, string? GufoVersion, int Context, int Sessions,
     double TokensPerSecond, int Tokens, int? DraftTokens, int? DraftAccepted, string? Power = null,
-    string? Quantization = null, double? PromptPerSecond = null, double? TtftMs = null, int? GpuUsedMiB = null, string? GpuDriver = null)
+    string? Quantization = null, double? PromptPerSecond = null, double? TtftMs = null, int? GpuUsedMiB = null, string? GpuDriver = null,
+    double? GpuTempC = null, double? GpuWatts = null)
 {
     [JsonIgnore] public double? AcceptedShare => DraftTokens is > 0 && DraftAccepted is { } a ? (double)a / DraftTokens.Value : null;
 
@@ -68,8 +70,13 @@ public sealed class SpeedTest
     }
 
     public async Task<SpeedResult> RunAsync(string baseUrl, string model, string mtpSource, string? gufoVersion, int context, int sessions,
-        IProgress<string>? progress = null, string? quantization = null, int? gpuUsedMiB = null, CancellationToken ct = default)
+        IProgress<string>? progress = null, string? quantization = null, int? gpuUsedMiB = null,
+        Func<Util.GpuReading?>? gpu = null, CancellationToken ct = default)
     {
+        // 0.43.0: the GPU's temperature and power, read every half second while the measured runs go.
+        var readings = new List<Util.GpuReading>();
+        using var sampling = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        Task? sampler = null;
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         var body = new
         {
@@ -83,6 +90,8 @@ public sealed class SpeedTest
         var prompts = new List<double>();
         var ttfts = new List<double>();
         RunNumbers last = new(0, null, null, null);
+        try
+        {
         for (int i = 0; i <= Runs; i++)
         {
             progress?.Report(i == 0 ? "Warming up..." : $"Run {i} of {Runs}...");
@@ -92,17 +101,44 @@ public sealed class SpeedTest
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
             sw.Stop();
             var n = ReadReply(doc.RootElement);
-            if (i == 0) continue;
+            if (i == 0)
+            {
+                if (gpu is not null)
+                    sampler = Task.Run(async () =>
+                    {
+                        while (!sampling.IsCancellationRequested)
+                        {
+                            if (gpu() is { } g) lock (readings) readings.Add(g);
+                            try { await Task.Delay(500, sampling.Token).ConfigureAwait(false); } catch (TaskCanceledException) { }
+                        }
+                    }, CancellationToken.None);
+                continue;
+            }
             last = n;
             speeds.Add(n.Tokens / Math.Max(0.001, sw.Elapsed.TotalSeconds));
             if (n.PromptPerSecond is { } p) prompts.Add(p);
             if (n.TtftMs is { } f) ttfts.Add(f);
         }
+        }
+        finally
+        {
+            sampling.Cancel();
+            if (sampler is not null) await sampler.ConfigureAwait(false);
+        }
+        var (temp, watts) = Summarize(readings);
         var result = new SpeedResult(DateTime.Now, model, mtpSource, gufoVersion, context, sessions,
             Math.Round(Median(speeds), 1), last.Tokens, last.DraftTokens, last.DraftAccepted, Util.PowerState.Current(),
-            quantization, prompts.Count > 0 ? Math.Round(Median(prompts)) : null, ttfts.Count > 0 ? Math.Round(Median(ttfts)) : null, gpuUsedMiB, Util.GpuDriver.Current());
+            quantization, prompts.Count > 0 ? Math.Round(Median(prompts)) : null, ttfts.Count > 0 ? Math.Round(Median(ttfts)) : null, gpuUsedMiB, Util.GpuDriver.Current(), temp, watts);
         Save(result);
         return result;
+    }
+
+    /// <summary>The hottest temperature and the average power of the readings taken during the runs.</summary>
+    public static (double? TempC, double? Watts) Summarize(IReadOnlyList<Util.GpuReading> readings)
+    {
+        var temps = readings.Select(r => r.Hottest).OfType<double>().ToList();
+        var watts = readings.Select(r => r.Watts).OfType<double>().ToList();
+        return (temps.Count > 0 ? Math.Round(temps.Max()) : null, watts.Count > 0 ? Math.Round(watts.Average()) : null);
     }
 
     public void Save(SpeedResult r)

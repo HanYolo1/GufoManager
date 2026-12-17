@@ -31,6 +31,10 @@ public sealed class AppHost
     public UsageBook UsageBook { get; }
     /// <summary>Speed measurements (speed-history.jsonl in the app's data folder).</summary>
     public SpeedTest Speed { get; }
+    /// <summary>0.43.0: the AMD GPU's temperature and power (ADLX), opened the first time it's read.</summary>
+    public Lazy<GpuSensors> Gpu { get; } = new(GpuSensors.Open);
+    /// <summary>0.43.0: the text server measured in each power mode (power-modes.jsonl in the app's data folder).</summary>
+    public PowerModes PowerModes { get; }
     /// <summary>Saved quality checks (gufo eval results) in quality-checks in the app's data folder.</summary>
     public QualityStore Quality { get; }
     public ActivityLog Activity { get; }
@@ -40,6 +44,21 @@ public sealed class AppHost
     /// warn when the start would take GPU memory past the warning. Automatic starts and crash restarts don't ask.
     /// </summary>
     public Func<ServerProfile, bool>? ConfirmStart { get; set; }
+
+    /// <summary>0.56.0: the GPU memory as last read (null until known), for the context calculator.</summary>
+    public Core.Util.MemoryPlan? GpuMemory { get; private set; }
+    private IReadOnlyDictionary<int, long> _gpuByPid = new Dictionary<int, long>();
+    /// <summary>GPU memory a process used at the last reading (0 when unknown).</summary>
+    public long GpuBytesOf(int pid) => _gpuByPid.TryGetValue(pid, out var b) ? b : 0;
+    /// <summary>Raised on the UI thread after a new GPU memory reading.</summary>
+    public event Action? GpuMemoryChanged;
+    public void SetGpuMemory(Core.Util.MemoryPlan? plan, IReadOnlyDictionary<int, long> byPid)
+    {
+        GpuMemory = plan; _gpuByPid = byPid;
+        GpuMemoryChanged?.Invoke();
+    }
+    /// <summary>The size of a model's files (set by the main view model from the Models page).</summary>
+    public Func<string, long?>? ModelFileBytes { get; set; }
     public bool OkToStart(ServerProfile p) => ConfirmStart?.Invoke(p) ?? true;
 
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>
@@ -53,6 +72,28 @@ public sealed class AppHost
     public void SetModelUpdates(IReadOnlyList<ModelUpdate> updates) { ModelUpdates = updates; ModelNoticesChanged?.Invoke(); }
     /// <summary>A server card's note for its model, or null.</summary>
     public ModelNotice? ModelNoticeFor(string model) => Core.Gufo.ModelUpdates.NoticeFor(model, ModelUpdates, Servers.Catalog);
+    /// <summary>0.59.2: raised after a model's nickname changed, so cards, the sidebar and the Models page show it.</summary>
+    public event Action? NicknamesChanged;
+
+    /// <summary>
+    /// 0.59.2: asks for a model's nickname (empty: its own name again), saves it and logs it to Activity. The file and
+    /// the name apps use stay as they are. False when the user cancelled.
+    /// </summary>
+    public bool AskNickname(string model, string fullName)
+    {
+        if (string.IsNullOrWhiteSpace(model)) return false;
+        var old = Core.Settings.ModelNicknames.For(Settings, model) ?? "";
+        if (Services.Shell.AskText("Nickname", $"A short name for {fullName}, shown on server cards, in the sidebar, in Usage and in notifications.\n\n" +
+                "Leave it empty to show its own name. The file isn't renamed, and apps still use the name the server answers to.", old) is not { } typed) return false;
+        Core.Settings.ModelNicknames.Set(Settings, model, typed);
+        var now = Core.Settings.ModelNicknames.For(Settings, model) ?? "";
+        if (now == old) return false;
+        Save();
+        Activity.Record(now.Length > 0 ? $"Nickname for {fullName}: {now}" : $"Nickname for {fullName} removed");
+        NicknamesChanged?.Invoke();
+        return true;
+    }
+
     /// <summary>A server card's note button was pressed: the Models page acts on it.</summary>
     public event Action<ModelNotice>? ModelNoticeActed;
     public void ActOn(ModelNotice notice) => ModelNoticeActed?.Invoke(notice);
@@ -74,6 +115,7 @@ public sealed class AppHost
     public AppHost(string? restoreFrom = null)
     {
         Store = new SettingsStore();
+        Store.MoveToLocal();   // first, so backups and restores use settings.json where it is from now on
         bool backupFailed = false; // then the version isn't recorded yet, so the next start tries again
         Backups = new SettingsBackups(Store.FilePath, Store.Machine.AppData);
         KnownGood = new KnownGood(Store.Machine.AppData);
@@ -91,6 +133,7 @@ public sealed class AppHost
             if (restoreFrom is not null) RestoreError = e.Message; else backupFailed = true;
         }
         Settings = Store.Load();
+        var previousVersion = Store.IsNew ? null : Settings.LastVersion;
         try { _historyBase = System.Text.Json.JsonSerializer.Serialize(Settings, SettingsStore.Json); } catch (NotSupportedException) { }
         if (!Store.IsNew && Store.CorruptCopy is null && !backupFailed && Settings.LastVersion != Version) Save();
         ApplyExtensionKinds();
@@ -103,12 +146,40 @@ public sealed class AppHost
         Checks = new ModelCheckHistory(Path.Combine(Store.Machine.AppData, "checks.json"));
         UsageBook = new UsageBook(Path.Combine(Store.Machine.AppData, "usage.json"));
         Speed = new SpeedTest(Path.Combine(Store.Machine.AppData, "speed-history.jsonl"));
+        PowerModes = new PowerModes(Path.Combine(Store.Machine.AppData, "power-modes.jsonl"));
         Quality = new QualityStore(Path.Combine(Store.Machine.AppData, "quality-checks"));
         Quality.CleanTemp();
         Activity = new ActivityLog(Path.Combine(Store.Machine.AppData, "activity.jsonl"));
+        if (Store.MovedFrom is { } movedFrom)
+            Activity.Record($"Settings now live in {Path.GetDirectoryName(Store.FilePath)} (local AppData). The old settings.json in " +
+                            $"{Path.GetDirectoryName(movedFrom)} is left as it was, for an older version; it's no longer changed. servers.json stays where it was.");
+        ApplyPrivacy();
+        // 0.58.0: Gufo Manager's own updates in Activity, like Gufo's (the weekly summary counts them).
+        if (previousVersion is { Length: > 0 } pv && pv != Version) Activity.Record($"Gufo Manager updated: {pv} to {Version}");
         Apps.FirstSeenToday += (program, port) => Activity.Record($"{program} connected to port {port}");
         StartWatcher.Started += (p, parent, grand) => Origins.Seen(p, parent, grand, DateTime.Now);
         StartWatcher.Start();
+    }
+
+    /// <summary>
+    /// 0.57.0: "Only allow requests from this device" into force before any server starts. Once, on the upgrade to it: a
+    /// server that already asks for a network address keeps it (the switch starts off), and Activity says why.
+    /// </summary>
+    private void ApplyPrivacy()
+    {
+        if (!Settings.OnlyThisDeviceChecked)
+        {
+            var asking = Settings.Servers.Where(Core.Servers.ServerArgs.AsksForNetwork).Select(p => p.Name).ToList();
+            if (asking.Count > 0)
+            {
+                Settings.OnlyThisDevice = false;
+                Activity.Record($"\"Only allow requests from this device\" (Privacy page) starts off, because {string.Join(", ", asking)} " +
+                                $"already {(asking.Count == 1 ? "asks" : "ask")} for a network address. Turn it on there to keep every server on this PC.");
+            }
+            Settings.OnlyThisDeviceChecked = true;
+            Save();
+        }
+        Core.Servers.ServerArgs.OnlyThisDeviceSource = () => Settings.OnlyThisDevice;
     }
 
     private readonly Dictionary<int, string> _names = new();

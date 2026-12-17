@@ -53,6 +53,27 @@ jobs:
         with:
           name: test-results
           path: TestResults/*.trx
+
+      # 0.59.1: the same pictures in dark mode with several servers running and a week of usage (the fake gufo
+      # answers like a loaded server). Pictures only: the other UI tests ran above.
+      - name: Page pictures, dark and busy
+        if: always()
+        env:
+          GUFOMANAGER_THEME: Dark
+          GUFOMANAGER_BUSY: "1"
+          FAKE_GUFO_SERVE: "1"
+          GUFOMANAGER_SCREENS: ${{ github.workspace }}\TestResults\screens-dark-busy
+        run: dotnet test tests/GufoManager.UiTests -c Release --no-build --filter "FullyQualifiedName~PageScreenshots"
+
+      # 0.59.0: a picture of every page at 1280x752 and 1920x1040, for the design review.
+      - name: Upload page pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: |
+            TestResults/screens/*.png
+            TestResults/screens-dark-busy/*.png
   installer:
     # Builds the setup program and checks install, upgrade (with Gufo Manager running) and silent uninstall
     # on the runner, a throwaway machine.
@@ -88,6 +109,19 @@ jobs:
           Start-Sleep 10
           Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
           if (-not $app.HasExited) { throw "the running app wasn't closed for the upgrade" }
+          # 0.55.2: the program file still in use after --quit (an old copy slow to close). The setup waits for it ...
+          $hold = { param($f, $s) $h = [IO.File]::Open($f, 'Open', 'Read', 'Read'); Start-Sleep $s; $h.Dispose() }
+          $job = Start-ThreadJob $hold -ArgumentList "$dir\GufoManager.exe", 25
+          Start-Sleep 2
+          $p = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$PWD\wait.log`"" -Wait -PassThru
+          Receive-Job $job -Wait -AutoRemoveJob
+          if ($p.ExitCode -ne 0) { Get-Content wait.log -Tail 20; throw "the upgrade didn't wait for the file in use (exit $($p.ExitCode))" }
+          # ... and when it stays in use, stops before changing anything, with a message.
+          $h = [IO.File]::Open("$dir\GufoManager.exe", 'Open', 'Read', 'Read')
+          try { $p = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$PWD\busy.log`"" -Wait -PassThru } finally { $h.Dispose() }
+          if ($p.ExitCode -eq 0) { throw "the upgrade went on with the file in use" }
+          if (-not (Select-String -Path busy.log -Pattern 'still running' -Quiet)) { Get-Content busy.log -Tail 20; throw "no message for the file in use" }
+          if (-not (Test-Path "$dir\GufoManager.exe")) { throw "a stopped upgrade removed the app" }
           New-Item -ItemType Directory -Force "$env:APPDATA\GufoManager" | Out-Null
           Set-Content "$env:APPDATA\GufoManager\marker.txt" 'keep me'
           Start-Process "$dir\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
