@@ -13,13 +13,7 @@ public static class ThemeColors
     private static readonly (string Key, Color Light)[] LightColors =
     {
         ("HeaderBackground", Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)),
-        ("HeaderText", Color.FromRgb(0x1A, 0x1A, 0x1A)),
-        ("HeaderSubtext", Color.FromRgb(0x55, 0x58, 0x5E)),
         ("HeaderLine", Color.FromArgb(0x24, 0, 0, 0)),
-        ("HeaderButtonBackground", Color.FromArgb(0x0A, 0, 0, 0)),
-        ("HeaderButtonBorder", Color.FromArgb(0x33, 0, 0, 0)),
-        ("HeaderButtonHover", Color.FromArgb(0x16, 0, 0, 0)),
-        ("HeaderButtonPressed", Color.FromArgb(0x06, 0, 0, 0)),
         ("UsedByText", Color.FromRgb(0x0B, 0x5A, 0x0B)),
         ("TextFillColorSecondaryBrush", Color.FromRgb(0x58, 0x5A, 0x52)),
     };

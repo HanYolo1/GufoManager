@@ -29,7 +29,6 @@ public sealed partial class ModelPartViewModel : ObservableObject
     public string ChooseText => $"Also download: {Label} ({Size}, optional)";
     /// <summary>0.59.2: its line in the model's ... menu.</summary>
     public string MenuText => $"{Label} ({Size})";
-    public string StateText => Installed ? ": installed" : "";
 
     [ObservableProperty] private bool _isChosen;
 }

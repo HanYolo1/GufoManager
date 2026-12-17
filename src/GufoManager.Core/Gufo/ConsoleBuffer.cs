@@ -47,8 +47,4 @@ public sealed class ConsoleBuffer
             return sb.ToString();
         }
     }
-
-    /// <summary>The last line with text, e.g. the current progress line.</summary>
-    public string LastLine =>
-        _current.Length > 0 ? _current.ToString() : _lines.LastOrDefault(l => l.Trim().Length > 0) ?? "";
 }

@@ -42,13 +42,7 @@ public static class Accessible
     private static readonly (string Key, Func<Brush> Brush)[] Own =
     {
         ("HeaderBackground", () => SystemColors.WindowBrush),
-        ("HeaderText", () => SystemColors.WindowTextBrush),
-        ("HeaderSubtext", () => SystemColors.WindowTextBrush),
         ("HeaderLine", () => SystemColors.WindowTextBrush),
-        ("HeaderButtonBackground", () => SystemColors.WindowBrush),
-        ("HeaderButtonBorder", () => SystemColors.WindowTextBrush),
-        ("HeaderButtonHover", () => SystemColors.WindowBrush),
-        ("HeaderButtonPressed", () => SystemColors.WindowBrush),
         ("WarnLine", () => SystemColors.HighlightBrush),
         ("UsedByBackground", () => SystemColors.WindowBrush),
         ("UsedByText", () => SystemColors.WindowTextBrush),

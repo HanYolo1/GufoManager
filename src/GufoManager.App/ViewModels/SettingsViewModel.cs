@@ -230,9 +230,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         return null;
     }
 
-    [RelayCommand]
-    private void Save() => Save(quiet: false);
-
     /// <summary>Saves the page; quiet (as you go) shows a problem on the page instead of in a message box.</summary>
     private void Save(bool quiet)
     {

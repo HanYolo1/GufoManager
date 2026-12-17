@@ -58,7 +58,6 @@ public class BenchmarksTests : IDisposable
 
         Assert.Equal("Q8_0 vs UD-Q4_K_XL: +1 question (3 gained, 2 lost), same speed, +9.6 GiB", c.Verdict);
         Assert.Null(c.Warning);
-        Assert.Equal(5, c.ChangedQuestions);
         Assert.Equal(new[] { 14, 43, 61, 66, 67 }, c.Questions!.Rows.Where(r => r.Differs).Select(r => r.Number));
         Assert.Equal("60/75 (80%)", c.Metrics.Single(m => m.Name == "Score").A);
         Assert.Equal("59/75 (79%)", c.Metrics.Single(m => m.Name == "Score").B);

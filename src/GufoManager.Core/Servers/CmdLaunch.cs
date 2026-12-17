@@ -6,9 +6,6 @@ namespace GufoManager.Core.Servers;
 /// </summary>
 public static class CmdLaunch
 {
-    /// <summary>Characters cmd.exe acts on outside quotes. <see cref="ServerArgs.Quote"/> quotes any argument that has one.</summary>
-    public static readonly char[] Unsafe = { '&', '|', '<', '>', '^', '%', '\r', '\n' };
-
     /// <summary>
     /// What cmd.exe can't take even inside quotes: it still expands %...%, a quote ends the quoting, and a line break
     /// ends the command. Everything else (a user name like "R&amp;D", "D:\Models &amp; Data") is passed quoted.

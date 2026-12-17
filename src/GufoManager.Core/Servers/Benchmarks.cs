@@ -122,10 +122,7 @@ public sealed record BenchmarkMetric(string Name, string A, string B);
 
 /// <summary>Two runs side by side: a one-line verdict, a warning when they aren't comparable, and the figures.</summary>
 public sealed record BenchmarkComparison(string Verdict, string? Warning, IReadOnlyList<BenchmarkMetric> Metrics, EvalDiff? Questions,
-    string NameA = "", string NameB = "")
-{
-    public int ChangedQuestions => Questions?.Rows.Count(r => r.A is not null && r.B is not null && r.Differs) ?? 0;
-}
+    string NameA = "", string NameB = "");
 
 /// <summary>A question's answers in two runs, read from gufo eval's output files when the question is opened.</summary>
 public sealed record EvalAnswer(string Question, string? Expected, string? Extracted, string Verdict, string? Finish, int? Tokens, string Answer, string Reasoning)

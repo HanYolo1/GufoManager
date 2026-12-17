@@ -31,15 +31,9 @@
         <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="White"/>
         <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="White"/>
         <SolidColorBrush x:Key="ProgressBarForeground" Color="#3D6BC9"/>
-        <!-- The header bar is dark in both themes. -->
+        <!-- The Undo bar is dark in both themes. -->
         <SolidColorBrush x:Key="HeaderBackground" Color="#14171C"/>
-        <SolidColorBrush x:Key="HeaderText" Color="#F2F4F7"/>
-        <SolidColorBrush x:Key="HeaderSubtext" Color="#AEB6C2"/>
         <SolidColorBrush x:Key="HeaderLine" Color="#2A2F38"/>
-        <SolidColorBrush x:Key="HeaderButtonBackground" Color="#14FFFFFF"/>
-        <SolidColorBrush x:Key="HeaderButtonBorder" Color="#33FFFFFF"/>
-        <SolidColorBrush x:Key="HeaderButtonHover" Color="#26FFFFFF"/>
-        <SolidColorBrush x:Key="HeaderButtonPressed" Color="#0AFFFFFF"/>
         <!-- The GPU memory warning line, and the "used by" pill on Models. -->
         <SolidColorBrush x:Key="WarnLine" Color="#E5484D"/>
         <SolidColorBrush x:Key="UsedByBackground" Color="#2E3FB950"/>
@@ -138,28 +132,6 @@
         <SolidColorBrush x:Key="StopFill" Color="#C42B1C"/>
         <SolidColorBrush x:Key="StopFillHover" Color="#B02719"/>
         <SolidColorBrush x:Key="StopFillPressed" Color="#9C2216"/>
-        <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource Primary}">
-            <Setter Property="Background" Value="{StaticResource StopFill}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource StopFill}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{StaticResource StopFillHover}"/>
-                    <Setter Property="BorderBrush" Value="{StaticResource StopFillHover}"/>
-                    <Setter Property="Foreground" Value="White"/>
-                </Trigger>
-                <Trigger Property="IsPressed" Value="True">
-                    <Setter Property="Background" Value="{StaticResource StopFillPressed}"/>
-                    <Setter Property="BorderBrush" Value="{StaticResource StopFillPressed}"/>
-                    <Setter Property="Foreground" Value="White"/>
-                </Trigger>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Background" Value="{DynamicResource AccentFillColorDisabledBrush}"/>
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDisabledBrush}"/>
-                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorDisabledBrush}"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
         <!-- 0.59.2: a calmer red Stop for the compact server rows: red text and outline, so several running servers
              don't fill the page with solid red. The text server's card keeps the solid one. Fluent's critical colour
              reads in both themes. -->
