@@ -10,7 +10,7 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 **[Download the latest release](https://github.com/HanYolo1/GufoManager/releases/latest)** ·
 **[Read the guide](docs/guide.md)** · Tested with Gufo 0.42.0
 
-![The Server page: "All good: 2 servers running, 52.9 GB free, no updates" at the top; the Voice profile ticked; the text server running Qwen4 35B-A3B, its last answer at 108 tokens/s and the app that sent it; the GPU memory bar with each server's share; a speech-to-text server running and an embeddings server stopped](docs/screenshots/overview.png)
+![The Server page in dark mode: "All good: 3 servers running, 65.0 GB free, no updates" with Stop all beside it; the text server, nicknamed Qwen 27 Main, running with a 128k context and working on a request, with a red Stop; the GPU memory bar at 31.0 of 96.0 GB with the 90% warning line; speech-to-text and embeddings servers running, an image server and a second text server stopped. The sidebar groups the pages under Run, Connect and Insights (sample data in a test copy)](docs/screenshots/overview-dark.png)
 
 ## Why Gufo Manager
 
@@ -37,6 +37,8 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
   and "Copy diagnostics" removes your user name and tokens.
 - **Safe to try.** Settings are backed up the first time each new version starts and can be restored, a test
   copy can run in its own folder, and uninstalling never removes Gufo or your models.
+- **Feels at home on Windows 11.** Mica Alt material, the Fluent theme, light or dark (or Windows' choice), and
+  rarely used options kept a click deeper instead of crowding the page.
 
 ## Quick start
 
@@ -49,9 +51,9 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
    shows the servers, profile and downloads it would add, with their size, and adds nothing until you say Yes.
    A starter downloads about 20 to 50 GB (Gufo's largest models are over 100 GB), so the first download can take
    a while.
-4. **Connect your app.** On Connect apps, copy the settings for your app (Copilot, Continue, Hermes, OpenCode,
-   Cline, OpenClaw and others),
-   or connect an agent tool that supports MCP to Gufo Manager itself.
+4. **Connect your app.** On Connect apps, pick your app's tile (VS Code, Continue, Hermes, GitHub Copilot,
+   OpenCode, Cline, OpenClaw, Unsloth Studio and others): Connect sets it up for you, or Copy gives you its settings
+   to paste. Agent tools that support MCP can connect to Gufo Manager itself.
 
 ## Features
 
@@ -59,13 +61,17 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 
 ### Servers and profiles
 
-- **"Is everything OK?"** at the top of the Overview: one line ("All good: 2 servers running, 18.0 GB free, no
+- **"Is everything OK?"** at the top of the Server page: one line ("All good: 2 servers running, 18.0 GB free, no
   updates"), which turns amber only when something needs you, with a button to where each thing is fixed.
-- **Simple and Advanced views** (Settings): Simple hides expert options such as Speed-up, Sessions and the
-  server's Advanced options; they keep their settings and still apply. New installs start in Simple.
-- A card for each server (text, speech to text, text to speech, embeddings, reranker, image, video) with Start,
-  Stop and Restart, and what it's doing now: "Loading", "Working on 1 request · 45 s", or its last answer's
-  speed. The text server shows how much of its context the last request filled.
+- A card for each server (text, speech to text, text to speech, embeddings, reranker, image, video) with Start
+  and Stop (red, so it's never pressed by mistake), and what it's doing now: "Loading", "Working on 1 request ·
+  45 s", or its last answer's speed. The text server shows how much of its context the last request filled.
+- **Each server opens its own page**, titled with its type and model ("Text · Qwen 27 Main"), with Settings, Log,
+  Benchmarks and Test chat tabs. The sidebar's foot shows the text server's state, one click from its page.
+- **Nicknames**: give a model with a long file name a short one ("Qwen 27 Main"). Cards, the sidebar, Usage and
+  notifications use it; files and the name apps use stay as they are.
+- **Context calculator** in a text server's Settings: the GPU memory the context and sessions need, whether that
+  fits under your warning, and "Compare contexts" for other sizes side by side; a click sets one.
 - New servers use Gufo's recommended setup; anything you change is marked "changed · reset".
 - Task profiles (named sets of servers such as Coding or Voice) switch in one click, after a preview of what
   stops, what starts and the GPU memory afterwards. Starter profiles create one for a common use, with suggested
@@ -87,8 +93,9 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 
 - Gufo's catalog with search and a type filter; one Download button per model, and a note when a model is bigger
   than the GPU's memory.
-- Installed models with the servers that use them, Update, Download again and optional parts. Files are checked
-  (`gufo model verify`) after a download and once a month.
+- Installed models with the servers that use them, Update and Download again; optional parts (such as a separate
+  MTP file) and nicknames are in each model's "..." menu. Files are checked (`gufo model verify`) after a download
+  and once a month.
 - Each model links to Gufo's quality report, where Gufo publishes one.
 - **Bring your own model**: GGUF models outside Gufo's catalog (a fine-tune, another quant, a model you got for
   LM Studio), recognised by reading the file's header. Each keeps its engine, speed-up (the file's own MTP block or
@@ -108,9 +115,10 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 
 ### Connect apps and agents
 
-- Each server's OpenAI-compatible base URL, model name and API key, with ready-to-paste settings for the GitHub
-  Copilot app and CLI (and VS Code), Continue, Hermes, OpenCode, Cline, OpenClaw and other tools, and "all roles"
-  settings that give a model per role. Copy fills in the server's real context, so apps compact in time.
+- A tile per app (VS Code, Continue, Hermes, GitHub Copilot, OpenCode, Cline, OpenClaw, Unsloth Studio, other
+  tools) with ready-to-paste settings, and "all roles" settings that give a model per role. Copy fills in the
+  server's real context, so apps compact in time. **Manual setup** has the base URL, model name and API key for
+  anything else.
 - **Connect** (GitHub Copilot, OpenCode, Cline, OpenClaw, when installed): writes the text server into the app's
   settings file in one click. It shows the entry and where it goes first, keeps a copy of the file, changes only
   Gufo's own entry, and offers Undo.
@@ -128,10 +136,21 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   model on its own and listens on this PC only. Optionally it starts a stopped server of your task profile when an
   app asks for it (after the GPU memory check), and stops it again once unused.
 - Connect apps shows which programs are connected now; Usage counts requests and tokens per program and server.
+- **Your week** (top of Usage): this week or last in a few lines: requests per app, reply speed against the week
+  before, unexpected stops, updates, disk space and models unused for 30 days. Optionally a notification on Mondays.
 
-![The Gateway page: one address for every server, on for apps on this PC only; the names apps can use now (the alias code and each running model); and "When a model isn't running", with start on demand ticked, wait up to 2 minutes and stop again after 15 minutes unused](docs/screenshots/gateway.png)
+![Connect apps: a tile for each app (VS Code, Continue, Hermes, GitHub Copilot, OpenCode, Cline, OpenClaw, Unsloth Studio, Other tools), Connected now, and Manual setup with the base URL, model name and API key to copy (sample data)](docs/screenshots/connect-apps.png)
 
-![The Usage page, last 7 days: requests, prompt tokens and generated tokens per program and server (sample data)](docs/screenshots/usage.png)
+![The Usage page: Your week (2,394 requests, 5.8 million tokens, most from VS Code and Hermes; speed as the week before; no unexpected stops) and Use by app for the last 7 days (sample data)](docs/screenshots/usage.png)
+
+### Privacy
+
+- **Privacy** page: "Only allow requests from this device" (on by default) keeps every server on this PC
+  (127.0.0.1), whatever its own settings say. Turning it off asks first.
+- **Privacy check** reads, and changes nothing: the address each server listens on, whether another device is
+  connected, Windows Firewall, and what Gufo Manager itself sends over the internet (only update checks, when on).
+
+![The Privacy page: "Only allow requests from this device" ticked, and a privacy check where every server listens on this PC only, no other device is connected, Windows Firewall is on and prompts and replies stay on this PC (sample data)](docs/screenshots/privacy.png)
 
 ### Safety and backups
 
@@ -154,6 +173,8 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - Downloads and updates are verified (SHA-256, `gufo model verify`), and server options are checked against the
   installed Gufo's `--help`.
 - Windows contrast themes, keyboard navigation and screen readers are supported: every control has a name.
+- **Theme** (Settings, General): Same as Windows, Light or Dark, applied at once. The window uses Windows 11's
+  Mica Alt material; Windows 10, or transparency effects turned off, gives a solid background.
 
 ### Runs in the background
 
@@ -195,10 +216,6 @@ One or two lines each; [the guide](docs/guide.md) has the details.
 - **Find duplicate models...** finds the same model file in Gufo's models folder, the GGUF folder and LM Studio's,
   and offers the extra copies (compared byte for byte before each is removed). The same model in other quants is
   listed for information only.
-
-![The Hardware page: the GPU now (temperature, power, clock, load and Windows' power mode), and Power modes with one mode measured: 103.8 tokens/s at 60 W and 96 °C](docs/screenshots/hardware.png)
-
-![The Benchmarks sub-page: a speed measurement (107.7 tokens/s, 63% of draft tokens accepted, GPU 95 °C and 71 W) and a 20-question quality check of Qwen4 35B-A3B (18 of 20 passed) in one table, the quality run ticked with its settings and the questions not passed](docs/screenshots/benchmarks.png)
 
 ## Requirements
 
@@ -260,7 +277,7 @@ setup instead.
 
 - `src/GufoManager.Core`: everything that doesn't need a window (Gufo's CLI, servers, models, updates,
   settings), covered by `tests/GufoManager.Tests`.
-- `src/GufoManager.App`: the WPF app (Fluent theme, follows Windows' light or dark mode).
+- `src/GufoManager.App`: the WPF app (Fluent theme with Mica Alt; light, dark or Windows' choice).
 - `tests/FakeGufo`: a stand-in gufo.exe that answers from recorded Gufo output, for tests and demo copies.
 - `installer/`: the setup program (Inno Setup). Releases are built by the Release workflow when a `v*` tag is
   pushed.

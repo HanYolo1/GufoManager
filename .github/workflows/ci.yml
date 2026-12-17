@@ -65,6 +65,16 @@ jobs:
           GUFOMANAGER_SCREENS: ${{ github.workspace }}\TestResults\screens-dark-busy
         run: dotnet test tests/GufoManager.UiTests -c Release --no-build --filter "FullyQualifiedName~PageScreenshots"
 
+      # 0.59.2: the busy pictures in light mode too, for the README and the guide.
+      - name: Page pictures, light and busy
+        if: always()
+        env:
+          GUFOMANAGER_THEME: Light
+          GUFOMANAGER_BUSY: "1"
+          FAKE_GUFO_SERVE: "1"
+          GUFOMANAGER_SCREENS: ${{ github.workspace }}\TestResults\screens-light-busy
+        run: dotnet test tests/GufoManager.UiTests -c Release --no-build --filter "FullyQualifiedName~PageScreenshots"
+
       # 0.59.0: a picture of every page at 1280x752 and 1920x1040, for the design review.
       - name: Upload page pictures
         if: always()
@@ -74,6 +84,7 @@ jobs:
           path: |
             TestResults/screens/*.png
             TestResults/screens-dark-busy/*.png
+            TestResults/screens-light-busy/*.png
   installer:
     # Builds the setup program and checks install, upgrade (with Gufo Manager running) and silent uninstall
     # on the runner, a throwaway machine.
