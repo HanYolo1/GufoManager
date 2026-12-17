@@ -263,7 +263,6 @@ public class ConsoleBufferTests
         b.Append("Installing x\r\n1 GB / 9 GB\r2 GB / 9 GB\r3 GB");
         b.Append(" / 9 GB\r\ndone\n");
         Assert.Equal("Installing x\r\n3 GB / 9 GB\r\ndone\r\n", b.Text);
-        Assert.Equal("done", b.LastLine);
     }
 
     [Fact]

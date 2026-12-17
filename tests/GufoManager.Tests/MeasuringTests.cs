@@ -97,25 +97,6 @@ public class MeasuringTests
     }
 
     [Fact]
-    public void Speed_chart_bars_are_relative_to_the_fastest()
-    {
-        var h = new[]
-        {
-            new SpeedResult(T, "Qwen4", "MTP part of the main weights", "0.40.0", 131072, 2, 100, 400, 388, 254, "plugged in, best performance"),
-            new SpeedResult(T.AddHours(-1), "Qwen4", "speed-up off", "0.39.0", 131072, 2, 50, 400, null, null),
-            new SpeedResult(T.AddHours(-2), "Other", "DFlash2 draft model", "0.40.0", 32768, 1, 13, 400, 600, 300),
-        };
-        Assert.Equal(new[] { "Qwen4", "Other" }, SpeedChart.Models(h));
-        var bars = SpeedChart.Bars(h, "qwen4");
-        Assert.Equal(2, bars.Count);
-        Assert.Equal((0.5, SpeedUpKind.Off), (bars[0].Fraction, bars[0].Kind));      // oldest first
-        Assert.Equal((1.0, SpeedUpKind.Mtp), (bars[1].Fraction, bars[1].Kind));
-        Assert.Contains("128k context, 2 sessions", bars[1].Detail);
-        Assert.Contains("plugged in, best performance", bars[1].Detail);
-        Assert.Equal(SpeedUpKind.Draft, SpeedChart.Bars(h, "Other")[0].Kind);
-    }
-
-    [Fact]
     public void Old_speed_lines_without_power_still_read()
     {
         var r = JsonSerializer.Deserialize<SpeedResult>("""{"Time":"2026-12-05T12:41:30","Model":"Q","MtpSource":"speed-up off","GufoVersion":"0.40.0","Context":131072,"Sessions":2,"TokensPerSecond":7.2,"Tokens":400,"DraftTokens":null,"DraftAccepted":null}""");

@@ -11,30 +11,6 @@
         Title="Gufo Manager" Icon="Assets/gufo.ico"
         Width="1180" Height="860" MinWidth="820" MinHeight="560">
     <Window.Resources>
-        <!-- A quiet button for the dark header. -->
-        <Style x:Key="HeaderButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{DynamicResource HeaderText}"/>
-            <Setter Property="FocusVisualStyle" Value="{StaticResource AppFocus}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{DynamicResource HeaderButtonBackground}" BorderBrush="{DynamicResource HeaderButtonBorder}" BorderThickness="1" CornerRadius="4" Padding="10,2" MinHeight="40">
-                            <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="12"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HeaderButtonHover}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HeaderButtonPressed}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- Lists without selection highlight (the log). -->
         <Style x:Key="PlainItem" TargetType="ListBoxItem">
             <Setter Property="FocusVisualStyle" Value="{StaticResource AppFocus}"/>

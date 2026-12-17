@@ -49,7 +49,7 @@ public class CommandSearchCoverageTests
         ["SendChat"] = InPage, ["StopChat"] = InPage, ["NewChat"] = InPage, ["CompareChat"] = InPage,
         ["HideOutput"] = InPage, ["Cancel"] = InPage, ["CancelSchedule"] = InPage, ["DismissSpeedDrop"] = InPage,
         ["RollBackAfterSlowdown"] = InPage, ["UndoStop"] = InPage, ["ExportLogLines"] = InPage,
-        ["Save"] = InPage, ["Browse"] = InPage, ["BrowseGufo"] = InPage, ["BrowseModels"] = InPage, ["BrowseGguf"] = InPage,
+        ["Browse"] = InPage, ["BrowseGufo"] = InPage, ["BrowseModels"] = InPage, ["BrowseGguf"] = InPage,
         ["BrowseHf"] = InPage, ["BrowseCache"] = InPage, ["BrowseLogs"] = InPage, ["RefreshModels"] = InPage,
         ["ResetContext"] = InPage, ["ResetSessions"] = InPage, ["ToggleMemoryTable"] = InPage, ["Act"] = InPage, ["UseMemoryCell"] = InPage, ["ResetSpeedUp"] = InPage, ["ResetToGufoDefaults"] = InPage,
         ["QualityCancel"] = InPage, ["QualityCopyData"] = InPage, ["QualityShowRaw"] = Row, ["QualityDelete"] = Row,

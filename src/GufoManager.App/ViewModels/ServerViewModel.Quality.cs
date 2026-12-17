@@ -28,8 +28,7 @@ public sealed partial class ServerViewModel
     [ObservableProperty] private bool _qualityMissingData;
 
     partial void OnQualityQuestionsChanged(int value) => OnPropertyChanged(nameof(QualityEstimate));
-    partial void OnQualityRunningChanged(bool value) { OnPropertyChanged(nameof(QualityIdle)); OnPropertyChanged(nameof(BenchBusy)); OnPropertyChanged(nameof(BenchIdle)); }
-    public bool QualityIdle => !QualityRunning;
+    partial void OnQualityRunningChanged(bool value) { OnPropertyChanged(nameof(BenchBusy)); OnPropertyChanged(nameof(BenchIdle)); }
 
     /// <summary>"About 15 min for 20 questions, from this model's earlier runs."</summary>
     public string QualityEstimate

@@ -109,7 +109,6 @@ public sealed partial class MainViewModel : ObservableObject
         ?? (SelectedServer.ModelName.Length > 0 ? $"{SelectedServer.CardTitle}  ·  {SelectedServer.ModelName}" : SelectedServer.CardTitle);
     /// <summary>0.59.2: the Server page's large title: "Server" on the list, the server's name on its own page.</summary>
     public string? ServerPageTitle => ServerPage == ServerPage.Overview ? null : SelectedTitle;
-    public bool OutsideSelected => SelectedOutside is not null;
     public bool ManagedSelected => SelectedOutside is null;
     /// <summary>The "started elsewhere" panel shows on Settings, Log and Speed when such a server is picked.</summary>
     public bool OutsidePanelVisible => SelectedOutside is not null && ServerPage != ServerPage.Overview;
@@ -127,7 +126,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
     partial void OnSelectedOutsideChanged(OtherServerRow? value)
     {
-        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); OnPropertyChanged(nameof(OutsideSelected)); OnPropertyChanged(nameof(ManagedSelected)); OnPropertyChanged(nameof(OutsidePanelVisible));
+        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); OnPropertyChanged(nameof(ManagedSelected)); OnPropertyChanged(nameof(OutsidePanelVisible));
         MarkSelection();
     }
 
@@ -588,8 +587,6 @@ public sealed partial class MainViewModel : ObservableObject
         Services.UndoBar.Instance.AskFirst = () => host.Settings.AskBeforeReversible;
         // A required MCP token that's missing (settings.json edited by hand) is made now; until then control is refused.
         if (host.Settings.EnsureMcpToken()) host.Save();
-        // 0.59.2: one view (the Simple/Advanced switch is gone); rarely used options are folded on their pages instead.
-        Services.ViewMode.Instance.Advanced = true;
         Services.Backdrop.SetTheme(host.Settings.Theme);
         host.NicknamesChanged += () => { OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); };
         Settings = new SettingsViewModel(host);

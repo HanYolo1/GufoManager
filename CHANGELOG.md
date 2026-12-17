@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.59.3
+
+Code clean-up after the redesign; nothing you use changes.
+
+- Removed code the redesign left unused: the Simple/Advanced view switch (ViewMode), the old dark header's button
+  style and its colours, an unused red button style, the old per-model speed chart (Benchmarks' Trend replaced it),
+  Settings' Save command (settings save as you go), and a few properties nothing showed (OutsideSelected,
+  StateText, QualityIdle, ConsoleBuffer.LastLine, BenchmarkComparison.ChangedQuestions, CmdLaunch.Unsafe).
+- Older settings files still load: the old view setting is kept, so going back to 0.59.1 or earlier still knows it.
+- The README, the guide and the roadmap are up to date for 0.59.x, with new screenshots.
+
 ## 0.59.2
 
 - **Nicknames for models**: give any model, such as a fine-tune with a long GGUF file name, a short name (Nickname...
