@@ -584,9 +584,9 @@ public sealed partial class MainViewModel : ObservableObject
         Services.UndoBar.Instance.AskFirst = () => host.Settings.AskBeforeReversible;
         // A required MCP token that's missing (settings.json edited by hand) is made now; until then control is refused.
         if (host.Settings.EnsureMcpToken()) host.Save();
-        // 0.47.0: a new install starts in Simple view; an existing one keeps everything it showed (Advanced).
-        if (host.Settings.AdvancedView is null) { host.Settings.AdvancedView = !host.Store.IsNew; host.Save(); }
-        Services.ViewMode.Instance.Advanced = host.Settings.AdvancedView.Value;
+        // 0.59.2: one view (the Simple/Advanced switch is gone); rarely used options are folded on their pages instead.
+        Services.ViewMode.Instance.Advanced = true;
+        Services.Backdrop.SetTheme(host.Settings.Theme);
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();
         // 0.37.0: once Gufo's help says which servers can run on the NPU, the switch shows on their Settings pages.

@@ -125,25 +125,23 @@ public sealed partial class SettingsViewModel : ObservableObject
         SavedText = "Token copied. Send it as the header \"Authorization: Bearer <token>\"; apps set up from Connect apps already have it.";
     }
 
-    // ---- 0.47.0: Simple or Advanced view (applies at once; not part of the save-after-a-pause settings)
-    public bool AdvancedView
+    // 0.59.2: the Simple/Advanced view is gone (one view); AppSettings.AdvancedView is kept for older settings files.
+
+    // ---- 0.59.2: the theme (applies at once, like the view)
+    private static readonly string[] ThemeValues = { "System", "Light", "Dark" };
+    public IReadOnlyList<string> ThemeChoices { get; } = new[] { "Same as Windows", "Light", "Dark" };
+    public int ThemeIndex
     {
-        get => ViewMode.Instance.Advanced;
+        get => Math.Max(0, Array.IndexOf(ThemeValues, _host.Settings.Theme));
         set
         {
-            if (ViewMode.Instance.Advanced == value) return;
-            ViewMode.Instance.Advanced = value;
-            _host.Settings.AdvancedView = value;
+            if (value < 0 || value >= ThemeValues.Length || ThemeValues[value] == _host.Settings.Theme) return;
+            _host.Settings.Theme = ThemeValues[value];
             _host.Save();
-            OnPropertyChanged(nameof(AdvancedView)); OnPropertyChanged(nameof(SimpleView)); OnPropertyChanged(nameof(ViewHint));
+            Services.Backdrop.SetTheme(_host.Settings.Theme);
+            OnPropertyChanged(nameof(ThemeIndex));
         }
     }
-    public bool SimpleView { get => !AdvancedView; set => AdvancedView = !value; }
-    public string ViewHint => AdvancedView
-        ? "Every option shows."
-        : "Speed-up modes, sessions, the server's advanced options, log filters and samplers are hidden. They keep their settings.";
-
-    [RelayCommand] private void ShowAdvanced() => AdvancedView = true;
 
     public void Load()
     {

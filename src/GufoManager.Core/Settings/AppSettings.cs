@@ -166,6 +166,9 @@ public sealed class AppSettings
     public bool McpControl { get; set; }
     /// <summary>0.47.0: Advanced view (every option) or Simple (expert options hidden). Null until first decided: Simple for a new install, Advanced for an existing one.</summary>
     public bool? AdvancedView { get; set; }
+
+    /// <summary>0.59.2: "System" (follow Windows), "Light" or "Dark".</summary>
+    public string Theme { get; set; } = "System";
     /// <summary>0.49.0: ask before reversible changes (deleting a profile, resetting options...) instead of offering Undo after them.</summary>
     public bool AskBeforeReversible { get; set; }
     /// <summary>

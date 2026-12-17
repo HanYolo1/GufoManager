@@ -97,7 +97,6 @@ public sealed partial class MainViewModel
         Act("Profile rules...", "Suggest or switch profiles by time or power", () => EditProfileRulesCommand.Execute(null));
         Act("Why is it slow?", "The text server: heat, power, other programs on the GPU, memory, context", () => WhySlowCommand.Execute(TextServer));
         Act("Undo the last change", "Ctrl+Z, while the Undo bar shows", () => Services.UndoBar.Instance.UndoNow());
-        Cmd("Show all options (Advanced view)", "Settings, View: speed-up modes, sessions, extra options...", Pages.Settings, Settings.ShowAdvancedCommand);
         Cmd("Turn the Gateway on", "Gateway page: one address for every Gufo server", Pages.Gateway, Gateway.TurnOnCommand);
         Cmd("Turn the Gateway off", "Gateway page: apps go back to each server's own address", Pages.Gateway, Gateway.TurnOffCommand);
         Cmd("Copy the Gateway address", "Gateway page: the base URL apps use", Pages.Gateway, Gateway.CopyAddressCommand);

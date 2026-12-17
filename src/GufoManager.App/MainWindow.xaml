@@ -11,13 +11,6 @@
         Title="Gufo Manager" Icon="Assets/gufo.ico"
         Width="1180" Height="860" MinWidth="820" MinHeight="560">
     <Window.Resources>
-        <!-- 0.59.2: Settings' Simple/Advanced switch, shown beside its page title (ui:PageTools.Tools) -->
-        <StackPanel x:Key="SettingsViewTools" Orientation="Horizontal" x:Shared="False">
-                        <TextBlock Text="View" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <RadioButton Content="Simple" Style="{StaticResource Segment}" GroupName="ViewMode" IsChecked="{Binding Settings.SimpleView}"/>
-                        <RadioButton Content="Advanced" Style="{StaticResource Segment}" GroupName="ViewMode" IsChecked="{Binding Settings.AdvancedView}"/>
-                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About the view" Margin="2,-12,0,-12" ToolTip="{Binding Settings.ViewHint}"/>
-                    </StackPanel>
         <!-- A quiet button for the dark header. -->
         <Style x:Key="HeaderButton" TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource HeaderText}"/>
@@ -238,7 +231,7 @@
                                     </WrapPanel>
                                 </StackPanel>
 
-                                <Border ui:View.Expert="True">
+                                <Border>
                                 <!-- Sessions -->
                                 <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsGufoServer, Converter={StaticResource BoolToVis}}">
                                     <StackPanel Orientation="Horizontal">
@@ -256,7 +249,7 @@
                                 </StackPanel>
                                 </Border>
 
-                                <Border ui:View.Expert="True">
+                                <Border>
                                 <!-- Speed-up (0.41.0: not for a server of the user's own model, whose card on the Models page sets it) -->
                                 <StackPanel Style="{StaticResource Tile}" Visibility="{Binding ShowSpeedUpTile, Converter={StaticResource BoolToVis}}">
                                     <StackPanel Orientation="Horizontal">
@@ -323,7 +316,7 @@
                                               SelectedValue="{Binding StopWhenIdleMinutes}" MinWidth="200" AutomationProperties.Name="Stop when unused"/>
                                 </StackPanel>
 
-                                <Border ui:View.Expert="True">
+                                <Border>
                                 <!-- Run on the NPU (0.37.0): speech, voice and embedding models Gufo can run on the XDNA NPU -->
                                 <StackPanel Style="{StaticResource Tile}" Visibility="{Binding ShowNpu, Converter={StaticResource BoolToVis}}">
                                     <StackPanel Orientation="Horizontal">
@@ -407,12 +400,7 @@
                             </StackPanel>
 
                             <!-- ===== Rarely used: folded until opened (and remembered) -->
-                            <WrapPanel ui:View.SimpleOnly="True" Margin="0,10,0,0">
-                                <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"
-                                           Text="Speed-up, sessions, hang timeout, prompt cache and extra options are in the Advanced view."/>
-                                <Button Content="Show all options" Command="{Binding DataContext.Settings.ShowAdvancedCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                            </WrapPanel>
-                            <Expander ui:View.Expert="True" IsExpanded="False" AutomationProperties.Name="Advanced" ui:Remember.Section="server.advanced" Margin="0,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <Expander IsExpanded="False" AutomationProperties.Name="Advanced" ui:Remember.Section="server.advanced" Margin="0,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                                 <Expander.Header>
                                     <WrapPanel>
                                         <TextBlock Text="Advanced" FontWeight="SemiBold" Margin="0,0,12,0"/>
@@ -502,7 +490,7 @@
                                         <Button Content="Export shown lines..." Command="{Binding ExportLogLinesCommand}" Margin="0,0,8,4"
                                                 ToolTip="Saves the lines shown now (with the search and filters) to a text file"/>
                                     </WrapPanel>
-                                    <WrapPanel ui:View.Expert="True">
+                                    <WrapPanel>
                                         <TextBlock Text="Log" Style="{StaticResource Section}" Margin="0,0,16,0" VerticalAlignment="Center"/>
                                         <RadioButton Content="All" Style="{StaticResource Segment}" GroupName="{Binding Name}"
                                                      IsChecked="{Binding LogFilter, Converter={StaticResource EnumEquals}, ConverterParameter=All}"/>
@@ -1009,10 +997,10 @@
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Settings}"/>
                             <RadioButton Content="Log" Style="{StaticResource Segment}" GroupName="ServerPage"
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Log}"/>
-                            <!-- 0.59.0: Benchmarks and Test chat show in the Advanced view -->
-                            <RadioButton Content="Benchmarks" Style="{StaticResource Segment}" GroupName="ServerPage" ui:View.Expert="True"
+                            <!-- 0.59.0: Benchmarks and Test chat (0.59.2: always; there is one view) -->
+                            <RadioButton Content="Benchmarks" Style="{StaticResource Segment}" GroupName="ServerPage"
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Benchmarks}"/>
-                            <RadioButton Content="Test chat" Style="{StaticResource Segment}" GroupName="ServerPage" ui:View.Expert="True"
+                            <RadioButton Content="Test chat" Style="{StaticResource Segment}" GroupName="ServerPage"
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Chat}"/>
                         </StackPanel>
                     </StackPanel>
@@ -1831,8 +1819,8 @@
                                                                 AutomationProperties.Name="No vision part" ToolTip="Run it as text only"/>
                                                     </WrapPanel>
 
-                                                    <TextBlock ui:View.Expert="True" Grid.Row="3" Text="Samplers" Style="{StaticResource Label}" VerticalAlignment="Top" Margin="0,6,12,0"/>
-                                                    <StackPanel Grid.Row="3" Grid.Column="1" ui:View.Expert="True">
+                                                    <TextBlock Grid.Row="3" Text="Samplers" Style="{StaticResource Label}" VerticalAlignment="Top" Margin="0,6,12,0"/>
+                                                    <StackPanel Grid.Row="3" Grid.Column="1">
                                                         <ItemsControl ItemsSource="{Binding Samplers}" Focusable="False">
                                                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                             <ItemsControl.ItemTemplate>
@@ -3001,7 +2989,7 @@
             </TabItem>
 
             <!-- ============================================================ SETTINGS -->
-            <TabItem Header="Settings" Tag="&#xE713;" ui:NavSection.Pinned="True" DataContext="{Binding Settings}" ui:PageTools.Tools="{StaticResource SettingsViewTools}">
+            <TabItem Header="Settings" Tag="&#xE713;" ui:NavSection.Pinned="True" DataContext="{Binding Settings}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="{StaticResource PageMargin}">
                         <StackPanel.Resources>
@@ -3012,13 +3000,13 @@
                             </Style>
                         </StackPanel.Resources>
 
-                        <!-- 0.47.0: Simple or Advanced view; 0.59.2: moved beside the page title (PageTools above) -->
 
                         <!-- The everyday sections as cards that fill the width; the set-once ones folded below. -->
                         <ui:ResponsiveColumns MinColumnWidth="360" MaxColumns="2" ColumnGap="12" RowGap="12">
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Startup and closing" Style="{StaticResource Section}"/>
+                                    <!-- 0.59.2: "General" (it was "Startup and closing"), with the theme at its foot -->
+                                    <TextBlock Text="General" Style="{StaticResource Section}"/>
                                     <CheckBox IsChecked="{Binding StartWithWindows}" Margin="0,1">
                                         <TextBlock Text="Start when I sign in to Windows (in the notification area)" TextWrapping="Wrap"/>
                                     </CheckBox>
@@ -3067,6 +3055,8 @@
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About Undo" Margin="0,-12,0,-12"
                                                 ToolTip="Off: deleting a profile, resetting a server's options, clearing usage and the like happen at once, with Undo (or Ctrl+Z) at the bottom of the window for 15 seconds. Deleting files, downloads, starts and stops always ask."/>
                                     </WrapPanel>
+                                    <TextBlock Text="Theme" Style="{StaticResource Label}" Margin="0,14,0,0"/>
+                                    <ComboBox MinWidth="200" HorizontalAlignment="Left" ItemsSource="{Binding ThemeChoices}" SelectedIndex="{Binding ThemeIndex}" AutomationProperties.Name="Theme"/>
                                 </StackPanel>
                             </Border>
 
@@ -3103,11 +3093,6 @@
                                         <CheckBox IsChecked="{Binding McpEnabled}" Margin="0,1">
                                             <TextBlock Text="Turn on agent tools (MCP) for apps on this PC" TextWrapping="Wrap"/>
                                         </CheckBox>
-                                        <StackPanel Orientation="Horizontal" Margin="28,2,0,2">
-                                            <TextBlock Text="Port" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                            <TextBox Width="80" Text="{Binding McpPort, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="MCP port" IsEnabled="{Binding McpEnabled}"/>
-                                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" Text="default 41180"/>
-                                        </StackPanel>
                                         <ui:InfoAfter Margin="0,4,0,1">
                                             <CheckBox IsChecked="{Binding McpControl}" MinWidth="0" VerticalAlignment="Center">
                                                 <TextBlock Text="Let them start and stop servers and switch profiles" TextWrapping="Wrap"/>
@@ -3115,19 +3100,30 @@
                                             <Button Style="{StaticResource Info}" AutomationProperties.Name="About letting agent tools control servers" Margin="0,-12,0,-12"
                                                     ToolTip="Off by default. When on, Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would pass your GPU memory warning."/>
                                         </ui:InfoAfter>
-                                        <!-- 0.44.0: the token, only while control is on -->
-                                        <WrapPanel Margin="28,0,0,1" Visibility="{Binding McpControl, Converter={StaticResource BoolToVis}}">
-                                            <CheckBox IsChecked="{Binding McpTokenRequired}" MinWidth="0" VerticalAlignment="Center">
-                                                <TextBlock Text="Only for apps with the token" TextWrapping="Wrap"/>
-                                            </CheckBox>
-                                            <Button Style="{StaticResource Info}" AutomationProperties.Name="About the MCP token" Margin="0,-12,0,-12"
-                                                    ToolTip="On by default. Apps set up from Connect apps get the token; others can still read but can't start, stop or switch. For an app set up by hand, copy the token and send it as &quot;Authorization: Bearer &lt;token&gt;&quot;."/>
-                                            <Button Content="Copy token" Command="{Binding CopyMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                    Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
-                                            <Button Content="Make a new token..." Command="{Binding NewMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                    ToolTip="Replaces the token: apps with the old one can no longer start, stop or switch servers"
-                                                    Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
-                                        </WrapPanel>
+                                        <!-- 0.59.2: the port and the token, rarely changed, folded (they showed in the Advanced view) -->
+                                        <Expander IsExpanded="False" AutomationProperties.Name="Port and token" ui:Remember.Section="settings.mcp.more" Margin="0,6,0,0" HorizontalContentAlignment="Stretch">
+                                            <Expander.Header><TextBlock Text="Port and token" Style="{StaticResource Hint}"/></Expander.Header>
+                                            <StackPanel Margin="0,2,0,2">
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
+                                                <TextBlock Text="Port" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <TextBox Width="80" Text="{Binding McpPort, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="MCP port" IsEnabled="{Binding McpEnabled}"/>
+                                                <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" Text="default 41180"/>
+                                            </StackPanel>
+                                            <!-- 0.44.0: the token, only while control is on -->
+                                            <WrapPanel Margin="0,4,0,1" Visibility="{Binding McpControl, Converter={StaticResource BoolToVis}}">
+                                                <CheckBox IsChecked="{Binding McpTokenRequired}" MinWidth="0" VerticalAlignment="Center">
+                                                    <TextBlock Text="Only for apps with the token" TextWrapping="Wrap"/>
+                                                </CheckBox>
+                                                <Button Style="{StaticResource Info}" AutomationProperties.Name="About the MCP token" Margin="0,-12,0,-12"
+                                                        ToolTip="On by default. Apps set up from Connect apps get the token; others can still read but can't start, stop or switch. For an app set up by hand, copy the token and send it as &quot;Authorization: Bearer &lt;token&gt;&quot;."/>
+                                                <Button Content="Copy token" Command="{Binding CopyMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                        Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
+                                                <Button Content="Make a new token..." Command="{Binding NewMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                        ToolTip="Replaces the token: apps with the old one can no longer start, stop or switch servers"
+                                                        Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
+                                            </WrapPanel>
+                                            </StackPanel>
+                                        </Expander>
                                         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
                                                    Text="{Binding DataContext.McpStatus, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                     </StackPanel>

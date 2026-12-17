@@ -29,7 +29,13 @@
   log's figure (it could show 0.0 GB beside a card saying 31 GB).
 - **Usage**: apps by their proper names (VS Code, Hermes), the Server column wide enough for its names, and the total
   names its period ("Last 7 days, in all"), so it isn't read against "Your week" (Monday to Sunday).
-- **Settings**: the Simple/Advanced switch sits beside the page title, and ⓘ buttons stay beside their text.
+- **One view**: the Simple/Advanced switch is gone. Every option shows where it belongs, and the rarely changed ones
+  stay folded (Folders, Updates, Other engines, GPU split, and now agent tools' port and token). The server's
+  Sessions, Speed-up, Benchmarks and Test chat always show. ⓘ buttons on Settings stay beside their text.
+- **Theme**: Settings, General has a Theme choice: Same as Windows (as before), Light or Dark. It applies at once.
+- **Mica Alt**: the window takes Windows 11's Mica Alt material (a stronger tint of the wallpaper than Mica), with the
+  pages on a layer, as in Windows' own Settings. Windows 10, and Windows 11 with transparency effects off, keep a
+  solid background.
 - **Connect apps**: servers.json moved under Manual setup: it's a file, not an app.
 
 ## 0.59.1
