@@ -823,7 +823,7 @@ public sealed partial class MainViewModel : ObservableObject
             var names = uses.TryGetValue(p.Port, out var use) ? UsageTracker.Names(use, _host.ProgramName) : new HashSet<string>();
             foreach (var r in _host.Usage.Check(p.Port, cached.Lines, names, now))
             {
-                _host.UsageBook.Add(now, UsageServerName(p), r);
+                _host.UsageBook.Add(now, UsageServerName(p, _host.Settings), r);
                 added = true;
             }
         }
@@ -858,8 +858,8 @@ public sealed partial class MainViewModel : ObservableObject
     public Action<string, IReadOnlyList<SummarySection>> ShowSummary { get; set; } = (_, _) => { };
 
     /// <summary>"Text: Qwen4-35B-A3B": the server's kind and model, as the usage table shows it.</summary>
-    private static string UsageServerName(ServerProfile p) =>
-        $"{(p.Kind == ServerKind.Llm ? "Text" : p.Kind.DisplayName())}: {(p.Model.Contains('\\') || p.Model.Contains('/') ? Path.GetFileNameWithoutExtension(p.Model) : p.Model)}";
+    private static string UsageServerName(ServerProfile p, Core.Settings.AppSettings s) =>
+        $"{(p.Kind == ServerKind.Llm ? "Text" : p.Kind.DisplayName())}: {Core.Settings.ModelNicknames.For(s, p.Model) ?? (p.Model.Contains('\\') || p.Model.Contains('/') ? Path.GetFileNameWithoutExtension(p.Model) : p.Model)}";
 
     public void StopPolling() => _timer.Stop();
 

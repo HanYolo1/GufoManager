@@ -45,6 +45,7 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         _host = host;
         Profile = profile;
+        HookNicknames();
         LoadFromProfile();
         RefreshModelNotice();
         host.GpuMemoryChanged += () => { if (IsGufoText) RefreshMemoryCalc(); };
@@ -130,7 +131,8 @@ public sealed partial class ServerViewModel : ObservableObject
     }
 
     /// <summary>The Overview card's title: "Text  ·  Qwen4 35B-A3B".</summary>
-    public string CardTitle => $"{(IsText ? "Text" : KindName)}  ·  {ModelName}";
+    /// <summary>0.59.2: by type only ("Text"), like the other servers' cards; the model is on the line under it.</summary>
+    public string CardTitle => IsText ? "Text" : KindName;
     public string BaseUrl => $"http://127.0.0.1:{Profile.Port}{Profile.ApiPath}";
 
     /// <summary>Ports the other gufo servers use, so this one isn't moved onto one of them.</summary>
@@ -216,7 +218,10 @@ public sealed partial class ServerViewModel : ObservableObject
     public static readonly TimeSpan WaitForRequests = TimeSpan.FromMinutes(2);
 
     /// <summary>The model's friendly name, for the header.</summary>
-    public string ModelName => ModelChoices.FirstOrDefault(c => c.Value == Profile.Model)?.Name
+    /// <summary>The model for people: its nickname (0.59.2) when it has one, else its name.</summary>
+    public string ModelName => Core.Settings.ModelNicknames.For(_host.Settings, Profile.Model) ?? FullModelName;
+    /// <summary>The model's own name, whatever its nickname.</summary>
+    public string FullModelName => ModelChoices.FirstOrDefault(c => c.Value == Profile.Model)?.Name
                                ?? (ServerArgs.IsGgufPath(Profile.Model) ? Path.GetFileNameWithoutExtension(Profile.Model) : Profile.Model);
 
     /// <summary>"http://127.0.0.1:8080/v1 · 128k context": what apps need, for the header.</summary>
@@ -826,6 +831,19 @@ public sealed partial class ServerViewModel : ObservableObject
         }
     }
 
+    /// <summary>0.59.2: the model's nickname, from beside Model in its Settings.</summary>
+    [RelayCommand]
+    private void RenameModel() => _host.AskNickname(Profile.Model, FullModelName);
+
+    private bool _nickHooked;
+    /// <summary>Shows a changed nickname (hooked once, from the constructor).</summary>
+    private void HookNicknames()
+    {
+        if (_nickHooked) return;
+        _nickHooked = true;
+        _host.NicknamesChanged += () => { OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle)); };
+    }
+
     [RelayCommand]
     private void Browse()
     {
@@ -974,7 +992,7 @@ public sealed partial class ServerViewModel : ObservableObject
                 // 0.59.2: nothing more to say: the card's first line already shows the model and the address.
                 StatusDetail = "";
                 if (st.CommandLine != _runningCommandLine) { _runningCommandLine = st.CommandLine; UpdatePendingRestart(); }
-                if (prev == ServerState.Starting && !WatchedElsewhere) _host.RaiseNotify(ServerNoun + " ready", $"{Name}: {ServedModel} is answering on port {Profile.Port}.", page: Pages.Server);
+                if (prev == ServerState.Starting && !WatchedElsewhere) _host.RaiseNotify(ServerNoun + " ready", $"{Name}: {Core.Settings.ModelNicknames.For(_host.Settings, Profile.Model) ?? ServedModel} is answering on port {Profile.Port}.", page: Pages.Server);
                 break;
             case ServerState.Starting:
                 StateLabel = "Loading"; StateTone = StatusTone.Busy;

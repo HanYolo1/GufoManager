@@ -115,6 +115,9 @@ public sealed class AppSettings
     /// </summary>
     public Dictionary<string, string> ExtensionKinds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>0.59.2: models' nicknames, by <see cref="ModelNicknames.Key"/> (see <see cref="ModelNicknames"/>).</summary>
+    public Dictionary<string, string> ModelNicknames { get; set; } = new();
+
     /// <summary>The Gufo version a model type this version doesn't know was first seen with (0.30.0).</summary>
     public Dictionary<string, string> NewKindsSeen { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 

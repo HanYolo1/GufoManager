@@ -76,6 +76,8 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public IReadOnlyList<ModelPartViewModel> Parts { get; }
 
     public string Id => Model.Id;
+    /// <summary>0.59.2: its nickname, shown beside its name; empty when it has none.</summary>
+    [ObservableProperty] private string _nickname = "";
     public string Name => ShowQuant && Quant.Length > 0 ? BaseName + " · " + Quant : BaseName;
     public string BaseName => GufoManager.Core.Util.Display.ModelName(Model.Id, Model.Description);
     public string Quant => GufoManager.Core.Util.Display.ModelQuant(Model.Description);
@@ -220,6 +222,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     public ModelsViewModel(AppHost host)
     {
         _host = host;
+        host.NicknamesChanged += ShowNicknames;
         Jobs = new JobQueue(host.Cli);
         Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(EmptyText));
         Jobs.JobFinished += async (job, code) =>
@@ -316,6 +319,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     private void Split()
     {
         InstalledRows.Clear();
+        ShowNicknames();
         foreach (var r in Rows.Where(r => r.Installed).OrderBy(r => !r.HasUpdate).ThenBy(r => r.UsedBy.Length == 0).ThenBy(r => r.Kind).ThenBy(r => r.Name)) InstalledRows.Add(r);
         var kinds = Rows.Where(r => !r.Installed).Select(r => r.Kind).Distinct().OrderBy(k => k).ToList();
         var kind = Kind;

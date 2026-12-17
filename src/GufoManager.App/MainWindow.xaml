@@ -152,6 +152,8 @@
                                 </ComboBox>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
                                     <Button Content="Browse..." Command="{Binding BrowseCommand}" ToolTip="Choose a GGUF file (for split files, the one ending 00001-of-...)"/>
+                                    <Button Content="Nickname..." Command="{Binding RenameModelCommand}" Margin="6,0,0,0"
+                                            ToolTip="A short name for this model on cards, in the sidebar, in Usage and in notifications; the file and the name apps use stay as they are"/>
                                     <Button Command="{Binding RefreshModelsCommand}" Margin="6,0,0,0" MinWidth="40" ToolTip="Look for newly installed models" AutomationProperties.Name="Look for new models">
                                         <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}"/>
                                     </Button>
@@ -970,9 +972,9 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </StackPanel>
-                            <!-- 0.59.2: long model names wrap onto a second line instead of being cut short -->
-                            <TextBlock Text="{Binding ModelName}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"
-                                       LineHeight="17" LineStackingStrategy="BlockLineHeight" MaxHeight="34" ToolTip="{Binding ModelName}"/>
+                            <!-- 0.59.2: one line; a long name ends in "…" and shows whole in the tooltip (a nickname keeps it short) -->
+                            <TextBlock Text="{Binding ModelName}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"
+                                       ToolTip="{Binding FullModelName}"/>
                         </StackPanel>
                         <Button Grid.Column="2" Style="{StaticResource Quiet}" Command="{Binding CopyBaseUrlCommand}" MinWidth="36" Padding="8,4" VerticalAlignment="Center"
                                 Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
@@ -1019,40 +1021,72 @@
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
                                       Visibility="{Binding ServerPage, Converter={StaticResource EnumToVisible}, ConverterParameter=Overview}">
                             <StackPanel Margin="28,0,28,20">
-                                <!-- 0.48.0: is everything OK? One line; a short list only when something needs the user -->
-                                <StackPanel Margin="0,0,0,12" Visibility="{Binding StatusLineText, Converter={StaticResource TextToVisible}}">
-                                    <WrapPanel>
-                                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
-                                                   AutomationProperties.Name="Status">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Text" Value="&#xE73E;"/>
-                                                    <Setter Property="Foreground" Value="#2E9E5B"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding StatusAllGood}" Value="False">
-                                                            <Setter Property="Text" Value="&#xE7BA;"/>
-                                                            <Setter Property="Foreground" Value="#C98A00"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                        <TextBlock Text="{Binding StatusLineText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="Is everything OK"/>
-                                    </WrapPanel>
-                                    <ItemsControl ItemsSource="{Binding StatusItems}" Focusable="False" Margin="22,4,0,0">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <WrapPanel Margin="0,2">
-                                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                                    <Button Content="{Binding Button}" AutomationProperties.Name="{Binding Button}"
-                                                            Command="{Binding DataContext.OpenStatusItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
-                                                </WrapPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                                <!-- Task profiles: one click switches which servers run -->
-                                <WrapPanel Margin="0,0,0,10">
+                                <!-- 0.59.2: the status line, with Stop all and the profile tools at its right (they had a row of their own) -->
+                                <DockPanel Margin="0,0,0,12">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,-6,0,0">
+                                        <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                Visibility="{Binding AnyRunning, Converter={StaticResource BoolToVis}}"
+                                                ToolTip="Stop every server Gufo Manager runs, after one question that lists them; servers other apps started are asked about separately"/>
+                                        <!-- 0.59.0: the profile tools in one menu (they were three buttons) -->
+                                        <Button x:Name="StarterButton" Style="{StaticResource More}" Margin="0" VerticalAlignment="Center"
+                                                ui:MenuButton.IsEnabled="True" AutomationProperties.Name="Profile tools" ToolTip="Save, add or set rules for profiles">
+                                            <Button.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="Save as a profile..." Command="{Binding SaveProfileCommand}"
+                                                              ToolTip="Remember which servers run now as a profile (Coding, Voice...), to switch back in one click. Right-click a profile to update, rename or delete it."/>
+                                                    <MenuItem Header="Starter profiles" ItemsSource="{Binding Starters}"
+                                                              ToolTip="Ready-made profiles (Chat, Coding, Voice, Search/RAG, Art) with Gufo Manager's suggested models: shows the servers, downloads and disk space before adding anything">
+                                                        <MenuItem.ItemContainerStyle>
+                                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                                <Setter Property="Header" Value="{Binding Name}"/>
+                                                                <Setter Property="ToolTip" Value="{Binding Use}"/>
+                                                                <Setter Property="Command" Value="{Binding DataContext.AddStarterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                                                <Setter Property="CommandParameter" Value="{Binding}"/>
+                                                            </Style>
+                                                        </MenuItem.ItemContainerStyle>
+                                                    </MenuItem>
+                                                    <MenuItem Header="Profile rules..." Command="{Binding EditProfileRulesCommand}"
+                                                              Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}"
+                                                              ToolTip="Suggest a profile at certain times, on battery or when plugged in; each rule can be allowed to switch on its own"/>
+                                                </ContextMenu>
+                                            </Button.ContextMenu>
+                                        </Button>
+                                    </StackPanel>
+                                    <!-- 0.48.0: is everything OK? One line; a short list only when something needs the user -->
+                                    <StackPanel VerticalAlignment="Center" Visibility="{Binding StatusLineText, Converter={StaticResource TextToVisible}}">
+                                        <WrapPanel>
+                                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                       AutomationProperties.Name="Status">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="&#xE73E;"/>
+                                                        <Setter Property="Foreground" Value="#2E9E5B"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding StatusAllGood}" Value="False">
+                                                                <Setter Property="Text" Value="&#xE7BA;"/>
+                                                                <Setter Property="Foreground" Value="#C98A00"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding StatusLineText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="Is everything OK"/>
+                                        </WrapPanel>
+                                        <ItemsControl ItemsSource="{Binding StatusItems}" Focusable="False" Margin="22,4,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <WrapPanel Margin="0,2">
+                                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                        <Button Content="{Binding Button}" AutomationProperties.Name="{Binding Button}"
+                                                                Command="{Binding DataContext.OpenStatusItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                                    </WrapPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DockPanel>
+                                <!-- Task profiles: one click switches which servers run (0.59.2: the row shows only with profiles) -->
+                                <WrapPanel Margin="0,0,0,10" Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="Profiles" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,12,4"
                                                Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}"/>
                                     <ItemsControl ItemsSource="{Binding ProfileChips}" Focusable="False" VerticalAlignment="Center">
@@ -1088,33 +1122,6 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,4,4" VerticalAlignment="Center"
-                                            Visibility="{Binding AnyRunning, Converter={StaticResource BoolToVis}}"
-                                            ToolTip="Stop every server Gufo Manager runs, after one question that lists them; servers other apps started are asked about separately"/>
-                                    <!-- 0.59.0: the profile tools in one menu (they were three buttons) -->
-                                    <Button x:Name="StarterButton" Style="{StaticResource More}" Margin="0,0,8,4" VerticalAlignment="Center"
-                                            ui:MenuButton.IsEnabled="True" AutomationProperties.Name="Profile tools" ToolTip="Save, add or set rules for profiles">
-                                        <Button.ContextMenu>
-                                            <ContextMenu>
-                                                <MenuItem Header="Save as a profile..." Command="{Binding SaveProfileCommand}"
-                                                          ToolTip="Remember which servers run now as a profile (Coding, Voice...), to switch back in one click. Right-click a profile to update, rename or delete it."/>
-                                                <MenuItem Header="Starter profiles" ItemsSource="{Binding Starters}"
-                                                          ToolTip="Ready-made profiles (Chat, Coding, Voice, Search/RAG, Art) with Gufo Manager's suggested models: shows the servers, downloads and disk space before adding anything">
-                                                    <MenuItem.ItemContainerStyle>
-                                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                                            <Setter Property="Header" Value="{Binding Name}"/>
-                                                            <Setter Property="ToolTip" Value="{Binding Use}"/>
-                                                            <Setter Property="Command" Value="{Binding DataContext.AddStarterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
-                                                            <Setter Property="CommandParameter" Value="{Binding}"/>
-                                                        </Style>
-                                                    </MenuItem.ItemContainerStyle>
-                                                </MenuItem>
-                                                <MenuItem Header="Profile rules..." Command="{Binding EditProfileRulesCommand}"
-                                                          Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}"
-                                                          ToolTip="Suggest a profile at certain times, on battery or when plugged in; each rule can be allowed to switch on its own"/>
-                                            </ContextMenu>
-                                        </Button.ContextMenu>
-                                    </Button>
                                     <TextBlock Text="{Binding SwitchText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="4,0,0,4"
                                                Visibility="{Binding SwitchText, Converter={StaticResource TextToVisible}}"/>
                                 </WrapPanel>
@@ -1181,7 +1188,10 @@
                                                         Visibility="{Binding ShowUndo, Converter={StaticResource BoolToVis}}"
                                                         ToolTip="Start it again with the same settings"/>
                                             </StackPanel>
-                                            <WrapPanel Margin="18,3,0,0" Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
+                                            <!-- 0.59.2: the model on its own line, as on the other cards (the title says only "Text") -->
+                                            <TextBlock Text="{Binding ModelName}" Style="{StaticResource Hint}" Margin="18,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                                       ToolTip="{Binding FullModelName}"/>
+                                            <WrapPanel Margin="18,1,0,0" Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="{Binding ConnectLine}" Style="{StaticResource Hint}" Margin="0,0,10,0"/>
                                                 <TextBlock Text="{Binding GpuText}" Style="{StaticResource Hint}"
                                                            ToolTip="GPU memory in use on the whole GPU, and its total, as Gufo reported when the model loaded"/>
@@ -1353,10 +1363,10 @@
                                                     <StackPanel VerticalAlignment="Center">
                                                     <StackPanel Orientation="Horizontal">
                                                         <Ellipse Style="{StaticResource Dot}" Fill="{Binding Tone, Converter={StaticResource ToneToBrush}}"/>
-                                                        <TextBlock Text="{Binding KindTitle}" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding CardTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding CardTitle}"/>
                                                     </StackPanel>
-                                                    <TextBlock Text="{Binding CardLine1}" Style="{StaticResource Hint}" Margin="18,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
-                                                    <TextBlock Text="{Binding CardLine2}" Style="{StaticResource Hint}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                                    <TextBlock Text="{Binding CardLine1}" Style="{StaticResource Hint}" Margin="18,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding CardLine1}"/>
+                                                    <TextBlock Text="{Binding CardLine2}" Style="{StaticResource Hint}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding CardLine2}"/>
                                                     <TextBlock Text="{Binding Activity}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                                                                Visibility="{Binding HasActivity, Converter={StaticResource BoolToVis}}" ToolTip="{Binding Activity}"/>
                                                     <TextBlock Text="{Binding ModelNote}" ToolTip="{Binding ModelNoteTip}" Margin="18,2,0,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -1508,6 +1518,8 @@
                                                     <StackPanel VerticalAlignment="Center">
                                                         <WrapPanel>
                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding Id}"/>
+                                                            <TextBlock Text="{Binding Nickname, StringFormat='“{0}”'}" Style="{StaticResource Hint}" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                                       ToolTip="Its nickname in Gufo Manager (… menu, Nickname)" Visibility="{Binding Nickname, Converter={StaticResource TextToVisible}}"/>
                                                             <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" Background="{DynamicResource UsedByBackground}" VerticalAlignment="Center"
                                                                     Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}">
                                                                 <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource UsedByText}"/>
@@ -1588,6 +1600,8 @@
                                                                               Command="{Binding PlacementTarget.Tag.RepairCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <MenuItem Header="Gufo's quality report" Visibility="{Binding HasQuality, Converter={StaticResource BoolToVis}}" ToolTip="{Binding QualityUrl}"
                                                                               Command="{Binding PlacementTarget.Tag.OpenQualityReportCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                                    <MenuItem Header="Nickname..." Command="{Binding PlacementTarget.Tag.RenameModelCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                                                                              ToolTip="A short name for it on cards, in the sidebar, in Usage and in notifications; files and the name apps use stay as they are"/>
                                                                     <MenuItem Header="Check its files" Command="{Binding PlacementTarget.Tag.CheckFilesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <MenuItem Header="Open its folder" Command="{Binding PlacementTarget.Tag.OpenModelFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <Separator/>
@@ -1749,6 +1763,8 @@
                                                                 Tag="{Binding DataContext.Models, RelativeSource={RelativeSource AncestorType=Window}}">
                                                             <Button.ContextMenu>
                                                                 <ContextMenu>
+                                                                    <MenuItem Header="Nickname..." Command="{Binding PlacementTarget.Tag.RenameOwnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                                                                              ToolTip="A short name for this file on cards, in the sidebar, in Usage and in notifications; the file isn't renamed"/>
                                                                     <MenuItem Header="Open its folder" Command="{Binding PlacementTarget.Tag.OpenOwnFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <Separator/>
                                                                     <MenuItem Header="Take it off the list..." Command="{Binding PlacementTarget.Tag.RemoveOwnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
@@ -1766,7 +1782,9 @@
                                                             </Border>
                                                         </WrapPanel>
                                                         <TextBlock Text="{Binding Facts}" Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                                                        <TextBlock Text="{Binding FileName}" Style="{StaticResource Hint}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Model.Path}"/>
+                                                        <TextBlock Style="{StaticResource Hint}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Model.Path}">
+                                                            <Run Text="{Binding FileName, Mode=OneWay}"/><Run Text="{Binding Nickname, Mode=OneWay, StringFormat='   “{0}”'}"/>
+                                                        </TextBlock>
                                                     </StackPanel>
                                                 </DockPanel>
 

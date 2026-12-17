@@ -2,6 +2,11 @@
 
 ## 0.59.2
 
+- **Nicknames for models**: give any model, such as a fine-tune with a long GGUF file name, a short name (Nickname...
+  in its ... menu on Models, or beside Model in a server's Settings). Server cards, the sidebar, Usage and
+  notifications show it; Models shows the full name with the nickname beside it. It's kept in settings (and in the
+  move-to-a-new-PC file), files aren't renamed, and apps and the API still use the name the server answers to. Each
+  change is logged to Activity; an empty nickname shows the model's own name again.
 - **Copy buttons say so**: for a moment each one reads "Copied" with a check mark. Before, a Copy that worked gave
   no sign, and when it couldn't copy, the reason showed at the very bottom of the page.
 - **Copy works while the server is stopped**: Gufo Manager remembers the model name the server answered to the last
@@ -13,11 +18,13 @@
 - **Connect apps** says what it's for in one line, and the "All roles" choice sits in Continue and Hermes, the two
   apps that use it.
 - **Sidebar foot**: more room around the text server's status, lined up with the page icons and names above. Its copy
-  button shows only while the server runs and says what it copies. The version line is a quieter grey. Long model
-  names wrap onto a second line.
+  button shows only while the server runs and says what it copies. The version line is a quieter grey. A long model
+  name ends in "..." and shows whole in its tooltip.
 - **Stop is red** on every server (Start keeps the accent colour). Stop all... stays plain: it asks first.
 - **Server page**: the text server is the large card; the other servers are compact rows under it, one per line. A
-  running server's card no longer repeats its address.
+  running server's card no longer repeats its address. Every card is titled by its type ("Text", "Embeddings") with
+  the model on the line under it; long names end in "..." with the full name in a tooltip. Stop all... and the
+  profile tools moved up beside the status line, so the cards start higher.
 - **GPU memory bar**: when Windows reports less in use than the text server's own log says it took, the bar uses the
   log's figure (it could show 0.0 GB beside a card saying 31 GB).
 - **Usage**: apps by their proper names (VS Code, Hermes), the Server column wide enough for its names, and the total

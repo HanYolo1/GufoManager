@@ -21,6 +21,7 @@ public class CommandSearchCoverageTests
         ["OpenServers"] = "the Gateway's empty state button; Ctrl+K already lists the Server page",
         ["StartText"] = "the Start button beside \"Start the text server to measure\" on the Hardware page; the server starts from its card too",
         ["UpdateProfile"] = Row, ["RenameProfile"] = Row, ["DeleteProfile"] = Row,
+        ["RenameModel"] = Row + " (a model's nickname: its ... menu on Models, or Nickname beside Model in a server's Settings)", ["RenameOwn"] = Row,
         ["StartFromSettings"] = "the picked server's Start on its Settings page; the Overview cards start servers",
         ["OpenStatusItem"] = "a button on each line under the Overview's status line; it opens that line's page",
         ["AddAlias"] = "needs a name and a server typed beside it (Gateway page)",

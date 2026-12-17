@@ -54,7 +54,11 @@ public sealed class AppUnderTest : IDisposable
                 Server("asr", "Speech", "Asr", "qwen3-asr", 39282, true),
                 Server("embed", "Embeddings", "Embedding", "embeddinggemma-2", 39283, true),
                 Server("image", "Pictures", "Image", "qwen-image-2.1-turbo", 39284, false),
+                // 0.59.2: a long GGUF file name, stopped, to show it ends in an ellipsis instead of being cut mid-letter
+                Server("gguf", "Fine-tune", "Llm", @"C:\Models\Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-IQ4_XS-imatrix-v2.gguf", 39285, false),
             };
+            // 0.59.2: a nickname, shown on the text card, in the sidebar and in Usage
+            settings["ModelNicknames"] = new Dictionary<string, string> { ["qwen27-q8"] = "Qwen 27 Main" };
             Directory.CreateDirectory(local);
             var rows = new List<object>();
             for (int d = 0; d < 7; d++)
