@@ -419,7 +419,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         if (r?.Outside is not { } o) return;
         var p = OutsideServers.ToProfile(o, _host.Settings.Servers);
         if (!Shell.Confirm($"Let Gufo Manager manage the {r.Kind.DisplayName()} server on port {r.Port}?\n\n" +
-                           $"It keeps running as it is. Gufo Manager then starts and stops it here, and starts it again after Gufo updates " +
+                           $"It keeps running as it is. Gufo Manager then starts and stops it here, and starts it again after Gufo updates, " +
                            $"with the same options:\n   gufo {ServerArgs.Join(ServerArgs.Build(p, null, null))}\n" +
                            $"From its next start its log is {_host.Settings.LogFileFor(p)}.", "Manage this server")) return;
         _host.Settings.Servers.Add(p);

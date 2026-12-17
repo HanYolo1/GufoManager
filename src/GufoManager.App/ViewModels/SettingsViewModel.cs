@@ -211,7 +211,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         var plan = EnvironmentSetup.Plan(_host.Settings);
         EnvironmentNeedsFix = plan.Count > 0;
         EnvironmentLine = plan.Count == 0 ? "gufo in a terminal uses the same folders as Gufo Manager."
-            : $"gufo in a terminal uses other folders than Gufo Manager: {plan.Count} {(plan.Count == 1 ? "variable" : "variables")} to change.";
+            : $"gufo in a terminal uses different folders from Gufo Manager: {plan.Count} {(plan.Count == 1 ? "variable" : "variables")} to change.";
         EnvironmentText = plan.Count == 0
             ? "gufo in a terminal uses the same folders as Gufo Manager."
             : "Gufo Manager uses these folders, but gufo in a terminal doesn't yet. To match, these user environment variables would change:\n" +
@@ -301,7 +301,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (!Shell.Confirm(
             "Put the options on this page back to their defaults?\n\n" +
             "The folders, starting with Windows, closing to the tray, stopping servers on quit and the update options are reset. " +
-            "Each server's Gufo options (context, sessions, speed-up, extra options and so on) go back to Gufo's defaults; which model and port it serves stay. Running servers keep their settings until they restart.\n\n" +
+            "Each server's Gufo options (context, sessions, speed-up, extra options and so on) go back to Gufo's defaults; its model and port stay. Running servers keep their settings until they restart.\n\n" +
             "A copy of your current settings is saved first, next to settings.json.", "Reset to defaults")) return;
         string backup;
         try { backup = _host.Store.Backup(_host.Settings, DateTime.Now); }

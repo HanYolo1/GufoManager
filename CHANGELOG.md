@@ -48,6 +48,8 @@
   pages on a layer, as in Windows' own Settings. Windows 10, and Windows 11 with transparency effects off, keep a
   solid background.
 - **Connect apps**: servers.json moved under Manual setup: it's a file, not an app.
+- **Wording**: grammar fixes across the app ("was on on the other PC" and a few comma splices), and a crash
+  hint now names the real "Restart if it stops" box.
 
 ## 0.59.1
 

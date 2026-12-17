@@ -23,7 +23,7 @@ public static class SettingsAdvice
     public static List<string> Advise(UsageMeasure m, int context, int sessions)
     {
         if (m.Requests < MinRequests)
-            return new() { $"Not enough to go on yet: {m.Requests} finished request{(m.Requests == 1 ? "" : "s")} in the log, at least {MinRequests} are needed." };
+            return new() { $"Not enough to go on yet: {m.Requests} finished request{(m.Requests == 1 ? "" : "s")} in the log; at least {MinRequests} are needed." };
         var advice = new List<string>();
         if (context > 0)
         {

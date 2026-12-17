@@ -941,7 +941,7 @@ public sealed partial class ServerViewModel : ObservableObject
         var (text, what) = app switch
         {
             "vscode" => (Core.Util.AppSnippets.VsCode(BaseUrl, model), "the values VS Code's Custom Endpoint asks for"),
-            "hermes" => (Core.Util.AppSnippets.Hermes(BaseUrl, model), "the values Hermes' custom endpoint asks for"),
+            "hermes" => (Core.Util.AppSnippets.Hermes(BaseUrl, model), "the values Hermes's custom endpoint asks for"),
             "continue" => (Core.Util.AppSnippets.Continue(BaseUrl, model), "a model entry for Continue's config.yaml"),
             "copilot" => (Core.Util.AgentApps.Copilot(BaseUrl, model, ctx), $"Copilot's providers.json, {Limits}"),
             "opencode" => (Core.Util.AgentApps.OpenCode(BaseUrl, model, ctx), $"OpenCode's opencode.json, {Limits}"),

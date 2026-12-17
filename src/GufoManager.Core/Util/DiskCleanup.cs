@@ -72,7 +72,7 @@ public static class DiskCleanup
     {
         // A duplicate goes only if it's still byte for byte the same as the copy that's kept.
         if (item.SameAs is { } kept && !Models.DuplicateModels.SameBytes(item.Path, kept))
-            return $"{item.Label}: not deleted, it no longer matches {kept} byte for byte (or one of them can't be read)";
+            return $"{item.Label}: not deleted, because it no longer matches {kept} byte for byte (or one of them can't be read)";
         try
         {
             if (Directory.Exists(item.Path)) Directory.Delete(item.Path, recursive: true);
