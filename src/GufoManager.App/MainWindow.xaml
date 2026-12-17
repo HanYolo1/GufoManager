@@ -2228,9 +2228,9 @@
                                             </TextBox.Style>
                                         </TextBox>
                                         <Button Grid.Row="1" Grid.Column="2" Command="{Binding CopyModelNameCommand}" Margin="6,2,0,2" AutomationProperties.Name="Copy the model name">
-                                            <!-- 0.41.1: nothing to copy while it shows the placeholder. -->
+                                            <!-- 0.41.1: nothing to copy while it shows the placeholder. 0.59.2: quiet, like its neighbours. -->
                                             <Button.Style>
-                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                <Style TargetType="Button" BasedOn="{StaticResource Quiet}">
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding ModelForApps}" Value=""><Setter Property="IsEnabled" Value="False"/></DataTrigger>
                                                     </Style.Triggers>
