@@ -245,8 +245,9 @@ public sealed partial class ServerViewModel : ObservableObject
     private void UpdateLoadTexts()
     {
         var load = State == ServerState.Running ? _lastLoad : null;
+        // 0.59.2: with nothing changed, one line says both (the badge "at Gufo's default" beside "128k context" read as a contradiction)
         RunningWithText = load is null ? "" :
-            "Running with: " + string.Join(", ", new[]
+            (HasChanges || Profile.IsOtherEngine ? "Running with: " : "Running with Gufo's defaults: ") + string.Join(", ", new[]
             {
                 load.Context is { } c ? $"{Display.ContextShort(c)} context" : null,
                 load.Sessions is { } n ? (n == 1 ? "1 session" : $"{n} sessions") : null,
@@ -260,6 +261,7 @@ public sealed partial class ServerViewModel : ObservableObject
                 } : null,
                 load.GpuUsedMiB is { } g ? $"{g / 1024.0:0.0} GB GPU memory in use" : null,
             }.Where(x => x is not null)) + " (from Gufo's log).";
+        if (!HasChanges && !Profile.IsOtherEngine) ChangedText = RunningWithText.Length > 0 ? "" : "Every option is at Gufo's default.";
         GpuText = load?.GpuUsedMiB is { } used
             ? (load.GpuTotalMiB is { } total ? $"GPU {used / 1024.0:0.0} / {total / 1024.0:0.0} GB" : $"GPU {used / 1024.0:0.0} GB")
             : "";
@@ -285,7 +287,9 @@ public sealed partial class ServerViewModel : ObservableObject
         var c = Profile.ChangesFromGufoDefaults();
         HasChanges = c.Count > 0 && !Profile.IsOtherEngine;
         ChangedText = Profile.IsOtherEngine ? EngineNote + "." :
-            HasChanges ? "Changed from Gufo's defaults: " + string.Join(", ", c) + "." : "Every option is at Gufo's default.";
+            HasChanges ? "Changed from Gufo's defaults: " + string.Join(", ", c) + "."
+            : State == ServerState.Running && _lastLoad is not null ? "" : "Every option is at Gufo's default.";
+        UpdateLoadTexts();   // its first words depend on whether anything changed
         ContextChanged = Profile.Context > 0;
         SessionsChanged = Profile.Sessions > 0;
         SpeedUpChanged = Profile.Mtp is not null;

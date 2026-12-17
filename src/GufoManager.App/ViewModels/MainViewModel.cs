@@ -105,25 +105,29 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly Dictionary<ServerProfile, ServerViewModel> _extraServers = new();
 
     /// <summary>"Text  ·  Qwen4 35B-A3B" or "Speech to text  ·  port 8081", above Settings and Log.</summary>
-    public string SelectedTitle => SelectedOutside?.Title ?? SelectedServer.CardTitle;
+    public string SelectedTitle => SelectedOutside?.Title
+        ?? (SelectedServer.ModelName.Length > 0 ? $"{SelectedServer.CardTitle}  ·  {SelectedServer.ModelName}" : SelectedServer.CardTitle);
+    /// <summary>0.59.2: the Server page's large title: "Server" on the list, the server's name on its own page.</summary>
+    public string? ServerPageTitle => ServerPage == ServerPage.Overview ? null : SelectedTitle;
     public bool OutsideSelected => SelectedOutside is not null;
     public bool ManagedSelected => SelectedOutside is null;
     /// <summary>The "started elsewhere" panel shows on Settings, Log and Speed when such a server is picked.</summary>
     public bool OutsidePanelVisible => SelectedOutside is not null && ServerPage != ServerPage.Overview;
     partial void OnServerPageChanged(ServerPage value)
     {
+        OnPropertyChanged(nameof(ServerPageTitle));
         OnPropertyChanged(nameof(OutsidePanelVisible));
         if (value == ServerPage.Benchmarks) SelectedServer.LoadBenchmarks();
     }
     partial void OnSelectedServerChanged(ServerViewModel value)
     {
-        OnPropertyChanged(nameof(SelectedTitle)); NotifySelectedStart(); MarkSelection();
+        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); NotifySelectedStart(); MarkSelection();
         if (value != TextServer) value.RefreshLog();
         if (ServerPage == ServerPage.Benchmarks) value.LoadBenchmarks();
     }
     partial void OnSelectedOutsideChanged(OtherServerRow? value)
     {
-        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(OutsideSelected)); OnPropertyChanged(nameof(ManagedSelected)); OnPropertyChanged(nameof(OutsidePanelVisible));
+        OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); OnPropertyChanged(nameof(OutsideSelected)); OnPropertyChanged(nameof(ManagedSelected)); OnPropertyChanged(nameof(OutsidePanelVisible));
         MarkSelection();
     }
 
@@ -587,6 +591,7 @@ public sealed partial class MainViewModel : ObservableObject
         // 0.59.2: one view (the Simple/Advanced switch is gone); rarely used options are folded on their pages instead.
         Services.ViewMode.Instance.Advanced = true;
         Services.Backdrop.SetTheme(host.Settings.Theme);
+        host.NicknamesChanged += () => { OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); };
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();
         // 0.37.0: once Gufo's help says which servers can run on the NPU, the switch shows on their Settings pages.

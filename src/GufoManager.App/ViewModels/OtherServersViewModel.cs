@@ -88,7 +88,8 @@ public sealed partial class OtherServerRow : ObservableObject
             var state = UsedBy.Length > 0 ? UsedBy
                 : IsManaged ? (IsRunning ? "running" : IdleNote ?? "stopped")
                 : StartedBy;
-            return Sentence(IsRunning && Health.Length > 0 ? $"{state}  ·  {Health}" : state);
+            // 0.59.2: "Running", as on the text server's card; the status check shows only when it isn't answering
+            return Sentence(IsRunning && Health.Length > 0 && !Health.StartsWith("answering", StringComparison.Ordinal) ? $"{state}  ·  {Health}" : state);
         }
     }
 

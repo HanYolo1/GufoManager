@@ -27,6 +27,8 @@ public sealed partial class ModelPartViewModel : ObservableObject
     /// <summary>For a model not yet downloaded: a tick box, off by default.</summary>
     public bool CanChoose => !Row.Installed && Row.Model.CanDownload;
     public string ChooseText => $"Also download: {Label} ({Size}, optional)";
+    /// <summary>0.59.2: its line in the model's ... menu.</summary>
+    public string MenuText => $"{Label} ({Size})";
     public string StateText => Installed ? ": installed" : "";
 
     [ObservableProperty] private bool _isChosen;
@@ -76,6 +78,8 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public IReadOnlyList<ModelPartViewModel> Parts { get; }
 
     public string Id => Model.Id;
+    /// <summary>0.59.2: an optional part can be added (in the ... menu, under "Add an optional part").</summary>
+    public bool HasAddableParts => Parts.Any(p => p.CanAdd);
     /// <summary>0.59.2: its nickname, shown beside its name; empty when it has none.</summary>
     [ObservableProperty] private string _nickname = "";
     public string Name => ShowQuant && Quant.Length > 0 ? BaseName + " · " + Quant : BaseName;
@@ -182,9 +186,8 @@ public sealed partial class ModelsViewModel : ObservableObject
     [ObservableProperty] private string _kind = ModelBrowse.AllKinds;
     partial void OnKindChanged(string value) => FilterCatalog();
     /// <summary>0.41.1: models whose files are missing don't count as installed; the title says how many need files.</summary>
-    public string InstalledTitle => InstalledRows.Count(r => r.Missing.Count > 0) is var missing and > 0
-        ? $"Installed ({InstalledRows.Count - missing}, {missing} need files)"
-        : $"Installed ({InstalledRows.Count})";
+    /// <summary>0.59.2: just the count; the banner and each row's tag say which need files.</summary>
+    public string InstalledTitle => $"Installed ({InstalledRows.Count})";
     /// <summary>0.59.0: one banner for every model with missing files, instead of a warning on each row.</summary>
     public bool HasRepairs => InstalledRows.Count(r => r.Missing.Count > 0) > 1;
     public string RepairAllText => InstalledRows.Where(r => r.Missing.Count > 0).ToList() is { Count: > 1 } rows
@@ -336,7 +339,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         InstalledSummary = string.Join(" · ", new[]
         {
             updates == 1 ? "1 update" : updates > 1 ? $"{updates} updates" : "",
-            broken > 0 ? $"{broken} to download again" : "",
+            broken > 0 && !HasRepairs ? $"{broken} to download again" : "",   // 0.59.2: not when the banner says it
             InstalledRows.Count == 0 ? "" : last is { } t ? $"checked {Format.When(t)}" : "not all checked yet",
         }.Where(s => s.Length > 0));
         if (!_viewChosen && Rows.Count > 0 && InstalledRows.Count == 0 && ShowInstalled)

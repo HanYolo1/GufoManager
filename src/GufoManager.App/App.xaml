@@ -112,9 +112,9 @@
         </Style>
         <!-- 0.59.0: a group inside a card ("Model", "Performance"): small, quiet, with room above. -->
         <Style x:Key="Group" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12"/>
+            <!-- 0.59.2: larger and in the main text colour, so a group reads above its 12-point labels -->
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
             <Setter Property="Margin" Value="0,14,0,8"/>
             <Setter Property="AutomationProperties.HeadingLevel" Value="Level3"/>
         </Style>
@@ -157,6 +157,25 @@
                     <Setter Property="Background" Value="{DynamicResource AccentFillColorDisabledBrush}"/>
                     <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDisabledBrush}"/>
                     <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorDisabledBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 0.59.2: a calmer red Stop for the compact server rows: red text and outline, so several running servers
+             don't fill the page with solid red. The text server's card keeps the solid one. Fluent's critical colour
+             reads in both themes. -->
+        <Style x:Key="DangerQuiet" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                    <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -406,8 +425,16 @@
                                 <DockPanel DockPanel.Dock="Top">
                                     <ContentPresenter x:Name="PageToolsHost" DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="0,20,28,0"
                                                       Content="{Binding SelectedItem.(ui:PageTools.Tools), RelativeSource={RelativeSource TemplatedParent}}"/>
-                                    <TextBlock x:Name="PageTitle" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}"
-                                               FontSize="26" FontWeight="SemiBold" Margin="28,20,28,0" AutomationProperties.HeadingLevel="Level1"/>
+                                    <TextBlock x:Name="PageTitle" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis"
+                                               FontSize="26" FontWeight="SemiBold" Margin="28,20,28,0" AutomationProperties.HeadingLevel="Level1">
+                                        <TextBlock.Text>
+                                            <MultiBinding>
+                                                <MultiBinding.Converter><ui:FirstText/></MultiBinding.Converter>
+                                                <Binding Path="SelectedItem.(ui:PageTools.Title)" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                                <Binding Path="SelectedItem.Header" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
                                 </DockPanel>
                                 <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="0"/>
                             </DockPanel>

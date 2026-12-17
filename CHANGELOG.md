@@ -32,6 +32,17 @@
 - **One view**: the Simple/Advanced switch is gone. Every option shows where it belongs, and the rarely changed ones
   stay folded (Folders, Updates, Other engines, GPU split, and now agent tools' port and token). The server's
   Sessions, Speed-up, Benchmarks and Test chat always show. ⓘ buttons on Settings stay beside their text.
+- **A server's own page** has one title, its type and model ("Text · Qwen 27 Main"), with a small "All servers" link
+  and its tabs under it. The server list's cards no longer have an accent border, and every card says "Running"
+  (the once-a-minute check shows only when a server isn't answering).
+- **Calmer red**: the compact server rows' Stop is red text and outline; the text server's card keeps the solid red.
+- **Settings**: shorter labels ("Start with Windows", "Keep running when I close the window"), the detail behind ⓘ.
+  Agent tools' "Port and token" is a plain link that shows them. On a server's settings, the group names (Model,
+  Performance) are larger.
+- **"Every option is at Gufo's default"** no longer sits beside what Gufo chose: with nothing changed and the server
+  running, one line says "Running with Gufo's defaults: 128k context, ...".
+- **Models**: the tab says "Installed (8)"; the line under it no longer repeats the banner; optional parts such as a
+  separate MTP file are added from the row's ... menu (Add an optional part).
 - **Theme**: Settings, General has a Theme choice: Same as Windows (as before), Light or Dark. It applies at once.
 - **Mica Alt**: the window takes Windows 11's Mica Alt material (a stronger tint of the wallpaper than Mica), with the
   pages on a layer, as in Windows' own Settings. Windows 10, and Windows 11 with transparency effects off, keep a

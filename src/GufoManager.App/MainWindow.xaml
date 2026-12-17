@@ -986,7 +986,7 @@
             </TabControl.Tag>
 
             <!-- ============================================================ SERVER -->
-            <TabItem Header="Server" Tag="&#xE7F4;" ui:NavSection.Text="Run" ui:NavBadge.Text="{Binding ServerNavBadge}" ui:NavBadge.Tip="{Binding StatusLine}">
+            <TabItem Header="Server" Tag="&#xE7F4;" ui:PageTools.Title="{Binding ServerPageTitle}" ui:NavSection.Text="Run" ui:NavBadge.Text="{Binding ServerNavBadge}" ui:NavBadge.Tip="{Binding StatusLine}">
                 <DockPanel>
                     <!-- 0.59.0: a server's own page. The Server page is a list; a click on a server opens this, with a way back. -->
                     <StackPanel DockPanel.Dock="Top" Margin="28,0,28,8"
@@ -999,9 +999,8 @@
                                 <TextBlock Text="All servers" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                             </StackPanel>
                         </Button>
-                        <TextBlock Text="{Binding SelectedTitle}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,2,0,6"
-                                   AutomationProperties.HeadingLevel="Level2" ToolTip="{Binding SelectedTitle}"/>
-                        <StackPanel Orientation="Horizontal">
+                        <!-- 0.59.2: the server's name is the page title (ServerPageTitle); the back link and the tabs sit under it -->
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                             <RadioButton Content="Settings" Style="{StaticResource Segment}" GroupName="ServerPage"
                                          IsChecked="{Binding ServerPage, Converter={StaticResource EnumEquals}, ConverterParameter=Settings}"/>
                             <RadioButton Content="Log" Style="{StaticResource Segment}" GroupName="ServerPage"
@@ -1138,14 +1137,9 @@
                                         <MouseBinding Gesture="LeftClick" Command="{Binding DataContext.OpenSettingsForCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
                                     </Border.InputBindings>
                                     <Border.Style>
-                                        <Style TargetType="Border" BasedOn="{StaticResource Card}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
-                                                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
+                                        <!-- 0.59.2: no accent border: it marked the server picked for Settings and Log, which
+                                             each server's own page made meaningless on the list -->
+                                        <Style TargetType="Border" BasedOn="{StaticResource Card}"/>
                                     </Border.Style>
                                     <DockPanel>
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
@@ -1189,7 +1183,7 @@
                                             <!-- 0.59.2: the model on its own line, as on the other cards (the title says only "Text") -->
                                             <TextBlock Text="{Binding ModelName}" Style="{StaticResource Hint}" Margin="18,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                                                        ToolTip="{Binding FullModelName}"/>
-                                            <WrapPanel Margin="18,1,0,0" Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
+                                            <WrapPanel Margin="18,1,0,0">
                                                 <TextBlock Text="{Binding ConnectLine}" Style="{StaticResource Hint}" Margin="0,0,10,0"/>
                                                 <TextBlock Text="{Binding GpuText}" Style="{StaticResource Hint}"
                                                            ToolTip="GPU memory in use on the whole GPU, and its total, as Gufo reported when the model loaded"/>
@@ -1326,7 +1320,7 @@
                                                                 Command="{Binding DataContext.OtherServers.StartCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
                                                             <AutomationProperties.Name><MultiBinding StringFormat="Start {0}, port {1}"><Binding Path="KindTitle"/><Binding Path="Port"/></MultiBinding></AutomationProperties.Name>
                                                         </Button>
-                                                        <Button Content="Stop" MinWidth="76" Style="{StaticResource Danger}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
+                                                        <Button Content="Stop" MinWidth="76" Style="{StaticResource DangerQuiet}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
                                                                 Command="{Binding DataContext.OtherServers.StopCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
                                                             <AutomationProperties.Name><MultiBinding StringFormat="Stop {0}, port {1}"><Binding Path="KindTitle"/><Binding Path="Port"/></MultiBinding></AutomationProperties.Name>
                                                         </Button>
@@ -1578,18 +1572,6 @@
                                                                 </Style>
                                                             </Button.Style>
                                                         </Button>
-                                                        <ItemsControl ItemsSource="{Binding Parts}" Focusable="False" VerticalAlignment="Center">
-                                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                                            <ItemsControl.ItemTemplate>
-                                                                <DataTemplate>
-                                                                    <Button Margin="0,0,6,0" Visibility="{Binding CanAdd, Converter={StaticResource BoolToVis}}"
-                                                                            Command="{Binding DataContext.Models.AddPartCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                                            ToolTip="Download just this optional part; the model's other files stay as they are">
-                                                                        <TextBlock><Run Text="Add "/><Run Text="{Binding Label, Mode=OneWay}"/></TextBlock>
-                                                                    </Button>
-                                                                </DataTemplate>
-                                                            </ItemsControl.ItemTemplate>
-                                                        </ItemsControl>
                                                         <Button Style="{StaticResource More}" ui:MenuButton.IsEnabled="True" Padding="12,0" AutomationProperties.Name="{Binding Name, StringFormat='More for {0}'}"
                                                                 Tag="{Binding DataContext.Models, RelativeSource={RelativeSource AncestorType=Window}}">
                                                             <Button.ContextMenu>
@@ -1598,6 +1580,18 @@
                                                                               Command="{Binding PlacementTarget.Tag.RepairCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <MenuItem Header="Gufo's quality report" Visibility="{Binding HasQuality, Converter={StaticResource BoolToVis}}" ToolTip="{Binding QualityUrl}"
                                                                               Command="{Binding PlacementTarget.Tag.OpenQualityReportCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                                    <!-- 0.59.2: optional parts here (each was a button on the row) -->
+                                                                    <MenuItem Header="Add an optional part" ItemsSource="{Binding Parts}" Visibility="{Binding HasAddableParts, Converter={StaticResource BoolToVis}}"
+                                                                              ToolTip="Download just this optional part; the model's other files stay as they are">
+                                                                        <MenuItem.ItemContainerStyle>
+                                                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                                                <Setter Property="Header" Value="{Binding MenuText}"/>
+                                                                                <Setter Property="Visibility" Value="{Binding CanAdd, Converter={StaticResource BoolToVis}}"/>
+                                                                                <Setter Property="Command" Value="{Binding PlacementTarget.Tag.AddPartCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                                                                <Setter Property="CommandParameter" Value="{Binding}"/>
+                                                                            </Style>
+                                                                        </MenuItem.ItemContainerStyle>
+                                                                    </MenuItem>
                                                                     <MenuItem Header="Nickname..." Command="{Binding PlacementTarget.Tag.RenameModelCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
                                                                               ToolTip="A short name for it on cards, in the sidebar, in Usage and in notifications; files and the name apps use stay as they are"/>
                                                                     <MenuItem Header="Check its files" Command="{Binding PlacementTarget.Tag.CheckFilesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
@@ -3016,9 +3010,12 @@
                                 <StackPanel>
                                     <!-- 0.59.2: "General" (it was "Startup and closing"), with the theme at its foot -->
                                     <TextBlock Text="General" Style="{StaticResource Section}"/>
-                                    <CheckBox IsChecked="{Binding StartWithWindows}" Margin="0,1">
-                                        <TextBlock Text="Start when I sign in to Windows (in the notification area)" TextWrapping="Wrap"/>
-                                    </CheckBox>
+                                    <!-- 0.59.2: short labels, the detail behind each ⓘ (long ones wrapped at 1280) -->
+                                    <WrapPanel Margin="0,1">
+                                        <CheckBox Content="Start with Windows" IsChecked="{Binding StartWithWindows}" MinWidth="0" VerticalAlignment="Center"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About starting with Windows" Margin="0,-12,0,-12"
+                                                ToolTip="When you sign in to Windows, Gufo Manager starts in the notification area (no window)."/>
+                                    </WrapPanel>
                                     <StackPanel Margin="26,2,0,4" IsEnabled="{Binding StartWithWindows}">
                                         <!-- 0.41.1: text and number boxes don't grey out by themselves: dim the whole group with its parent. -->
                                         <StackPanel.Style>
@@ -3034,13 +3031,17 @@
                                             <TextBlock Text="s, then start the auto-start servers" VerticalAlignment="Center" Margin="8,0,0,0"
                                                        ToolTip="After signing in to Windows, wait this many seconds (0 to 600) before starting the servers set to start automatically, so sign-in isn't slowed."/>
                                         </WrapPanel>
-                                        <CheckBox IsChecked="{Binding LoginStartOnlyOnPower}" Margin="0,4,0,1">
-                                            <TextBlock Text="Only when plugged in: on battery they start once the PC is plugged in" TextWrapping="Wrap"/>
-                                        </CheckBox>
+                                        <WrapPanel Margin="0,4,0,1">
+                                            <CheckBox Content="Only when plugged in" IsChecked="{Binding LoginStartOnlyOnPower}" MinWidth="0" VerticalAlignment="Center"/>
+                                            <Button Style="{StaticResource Info}" AutomationProperties.Name="About waiting for power" Margin="0,-12,0,-12"
+                                                    ToolTip="On battery, the auto-start servers wait until the PC is plugged in."/>
+                                        </WrapPanel>
                                     </StackPanel>
-                                    <CheckBox IsChecked="{Binding CloseToTray}" Margin="0,1">
-                                        <TextBlock Text="Closing the window keeps it running in the notification area" TextWrapping="Wrap"/>
-                                    </CheckBox>
+                                    <WrapPanel Margin="0,1">
+                                        <CheckBox Content="Keep running when I close the window" IsChecked="{Binding CloseToTray}" MinWidth="0" VerticalAlignment="Center"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About closing the window" Margin="0,-12,0,-12"
+                                                ToolTip="Closing the window leaves Gufo Manager in the notification area. Quit from its icon there."/>
+                                    </WrapPanel>
                                     <WrapPanel Margin="0,1">
                                         <CheckBox Content="Stop the servers when I quit" IsChecked="{Binding StopServersOnExit}" MinWidth="0" VerticalAlignment="Center"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About stopping the servers" Margin="0,-12,0,-12"
@@ -3053,8 +3054,8 @@
                                     </WrapPanel>
                                     <ui:InfoAfter Margin="28,1,0,1">
                                         <CheckBox IsChecked="{Binding NotifyProblems}" MinWidth="0" VerticalAlignment="Center"
-                                                  IsEnabled="{Binding ProblemsChoiceEnabled}" AutomationProperties.Name="Still show problems when notifications are off">
-                                            <TextBlock Text="Still show problems when notifications are off" TextWrapping="Wrap"/>
+                                                  IsEnabled="{Binding ProblemsChoiceEnabled}" AutomationProperties.Name="Still show problems">
+                                            <TextBlock Text="Still show problems" TextWrapping="Wrap"/>
                                         </CheckBox>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About problem notifications" Margin="0,-12,0,-12"
                                                 ToolTip="A server that stops by itself, keeps stopping or can't start. Only matters while Show notifications is off."/>
@@ -3099,40 +3100,58 @@
                                             <Button Style="{StaticResource Info}" AutomationProperties.Name="About agent tools" Margin="2,-12,0,-8"
                                                     ToolTip="Set up a tool on the Connect apps page. Without the local address, tools that start Gufo Manager as a program still read the saved server list."/>
                                         </StackPanel>
-                                        <CheckBox IsChecked="{Binding McpEnabled}" Margin="0,1">
-                                            <TextBlock Text="Turn on agent tools (MCP) for apps on this PC" TextWrapping="Wrap"/>
+                                        <CheckBox IsChecked="{Binding McpEnabled}" Margin="0,1" ToolTip="For apps on this PC only">
+                                            <TextBlock Text="Turn on agent tools" TextWrapping="Wrap"/>
                                         </CheckBox>
                                         <ui:InfoAfter Margin="0,4,0,1">
                                             <CheckBox IsChecked="{Binding McpControl}" MinWidth="0" VerticalAlignment="Center">
-                                                <TextBlock Text="Let them start and stop servers and switch profiles" TextWrapping="Wrap"/>
+                                                <TextBlock Text="Let them start and stop servers" TextWrapping="Wrap"/>
                                             </CheckBox>
                                             <Button Style="{StaticResource Info}" AutomationProperties.Name="About letting agent tools control servers" Margin="0,-12,0,-12"
-                                                    ToolTip="Off by default. When on, Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would pass your GPU memory warning."/>
+                                                    ToolTip="They can also switch profiles. Off by default. When on, Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would pass your GPU memory warning."/>
                                         </ui:InfoAfter>
                                         <!-- 0.59.2: the port and the token, rarely changed, folded (they showed in the Advanced view) -->
-                                        <Expander IsExpanded="False" AutomationProperties.Name="Port and token" ui:Remember.Section="settings.mcp.more" Margin="0,6,0,0" HorizontalContentAlignment="Stretch">
-                                            <Expander.Header><TextBlock Text="Port and token" Style="{StaticResource Hint}"/></Expander.Header>
-                                            <StackPanel Margin="0,2,0,2">
-                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
-                                                <TextBlock Text="Port" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                <TextBox Width="80" Text="{Binding McpPort, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="MCP port" IsEnabled="{Binding McpEnabled}"/>
-                                                <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" Text="default 41180"/>
+                                        <ToggleButton x:Name="McpMore" Cursor="Hand" Padding="0,4" Margin="0,6,0,0"
+                                                      HorizontalAlignment="Left" AutomationProperties.Name="Port and token" ToolTip="Show the port and the token">
+                                            <ToggleButton.Template>
+                                                <ControlTemplate TargetType="ToggleButton">
+                                                    <Border Background="Transparent" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
+                                                </ControlTemplate>
+                                            </ToggleButton.Template>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Port and token" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
+                                                <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Margin="6,2,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="&#xE70D;"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsChecked, ElementName=McpMore}" Value="True"><Setter Property="Text" Value="&#xE70E;"/></DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                             </StackPanel>
-                                            <!-- 0.44.0: the token, only while control is on -->
-                                            <WrapPanel Margin="0,4,0,1" Visibility="{Binding McpControl, Converter={StaticResource BoolToVis}}">
-                                                <CheckBox IsChecked="{Binding McpTokenRequired}" MinWidth="0" VerticalAlignment="Center">
-                                                    <TextBlock Text="Only for apps with the token" TextWrapping="Wrap"/>
-                                                </CheckBox>
-                                                <Button Style="{StaticResource Info}" AutomationProperties.Name="About the MCP token" Margin="0,-12,0,-12"
-                                                        ToolTip="On by default. Apps set up from Connect apps get the token; others can still read but can't start, stop or switch. For an app set up by hand, copy the token and send it as &quot;Authorization: Bearer &lt;token&gt;&quot;."/>
-                                                <Button Content="Copy token" Command="{Binding CopyMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                        Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
-                                                <Button Content="Make a new token..." Command="{Binding NewMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                        ToolTip="Replaces the token: apps with the old one can no longer start, stop or switch servers"
-                                                        Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
-                                            </WrapPanel>
-                                            </StackPanel>
-                                        </Expander>
+                                        </ToggleButton>
+                                        <StackPanel Margin="0,2,0,2" Visibility="{Binding IsChecked, ElementName=McpMore, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
+                                            <TextBlock Text="Port" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBox Width="80" Text="{Binding McpPort, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="MCP port" IsEnabled="{Binding McpEnabled}"/>
+                                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" Text="default 41180"/>
+                                        </StackPanel>
+                                        <!-- 0.44.0: the token, only while control is on -->
+                                        <WrapPanel Margin="0,4,0,1" Visibility="{Binding McpControl, Converter={StaticResource BoolToVis}}">
+                                            <CheckBox IsChecked="{Binding McpTokenRequired}" MinWidth="0" VerticalAlignment="Center">
+                                                <TextBlock Text="Only for apps with the token" TextWrapping="Wrap"/>
+                                            </CheckBox>
+                                            <Button Style="{StaticResource Info}" AutomationProperties.Name="About the MCP token" Margin="0,-12,0,-12"
+                                                    ToolTip="On by default. Apps set up from Connect apps get the token; others can still read but can't start, stop or switch. For an app set up by hand, copy the token and send it as &quot;Authorization: Bearer &lt;token&gt;&quot;."/>
+                                            <Button Content="Copy token" Command="{Binding CopyMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
+                                            <Button Content="Make a new token..." Command="{Binding NewMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    ToolTip="Replaces the token: apps with the old one can no longer start, stop or switch servers"
+                                                    Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
+                                        </WrapPanel>
+                                        </StackPanel>
                                         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
                                                    Text="{Binding DataContext.McpStatus, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                     </StackPanel>
