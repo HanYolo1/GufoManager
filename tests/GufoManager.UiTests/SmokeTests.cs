@@ -27,6 +27,22 @@ public sealed class AppUnderTest : IDisposable
         var fakeDir = Path.Combine(repo, "tests", "FakeGufo", "bin", config, "net10.0");
         if (!File.Exists(Exe)) throw new FileNotFoundException("Build the app first", Exe);
         if (!File.Exists(Path.Combine(fakeDir, "gufo.exe"))) throw new FileNotFoundException("Build tests/FakeGufo first", fakeDir);
+        // 0.59.4: GUFOMANAGER_UI_GUFO copies the fake gufo to that folder and uses it there, so the pictures show a
+        // normal Gufo folder (C:\Gufo on CI) instead of the build path. Set only on CI's throwaway machines: never
+        // point it at a real Gufo folder, since its files are overwritten.
+        if (Environment.GetEnvironmentVariable("GUFOMANAGER_UI_GUFO") is { Length: > 0 } shown)
+        {
+            foreach (var f in Directory.EnumerateFiles(fakeDir, "*", SearchOption.AllDirectories))
+            {
+                var to = Path.Combine(shown, Path.GetRelativePath(fakeDir, f));
+                // The same file from an earlier step is left alone: a fake server from that step may still have it open.
+                var a = new FileInfo(f); var b = new FileInfo(to);
+                if (b.Exists && b.Length == a.Length && b.LastWriteTimeUtc == a.LastWriteTimeUtc) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Copy(f, to, overwrite: true);
+            }
+            fakeDir = shown;
+        }
 
         var local = Path.Combine(Root, "Local", "GufoManager");
         var settings = new Dictionary<string, object?>

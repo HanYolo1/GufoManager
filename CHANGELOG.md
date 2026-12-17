@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.59.4
+
+Security hardening from a review of the code and the repository; nothing you use changes.
+
+- **Agent tools (MCP) and the Gateway serve at most 32 connections at once.** One more is told "busy, try again"
+  (503) at once, so a program on this PC can't tie them up or use up memory by opening connections and leaving
+  them open. Request size limits stay as they were (MCP 1 MB, Gateway 100 MB).
+- **Update downloads check the file name first.** A Gufo or Gufo Manager release file is only saved if its name is
+  a plain .zip or .exe name that stays in the download folder (no folders, no ".."). GitHub doesn't allow such
+  names anyway; this makes sure.
+- SECURITY.md says what other programs on this PC can reach (the Gateway, and the MCP read tools) and what they
+  can't. New CONTRIBUTING.md and CODEOWNERS; a compiler warning now fails the build.
+- The screenshots show a normal Gufo folder (C:\Gufo) instead of the test build's path.
+
 ## 0.59.3
 
 Code clean-up after the redesign; nothing you use changes.

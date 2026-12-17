@@ -60,7 +60,7 @@ public class AppSettingsCheckTests
         var servers = new[] { Text with { Context = 65536 } };
         var f = AppSettingsCheck.Check(File, AgentApps.OpenCode("http://127.0.0.1:8080/v1", "qwen4-35b-a3b-q4", 131072), servers, 41180);
         Assert.Contains(f, x => x.Problem && x.Text.Contains("131,072") && x.Text.Contains("65,536"));
-        Assert.Empty(AppSettingsCheck.Check(File, AgentApps.OpenCode("http://127.0.0.1:8080/v1", "qwen4-35b-a3b-q4", 32768), servers, 41180).Where(x => x.Problem));
+        Assert.DoesNotContain(AppSettingsCheck.Check(File, AgentApps.OpenCode("http://127.0.0.1:8080/v1", "qwen4-35b-a3b-q4", 32768), servers, 41180), x => x.Problem);
     }
 
     [Fact]

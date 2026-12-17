@@ -61,11 +61,27 @@ public static class ReleaseDownloader
         return await DownloadAssetAsync(asset, expected, cacheDir, progress, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// 0.59.4: where a release file is saved. The name comes from GitHub's API, so it must be a plain file name: no
+    /// folder parts, no "..", no characters Windows can't take, a .zip or .exe, and the path must stay in the folder.
+    /// </summary>
+    public static string SafeDownloadPath(string folder, string name)
+    {
+        bool plain = name.Length is > 0 and <= 200 && name == Path.GetFileName(name) && !name.Contains("..", StringComparison.Ordinal) &&
+            name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name.Trim() == name && !name.EndsWith('.') &&
+            (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
+        var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var dest = plain ? Path.GetFullPath(Path.Combine(root, name)) : "";
+        if (!plain || !dest.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"The release file \"{name}\" doesn't have a plain .zip or .exe name, so it wasn't downloaded.");
+        return dest;
+    }
+
     /// <summary>Downloads one release file into <paramref name="cacheDir"/> (resuming a partial download) and returns its path once its SHA-256 is <paramref name="expected"/>.</summary>
     public static async Task<string> DownloadAssetAsync(ReleaseAsset asset, string expected, string cacheDir, IProgress<DownloadProgress>? progress, CancellationToken ct)
     {
+        var dest = SafeDownloadPath(cacheDir, asset.Name);
         Directory.CreateDirectory(cacheDir);
-        var dest = Path.Combine(cacheDir, asset.Name);
 
         if (File.Exists(dest) && await Sha256OfFileAsync(dest, ct).ConfigureAwait(false) == expected)
         {

@@ -28,6 +28,7 @@ public sealed class GatewayHost : IDisposable
     /// <summary>Images and audio files can be large.</summary>
     public const int MaxBody = 100 << 20;
     public const string ServedByHeader = "X-Gufo-Served-By";
+    private int _active;
 
     private readonly Func<CancellationToken, Task<GatewaySnapshot>> _snapshot;
     private readonly HttpClient _http;
@@ -79,7 +80,18 @@ public sealed class GatewayHost : IDisposable
             try { client = await _listener!.AcceptTcpClientAsync(_cts.Token); }
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
             client.NoDelay = true;
-            _ = Task.Run(() => ServeAsync(client));
+            // 0.59.4: at most McpHttpHost.MaxConnections requests at once; one more is told it's busy.
+            if (Interlocked.Increment(ref _active) > McpHttpHost.MaxConnections)
+            {
+                Interlocked.Decrement(ref _active);
+                _ = McpHttpHost.RefuseBusyAsync(client, "Busy: Gufo Manager's Gateway is answering " + McpHttpHost.MaxConnections + " requests. Try again shortly.");
+                continue;
+            }
+            _ = Task.Run(async () =>
+            {
+                try { await ServeAsync(client); }
+                finally { Interlocked.Decrement(ref _active); }
+            });
         }
     }
 

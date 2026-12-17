@@ -1,0 +1,6 @@
+<Project>
+  <!-- 0.59.4: a warning fails the build, so nothing new slips in unnoticed. -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

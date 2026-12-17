@@ -62,6 +62,8 @@ jobs:
           GUFOMANAGER_THEME: Dark
           GUFOMANAGER_BUSY: "1"
           FAKE_GUFO_SERVE: "1"
+          # 0.59.4: the fake gufo is copied to C:\Gufo so the pictures show a normal Gufo folder
+          GUFOMANAGER_UI_GUFO: C:\Gufo
           GUFOMANAGER_SCREENS: ${{ github.workspace }}\TestResults\screens-dark-busy
         run: dotnet test tests/GufoManager.UiTests -c Release --no-build --filter "FullyQualifiedName~PageScreenshots"
 
@@ -72,6 +74,7 @@ jobs:
           GUFOMANAGER_THEME: Light
           GUFOMANAGER_BUSY: "1"
           FAKE_GUFO_SERVE: "1"
+          GUFOMANAGER_UI_GUFO: C:\Gufo
           GUFOMANAGER_SCREENS: ${{ github.workspace }}\TestResults\screens-light-busy
         run: dotnet test tests/GufoManager.UiTests -c Release --no-build --filter "FullyQualifiedName~PageScreenshots"
 
