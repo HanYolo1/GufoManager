@@ -388,7 +388,7 @@
                             </Grid.ColumnDefinitions>
                             <Border Padding="0,10,0,0"><!-- Mica preview: no divider; the pages' layer edge separates them -->
                                 <DockPanel>
-                                    <ContentPresenter x:Name="Footer" DockPanel.Dock="Bottom" Content="{TemplateBinding Tag}" Margin="18,20,10,16"
+                                    <ContentPresenter x:Name="Footer" DockPanel.Dock="Bottom" Content="{TemplateBinding Tag}" Margin="0,12,0,0"
                                                       TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                                         <ui:NavPanel IsItemsHost="True" KeyboardNavigation.TabNavigation="Once" Margin="0,0,0,8"/>
