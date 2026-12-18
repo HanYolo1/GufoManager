@@ -14,7 +14,7 @@ public class QualityCheckTests : IDisposable
 
     public void Dispose() { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); }
 
-    [Theory, MemberData(nameof(GufoContractTests.Versions), MemberType = typeof(GufoContractTests))]
+    [Theory, MemberData(nameof(GufoContractTests.RunVersions), MemberType = typeof(GufoContractTests))]
     public void ReadsARealResult(string version)
     {
         var r = QualityCheck.ParseResult(File.ReadAllText(Fixture("eval-result.json", version)));
@@ -35,7 +35,7 @@ public class QualityCheckTests : IDisposable
         Assert.Equal("stop", first.Finish);
     }
 
-    [Theory, MemberData(nameof(GufoContractTests.Versions), MemberType = typeof(GufoContractTests))]
+    [Theory, MemberData(nameof(GufoContractTests.RunVersions), MemberType = typeof(GufoContractTests))]
     public void ReadsRealProgressLinesInPieces(string version)
     {
         var text = File.ReadAllText(Fixture("eval-output.txt", version));
