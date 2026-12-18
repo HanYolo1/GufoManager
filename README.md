@@ -67,7 +67,8 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   and Stop (red, so it's never pressed by mistake), and what it's doing now: "Loading", "Working on 1 request ·
   45 s", or its last answer's speed. The text server shows how much of its context the last request filled.
 - **Each server opens its own page**, titled with its type and model ("Text · Qwen 27 Main"), with Settings, Log,
-  Benchmarks and Test chat tabs. The sidebar's foot shows the text server's state, one click from its page.
+  Benchmarks and Test chat tabs. The sidebar's foot shows the text server's state, one click from its page; its
+  tooltip adds GPU memory, updates and Gufo Manager's version.
 - **Nicknames**: give a model with a long file name a short one ("Qwen 27 Main"). Cards, the sidebar, Usage and
   notifications use it; files and the name apps use stay as they are.
 - **Context calculator** in a text server's Settings: the GPU memory the context and sessions need, whether that

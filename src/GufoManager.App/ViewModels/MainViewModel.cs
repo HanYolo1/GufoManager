@@ -468,7 +468,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ---- The status line under every page, and the tray menu's server list
     /// <summary>"2 of 3 servers running  ·  GPU 38.8 / 115.7 GB  ·  Gufo 0.40.0, up to date".</summary>
-    [ObservableProperty] private string _statusLine = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SidebarTip))] private string _statusLine = "";
+    /// <summary>0.60.1: the sidebar foot's tooltip: the status line, then Gufo Manager's version.</summary>
+    public string SidebarTip => StatusLine.Length == 0 ? AppVersion : StatusLine + Environment.NewLine + AppVersion;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ServerNavBadge))] private StatusTone _statusTone = StatusTone.Off;
     /// <summary>0.59.0: a red "!" on Server in the sidebar while a server crashed or needs the user (the bottom bar that said so is gone).</summary>
     public string ServerNavBadge => StatusTone == StatusTone.Bad ? "!" : "";
