@@ -174,7 +174,7 @@ public sealed partial class MainViewModel
         if (_memory is not { } plan) return true;
         // 0.36.0: another engine's model is a file or folder of GGUF files; its size is the estimate until it ran here.
         var files = p.IsOtherEngine ? Core.Servers.Engines.ModelBytes(p.Model) is > 0 and var b ? b : (long?)null : Models.FileBytes(p.Model);
-        var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, files);
+        var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, files, !p.IsOtherEngine && Models.Streams(p.Model));
         // 0.56.0: the text server's estimate follows its context and sessions (the context calculator).
         if (p == TextServer.Profile && TextServer.CalcEstimate is { } calc) estimate = calc;
         else if (SelectedServer.Profile == p && SelectedServer.CalcEstimate is { } sel) estimate = sel;

@@ -135,6 +135,20 @@ public class GufoContractTests
     }
 
     [Theory, MemberData(nameof(Versions))]
+    public void Deepseek_is_the_model_gufo_streams_from_the_ssd(string version)
+    {
+        var catalog = ModelCatalog.Parse(Read(version, "model-list.json"))!;
+        var streamed = catalog.Models.Where(m => m.StreamsExperts).Select(m => m.Id).ToList();
+        Assert.All(streamed, id => Assert.StartsWith("deepseek41", id));
+        // 0.40.0 had no DeepSeek; from 0.41.0 its help offers --stream-experts for it.
+        if (version != "0.40.0")
+        {
+            Assert.NotEmpty(streamed);
+            Assert.Contains("--stream-experts", Read(version, "serve-llm-help.txt"));
+        }
+    }
+
+    [Theory, MemberData(nameof(Versions))]
     public void The_model_list_holds_no_personal_paths(string version)
     {
         foreach (var f in Directory.GetFiles(Dir(version)))

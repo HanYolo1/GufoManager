@@ -287,7 +287,7 @@ public sealed partial class MainViewModel
         if (_host.Settings.GpuTotalBytes <= 0) return null;
         FreshMemory();
         if (_memory is not { } plan) return null;
-        var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, Models.FileBytes(p.Model));
+        var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, Models.FileBytes(p.Model), Models.Streams(p.Model));
         return plan.StartWarning(what, estimate)?.Replace("Start anyway?",
             "Gufo Manager doesn't do that through MCP; the user can start it in Gufo Manager if they want to.");
     }

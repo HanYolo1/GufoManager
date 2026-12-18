@@ -24,9 +24,17 @@ public static class ModelBrowse
         status.StartsWith("downloading", StringComparison.OrdinalIgnoreCase) ||
         status.StartsWith("checking files", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>A warning for a download that can't run on this GPU at all (bigger than its memory); null otherwise or when unknown.</summary>
-    public static string? TooBig(long bytes, long gpuTotal) =>
-        gpuTotal > 0 && bytes > gpuTotal ? $"Bigger than this GPU's {MemoryPlan.Gb(gpuTotal)}" : null;
+    /// <summary>
+    /// A warning for a download that can't run on this GPU at all (bigger than its memory); null otherwise or when
+    /// unknown. 0.60.2: a model Gufo streams from the SSD still runs, more slowly: it says so instead.
+    /// </summary>
+    public static string? TooBig(long bytes, long gpuTotal, bool streams = false) =>
+        gpuTotal <= 0 || bytes <= gpuTotal ? null
+        : streams ? $"Bigger than this GPU's {MemoryPlan.Gb(gpuTotal)}: Gufo streams it from the SSD, so it runs, more slowly"
+        : $"Bigger than this GPU's {MemoryPlan.Gb(gpuTotal)}";
+
+    /// <summary>0.60.2: a model too big for the GPU that won't run (a streamed one runs), so updates to it aren't offered.</summary>
+    public static bool CantRun(long bytes, long gpuTotal, bool streams) => !streams && TooBig(bytes, gpuTotal) is not null;
 
     /// <summary>"Used by Text model, Embeddings": the servers set up to run this model, or "" for none.</summary>
     public static string UsedBy(IEnumerable<(string Name, string Model)> servers, string id)

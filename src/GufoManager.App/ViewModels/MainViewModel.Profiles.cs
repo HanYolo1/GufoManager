@@ -36,7 +36,7 @@ public sealed partial class MainViewModel
             if (_host.Users.Current(port) is not null) parts.Add(_host.Users.Text(port, now));
             return parts.Count == 0 ? null : string.Join("; ", parts);
         }
-        MemoryEstimate? Estimate(ServerProfile p) => !details ? null : MemoryPlan.Estimate(p.Model, s.MeasuredGpuBytes, Models.FileBytes(p.Model));
+        MemoryEstimate? Estimate(ServerProfile p) => !details ? null : MemoryPlan.Estimate(p.Model, s.MeasuredGpuBytes, Models.FileBytes(p.Model), Models.Streams(p.Model));
         var list = new List<ServerNow>();
         var t = TextServer;
         bool textRunning = t.IsManagedRunning;
