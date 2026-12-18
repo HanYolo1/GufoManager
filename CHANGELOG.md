@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.60.0
+
+- **Bring your own model finds models in the Hugging Face cache**, where Unsloth Studio and `huggingface-cli`
+  download to (the HF home in Settings, or `%USERPROFILE%\.cache\huggingface`). Their rows say which model they
+  are, such as "Hugging Face: unsloth/DeepSeek-V4.1-Flash-1214-GGUF", instead of the snapshot folder's long path.
+  Folders are searched six levels down instead of four, so a quant in its own folder inside a download is found.
+- **Add a folder...** beside Add a file...: one more folder for Find models on this PC to look in, folders inside it
+  included. It's kept in Settings and listed under the buttons; **Stop looking here** takes it off again (models
+  already on your list stay, and no files are changed). Both are logged to Activity. A folder already searched
+  isn't added twice. Also in Ctrl+K.
+- The empty list's text no longer reads "No models yet" just below the models that were found.
+
 ## 0.59.5
 
 - **Gufo updates work again when Gufo is in C:\Gufo.** Since 0.55.0 the check before an update wrote a test file in

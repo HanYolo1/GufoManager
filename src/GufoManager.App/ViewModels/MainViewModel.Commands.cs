@@ -56,7 +56,8 @@ public sealed partial class MainViewModel
             });
         Act("Find duplicate models...", "Gufo's models folder, the GGUF folder, LM Studio", () => FindDuplicateModelsCommand.Execute(null));
         Act("Bring your own model", "Models page: your own GGUF models, with engine, speed-up and samplers", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; });
-        Act("Find models on this PC", "Bring your own model: GGUF folder and LM Studio's models", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; Models.FindOwnModelsCommand.Execute(null); });
+        Act("Find models on this PC", "Bring your own model: GGUF folder, LM Studio, the Hugging Face cache and folders you added", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; Models.FindOwnModelsCommand.Execute(null); });
+        Act("Add a folder of models...", "Bring your own model: one more folder to look in", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; Models.AddOwnFolderCommand.Execute(null); });
         Act("Add a GGUF file...", "Bring your own model", () => { SelectedTab = Pages.Models; Models.View = ModelsView.Experimental; Models.AddOwnFileCommand.Execute(null); });
         Act("Check all installed models", "Models page", () => { SelectedTab = Pages.Models; Models.CheckAllCommand.Execute(null); });
         Act("Check this PC", "Help page", () => { SelectedTab = Pages.Help; CheckHardwareCommand.Execute(null); });

@@ -187,7 +187,8 @@ public sealed partial class FoundModelRowViewModel : ObservableObject
     public string FileName => Found.FileName;
     /// <summary>For screen readers: WPF drops a single underscore ("Q8_0" would read "Q80").</summary>
     public string SpokenName => FileName.Replace("_", "__", StringComparison.Ordinal);
-    public string Folder => Path.GetDirectoryName(Found.Path) ?? "";
+    /// <summary>Its folder; 0.60.0: for the Hugging Face cache, the model's name there ("Hugging Face: unsloth/...").</summary>
+    public string Folder => OwnModels.HfRepo(Found.Path) is { } repo ? "Hugging Face: " + repo : Path.GetDirectoryName(Found.Path) ?? "";
     public string Facts => string.Join(" · ", new[] { Found.Info.Shape, Found.Info.Quant, Format.Size(Found.Bytes), Found.Info.HasMtp ? "has an MTP block" : "" }.Where(s => s.Length > 0));
     [ObservableProperty] private bool _added;
 }
@@ -200,6 +201,9 @@ public sealed partial class ModelsViewModel
     public ObservableCollection<FoundModelRowViewModel> FoundRows { get; } = new();
     public bool HasOwnRows => OwnRows.Count > 0;
     public bool HasFoundRows => FoundRows.Count > 0;
+    /// <summary>0.60.0: the folders the user added to look in (Add a folder...).</summary>
+    public ObservableCollection<string> AddedFolders { get; } = new();
+    public bool HasAddedFolders => AddedFolders.Count > 0;
     [ObservableProperty] private string _findStatus = "";
     [ObservableProperty] private bool _finding;
 
@@ -233,6 +237,7 @@ public sealed partial class ModelsViewModel
             var folders = new[] { _host.Settings.ModelsDir, _host.Settings.GgufDir }.Where(d => !string.IsNullOrWhiteSpace(d) && Directory.Exists(d)).ToList();
             _drafters = (await Task.Run(() => OwnModels.Scan(folders))).Drafters;
         }
+        ShowAddedFolders();
         var engines = EngineChoiceList();
         var infos = await Task.Run(() => _host.Settings.OwnModels.ToDictionary(m => m.Id, m => TryRead(m.Path)));
         var known = await Task.Run(() => OwnModels.KnownTemplates(_host.Settings.GufoExe));
@@ -256,14 +261,66 @@ public sealed partial class ModelsViewModel
         }
     }
 
-    /// <summary>Looks through the GGUF folder (Settings) and LM Studio's models folder for GGUF models.</summary>
+    private void ShowAddedFolders()
+    {
+        AddedFolders.Clear();
+        foreach (var f in _host.Settings.ModelFolders) AddedFolders.Add(f);
+        OnPropertyChanged(nameof(HasAddedFolders));
+    }
+
+    // A test copy uses its own Home, never the real LM Studio or Hugging Face folders.
+    private IReadOnlyList<string> OwnSearchFolders() =>
+        OwnModels.SearchFolders(_host.Settings.GgufDir, Core.Mcp.McpClientConfig.Home, _host.Settings.HfHome, _host.Settings.ModelFolders);
+
+    /// <summary>"the GGUF folder (C:\llm\gguf), LM Studio's folder, the Hugging Face cache and D:\models".</summary>
+    private string DescribeFolders(IReadOnlyList<string> folders)
+    {
+        var home = Core.Mcp.McpClientConfig.Home;
+        var hf = new[] { _host.Settings.HfHome.Length > 0 ? Path.Combine(_host.Settings.HfHome, "hub") : "", Path.Combine(home, ".cache", "huggingface", "hub") };
+        string Name(string f) =>
+            OwnModels.Inside(f, Path.Combine(home, ".lmstudio")) ? "LM Studio's folder"
+            : hf.Any(h => h.Length > 0 && OwnModels.Inside(f, h) && OwnModels.Inside(h, f)) ? "the Hugging Face cache"
+            : f;
+        var names = folders.Select(Name).ToList();
+        return names.Count <= 1 ? string.Concat(names) : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];
+    }
+
+    /// <summary>"Add a folder...": one more folder to look in, kept in Settings, then a search.</summary>
+    [RelayCommand]
+    private async Task AddOwnFolderAsync()
+    {
+        if (Shell.PickFolder("A folder with GGUF models (folders inside it are searched too)", _host.Settings.GgufDir) is not { } dir) return;
+        if (OwnSearchFolders().FirstOrDefault(f => OwnModels.Inside(dir, f)) is { } covered)
+            FindStatus = $"{dir} is already searched (it's in {DescribeFolders(new[] { covered })}).";
+        else
+        {
+            _host.Settings.ModelFolders.Add(dir);
+            _host.Save();
+            _host.Activity.Record($"Models: added {dir} to the folders Find models on this PC looks in");
+            ShowAddedFolders();
+        }
+        await FindOwnModelsAsync();
+    }
+
+    /// <summary>Stops looking in a folder the user added. Models already on the list stay; files aren't touched.</summary>
+    [RelayCommand]
+    private async Task RemoveOwnFolderAsync(string? dir)
+    {
+        if (dir is null || _host.Settings.ModelFolders.RemoveAll(f => string.Equals(f, dir, StringComparison.OrdinalIgnoreCase)) == 0) return;
+        _host.Save();
+        _host.Activity.Record($"Models: stopped looking in {dir} (models already on your list stay; no files were changed)");
+        ShowAddedFolders();
+        if (FoundRows.Count > 0) await FindOwnModelsAsync();
+    }
+
+    /// <summary>Looks through the GGUF folder, LM Studio's folder, the Hugging Face cache and added folders for GGUF models.</summary>
     [RelayCommand]
     private async Task FindOwnModelsAsync()
     {
         if (Finding) return;
         Finding = true;
-        var folders = OwnModels.SearchFolders(_host.Settings.GgufDir, Core.Mcp.McpClientConfig.Home);   // a test copy: its own Home, never the real LM Studio folder
-        FindStatus = folders.Count == 0 ? "No folder to look in: set the GGUF folder in Settings, or use Add a file..." : "Looking in " + string.Join(" and ", folders) + "...";
+        var folders = OwnSearchFolders();
+        FindStatus = folders.Count == 0 ? "No folder to look in: set the GGUF folder in Settings, add a folder, or add a file." : "Looking in " + DescribeFolders(folders) + "...";
         try
         {
             if (folders.Count == 0) return;
@@ -275,7 +332,7 @@ public sealed partial class ModelsViewModel
                 FoundRows.Add(new FoundModelRowViewModel(f, _host.Settings.OwnModels.Any(m => string.Equals(m.Path, f.Path, StringComparison.OrdinalIgnoreCase)),
                     OwnModels.GufoTemplateProblem(f.Info, known)));
             FindStatus = (scan.Models.Count == 0 ? "No GGUF models found" : $"Found {scan.Models.Count} GGUF model{(scan.Models.Count == 1 ? "" : "s")}")
-                + $" in {string.Join(" and ", folders)}."
+                + $" in {DescribeFolders(folders)}."
                 + (scan.Unreadable.Count > 0 ? $" {scan.Unreadable.Count} file{(scan.Unreadable.Count == 1 ? "" : "s")} couldn't be read (incomplete downloads?)." : "");
             foreach (var r in OwnRows) r.FillDrafters(_drafters);
         }
