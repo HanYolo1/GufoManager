@@ -48,11 +48,12 @@ public sealed partial class GufoInstaller
     /// <summary>
     /// Why an update can't work where Gufo is, or null. An update unpacks the new version beside Gufo's folder, renames
     /// the folders and keeps a backup there, so the folder above Gufo must be writable (not Program Files for a
-    /// standard user), and Gufo can't be a drive's root. Checked before anything is downloaded or changed.
+    /// standard user), and Gufo can't be a drive's root. Checked before anything is downloaded or changed. 0.59.5: checks
+    /// folders, not a file, since a drive's root (for C:\Gufo) allows new folders but not new files.
     /// </summary>
     public string? CanUpdateHere(Func<string, string?>? probe = null)
     {
-        probe ??= Util.WriteCheck.Probe;
+        probe ??= Util.WriteCheck.ProbeFolders;
         var dir = GufoDir;
         if (dir.Length == 0) return "Gufo's folder isn't set (Settings, Gufo).";
         var parent = Path.GetDirectoryName(Path.GetFullPath(dir + Path.DirectorySeparatorChar).TrimEnd(Path.DirectorySeparatorChar));
@@ -60,7 +61,7 @@ public sealed partial class GufoInstaller
             return $"Gufo is at the root of a drive ({dir}). An update puts the new version and a backup beside Gufo's folder, " +
                    "which a drive's root doesn't have, so nothing was changed. Move Gufo into a folder (such as D:\\Gufo) and point Settings at it.";
         if (probe(parent) is { } err)
-            return $"Gufo Manager can't write to {parent}, the folder Gufo's folder is in:\n{err}\n\n" +
+            return $"Gufo Manager can't make or rename folders in {parent}, the folder Gufo's folder is in:\n{err}\n\n" +
                    "An update puts the new version and a backup beside Gufo's folder, so nothing was downloaded or changed. " +
                    "If Gufo is in Program Files, move it to a folder you can write to, such as %LOCALAPPDATA%\\Programs\\Gufo, and point Settings at it.";
         return null;

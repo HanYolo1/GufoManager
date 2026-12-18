@@ -36,6 +36,22 @@ public class InstallerTests : IDisposable
     }
 
     [Fact]
+    public void The_update_check_makes_renames_and_deletes_a_folder_and_leaves_nothing_behind()
+    {
+        var dir = Directory.CreateTempSubdirectory("gm-probe").FullName;
+        try
+        {
+            Assert.Null(GufoManager.Core.Util.WriteCheck.ProbeFolders(dir));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(dir));
+            // A folder that can't be made in (a file is in the way) is a problem with a reason.
+            var blocked = Path.Combine(dir, "file");
+            File.WriteAllText(blocked, "x");
+            Assert.NotNull(GufoManager.Core.Util.WriteCheck.ProbeFolders(blocked));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void An_update_is_refused_up_front_when_the_folder_above_Gufo_is_read_only_or_Gufo_is_a_drive_root()
     {
         Assert.Null(_inst.CanUpdateHere(_ => null));

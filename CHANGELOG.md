@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.59.5
+
+- **Gufo updates work again when Gufo is in C:\Gufo.** Since 0.55.0 the check before an update wrote a test file in
+  the folder above Gufo's. Windows lets people make folders in C:\ but not files, so the check refused with
+  "can't write to C:\" although the update itself, which only makes and renames folders beside Gufo's, would have
+  worked. The check now makes, renames and deletes a test folder instead: what the update does.
+
 ## 0.59.4
 
 Security hardening from a review of the code and the repository; nothing you use changes.

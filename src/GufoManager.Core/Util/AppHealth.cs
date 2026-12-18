@@ -63,6 +63,29 @@ public static class WriteCheck
         }
     }
 
+    /// <summary>
+    /// 0.59.5: whether folders can be made, renamed and deleted in <paramref name="folder"/>: all a Gufo update does beside
+    /// Gufo's folder. Not a file: on a drive's root (C:\Gufo's parent) Windows lets people make folders but not files,
+    /// so a file test refused updates that would have worked. Returns the problem, or null.
+    /// </summary>
+    public static string? ProbeFolders(string folder)
+    {
+        var a = Path.Combine(folder, $".gufomanager-folder-test-{Environment.ProcessId}");
+        var b = a + "-renamed";
+        try
+        {
+            Directory.CreateDirectory(a);
+            Directory.Move(a, b);
+            Directory.Delete(b);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or NotSupportedException or ArgumentException)
+        {
+            foreach (var d in new[] { a, b }) { try { if (Directory.Exists(d)) Directory.Delete(d); } catch (Exception x) when (x is IOException or UnauthorizedAccessException) { } }
+            return ErrorHints.Explain(e);
+        }
+    }
+
     /// <summary>Probes each (description, folder) pair and describes the ones that failed, or returns null.</summary>
     public static string? Describe(IEnumerable<(string What, string Folder)> folders)
     {
