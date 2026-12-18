@@ -115,6 +115,8 @@ public sealed partial class ModelRowViewModel : ObservableObject
     [ObservableProperty] private string _usedBy = "";
     /// <summary>A warning when the model is bigger than the GPU's memory.</summary>
     [ObservableProperty] private string? _tooBig;
+    /// <summary>0.60.3: the explanation behind "Streams from the SSD", for a model Gufo streams that's bigger than the GPU.</summary>
+    [ObservableProperty] private string? _streamsTip;
     /// <summary>Type and size, and for an installed model the optional parts it has.</summary>
     public string Details => Installed
         ? string.Join(" · ", new[] { Kind, Size }.Concat(Parts.Where(p => p.Installed).Select(p => "+ " + p.Label)))
@@ -283,6 +285,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                 if (row.IsNewKind) row.NewKindSeenIn = _host.Settings.NewKindsSeen.GetValueOrDefault(m.Extension) ?? "";
                 row.KindPicked = PickKind;
                 if (!m.IsInstalled) row.TooBig = ModelBrowse.TooBig(m.DefaultBytes, gpuTotal, m.StreamsExperts);
+                row.StreamsTip = ModelBrowse.StreamsNote(m.DefaultBytes, gpuTotal, m.StreamsExperts);
                 Rows.Add(row);
             }
             foreach (var g in Rows.GroupBy(r => r.BaseName).Where(g => g.Count() > 1))

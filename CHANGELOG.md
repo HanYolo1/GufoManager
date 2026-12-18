@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.60.3
+
+- Get models: the DeepSeek V4.1 Flash rows say just "Streams from the SSD", in grey beside the size, instead of a
+  long yellow line that wrapped differently on each row; pointing at it explains (bigger than the GPU, the dense part
+  stays in GPU memory, the experts come from the SSD, slower).
+- Gufo 0.43.0's YuE2 music models show as "Music and sound" instead of "New type: yue2". Gufo Manager has no music
+  server yet, so they have no server type, like LFM3.
+
 ## 0.60.2
 
 - **DeepSeek V4.1 Flash no longer looks like it can't run.** Gufo runs it even though it's bigger than GPU memory:
