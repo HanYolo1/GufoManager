@@ -87,8 +87,11 @@ public sealed class MemoryPlan
     /// What a model is expected to take: what it used here last time if known (kept apart from Gufo's
     /// numbers), else the size of its model files. Null when neither is known.
     /// </summary>
-    public static MemoryEstimate? Estimate(string model, IReadOnlyDictionary<string, long>? measured, long? fileBytes)
+    public static MemoryEstimate? Estimate(string model, IReadOnlyDictionary<string, long>? measured, long? fileBytes, bool streams = false)
     {
+        // 0.60.2: a model Gufo streams from the SSD fills what's free with its expert cache, so neither its files nor
+        // what it took last time (the memory free then) say what it needs: no estimate, so no warning from either.
+        if (streams) return null;
         if (measured is not null && measured.TryGetValue(model.Trim(), out var m) && m > 0) return new MemoryEstimate(m, true);
         return fileBytes is > 0 ? new MemoryEstimate(fileBytes.Value, false) : null;
     }

@@ -36,6 +36,22 @@ public class ModelBrowseTests
     }
 
     [Fact]
+    public void A_model_gufo_streams_from_the_ssd_says_it_runs_and_isnt_counted_as_unable_to()
+    {
+        const long Gb = 1L << 30;
+        Assert.Equal("Bigger than this GPU's 96.0 GB: Gufo streams it from the SSD, so it runs, more slowly",
+            ModelBrowse.TooBig(306 * Gb, 96 * Gb, streams: true));
+        Assert.Null(ModelBrowse.TooBig(60 * Gb, 96 * Gb, streams: true));
+        Assert.False(ModelBrowse.CantRun(306 * Gb, 96 * Gb, streams: true));
+        Assert.True(ModelBrowse.CantRun(306 * Gb, 96 * Gb, streams: false));
+
+        // No estimate for it, so no start warning from its 306 GB of files or from what it took last time.
+        var measured = new Dictionary<string, long> { ["deepseek41"] = 80 * Gb };
+        Assert.Null(MemoryPlan.Estimate("deepseek41", measured, 306 * Gb, streams: true));
+        Assert.Equal(80 * Gb, MemoryPlan.Estimate("deepseek41", measured, 306 * Gb)!.Bytes);
+    }
+
+    [Fact]
     public void Used_by_names_each_server_once()
     {
         var servers = new[] { ("Text model", "qwen27-q8"), ("Second text", " QWEN27-Q8 "), ("Embeddings", "nomic"), ("Text model", "qwen27-q8") };

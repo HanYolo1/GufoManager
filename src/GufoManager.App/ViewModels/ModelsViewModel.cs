@@ -282,7 +282,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                 row.UsedBy = ModelBrowse.UsedBy(servers, m.Id);
                 if (row.IsNewKind) row.NewKindSeenIn = _host.Settings.NewKindsSeen.GetValueOrDefault(m.Extension) ?? "";
                 row.KindPicked = PickKind;
-                if (!m.IsInstalled) row.TooBig = ModelBrowse.TooBig(m.DefaultBytes, gpuTotal);
+                if (!m.IsInstalled) row.TooBig = ModelBrowse.TooBig(m.DefaultBytes, gpuTotal, m.StreamsExperts);
                 Rows.Add(row);
             }
             foreach (var g in Rows.GroupBy(r => r.BaseName).Where(g => g.Count() > 1))
@@ -516,6 +516,10 @@ public sealed partial class ModelsViewModel : ObservableObject
         if (r is null) return null;
         return r.Installed && r.OnDiskBytes > 0 ? r.OnDiskBytes : r.Model.DefaultBytes > 0 ? r.Model.DefaultBytes : null;
     }
+
+    /// <summary>0.60.2: whether Gufo streams this catalog model from the SSD (its GPU use isn't its file size).</summary>
+    public bool Streams(string model) =>
+        Rows.FirstOrDefault(x => x.Id.Equals(model.Trim(), StringComparison.OrdinalIgnoreCase)) is { } r && r.Model.StreamsExperts;
 
     /// <summary>Downloads one model from the Get models view, with the optional parts ticked on its row.</summary>
     [RelayCommand]

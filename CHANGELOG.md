@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.60.2
 
+- **DeepSeek V4.1 Flash no longer looks like it can't run.** Gufo runs it even though it's bigger than GPU memory:
+  it keeps the dense part in memory and streams the experts from the SSD, more slowly. Get models now says that
+  instead of only "Bigger than this GPU's 96 GB"; starting it no longer asks "Start anyway?" because of its 300+ GB
+  of files (or because of what it took last time, which is simply the memory that was free then); agents can start
+  it through MCP like other servers; its model updates are offered again; and the context calculator explains it
+  instead of adding up the files.
 - **Checked against Gufo 0.43.0**: its server options and catalog only add things (a disk-cache age limit, TP=2
   options for two PCs, steering vectors, YuE2 music, new DeepSeek V4.1 Flash models), so nothing changes for you.
   Its log and quality-check output are recorded once a server has run on it.

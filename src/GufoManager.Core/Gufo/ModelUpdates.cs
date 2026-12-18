@@ -58,7 +58,7 @@ public static class ModelUpdates
             if (!m.IsInstalled) continue;
             var changed = ModelParts.Outdated(m, manifest?.Find(m.Id));
             if (!m.HasUpdate && changed.Count == 0) continue;
-            if (ModelBrowse.TooBig(m.DefaultBytes, gpuTotal) is not null) continue;
+            if (ModelBrowse.CantRun(m.DefaultBytes, gpuTotal, m.StreamsExperts)) continue;
             var added = m.Components
                 .Where(c => !c.Installed && !c.Install.Equals("optional", StringComparison.OrdinalIgnoreCase) && !changed.Contains(c.Role))
                 .Select(c => c.Role).ToList();

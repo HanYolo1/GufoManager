@@ -577,6 +577,7 @@ public sealed partial class MainViewModel : ObservableObject
         TextServer.IsSelected = true;
         Models = new ModelsViewModel(host);
         host.ModelFileBytes = Models.FileBytes;
+        host.ModelStreams = Models.Streams;
         Updates = new UpdatesViewModel(host);
         Usage = new UsageViewModel(host);
         Hardware = new HardwareViewModel(host, () => TextServer);

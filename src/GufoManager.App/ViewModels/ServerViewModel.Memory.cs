@@ -61,6 +61,14 @@ public sealed partial class ServerViewModel
     {
         CalcEstimate = null;
         if (!IsGufoText || _loading) { MemoryCalcText = ""; return; }
+        // 0.60.2: Gufo streams this model's experts from the SSD into whatever GPU memory is free: nothing to calculate.
+        if (_host.ModelStreams?.Invoke(Profile.Model) == true)
+        {
+            MemoryCalcText = "Gufo streams this model from the SSD: its dense part stays in GPU memory, and the experts fill what's " +
+                             "free as a cache, so it runs even when it's bigger than the GPU, more slowly. Its memory isn't calculated here.";
+            MemoryTable.Clear();
+            return;
+        }
         var g = ModelHeader();
         if (g is null || ContextMemory.BytesPerToken(g) is not { } perToken)
         {

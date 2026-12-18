@@ -36,6 +36,14 @@ public sealed class CatalogModel
     public List<CatalogComponent> Components { get; set; } = new();
 
     /// <summary>
+    /// 0.60.2: Gufo runs it even when it's bigger than GPU memory: it keeps the dense weights in memory and streams
+    /// the routed experts from the SSD through a cache sized to the free memory (`--stream-experts`, automatic when
+    /// the model doesn't fit; DeepSeek V4.1 Flash from Gufo 0.41.0). Its file size says nothing about its GPU use.
+    /// </summary>
+    [JsonIgnore] public bool StreamsExperts => StreamingExtensions.Contains(Extension);
+    public static readonly IReadOnlySet<string> StreamingExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "deepseek41flash" };
+
+    /// <summary>
     /// Installed, including when Gufo pins newer files for it ("update available", from Gufo 0.41.0: the old files
     /// are still there and still serve).
     /// A status this version doesn't know (a later Gufo's) counts as installed when Gufo says every required part is

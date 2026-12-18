@@ -59,6 +59,8 @@ public sealed class AppHost
     }
     /// <summary>The size of a model's files (set by the main view model from the Models page).</summary>
     public Func<string, long?>? ModelFileBytes { get; set; }
+    /// <summary>0.60.2: whether Gufo streams a catalog model from the SSD (set by the main view model).</summary>
+    public Func<string, bool>? ModelStreams { get; set; }
     public bool OkToStart(ServerProfile p) => ConfirmStart?.Invoke(p) ?? true;
 
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>
