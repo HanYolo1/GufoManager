@@ -1679,10 +1679,28 @@
                             </Border>
                             <WrapPanel Margin="0,0,0,6">
                                 <Button Content="Find models on this PC" Style="{StaticResource Primary}" Margin="0,0,8,4" Command="{Binding FindOwnModelsCommand}"
-                                        ToolTip="Looks through your GGUF folder (Settings) and LM Studio's models folder, reading each file's header"/>
+                                        ToolTip="Looks through your GGUF folder (Settings), LM Studio's models folder, the Hugging Face cache and the folders you added, reading each file's header"/>
+                                <Button Content="Add a folder..." Margin="0,0,8,4" Command="{Binding AddOwnFolderCommand}"
+                                        ToolTip="One more folder to look in, such as a second drive's models folder; folders inside it are searched too"/>
                                 <Button Content="Add a file..." Margin="0,0,8,4" Command="{Binding AddOwnFileCommand}"
                                         ToolTip="Any GGUF model on disk (any part of a split model)"/>
                             </WrapPanel>
+                            <!-- 0.60.0: folders the user added to look in -->
+                            <ItemsControl ItemsSource="{Binding AddedFolders}" Focusable="False" Margin="2,0,0,6"
+                                          Visibility="{Binding HasAddedFolders, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,0,0,2">
+                                            <TextBlock Text="Also looks in" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <Button DockPanel.Dock="Right" Content="Stop looking here" Style="{StaticResource Quiet}" Padding="8,2" FontSize="12" VerticalAlignment="Center"
+                                                    Command="{Binding DataContext.Models.RemoveOwnFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                    AutomationProperties.Name="{Binding StringFormat='Stop looking in {0}'}"
+                                                    ToolTip="Models already on your list stay, and no files are changed"/>
+                                            <TextBlock Text="{Binding}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <TextBlock Text="{Binding FindStatus}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="2,0,0,8"
                                        Visibility="{Binding FindStatus, Converter={StaticResource TextToVisible}}"/>
 
@@ -1713,7 +1731,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <TextBlock Text="No models yet. Find models on this PC, or add a file." Style="{StaticResource Hint}" Margin="2,0,0,10"
+                            <TextBlock Text="Nothing on your list yet. Find models on this PC (then Add), or add a folder or a file." Style="{StaticResource Hint}" Margin="2,0,0,10"
                                        Visibility="{Binding HasOwnRows, Converter={StaticResource FalseToVisible}}"/>
                             <!-- The user's own models -->
                             <ItemsControl ItemsSource="{Binding OwnRows}" Focusable="False">

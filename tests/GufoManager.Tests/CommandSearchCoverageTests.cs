@@ -35,7 +35,7 @@ public class CommandSearchCoverageTests
         ["OpenQualityReport"] = Row, ["Repair"] = Row, ["UpdateModel"] = Row, ["DownloadModel"] = Row, ["AddPart"] = Row,
         ["RemoveModel"] = Row, ["CheckFiles"] = Row, ["OpenModelFolder"] = Row,
         ["AddFoundModel"] = Row, ["AddOwnServer"] = Row, ["BrowseDrafter"] = Row, ["BrowseMmproj"] = Row, ["ClearMmproj"] = Row,
-        ["OpenOwnFolder"] = Row, ["RemoveOwn"] = Row,
+        ["OpenOwnFolder"] = Row, ["RemoveOwn"] = Row, ["RemoveOwnFolder"] = Row,
         ["ViewLog"] = Row, ["Stop"] = Row, ["Start"] = Row, ["Undo"] = Row, ["Manage"] = Row, ["Forget"] = Row,
         ["Rollback"] = "takes the kept version, picked from Previous versions",
 

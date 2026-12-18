@@ -239,9 +239,13 @@ yours afterwards: it isn't changed when the suggestions change.
 a model you downloaded for LM Studio. They're yours: not provided, supported or quality-checked by Gufo, and left
 out of Gufo bug reports.
 
-1. **Find models on this PC** looks through your GGUF folder (Settings) and LM Studio's models folder and lists
-   the GGUF models there; **Add** puts one on your list. **Add a file...** takes any GGUF on disk (any part of a
-   split model). Gufo Manager reads each file's header, not its name: architecture, layers, experts, quant, size,
+1. **Find models on this PC** looks through your GGUF folder (Settings), LM Studio's models folder, the Hugging
+   Face cache (where Unsloth Studio and `huggingface-cli` download to: the HF home in Settings, or
+   `%USERPROFILE%\.cache\huggingface`) and the folders you added, and lists the GGUF models there; **Add** puts one
+   on your list. Models from the Hugging Face cache show their name there, such as `unsloth/DeepSeek-V4.1-Flash-1214-GGUF`.
+   **Add a folder...** adds one more folder to look in, folders inside it included; **Stop looking here** takes it
+   off again (models already on your list stay, and no files are changed). **Add a file...** takes any GGUF on
+   disk (any part of a split model). Gufo Manager reads each file's header, not its name: architecture, layers, experts, quant, size,
    trained context, and whether it has its own MTP block.
 2. On its card, choose:
    - **Engine**: Gufo, or one of your other engines (Settings > Other engines).

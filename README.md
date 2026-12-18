@@ -98,7 +98,8 @@ One or two lines each; [the guide](docs/guide.md) has the details.
   and once a month.
 - Each model links to Gufo's quality report, where Gufo publishes one.
 - **Bring your own model**: GGUF models outside Gufo's catalog (a fine-tune, another quant, a model you got for
-  LM Studio), recognised by reading the file's header. Each keeps its engine, speed-up (the file's own MTP block or
+  LM Studio or Unsloth Studio), found in your GGUF folder, LM Studio's folder, the Hugging Face cache and folders you
+  add, and recognised by reading the file's header. Each keeps its engine, speed-up (the file's own MTP block or
   a DFlash2 drafter of the same shape), vision part and sampler settings, used by its servers at every start. Not
   provided or supported by Gufo, and left out of Gufo bug reports.
 - **Newer model files** are hard to miss: a count on Models, a note and Update button on the card of each server

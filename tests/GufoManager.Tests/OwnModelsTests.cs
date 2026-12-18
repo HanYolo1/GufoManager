@@ -124,6 +124,34 @@ public class OwnModelsTests : IDisposable
     }
 
     [Fact]
+    public void The_hugging_face_cache_is_searched_six_levels_down_and_its_models_show_their_repo()
+    {
+        // Unsloth Studio / huggingface-cli layout: hub\models--org--name\snapshots\<hash>\<quant>\file.gguf
+        var snap = Path.Combine(_dir, "hf", "hub", "models--unsloth--DeepSeek-V4.1-Flash-1214-GGUF", "snapshots", "d84dcdef", "UD-Q8_K_XL");
+        Directory.CreateDirectory(snap);
+        File.Move(Qwen4("DeepSeek-UD-Q8_K_XL-00001-of-00009.gguf"), Path.Combine(snap, "DeepSeek-UD-Q8_K_XL-00001-of-00009.gguf"));
+
+        var folders = OwnModels.SearchFolders("", Path.Combine(_dir, "nobody"), Path.Combine(_dir, "hf"));
+        Assert.Equal(Path.Combine(_dir, "hf", "hub"), Assert.Single(folders));
+        var found = Assert.Single(OwnModels.Scan(folders).Models);
+        Assert.Equal("unsloth/DeepSeek-V4.1-Flash-1214-GGUF", OwnModels.HfRepo(found.Path));
+        Assert.Null(OwnModels.HfRepo(Path.Combine(_dir, "model.gguf")));
+    }
+
+    [Fact]
+    public void Added_folders_are_searched_once_and_a_folder_inside_another_isnt_searched_twice()
+    {
+        var gguf = Directory.CreateDirectory(Path.Combine(_dir, "gguf")).FullName;
+        var inside = Directory.CreateDirectory(Path.Combine(gguf, "fine-tunes")).FullName;
+        var other = Directory.CreateDirectory(Path.Combine(_dir, "D-models")).FullName;
+        var folders = OwnModels.SearchFolders(gguf, Path.Combine(_dir, "nobody"), "", new[] { inside, other, other + "\\", Path.Combine(_dir, "gone") });
+        Assert.Equal(new[] { gguf, other }, folders);
+        Assert.True(OwnModels.Inside(inside, gguf));
+        Assert.False(OwnModels.Inside(Path.Combine(_dir, "gguf2"), gguf));
+        Assert.True(OwnModels.Inside(@"D:\models", @"D:\"));
+    }
+
+    [Fact]
     public void A_drafter_fits_only_a_model_of_its_width()
     {
         var model = GgufHeader.Read(Qwen4());

@@ -48,17 +48,55 @@ public static class OwnModels
 
     public static OwnModel? Find(string? id) => string.IsNullOrEmpty(id) ? null : Source().FirstOrDefault(m => m.Id == id);
 
-    /// <summary>The folders "Find models on this PC" looks in: the GGUF folder (Settings) and LM Studio's models folder.</summary>
-    public static IReadOnlyList<string> SearchFolders(string ggufDir, string userProfile)
+    /// <summary>
+    /// The folders "Find models on this PC" looks in: the GGUF folder (Settings), LM Studio's models folder, 0.60.0: the
+    /// Hugging Face cache (the HF home in Settings, else the usual ~\.cache\huggingface, where Unsloth Studio and
+    /// huggingface-cli download to) and the folders the user added. Only those that exist; a folder inside another once.
+    /// </summary>
+    public static IReadOnlyList<string> SearchFolders(string ggufDir, string userProfile, string hfHome = "", IEnumerable<string>? added = null)
     {
         var list = new List<string>();
         if (!string.IsNullOrWhiteSpace(ggufDir)) list.Add(ggufDir);
         if (!string.IsNullOrWhiteSpace(userProfile)) list.Add(System.IO.Path.Combine(userProfile, ".lmstudio", "models"));
-        return list.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (!string.IsNullOrWhiteSpace(hfHome)) list.Add(System.IO.Path.Combine(hfHome, "hub"));
+        if (!string.IsNullOrWhiteSpace(userProfile)) list.Add(System.IO.Path.Combine(userProfile, ".cache", "huggingface", "hub"));
+        if (added is not null) list.AddRange(added.Where(a => !string.IsNullOrWhiteSpace(a)));
+        var full = list.Select(Full).Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return full.Where(f => !full.Any(o => !string.Equals(o, f, StringComparison.OrdinalIgnoreCase) && Inside(f, o))).ToList();
     }
 
-    /// <summary>Every *.gguf under the folders (at most <paramref name="depth"/> levels down), sorted into models, drafters and vision parts.</summary>
-    public static GgufScan Scan(IEnumerable<string> folders, int depth = 4)
+    /// <summary>The full path without a trailing backslash, except a drive's root ("D:\").</summary>
+    private static string Full(string p)
+    {
+        try { var f = System.IO.Path.GetFullPath(p).TrimEnd('\\', '/'); return f.EndsWith(':') ? f + "\\" : f; }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return p; }
+    }
+
+    /// <summary>Whether <paramref name="path"/> is <paramref name="folder"/> or inside it.</summary>
+    public static bool Inside(string path, string folder)
+    {
+        var p = Full(path); var f = Full(folder);
+        return string.Equals(p, f, StringComparison.OrdinalIgnoreCase) || p.StartsWith(f.EndsWith('\\') ? f : f + "\\", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// 0.60.0: "unsloth/DeepSeek-V4.1-Flash-1214-GGUF" for a file in the Hugging Face cache
+    /// (...\models--unsloth--DeepSeek-V4.1-Flash-1214-GGUF\snapshots\&lt;hash&gt;\...), else null.
+    /// </summary>
+    public static string? HfRepo(string path)
+    {
+        var parts = path.Split('\\', '/');
+        for (int i = 0; i + 1 < parts.Length; i++)
+            if (parts[i].StartsWith("models--", StringComparison.Ordinal) && parts[i + 1] == "snapshots")
+                return parts[i]["models--".Length..].Replace("--", "/", StringComparison.Ordinal);
+        return null;
+    }
+
+    /// <summary>
+    /// Every *.gguf under the folders (at most <paramref name="depth"/> levels down), sorted into models, drafters and vision
+    /// parts. 0.60.0: 6 levels, for the Hugging Face cache (hub\models--x\snapshots\&lt;hash&gt;\UD-Q8_K_XL\file.gguf).
+    /// </summary>
+    public static GgufScan Scan(IEnumerable<string> folders, int depth = 6)
     {
         var models = new List<FoundGguf>(); var drafters = new List<FoundGguf>(); var mmprojs = new List<string>(); var bad = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

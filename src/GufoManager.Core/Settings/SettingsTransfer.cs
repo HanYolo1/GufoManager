@@ -31,6 +31,7 @@ public static class SettingsTransfer
         copy.Servers.RemoveAll(p => p.IsOtherEngine || !string.IsNullOrEmpty(p.OwnModel));
         copy.Engines.Clear();
         copy.OwnModels.Clear();
+        copy.ModelFolders.Clear();
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
 
