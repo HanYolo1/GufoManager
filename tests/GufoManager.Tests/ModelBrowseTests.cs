@@ -39,9 +39,10 @@ public class ModelBrowseTests
     public void A_model_gufo_streams_from_the_ssd_says_it_runs_and_isnt_counted_as_unable_to()
     {
         const long Gb = 1L << 30;
-        Assert.Equal("Bigger than this GPU's 96.0 GB: Gufo streams it from the SSD, so it runs, more slowly",
-            ModelBrowse.TooBig(306 * Gb, 96 * Gb, streams: true));
-        Assert.Null(ModelBrowse.TooBig(60 * Gb, 96 * Gb, streams: true));
+        Assert.Null(ModelBrowse.TooBig(306 * Gb, 96 * Gb, streams: true));   // not a warning: a quiet note instead
+        Assert.StartsWith("Bigger than this GPU's 96.0 GB. Gufo keeps", ModelBrowse.StreamsNote(306 * Gb, 96 * Gb, streams: true));
+        Assert.Null(ModelBrowse.StreamsNote(60 * Gb, 96 * Gb, streams: true));
+        Assert.Null(ModelBrowse.StreamsNote(306 * Gb, 96 * Gb, streams: false));
         Assert.False(ModelBrowse.CantRun(306 * Gb, 96 * Gb, streams: true));
         Assert.True(ModelBrowse.CantRun(306 * Gb, 96 * Gb, streams: false));
 

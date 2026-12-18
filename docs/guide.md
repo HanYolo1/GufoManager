@@ -226,7 +226,7 @@ yours afterwards: it isn't changed when the suggestions change.
   Updating asks first and downloads only what changed.
 - **Get models** lists Gufo's catalog with a search box and a type filter. It says when a model is bigger than
   the GPU's memory. DeepSeek V4.1 Flash runs anyway: Gufo keeps its dense part in GPU memory and streams the rest
-  from the SSD, more slowly, so its row says so, and starting it doesn't warn from its file size. One Download button per model; tick optional parts on the model first.
+  from the SSD, more slowly, so its row says "Streams from the SSD", and starting it doesn't warn from its file size. One Download button per model; tick optional parts on the model first.
 - Downloads run one after another (`gufo model install`), and files are checked (`gufo model verify`) after a
   download and once a month.
 - Each model links to Gufo's quality report where Gufo publishes one. A GGUF file you pick yourself, or options

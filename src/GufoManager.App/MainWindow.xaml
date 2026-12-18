@@ -1627,6 +1627,9 @@
                                                                    Visibility="{Binding StatusNote, Converter={StaticResource TextToVisible}}"/>
                                                         <WrapPanel Margin="0,1,0,0">
                                                             <TextBlock Text="{Binding Details}" Style="{StaticResource Hint}" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center" ToolTip="{Binding SizeTip}"/>
+                                                            <!-- 0.60.3: a quiet note, not a warning: it runs -->
+                                                            <TextBlock Text="Streams from the SSD" Style="{StaticResource Hint}" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                                       ToolTip="{Binding StreamsTip}" Visibility="{Binding StreamsTip, Converter={StaticResource TextToVisible}}"/>
                                                             <TextBlock FontSize="12" VerticalAlignment="Center" Visibility="{Binding HasQuality, Converter={StaticResource BoolToVis}}">
                                                                 <Hyperlink Command="{Binding DataContext.Models.OpenQualityReportCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                                            ToolTip="{Binding QualityUrl}" AutomationProperties.Name="Gufo's quality report">Quality report</Hyperlink>

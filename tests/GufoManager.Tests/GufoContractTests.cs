@@ -135,6 +135,14 @@ public class GufoContractTests
     }
 
     [Theory, MemberData(nameof(Versions))]
+    public void Every_model_type_in_the_catalog_has_a_name(string version)
+    {
+        // A type Gufo Manager doesn't know shows as "New type: <extension>": give it a name (ModelKinds) when a Gufo adds one.
+        var catalog = ModelCatalog.Parse(Read(version, "model-list.json"))!;
+        Assert.Empty(catalog.Models.Select(m => m.Extension).Where(e => e.Length > 0 && !ModelKinds.IsKnown(e)).Distinct());
+    }
+
+    [Theory, MemberData(nameof(Versions))]
     public void Deepseek_is_the_model_gufo_streams_from_the_ssd(string version)
     {
         var catalog = ModelCatalog.Parse(Read(version, "model-list.json"))!;

@@ -29,9 +29,16 @@ public static class ModelBrowse
     /// unknown. 0.60.2: a model Gufo streams from the SSD still runs, more slowly: it says so instead.
     /// </summary>
     public static string? TooBig(long bytes, long gpuTotal, bool streams = false) =>
-        gpuTotal <= 0 || bytes <= gpuTotal ? null
-        : streams ? $"Bigger than this GPU's {MemoryPlan.Gb(gpuTotal)}: Gufo streams it from the SSD, so it runs, more slowly"
-        : $"Bigger than this GPU's {MemoryPlan.Gb(gpuTotal)}";
+        gpuTotal <= 0 || bytes <= gpuTotal || streams ? null : $"Bigger than this GPU's {MemoryPlan.Gb(gpuTotal)}";
+
+    /// <summary>
+    /// 0.60.3: for a model Gufo streams from the SSD that's bigger than the GPU, the tooltip of its short
+    /// "Streams from the SSD" note (a quiet line, not a warning: it runs); null otherwise.
+    /// </summary>
+    public static string? StreamsNote(long bytes, long gpuTotal, bool streams) =>
+        !streams || gpuTotal <= 0 || bytes <= gpuTotal ? null
+        : $"Bigger than this GPU's {MemoryPlan.Gb(gpuTotal)}. Gufo keeps the model's dense part in GPU memory and streams " +
+          "its experts from the SSD as they're needed, so it runs, more slowly than a model that fits. A fast SSD helps.";
 
     /// <summary>0.60.2: a model too big for the GPU that won't run (a streamed one runs), so updates to it aren't offered.</summary>
     public static bool CantRun(long bytes, long gpuTotal, bool streams) => !streams && TooBig(bytes, gpuTotal) is not null;
