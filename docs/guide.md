@@ -11,7 +11,7 @@ except when you install or roll back an update.
 **Contents:** [Getting started](#getting-started) · [Servers](#servers) · [Task profiles](#task-profiles) ·
 [Models](#models) · [Connect apps](#connect-apps) · [Gateway](#gateway) · [Privacy](#privacy) ·
 [Agent tools (MCP)](#agent-tools-mcp) · [Updates](#updates) · [Settings and Help](#settings-and-help) ·
-[Finding things](#finding-things) · [Troubleshooting](#troubleshooting)
+[Finding things](#finding-things) · [Where things are](#where-things-are) · [Troubleshooting](#troubleshooting)
 
 ## Getting started
 
@@ -95,7 +95,7 @@ to NPU in the server's Settings. GPU is Gufo's default and stays the default. Me
 
 So the NPU is worth it for speech to text that runs while you chat with the text model, or when the GPU's memory is
 full; embeddings are fast and light on the GPU either way. The choice shows only for models the installed Gufo can
-run there (Gufo 0.42.0: Qwen3-ASR, Qwen3-TTS and EmbeddingGemma 2); under it, Gufo's own NPU check says whether the
+run there (Gufo 0.43.0: Qwen3-ASR, Qwen3-TTS and EmbeddingGemma 2); under it, Gufo's own NPU check says whether the
 NPU is ready. A change takes effect when the server next starts.
 
 ### Benchmarks
@@ -500,6 +500,8 @@ Simple/Advanced switch; 0.59.2 removed it.)
   this PC's ids removed), the setup summary, export and import of settings, the terminal environment, and the
   **Activity** list: what happened lately (starts, stops, profile switches, notifications, updates, and from
   0.35.0 each settings change, in words).
+- **Accessibility**: Windows contrast themes, keyboard navigation and screen readers work throughout; every
+  control has a name a screen reader reads.
 
 ![The Settings page: General (Start with Windows, Keep running when I close the window, notifications, Ask before changes that can be undone, and Theme: Same as Windows), GPU memory and sleep, Agent tools (MCP) with Port and token, and folded sections for Folders, Updates, Other engines and GPU memory split (sample data)](screenshots/settings.png)
 
@@ -535,6 +537,21 @@ server to start, stop or show, a profile to switch to, a starter profile, a grou
 that doesn't need a row picked first: Stop all, measure speed, suggest settings, restart the text server, copy
 an address or an MCP setting, update all models, update Gufo, export or import settings, free up disk space,
 check this PC, copy diagnostics and more. Enter runs it; actions still ask first as they always do.
+
+## Where things are
+
+- **Settings**: `%LOCALAPPDATA%\GufoManager\settings.json`. Help > Your settings > **Save to a file...** makes a
+  copy; load it on a new PC to move there ([Moving to a new PC](#moving-to-a-new-pc)).
+- **Gufo Manager's own files**, in `%LOCALAPPDATA%\GufoManager`: its error log (`errors.log`, which also notes when
+  a previous run didn't close normally; Copy diagnostics includes it), the Activity list (`activity.jsonl`), speed
+  history, model checks, and settings backups in `backups`.
+- **Server logs, your own GGUF files and the prompt cache**: the folders on the Settings page (on a new install,
+  under `%LOCALAPPDATA%\GufoManager`).
+- **`servers.json`**, every server for agent tools to read: its path is on Connect apps (it stays in
+  `%APPDATA%\GufoManager`).
+- **Gufo, its models and the Hugging Face cache** follow Gufo: `GUFO_MODELS_DIR` and `HF_HOME` if they're set,
+  otherwise `%LOCALAPPDATA%\gufo\models` and `%USERPROFILE%\.cache\huggingface`. Uninstalling Gufo Manager never
+  removes them.
 
 ## Troubleshooting
 

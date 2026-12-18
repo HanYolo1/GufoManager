@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Checked against Gufo 0.43.0**: its server options and catalog only add things (a disk-cache age limit, TP=2
+  options for two PCs, steering vectors, YuE2 music, new DeepSeek V4.1 Flash models), so nothing changes for you.
+  Its log and quality-check output are recorded once a server has run on it.
+- The README is a short first read, with one line per feature linking to the guide; the details, the old version
+  notes and where Gufo Manager keeps its files are in the guide, and building and testing in CONTRIBUTING.md.
+
 ## 0.60.1
 
 - Gufo Manager's version is back in the sidebar, without taking room: point at the server row at the bottom of the

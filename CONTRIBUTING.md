@@ -29,7 +29,31 @@ dotnet test tests\GufoManager.Tests
 
 Warnings fail the build (`Directory.Build.props`): fix them, or suppress one with a comment that says why.
 The UI tests in `tests\GufoManager.UiTests` start the built app; CI runs them on every pull request and saves
-pictures of each page in light and dark, which are worth a look when you change the GUI.
+pictures of each page in light and dark, which are worth a look when you change the GUI. To run them yourself, set
+`GUFOMANAGER_UI_EXE` to a built copy in a short folder path. `SmallWindowTests` resizes the window to 1280x752 and
+1280x672 layout units and fails on controls cut off at the right or on top of each other.
+
+`dotnet publish src\GufoManager.App -c Release -o publish` builds a copy you can run from `publish\`. Don't
+publish straight over a copy the setup installed in `%LOCALAPPDATA%\Programs\GufoManager`; to rebuild and
+reinstall yours, run this from the repository folder in your own terminal (not from an app that redirects
+AppData, such as a Claude session):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\reinstall.ps1
+```
+
+It builds first (a failed build changes nothing), closes Gufo Manager (Gufo servers keep running), copies the new
+build in and starts it again. To try things without touching your setup, start any copy with
+`GUFOMANAGER_TEST_ROOT` set to an empty folder.
+
+### Where the code is
+
+- `src/GufoManager.Core`: everything that doesn't need a window (Gufo's CLI, servers, models, updates,
+  settings), covered by `tests/GufoManager.Tests`.
+- `src/GufoManager.App`: the WPF app (Fluent theme with Mica Alt).
+- `tests/FakeGufo`: a stand-in gufo.exe that answers from recorded Gufo output, for tests and demo copies.
+- `installer/`: the setup program (Inno Setup). The Release workflow builds releases when a `v*` tag is pushed.
+- New Gufo releases are checked with [docs/gufo-compatibility.md](docs/gufo-compatibility.md).
 
 ## Pull requests
 
