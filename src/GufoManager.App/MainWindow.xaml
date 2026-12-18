@@ -912,9 +912,9 @@
                 <StackPanel>
                     <!-- 0.59.2: the text server as one row shaped like the page items above: a status dot in the icon column, the model
                          (its nickname, if it has one) as the name and its state under it. A click opens its page; its line (servers, GPU
-                         memory, versions) is the tooltip. Gufo Manager's version is on Help, About. -->
+                         memory, versions) is the tooltip; 0.60.1: so is Gufo Manager's version, which is also on Help, About. -->
                     <Border DataContext="{Binding TextServer}" Margin="8,1,8,14" Padding="10,8" CornerRadius="6" Cursor="Hand"
-                            ToolTip="{Binding DataContext.StatusLine, RelativeSource={RelativeSource AncestorType=Window}}">
+                            ToolTip="{Binding DataContext.SidebarTip, RelativeSource={RelativeSource AncestorType=Window}}">
                         <Border.InputBindings>
                             <MouseBinding Gesture="LeftClick" Command="{Binding DataContext.SelectServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
                         </Border.InputBindings>

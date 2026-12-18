@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.60.1
+
+- Gufo Manager's version is back in the sidebar, without taking room: point at the server row at the bottom of the
+  sidebar and its tooltip ends with "Gufo Manager 0.60.1". It's still on Help, About too.
+
 ## 0.60.0
 
 - **Bring your own model finds models in the Hugging Face cache**, where Unsloth Studio and `huggingface-cli`
