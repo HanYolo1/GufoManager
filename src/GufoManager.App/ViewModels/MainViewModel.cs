@@ -620,6 +620,7 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.Saved += async () => { await Updates.LoadInstalledAsync(); await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
 
         Settings.McpChanged += StartMcp;
+        Settings.McpChanged += Gateway.McpSettingsChanged;   // 0.62.0: MCP on/off and control decide what other devices get
         Settings.GetModels = Models.GetMoved;
         Settings.MoveHere = () => new Core.Settings.MoveContext(CheckServers(), _host.Settings.McpPort,
             CheckFiles().Where(f => File.Exists(f.Path)).Select(f => { try { return (f.App, File.ReadAllText(f.Path)); } catch (IOException) { return (f.App, ""); } catch (UnauthorizedAccessException) { return (f.App, ""); } }).ToList());

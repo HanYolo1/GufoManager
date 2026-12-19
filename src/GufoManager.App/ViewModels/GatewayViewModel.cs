@@ -232,6 +232,13 @@ public sealed partial class GatewayViewModel : ObservableObject
     }
 
     /// <summary>Who's allowed changed: the running Gateway uses it from the next request, and the page's lines follow.</summary>
+    /// <summary>0.62.0: agent tools or their control changed in Settings: other devices' MCP access follows at once.</summary>
+    public void McpSettingsChanged()
+    {
+        OnPropertyChanged(nameof(McpControlNote));
+        AccessChanged();
+    }
+
     private void AccessChanged()
     {
         if (_gateway is { OnNetwork: true }) _gateway.Network = Access(_host.Settings);
