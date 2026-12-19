@@ -22,6 +22,9 @@ public interface IMcpTools
     Task<McpToolResult> CallAsync(string name, JsonObject arguments, bool remote, CancellationToken ct) => CallAsync(name, arguments, ct);
 }
 
+/// <summary>0.62.1: how a control call ended, for Activity. Cancelled: the caller hung up after it started, so it may have finished.</summary>
+public enum McpOutcome { Done, Refused, Failed, Cancelled }
+
 /// <summary>
 /// 0.62.0: who sent an MCP request and what it may do. <see cref="OnControl"/> runs for every control tool the
 /// request calls, refused or not, with its own result, in the dispatch path, so none runs without being reported.
@@ -33,12 +36,12 @@ public sealed class McpCaller
     public bool Remote { get; init; }
     public int MaxBatch { get; init; } = int.MaxValue;
     public int MaxControlCalls { get; init; } = int.MaxValue;
-    /// <summary>tool, its id or profile argument (at most 100 characters), result.</summary>
-    public Action<string, string, McpToolResult>? OnControl { get; init; }
+    /// <summary>tool, its id or profile argument (at most 100 characters), result, and how it ended.</summary>
+    public Action<string, string, McpToolResult, McpOutcome>? OnControl { get; init; }
     internal int ControlCalls;
 
     /// <summary>Limits for another device: 20 messages a batch, 3 control calls a request.</summary>
-    public static McpCaller OtherDevice(bool control, Action<string, string, McpToolResult>? onControl) => new()
+    public static McpCaller OtherDevice(bool control, Action<string, string, McpToolResult, McpOutcome>? onControl) => new()
     {
         Authorized = control, ReadOnly = !control, Remote = true, MaxBatch = 20, MaxControlCalls = 3, OnControl = onControl,
     };
@@ -235,17 +238,22 @@ public sealed class McpServer
                 if (name is null || Tools.All(t => t.Name != name)) return Error(id, -32602, $"Unknown tool: {name}");
                 var args = p["arguments"] as JsonObject ?? new JsonObject();
                 bool control = Tools.First(t => t.Name == name).Control;
-                McpToolResult r = McpToolResult.Error("Gufo Manager couldn't do that: cancelled.");
+                McpToolResult r = McpToolResult.Error("Cancelled after it started; it may have completed. Check list_servers.");
+                var outcome = McpOutcome.Cancelled;
                 try
                 {
-                    if (control && caller.ReadOnly) r = McpToolResult.Error(NotFromOtherDevices);
-                    else if (control && !caller.Authorized) r = McpToolResult.Error(NeedsToken);
+                    if (control && caller.ReadOnly) (r, outcome) = (McpToolResult.Error(NotFromOtherDevices), McpOutcome.Refused);
+                    else if (control && !caller.Authorized) (r, outcome) = (McpToolResult.Error(NeedsToken), McpOutcome.Refused);
                     else if (control && ++caller.ControlCalls > caller.MaxControlCalls)
-                        r = McpToolResult.Error($"At most {caller.MaxControlCalls} starts, stops or switches in one request. Send the rest separately.");
+                        (r, outcome) = (McpToolResult.Error($"At most {caller.MaxControlCalls} starts, stops or switches in one request. Send the rest separately."), McpOutcome.Refused);
                     else
-                        try { r = await _tools.CallAsync(name, (JsonObject)args.DeepClone(), caller.Remote, ct); }
+                        try
+                        {
+                            r = await _tools.CallAsync(name, (JsonObject)args.DeepClone(), caller.Remote, ct);
+                            outcome = r.IsError ? McpOutcome.Refused : McpOutcome.Done;
+                        }
                         catch (OperationCanceledException) { throw; }
-                        catch (Exception e) { r = McpToolResult.Error($"Gufo Manager couldn't do that: {e.Message}"); }
+                        catch (Exception e) { (r, outcome) = (McpToolResult.Error($"Gufo Manager couldn't do that: {e.Message}"), McpOutcome.Failed); }
                 }
                 finally
                 {
@@ -253,7 +261,7 @@ public sealed class McpServer
                     if (control && caller.OnControl is { } report)
                     {
                         var arg = Arg(args, "id") ?? Arg(args, "profile") ?? "";
-                        try { report(name, arg.Length > 100 ? arg[..100] + "…" : arg, r); } catch (Exception) { }
+                        try { report(name, arg.Length > 100 ? arg[..100] + "…" : arg, r, outcome); } catch (Exception) { }
                     }
                 }
                 return Result(id, new JsonObject

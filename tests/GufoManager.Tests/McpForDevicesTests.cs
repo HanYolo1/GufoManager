@@ -91,7 +91,7 @@ public class McpForDevicesTests
         var tools = new FakeTools();
         var server = new McpServer(tools, "test");
         var seen = new List<string>();
-        var caller = McpCaller.OtherDevice(true, (tool, arg, r) => seen.Add($"{tool} {arg} {(r.IsError ? "refused" : "ok")}"));
+        var caller = McpCaller.OtherDevice(true, (tool, arg, r, _) => seen.Add($"{tool} {arg} {(r.IsError ? "refused" : "ok")}"));
         // A malformed element (method not a string) first, then a stop that works, one refused, and a read.
         var batch = "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":5}," + Call("stop_server", "llm-3", 2) + "," + Call("stop_server", "busy", 3) + "," + Call("list_servers", "x", 4) + "]";
         var answer = await server.HandleTextAsync(batch, caller);
@@ -111,12 +111,12 @@ public class McpForDevicesTests
         Assert.Contains("Too many messages", await server.HandleTextAsync(many, McpCaller.OtherDevice(true, null)));
         Assert.Empty(tools.Calls);
         var four = "[" + string.Join(",", Enumerable.Range(1, 4).Select(i => Call("start_server", "s" + i, i))) + "]";
-        await server.HandleTextAsync(four, McpCaller.OtherDevice(true, (tool, arg, r) => seen.Add(arg + (r.IsError ? " refused" : ""))));
+        await server.HandleTextAsync(four, McpCaller.OtherDevice(true, (tool, arg, r, _) => seen.Add(arg + (r.IsError ? " refused" : ""))));
         Assert.Equal(3, tools.Calls.Count);
         Assert.Equal(new[] { "s1", "s2", "s3", "s4 refused" }, seen);
         // An id longer than 100 characters is cut in the report.
         seen.Clear();
-        await server.HandleTextAsync(Call("start_server", new string('a', 300), 1), McpCaller.OtherDevice(true, (tool, arg, r) => seen.Add(arg)));
+        await server.HandleTextAsync(Call("start_server", new string('a', 300), 1), McpCaller.OtherDevice(true, (tool, arg, r, _) => seen.Add(arg)));
         Assert.True(seen[0].Length <= 101);
         // This PC: no limits.
         Assert.DoesNotContain("Too many", await server.HandleTextAsync(many, true));
@@ -133,6 +133,109 @@ public class McpForDevicesTests
         Assert.Contains("out of memory", clean);
         Assert.Equal("ran <command line>", McpRedact.Text(@"ran C:\Gufo\gufo.exe serve --port 8092 llm --model q"));
         Assert.Contains("<path>", McpRedact.Text(@"see \\server\share\logs\llm.log"));
+    }
+
+    [Fact]
+    public void Paths_with_spaces_and_forward_slashes_dont_leak_the_user_name()
+    {
+        const string home = @"C:\Users\John Smith", user = "jsmith";
+        foreach (var line in new[]
+        {
+            @"failed to open C:\Users\John Smith\.lmstudio\models\a.gguf: no such file",
+            "failed to open C:/Users/John Smith/.lmstudio/models/a.gguf: no such file",
+            @"log at D:\Users\John Smith\x\llm.log",
+            "jsmith's cache /home/jsmith/.cache/hf/model.gguf",
+        })
+        {
+            var clean = McpRedact.Text(line, home, user);
+            Assert.DoesNotContain("John", clean);
+            Assert.DoesNotContain("Smith", clean);
+            Assert.DoesNotContain("jsmith", clean);
+        }
+        Assert.Contains("no such file", McpRedact.Text(@"failed to open C:\Users\John Smith\a.gguf: no such file", home, user));
+    }
+
+    [Fact]
+    public void Ids_kinds_and_urls_stay_as_they_are_whatever_the_user_name()
+    {
+        // A user named like part of an id or a kind.
+        foreach (var user in new[] { "qwen", "llm" })
+        {
+            var json = new JsonObject
+            {
+                ["activeProfile"] = new JsonObject { ["id"] = "qwen-main", ["name"] = "Coding" },
+                ["servers"] = new JsonArray(new JsonObject { ["id"] = "qwen-main", ["kind"] = "llm", ["baseUrl"] = "http://127.0.0.1:8092/v1", ["model"] = "qwen4-35b-a3b-q8" }),
+                ["profiles"] = new JsonArray(new JsonObject { ["id"] = "p1", ["servers"] = new JsonArray("qwen-main", "llm-2") }),
+            };
+            var before = json.ToJsonString();
+            Assert.Equal(before, McpRedact.Json(json.DeepClone())!.ToJsonString());
+            Assert.Equal("http://127.0.0.1:8092/v1", McpRedact.Text("http://127.0.0.1:8092/v1", @"C:\Users\" + user, user));
+        }
+        Assert.Equal("see http://localhost:41100/v1 now", McpRedact.Text("see http://localhost:41100/v1 now", null, null));
+        Assert.Equal("ab", McpRedact.Text("ab", null, "ab"));   // names under 3 characters aren't replaced
+    }
+
+    [Fact]
+    public void A_table_full_of_blocked_addresses_refuses_a_new_one()
+    {
+        using var gw = new GatewayHost(0, _ => Task.FromResult(GatewaySnapshot.Empty));
+        var now = new DateTime(2026, 12, 19, 12, 0, 0, DateTimeKind.Utc);
+        gw.Now = () => now;
+        for (int i = 0; i < GatewayHost.MaxThrottled; i++)
+            for (int k = 0; k < GatewayHost.BadKeyLimit; k++) gw.KeyThrottle($"10.{i / 65536 % 256}.{i / 256 % 256}.{i % 256}", failed: true);
+        Assert.True(gw.KeyThrottle("192.168.50.50"));
+        now += TimeSpan.FromSeconds(61);
+        Assert.False(gw.KeyThrottle("192.168.50.50"));
+    }
+
+    [Fact]
+    public void Model_paths_become_file_names_for_other_devices()
+    {
+        Assert.Equal("model.Q4_K_M.gguf", McpRedact.Model(@"C:\Users\someone\.lmstudio\models\model.Q4_K_M.gguf"));
+        Assert.Equal("model.gguf", McpRedact.Model("/home/someone/model.gguf"));
+        Assert.Equal("qwen4-35b-a3b-q8", McpRedact.Model("qwen4-35b-a3b-q8"));
+        Assert.Equal("unsloth/Qwen3-8B-GGUF", McpRedact.Model("unsloth/Qwen3-8B-GGUF"));
+        var json = new JsonObject { ["servers"] = new JsonArray(new JsonObject { ["id"] = "llm-2", ["model"] = @"C:\Users\someone\m.gguf", ["log"] = @"C:\Users\someone\llm.log" }) };
+        var clean = McpRedact.Json(json)!.ToJsonString();
+        Assert.DoesNotContain("someone", clean);
+        Assert.Contains("\"model\":\"m.gguf\"", clean);
+        Assert.Contains("llm-2", clean);
+    }
+
+    [Fact]
+    public void Wrong_keys_count_per_ipv6_64_and_a_full_table_keeps_blocked_addresses()
+    {
+        Assert.Equal("2001:db8:1:2::/64", GatewayHost.ThrottleKey("2001:db8:1:2:aaaa:bbbb:cccc:dddd"));
+        Assert.Equal("192.168.1.9", GatewayHost.ThrottleKey("::ffff:192.168.1.9"));
+        using var gw = new GatewayHost(0, _ => Task.FromResult(GatewaySnapshot.Empty));
+        var now = new DateTime(2026, 12, 19, 12, 0, 0, DateTimeKind.Utc);
+        gw.Now = () => now;
+        // One device rotating through its /64 is still blocked.
+        for (int i = 1; i <= GatewayHost.BadKeyLimit; i++) gw.KeyThrottle($"2001:db8:1:2::{i:x}", failed: true);
+        Assert.True(gw.KeyThrottle("2001:db8:1:2::ffff"));
+        // Filling the table with other addresses doesn't free it.
+        for (int i = 0; i < GatewayHost.MaxThrottled + 10; i++) gw.KeyThrottle($"10.{i / 65536 % 256}.{i / 256 % 256}.{i % 256}", failed: true);
+        Assert.True(gw.KeyThrottle("2001:db8:1:2::1"));
+    }
+
+    [Fact]
+    public async Task A_control_call_cancelled_after_it_started_is_reported_as_maybe_done()
+    {
+        var server = new McpServer(new SlowTools(), "test");
+        var seen = new List<McpOutcome>();
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            server.HandleTextAsync(Call("stop_server", "llm-3", 1), McpCaller.OtherDevice(true, (t, a, r, o) => seen.Add(o)), cts.Token));
+        Assert.Equal(new[] { McpOutcome.Cancelled }, seen);
+    }
+
+    private sealed class SlowTools : IMcpTools
+    {
+        public async Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct)
+        {
+            await Task.Delay(5000, ct);
+            return new McpToolResult("{}");
+        }
     }
 
     [Fact]

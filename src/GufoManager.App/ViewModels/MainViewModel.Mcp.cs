@@ -87,7 +87,10 @@ public sealed partial class MainViewModel
     {
         switch (name)
         {
-            case "list_servers": return new McpToolResult(BuildServerDirectory(managerRunning: true));
+            case "list_servers":
+                // 0.62.1 review: another device sees model file names, not their paths under this PC's folders.
+                var directory = BuildServerDirectory(managerRunning: true);
+                return new McpToolResult(remote ? McpRedact.Json(JsonNode.Parse(directory))!.ToJsonString(McpJson.Indented) : directory);
             case "memory_use": return McpMemory();
             case "list_profiles": return McpProfiles();
             case "recent_errors": return await McpRecentErrorsAsync(McpServer.Arg(args, "id"), remote);

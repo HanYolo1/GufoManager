@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.62.1
+
+- **Other devices see less of this PC.** Error text sent to them no longer shows your user name, even in paths
+  with spaces, and the server list shows a model's file name instead of its full path.
+- **Wrong keys from IPv6 devices** count per network (/64), so changing address doesn't get around the one-minute
+  wait, and a flood of other addresses no longer frees a device that is waiting.
+- **Activity says when an action may still have happened**: a start or stop the device hung up on after it began
+  is listed as "cancelled ... it may have completed" instead of refused.
+
 ## 0.62.0
 
 - **New profile...** (Server page, the "..." menu beside Stop all, and Ctrl+K) makes a task profile from the
