@@ -88,7 +88,9 @@ public static class SettingsTransfer
             nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpTokenRequired),
             nameof(AppSettings.GatewayEnabled), nameof(AppSettings.GatewayPort),
             // 0.61.0: letting other devices in stays as this PC has it (turning it on asks first).
-            nameof(AppSettings.GatewayNetwork), nameof(AppSettings.GatewayKey));
+            nameof(AppSettings.GatewayNetwork), nameof(AppSettings.GatewayKey),
+            // Security review (0.61.0): who may come in stays as this PC has it too, so a file can't widen it or drop the key.
+            nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges));
         target.EnsureMcpToken();
         // 0.53.0: rules come over, but only suggest here until allowed again on this PC.
         target.ProfileRules = imported.ProfileRules.Select(r => { r.SwitchOnItsOwn = false; return r; }).ToList();

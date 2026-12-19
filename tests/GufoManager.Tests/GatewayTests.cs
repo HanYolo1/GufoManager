@@ -452,6 +452,7 @@ public class GatewayTests
         Assert.True(LocalNetworks.IsVirtualSwitch("vEthernet (WSL)", "Hyper-V Virtual Ethernet Adapter"));
         Assert.False(LocalNetworks.IsVirtualSwitch("NetBird", "WireGuard Tunnel"));
         Assert.False(LocalNetworks.IsVirtualSwitch("Wi-Fi", "Intel(R) Wi-Fi 7"));
+        Assert.All(LocalNetworks.Categories().Values, c => Assert.InRange(c, 0, 2));   // reads Windows' network list without failing
     }
 
     [Fact]
@@ -463,7 +464,7 @@ public class GatewayTests
         Assert.True(own.Allows(IPAddress.Parse("192.168.1.31")));
         Assert.False(own.Allows(IPAddress.Parse("100.92.1.1")));
         Assert.False((new NetworkAccess { OwnNetwork = false, Local = own.Local }).Allows(IPAddress.Parse("192.168.1.31")));
-        var both = new NetworkAccess { OwnNetwork = true, Local = own.Local, Ranges = new[] { vpn! }, Key = "gm-secret" };
+        var both = new NetworkAccess { OwnNetwork = true, Local = own.Local, Ranges = new[] { vpn! }, Key = "gm-secret", RequireKey = true };
         Assert.True(both.Allows(IPAddress.Parse("100.92.1.1")));
         Assert.Equal("192.168.1.0/24 (Wi-Fi), 100.64.0.0/10", both.Describe());
 
@@ -472,6 +473,11 @@ public class GatewayTests
         Assert.False(both.KeyOk("Bearer gm-wrong", null));
         Assert.False(both.KeyOk(null, null));
         Assert.True(own.KeyOk(null, null));   // no key asked for
+        // Security review: a key asked for but none stored refuses everyone (fails closed).
+        Assert.False(new NetworkAccess { RequireKey = true, Key = null }.KeyOk("Bearer ", null));
+        Assert.False(new NetworkAccess { RequireKey = true, Key = "" }.KeyOk(null, ""));
+        // An IPv4 address as IPv6 sees it (the dual-mode listener) counts as itself.
+        Assert.True(both.Allows(IPAddress.Parse("::ffff:192.168.1.31")));
 
         var phone = IPAddress.Parse("100.92.1.1");
         McpHttpHost.Head Req(string? host = "192.168.1.20:41100", string? auth = "Bearer gm-secret", string? origin = null)
@@ -488,6 +494,10 @@ public class GatewayTests
         Assert.Equal(401, GatewayHost.RemoteRefusal(Req(auth: null), 41100, phone, both)?.Status);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(origin: "http://192.168.1.20:41100"), 41100, phone, both)?.Status);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(host: "evil.example:41100"), 41100, phone, both)?.Status);
+        // Browsers send Sec-Fetch-* even on a GET with no Origin: refused.
+        var get = Req(host: "192.168.1.20:41100");
+        get.Headers["sec-fetch-mode"] = "cors";
+        Assert.Equal(403, GatewayHost.RemoteRefusal(get, 41100, phone, both)?.Status);
     }
 
     [Fact]
@@ -496,11 +506,70 @@ public class GatewayTests
         Assert.True(GatewayHost.IsThisPcHost("192.168.1.20:41100", 41100, "STRIX"));
         Assert.True(GatewayHost.IsThisPcHost("[fd00::5]:41100", 41100, "STRIX"));
         Assert.True(GatewayHost.IsThisPcHost("strix:41100", 41100, "STRIX"));
-        Assert.True(GatewayHost.IsThisPcHost("strix.netbird.cloud:41100", 41100, "STRIX"));
+        Assert.True(GatewayHost.IsThisPcHost("strix.netbird.cloud:41100", 41100, "STRIX", new[] { "netbird.cloud" }));
+        Assert.True(GatewayHost.IsThisPcHost("strix.local:41100", 41100, "STRIX", Array.Empty<string>()));
+        // Security review: not with any domain (a DNS-rebinding page's).
+        Assert.False(GatewayHost.IsThisPcHost("strix.attacker.example:41100", 41100, "STRIX", new[] { "netbird.cloud" }));
         Assert.False(GatewayHost.IsThisPcHost("strix:8080", 41100, "STRIX"));
         Assert.False(GatewayHost.IsThisPcHost("strix", 41100, "STRIX"));
         Assert.False(GatewayHost.IsThisPcHost("attacker.example:41100", 41100, "STRIX"));
         Assert.False(GatewayHost.IsThisPcHost("10.1:41100", 41100, "STRIX"));
+    }
+
+    [Fact]
+    public void Public_and_too_wide_networks_of_this_pc_arent_trusted_on_their_own()
+    {
+        IpRange.TryParse("192.168.1.0/24", out var home, out _);
+        IpRange.TryParse("10.20.0.0/24", out var cafe, out _);
+        IpRange.TryParse("10.0.0.0/8", out var corp, out _);
+        var nets = new[]
+        {
+            new LocalNetwork(home!, "Ethernet", IPAddress.Parse("192.168.1.20")),
+            new LocalNetwork(cafe!, "Wi-Fi", IPAddress.Parse("10.20.0.7"), Public: true),
+            new LocalNetwork(corp!, "Company VPN", IPAddress.Parse("10.1.2.3")),
+        };
+        var access = new NetworkAccess { OwnNetwork = true, Local = () => nets };
+        Assert.True(access.Allows(IPAddress.Parse("192.168.1.31")));
+        Assert.False(access.Allows(IPAddress.Parse("10.20.0.9")));
+        Assert.False(access.Allows(IPAddress.Parse("10.200.0.1")));
+        Assert.Equal("Windows calls it a Public network", nets[1].WhyNot);
+        Assert.Equal("it's wider than /16", nets[2].WhyNot);
+        Assert.Equal("192.168.1.0/24 (Ethernet)", access.Describe());
+        // Added by hand, it is trusted.
+        Assert.True(new NetworkAccess { OwnNetwork = true, Local = () => nets, Ranges = new[] { cafe! } }.Allows(IPAddress.Parse("10.20.0.9")));
+    }
+
+    [Fact]
+    public void Devices_that_arent_allowed_take_no_slot_and_allowed_ones_have_their_own_cap()
+    {
+        IpRange.TryParse("192.168.1.0/24", out var lan, out _);
+        using var gw = new GatewayHost(0, _ => Task.FromResult(Now(null)))
+        {
+            Network = new NetworkAccess { Ranges = new[] { lan! }, Local = () => Array.Empty<LocalNetwork>() },
+        };
+        var stranger = IPAddress.Parse("8.8.8.8");
+        for (int i = 0; i < 100; i++) Assert.Equal(GatewayHost.Admission.NotAllowed, gw.Admit(stranger));
+        var device = IPAddress.Parse("::ffff:192.168.1.31");
+        var taken = Enumerable.Range(0, GatewayHost.MaxRemoteConnections).Select(_ => gw.Admit(device)).ToList();
+        Assert.All(taken, a => Assert.Equal(GatewayHost.Admission.Remote, a));
+        Assert.Equal(GatewayHost.Admission.Busy, gw.Admit(device));
+        // This PC's apps still get in.
+        Assert.Equal(GatewayHost.Admission.Local, gw.Admit(IPAddress.Loopback));
+        gw.Release(GatewayHost.Admission.Local);
+        gw.Release(taken[0]);
+        Assert.Equal(GatewayHost.Admission.Remote, gw.Admit(device));
+        // Without Other devices, nobody from outside gets in.
+        using var off = new GatewayHost(0, _ => Task.FromResult(Now(null)));
+        Assert.Equal(GatewayHost.Admission.NotAllowed, off.Admit(IPAddress.Parse("192.168.1.31")));
+    }
+
+    [Fact]
+    public void Switched_off_it_listens_on_this_pc_only()
+    {
+        using var gw = new GatewayHost(0, _ => Task.FromResult(Now(null)));
+        gw.Start();
+        Assert.False(gw.OnNetwork);
+        Assert.True(IPAddress.IsLoopback(gw.Endpoint!.Address));
     }
 
     [Fact]
@@ -516,7 +585,7 @@ public class GatewayTests
         IpRange.TryParse(lan + "/32", out var just, out _);
         using var gw = new GatewayHost(0, _ => Task.FromResult(now))
         {
-            Network = new NetworkAccess { Ranges = new[] { just! }, Key = "gm-test-key", Local = () => Array.Empty<LocalNetwork>() },
+            Network = new NetworkAccess { Ranges = new[] { just! }, Key = "gm-test-key", RequireKey = true, Local = () => Array.Empty<LocalNetwork>() },
         };
         gw.Served += r => { lock (records) records.Add(r); };
         gw.Start();
@@ -536,12 +605,22 @@ public class GatewayTests
             await ok.Content.ReadAsStringAsync();
         }
         Assert.DoesNotContain("gm-test-key", gufo.Requests.Single().Head);
+        // The key as X-Api-Key works too, and isn't passed on either.
+        using (var viaHeader = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent("""{"model":"best","messages":[]}""", Encoding.UTF8, "application/json") })
+        {
+            viaHeader.Headers.Add("X-Api-Key", "gm-test-key");
+            using var res = await http.SendAsync(viaHeader);
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            await res.Content.ReadAsStringAsync();
+        }
+        Assert.All(gufo.Requests, r => Assert.DoesNotContain("gm-test-key", r.Head));
 
         // Programs on this PC need no key; a device that isn't allowed is refused.
         using (var local = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json")))
             Assert.Equal(HttpStatusCode.OK, local.StatusCode);
         gw.Network = new NetworkAccess { Ranges = Array.Empty<IpRange>(), Local = () => Array.Empty<LocalNetwork>() };
-        using (var refused = await http.SendAsync(Req("gm-test-key"))) Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        // Not allowed: cut off before anything is read (no answer at all), and counted.
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => http.SendAsync(Req("gm-test-key")));
 
         await Task.Delay(100);
         lock (records)
@@ -549,6 +628,7 @@ public class GatewayTests
             Assert.Contains(records, r => r.Status == 200 && r.From == lan.ToString());
             Assert.Contains(records, r => r.Status == 200 && r.From is null);
             Assert.Contains(records, r => r.Status == 401 && r.From == lan.ToString());
+            Assert.Contains(records, r => r.Status == 403 && r.From == lan.ToString() && r.Path == "(connection)");
         }
     }
 }

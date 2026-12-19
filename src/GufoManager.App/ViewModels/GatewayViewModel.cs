@@ -100,6 +100,8 @@ public sealed partial class GatewayViewModel : ObservableObject
     [ObservableProperty] private string _newRangeLabel = "";
     [ObservableProperty] private string _ownNetworkLabel = "This PC's network";
     [ObservableProperty] private string _networkStatus = "";
+    /// <summary>Security review (0.61.0): networks this PC is on that aren't trusted on their own (Public, or too wide), and why.</summary>
+    [ObservableProperty] private string _untrustedText = "";
     public ObservableCollection<GatewayAddressRow> DeviceUrls { get; } = new();
     public bool HasDeviceUrls => DeviceUrls.Count > 0;
     public bool AnyDhcp => DeviceUrls.Any(u => u.Dhcp);
@@ -121,7 +123,8 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         OwnNetwork = s.GatewayOwnNetwork,
         Ranges = s.GatewayRanges.Select(e => IpRange.FromEntry(e).Range).OfType<IpRange>().ToList(),
-        Key = s.GatewayRequireKey ? s.GatewayKey : null,
+        Key = s.GatewayKey,
+        RequireKey = s.GatewayRequireKey,
     };
 
     partial void OnIsOnChanged(bool value) { OnPropertyChanged(nameof(NavBadge)); OnPropertyChanged(nameof(NavBadgeTip)); }
@@ -132,7 +135,9 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (_setting) return;
         if (value && !Shell.ConfirmRisky(
                 "Devices on the networks you allow can then use the models running here, through the Gateway's port " +
-                $"({_host.Settings.GatewayPort}). Your servers themselves stay on this PC only.\n\n" +
+                $"({_host.Settings.GatewayPort}). Your servers themselves stay on this PC only." +
+                (StartOnDemand ? " They can also start a stopped server of the task profile, because \"Start it when an app asks for it\" is on." : "") +
+                " Networks Windows calls Public are never trusted on their own.\n\n" +
                 (RequireKey ? "They need the Gateway's key, which you give them." : "No key is asked for: anyone on those networks can use your models and GPU.") +
                 "\n\nWindows may ask whether Gufo Manager may use the network: allow it for the networks you mean (Private, and your VPN's). Let other devices in?",
                 "Gateway: other devices"))
@@ -193,10 +198,13 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         var local = LocalNetworks.Read();
         var v4 = local.Where(n => n.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).ToList();
-        var ranges = v4.Select(n => n.Range.ToString()).Distinct().ToList();
-        OwnNetworkLabel = ranges.Count == 0 ? "This PC's network (not on one right now)"
+        var ranges = v4.Where(n => n.Trusted).Select(n => n.Range.ToString()).Distinct().ToList();
+        OwnNetworkLabel = ranges.Count == 0 ? "This PC's network (none trusted right now)"
             : ranges.Count == 1 ? $"This PC's network ({ranges[0]})" : $"This PC's networks ({string.Join(", ", ranges)})";
-        OwnNetworksText = v4.Count == 0 ? "" : string.Join(", ", v4.Select(n => $"{n.Adapter} {n.Range}").Distinct());
+        OwnNetworksText = v4.Count == 0 ? "" : string.Join(", ", v4.Where(n => n.Trusted).Select(n => $"{n.Adapter} {n.Range}").Distinct());
+        var untrusted = v4.Where(n => !n.Trusted).Select(n => $"{n.Adapter} {n.Range} ({n.WhyNot})").Distinct().ToList();
+        UntrustedText = untrusted.Count == 0 ? ""
+            : $"Not trusted on {(untrusted.Count == 1 ? "its" : "their")} own: {string.Join(", ", untrusted)}. Add it below if you mean it.";
 
         // Only addresses the allow-list accepts: another device using one that's refused would only get an error.
         var port = _host.Settings.GatewayPort;
@@ -344,6 +352,9 @@ public sealed partial class GatewayViewModel : ObservableObject
         var gw = new GatewayHost(s.GatewayPort, ct => _ui.InvokeAsync(_snapshot, DispatcherPriority.Send, ct).Task);
         gw.Served += r => _ui.BeginInvoke(() => { Add(r); Served?.Invoke(r); });
         gw.StartOnDemand = s.GatewayStartOnDemand ? _start : null;
+        // Security review: a key asked for but none stored (a restored or hand-edited file) gets one; until then the
+        // Gateway refuses every other device rather than letting them in without one.
+        if (s.GatewayNetwork && s.GatewayRequireKey) EnsureKey();
         if (s.GatewayNetwork) gw.Network = Access(s);
         try
         {

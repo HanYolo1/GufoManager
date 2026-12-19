@@ -9,6 +9,12 @@
   (address, key, no web pages), the key isn't passed on to the servers, and Recent requests shows the device's
   address. The Privacy check lists devices using the Gateway and says whether a key is asked for. Turning it on asks
   first; changes are written to Activity.
+- Checked by a security review before release: "This PC's network" trusts only networks Windows calls Private or
+  Domain, up to /16 (a café's Wi-Fi or a company VPN's 10.0.0.0/8 is listed but not trusted unless you add it); a
+  device that isn't allowed is cut off before anything is read, and other devices get 16 connections of their own;
+  browsers are refused (Sec-Fetch headers), and only this PC's own names are accepted as its address; a key asked
+  for but missing refuses everyone until one is made; other devices get no error details; loading a settings file
+  keeps this PC's networks and key setting; without IPv6, the Gateway listens on IPv4 only.
 
 ## 0.60.3
 

@@ -63,7 +63,16 @@ public sealed record IpRange(IPAddress Network, int Prefix)
 
 /// <summary>A network this PC is on now: its range, the adapter's name, and this PC's address in it.</summary>
 /// <param name="Dhcp">The address came from DHCP, so the router may give this PC another one later.</param>
-public sealed record LocalNetwork(IpRange Range, string Adapter, IPAddress Address, bool Dhcp = false);
+/// <param name="Public">Windows calls the network Public (a café's Wi-Fi, a hotspot, an unidentified network).</param>
+public sealed record LocalNetwork(IpRange Range, string Adapter, IPAddress Address, bool Dhcp = false, bool Public = false)
+{
+    /// <summary>Security review (0.61.0): wider than /16 (IPv4) or /64 (IPv6), such as a company VPN's 10.0.0.0/8.</summary>
+    public bool TooWide => Range.Prefix < (Range.Network.AddressFamily == AddressFamily.InterNetwork ? 16 : 64);
+    /// <summary>Trusted by "This PC's network": not Public in Windows, and not too wide. Others need adding by hand.</summary>
+    public bool Trusted => !Public && !TooWide;
+    /// <summary>Why it isn't trusted, for the page ("" when it is).</summary>
+    public string WhyNot => Public ? "Windows calls it a Public network" : TooWide ? "it's wider than /16" : "";
+}
 
 /// <summary>
 /// 0.61.0: who may use the Gateway from another device. Programs on this PC always may. Another device may when its
@@ -74,8 +83,10 @@ public sealed class NetworkAccess
 {
     public bool OwnNetwork { get; init; }
     public IReadOnlyList<IpRange> Ranges { get; init; } = Array.Empty<IpRange>();
-    /// <summary>Null or empty: no key asked for.</summary>
+    /// <summary>The key other devices must send (when <see cref="RequireKey"/>).</summary>
     public string? Key { get; init; }
+    /// <summary>A key is asked for. Security review: with none stored, every other device is refused (fails closed).</summary>
+    public bool RequireKey { get; init; }
     /// <summary>The networks this PC is on now (read again at most every 30 seconds by default).</summary>
     public Func<IReadOnlyList<LocalNetwork>> Local { get; init; } = LocalNetworks.Cached;
 
@@ -83,13 +94,14 @@ public sealed class NetworkAccess
     {
         if (address is null) return false;
         if (Ranges.Any(r => r.Contains(address))) return true;
-        return OwnNetwork && Local().Any(n => n.Range.Contains(address));
+        return OwnNetwork && Local().Any(n => n.Trusted && n.Range.Contains(address));
     }
 
     /// <summary>Whether a request brings the key ("Authorization: Bearer key" or "X-Api-Key: key"); true when none is asked for.</summary>
     public bool KeyOk(string? authorization, string? apiKey)
     {
-        if (string.IsNullOrEmpty(Key)) return true;
+        if (!RequireKey) return true;
+        if (string.IsNullOrEmpty(Key)) return false;
         var sent = apiKey?.Trim();
         if (string.IsNullOrEmpty(sent) && authorization is { } a && a.TrimStart().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             sent = a.TrimStart()[7..].Trim();
@@ -100,7 +112,7 @@ public sealed class NetworkAccess
     public string Describe()
     {
         var parts = new List<string>();
-        if (OwnNetwork) parts.AddRange(Local().Select(n => $"{n.Range} ({n.Adapter})"));
+        if (OwnNetwork) parts.AddRange(Local().Where(n => n.Trusted).Select(n => $"{n.Range} ({n.Adapter})"));
         parts.AddRange(Ranges.Select(r => r.ToString()));
         return parts.Count == 0 ? "no networks" : string.Join(", ", parts.Distinct());
     }
@@ -133,6 +145,7 @@ public static class LocalNetworks
     public static IReadOnlyList<LocalNetwork> Read()
     {
         var list = new List<LocalNetwork>();
+        var categories = Categories();
         try
         {
             foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
@@ -140,6 +153,7 @@ public static class LocalNetworks
                 if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
                 if (IsVirtualSwitch(nic.Name, nic.Description)) continue;
                 var props = nic.GetIPProperties();
+                bool isPublic = !categories.TryGetValue(Guid.TryParse(nic.Id, out var g) ? g : Guid.Empty, out var cat) || cat == 0;
                 bool dhcp = false;
                 try { dhcp = props.GetIPv4Properties()?.IsDhcpEnabled ?? false; }
                 catch (Exception e) when (e is NetworkInformationException or PlatformNotSupportedException) { }
@@ -151,7 +165,7 @@ public static class LocalNetworks
                     int prefix = u.PrefixLength;
                     if (prefix <= 0) continue;
                     if (IpRange.TryParse($"{a}/{Math.Max(prefix, a.AddressFamily == AddressFamily.InterNetwork ? 8 : 16)}", out var r, out _))
-                        list.Add(new LocalNetwork(r!, nic.Name, a, dhcp && a.AddressFamily == AddressFamily.InterNetwork));
+                        list.Add(new LocalNetwork(r!, nic.Name, a, dhcp && a.AddressFamily == AddressFamily.InterNetwork, isPublic));
                 }
             }
         }
@@ -159,7 +173,91 @@ public static class LocalNetworks
         return list;
     }
 
+    /// <summary>
+    /// Each connected adapter's network category from Windows' Network List Manager: 0 Public, 1 Private, 2 Domain.
+    /// An adapter missing here (or when it can't be read) counts as Public, so nothing is trusted by mistake.
+    /// </summary>
+    public static Dictionary<Guid, int> Categories()
+    {
+        var map = new Dictionary<Guid, int>();
+        if (!OperatingSystem.IsWindows()) return map;
+        object? manager = null;
+        try
+        {
+            var type = Type.GetTypeFromCLSID(new Guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B"));
+            if (type is null) return map;
+            manager = Activator.CreateInstance(type);
+            if (manager is not Nlm.INetworkListManager nlm) return map;
+            var connections = nlm.GetNetworkConnections();
+            while (connections.Next(1, out var connection, out var fetched) == 0 && fetched == 1 && connection is not null)
+            {
+                var adapter = connection.GetAdapterId();
+                int category = connection.GetNetwork().GetCategory();
+                // An adapter on two networks: the least trusted one counts.
+                map[adapter] = map.TryGetValue(adapter, out var was) ? Math.Min(was, category) : category;
+            }
+        }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidCastException or ArgumentException
+                                   or TypeLoadException or NotSupportedException or System.Runtime.InteropServices.InvalidComObjectException) { }
+        finally
+        {
+            if (manager is not null && System.Runtime.InteropServices.Marshal.IsComObject(manager)) System.Runtime.InteropServices.Marshal.ReleaseComObject(manager);
+        }
+        return map;
+    }
+
     /// <summary>Hyper-V's virtual switches ("vEthernet (WSL)", "vEthernet (Default Switch)").</summary>
     public static bool IsVirtualSwitch(string name, string description) =>
         name.StartsWith("vEthernet", StringComparison.OrdinalIgnoreCase) || description.Contains("Hyper-V Virtual Ethernet", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>Windows' Network List Manager (netlistmgr.h), only as much as reading each adapter's network category needs.</summary>
+internal static class Nlm
+{
+    [System.Runtime.InteropServices.ComImport, System.Runtime.InteropServices.Guid("DCB00000-570F-4A9B-8D69-199FDBA5723B"),
+     System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsDual)]
+    internal interface INetworkListManager
+    {
+        object GetNetworks(int flags);
+        INetwork GetNetwork(Guid id);
+        IEnumNetworkConnections GetNetworkConnections();
+    }
+
+    [System.Runtime.InteropServices.ComImport, System.Runtime.InteropServices.Guid("DCB00006-570F-4A9B-8D69-199FDBA5723B"),
+     System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsDual)]
+    internal interface IEnumNetworkConnections
+    {
+        object NewEnum();
+        [System.Runtime.InteropServices.PreserveSig] int Next(uint count, out INetworkConnection? connection, out uint fetched);
+    }
+
+    [System.Runtime.InteropServices.ComImport, System.Runtime.InteropServices.Guid("DCB00005-570F-4A9B-8D69-199FDBA5723B"),
+     System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsDual)]
+    internal interface INetworkConnection
+    {
+        INetwork GetNetwork();
+        bool IsConnectedToInternet();
+        bool IsConnected();
+        int GetConnectivity();
+        Guid GetConnectionId();
+        Guid GetAdapterId();
+    }
+
+    [System.Runtime.InteropServices.ComImport, System.Runtime.InteropServices.Guid("DCB00002-570F-4A9B-8D69-199FDBA5723B"),
+     System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsDual)]
+    internal interface INetwork
+    {
+        string GetName();
+        void SetName(string name);
+        string GetDescription();
+        void SetDescription(string description);
+        Guid GetNetworkId();
+        int GetDomainType();
+        object GetNetworkConnections();
+        void GetTimeCreatedAndConnected(out uint lowCreated, out uint highCreated, out uint lowConnected, out uint highConnected);
+        bool IsConnectedToInternet();
+        bool IsConnected();
+        int GetConnectivity();
+        int GetCategory();
+    }
 }

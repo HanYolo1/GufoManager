@@ -29,7 +29,10 @@ public sealed class GatewayHost : IDisposable
     /// <summary>Images and audio files can be large.</summary>
     public const int MaxBody = 100 << 20;
     public const string ServedByHeader = "X-Gufo-Served-By";
+    /// <summary>Security review (0.61.0): other devices get their own, smaller share, so they can't crowd out this PC's apps.</summary>
+    public const int MaxRemoteConnections = 16;
     private int _active;
+    private int _remoteActive;
 
     private readonly Func<CancellationToken, Task<GatewaySnapshot>> _snapshot;
     private readonly HttpClient _http;
@@ -77,12 +80,63 @@ public sealed class GatewayHost : IDisposable
     {
         // 0.61.0: with other devices allowed, every address of this PC (IPv4 and IPv6); each request is checked below.
         OnNetwork = Network is not null;
-        _listener = OnNetwork ? new TcpListener(IPAddress.IPv6Any, Port) : new TcpListener(IPAddress.Loopback, Port);
-        if (OnNetwork) _listener.Server.DualMode = true;
-        _listener.Server.ExclusiveAddressUse = true;
-        _listener.Start();
+        if (!OnNetwork) _listener = Listen(IPAddress.Loopback, false);
+        else
+        {
+            // Security review: without IPv6 (turned off on the adapter or in Windows), IPv4 only, rather than not at all.
+            try { _listener = Listen(IPAddress.IPv6Any, true); }
+            catch (SocketException e) when (e.SocketErrorCode is not (SocketError.AddressAlreadyInUse or SocketError.AccessDenied))
+            {
+                _listener = Listen(IPAddress.Any, false);
+            }
+        }
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
         _ = Task.Run(AcceptLoopAsync);
+    }
+
+    private TcpListener Listen(IPAddress address, bool dual)
+    {
+        var l = new TcpListener(address, Port);
+        try
+        {
+            if (dual) l.Server.DualMode = true;
+            l.Server.ExclusiveAddressUse = true;
+            l.Start();
+            return l;
+        }
+        catch { l.Stop(); throw; }
+    }
+
+    /// <summary>The local address it listens on (for tests and the page).</summary>
+    public IPEndPoint? Endpoint => _listener?.LocalEndpoint as IPEndPoint;
+
+    /// <summary>What to do with a new connection, before anything is read from it.</summary>
+    public enum Admission { Local, Remote, NotAllowed, Busy }
+
+    /// <summary>
+    /// Security review (0.61.0): another device whose address isn't allowed is turned away at once, holding no slot;
+    /// one that is allowed takes one of <see cref="MaxRemoteConnections"/>, apart from this PC's.
+    /// </summary>
+    public Admission Admit(IPAddress? address)
+    {
+        if (address is { IsIPv4MappedToIPv6: true }) address = address.MapToIPv4();
+        bool local = address is null || IPAddress.IsLoopback(address);
+        if (!local && Network?.Allows(address) != true) return Admission.NotAllowed;
+        if (Interlocked.Increment(ref _active) > McpHttpHost.MaxConnections) { Interlocked.Decrement(ref _active); return Admission.Busy; }
+        if (local) return Admission.Local;
+        if (Interlocked.Increment(ref _remoteActive) > MaxRemoteConnections)
+        {
+            Interlocked.Decrement(ref _remoteActive); Interlocked.Decrement(ref _active);
+            return Admission.Busy;
+        }
+        return Admission.Remote;
+    }
+
+    /// <summary>Gives back the slot <see cref="Admit"/> took.</summary>
+    public void Release(Admission a)
+    {
+        if (a is Admission.Local or Admission.Remote) Interlocked.Decrement(ref _active);
+        if (a == Admission.Remote) Interlocked.Decrement(ref _remoteActive);
     }
 
     private async Task AcceptLoopAsync()
@@ -93,17 +147,32 @@ public sealed class GatewayHost : IDisposable
             try { client = await _listener!.AcceptTcpClientAsync(_cts.Token); }
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
             client.NoDelay = true;
-            // 0.59.4: at most McpHttpHost.MaxConnections requests at once; one more is told it's busy.
-            if (Interlocked.Increment(ref _active) > McpHttpHost.MaxConnections)
+            var remote = client.Client.RemoteEndPoint as IPEndPoint;
+            var admission = Admit(remote?.Address);
+            if (admission == Admission.NotAllowed)
             {
-                Interlocked.Decrement(ref _active);
-                _ = McpHttpHost.RefuseBusyAsync(client, "Busy: Gufo Manager's Gateway is answering " + McpHttpHost.MaxConnections + " requests. Try again shortly.");
+                // Closed at once, nothing read; Recent requests and Activity count it.
+                var from = (remote!.Address.IsIPv4MappedToIPv6 ? remote.Address.MapToIPv4() : remote.Address).ToString();
+                client.Client.LingerState = new LingerOption(true, 0);
+                client.Dispose();
+                try
+                {
+                    Served?.Invoke(new GatewayRecord(DateTime.Now, remote.Port, "", "(connection)", "", null, null, null, 403, 0, null,
+                        $"{from} isn't on a network the Gateway accepts", From: from));
+                }
+                catch (Exception) { /* a listener's problem must never break the Gateway */ }
+                continue;
+            }
+            // 0.59.4: at most McpHttpHost.MaxConnections requests at once (other devices: MaxRemoteConnections); one more is told it's busy.
+            if (admission == Admission.Busy)
+            {
+                _ = McpHttpHost.RefuseBusyAsync(client, "Busy: Gufo Manager's Gateway is answering as many requests as it takes. Try again shortly.");
                 continue;
             }
             _ = Task.Run(async () =>
             {
                 try { await ServeAsync(client); }
-                finally { Interlocked.Decrement(ref _active); }
+                finally { Release(admission); }
             });
         }
     }
@@ -206,14 +275,15 @@ public sealed class GatewayHost : IDisposable
                 }
                 catch (HttpRequestException e)
                 {
-                    var text = $"{route.Server!.Name} didn't answer: {e.Message}";
+                    var detail = $"{route.Server!.Name} didn't answer: {e.Message}";
+                    var text = from is null ? detail : $"{route.Server.Name} didn't answer.";   // no details for other devices
                     if (progress.HeadSent)
                     {
                         await WriteChunkAsync(stream, Encoding.UTF8.GetBytes("data: " + GatewayRouter.ErrorBody(text, "server_error", null) + "\n\n"), call.Token);
                         await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), call.Token);
                     }
                     else await WriteErrorAsync(stream, 502, text, call.Token, "server_error", null);
-                    Record(from, clientPort, head, asked ?? "", route.Alias, route.Server.Name, 502, clock, null, text, route.Model, route.Server.Id, started);
+                    Record(from, clientPort, head, asked ?? "", route.Alias, route.Server.Name, 502, clock, null, detail, route.Model, route.Server.Id, started);
                 }
                 finally { Interlocked.Decrement(ref _inFlight); }
             }
@@ -226,8 +296,9 @@ public sealed class GatewayHost : IDisposable
             catch (Exception e)
             {
                 // Anything else (a bug): answer 500 if nothing was sent yet, and record it, rather than just closing.
+                // Security review: another device gets no details (paths, internals); they go to Recent requests here.
                 if (stream is not null && !progress.HeadSent)
-                    try { await WriteErrorAsync(stream, 500, "Gufo Manager's Gateway failed: " + e.Message, _cts.Token, "server_error", null); }
+                    try { await WriteErrorAsync(stream, 500, from is null ? "Gufo Manager's Gateway failed: " + e.Message : "Gufo Manager's Gateway failed. Details are on the PC running it.", _cts.Token, "server_error", null); }
                     catch (Exception w) when (w is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
                 if (head is not null)
                     Record(from, clientPort, head, asked ?? "", route?.Alias, route?.Server?.Name, 500, clock, null, "The Gateway failed: " + e.Message, route?.Model);
@@ -281,7 +352,9 @@ public sealed class GatewayHost : IDisposable
         if (network is null || !network.Allows(address))
             return (403, $"Forbidden: {address} isn't on a network Gufo Manager's Gateway accepts. Add it on the Gateway page, under Other devices.");
         if (!IsThisPcHost(h["host"], port)) return (403, "Forbidden: wrong Host");
-        if (h["origin"] is not null) return (403, "Forbidden: requests from web pages aren't allowed");
+        // Security review: browsers send Sec-Fetch-* with every request (and Origin with most): no web page, even a GET.
+        if (h["origin"] is not null || h.Headers.Keys.Any(k => k.StartsWith("sec-fetch-", StringComparison.OrdinalIgnoreCase)))
+            return (403, "Forbidden: requests from web pages aren't allowed");
         if (!network.KeyOk(h["authorization"], h["x-api-key"]))
             return (401, "Unauthorized: send the Gateway's key as the API key (Gateway page, Other devices).");
         var path = h.Target.Split('?')[0];
@@ -290,8 +363,12 @@ public sealed class GatewayHost : IDisposable
         return null;
     }
 
-    /// <summary>A Host for this PC from another device: an address, or this PC's name (with any domain), and this port.</summary>
-    public static bool IsThisPcHost(string? host, int port, string? machine = null)
+    /// <summary>
+    /// A Host for this PC from another device, with this port: an address, this PC's name alone, or with ".local" or
+    /// one of this PC's DNS suffixes (its domain, an adapter's suffix such as a VPN's). Security review: not with any
+    /// domain, which a DNS-rebinding page could use.
+    /// </summary>
+    public static bool IsThisPcHost(string? host, int port, string? machine = null, IReadOnlyCollection<string>? suffixes = null)
     {
         if (string.IsNullOrWhiteSpace(host)) return false;
         host = host.Trim();
@@ -302,8 +379,28 @@ public sealed class GatewayHost : IDisposable
         if (name.StartsWith('[') && name.EndsWith(']')) return IPAddress.TryParse(name[1..^1], out _);
         if (IPAddress.TryParse(name, out var ip)) return ip.AddressFamily == AddressFamily.InterNetwork && name.Count(c => c == '.') == 3;
         machine ??= Environment.MachineName;
-        var first = name.Split('.')[0];
-        return first.Length > 0 && string.Equals(first, machine, StringComparison.OrdinalIgnoreCase);
+        var dot = name.IndexOf('.');
+        var first = dot < 0 ? name : name[..dot];
+        if (first.Length == 0 || !string.Equals(first, machine, StringComparison.OrdinalIgnoreCase)) return false;
+        if (dot < 0) return true;
+        var suffix = name[(dot + 1)..].TrimEnd('.');
+        return suffix.Equals("local", StringComparison.OrdinalIgnoreCase)
+               || (suffixes ?? DnsSuffixes()).Any(s => string.Equals(s.Trim('.'), suffix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>This PC's DNS suffixes: its domain and each adapter's connection suffix (a VPN's, for example).</summary>
+    public static IReadOnlyCollection<string> DnsSuffixes()
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var domain = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().DomainName;
+            if (!string.IsNullOrWhiteSpace(domain)) set.Add(domain.Trim('.'));
+            foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                if (nic.GetIPProperties().DnsSuffix is { Length: > 0 } s) set.Add(s.Trim('.'));
+        }
+        catch (System.Net.NetworkInformation.NetworkInformationException) { }
+        return set;
     }
 
     /// <summary>The "model" the request names: a JSON body's field, or a form's "model" part; null when none.</summary>
