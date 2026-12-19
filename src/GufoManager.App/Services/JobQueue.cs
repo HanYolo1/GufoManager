@@ -21,6 +21,11 @@ public sealed partial class JobQueue : ObservableObject
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private int _queuedCount;
 
+    /// <summary>0.63.0: the exit code a job stopped with Cancel reports to <see cref="JobFinished"/>.</summary>
+    public const int CancelledCode = -2;
+    private CancellationTokenSource? _cts;
+    private TaskCompletionSource? _ended;
+
     /// <summary>Raised on the UI thread when a job ends (job, exit code).</summary>
     public event Action<GufoJob, int>? JobFinished;
 
@@ -41,6 +46,30 @@ public sealed partial class JobQueue : ObservableObject
 
     public bool IsQueuedOrRunning(string args) =>
         (Current is not null && string.Join(' ', Current.Args) == args) || _queue.Any(j => string.Join(' ', j.Args) == args);
+
+    /// <summary>
+    /// 0.63.0: stops the running job (its gufo process and the processes it started); the task completes once
+    /// it has ended, so its files are free. Null when nothing runs. Jobs queued after it still run.
+    /// </summary>
+    public Task? CancelCurrent()
+    {
+        if (Current is null || _cts is null) return null;
+        _cts.Cancel();
+        return _ended?.Task;
+    }
+
+    /// <summary>0.63.0: takes a model's jobs off the queue (not the running one); how many were taken off.</summary>
+    public int RemoveQueued(string modelId)
+    {
+        var keep = _queue.Where(j => j.ModelId != modelId).ToList();
+        int removed = _queue.Count - keep.Count;
+        if (removed == 0) return 0;
+        _queue.Clear();
+        foreach (var j in keep) _queue.Enqueue(j);
+        QueuedCount = _queue.Count;
+        UpdateStatus();
+        return removed;
+    }
 
     public void Enqueue(GufoJob job)
     {
@@ -65,10 +94,17 @@ public sealed partial class JobQueue : ObservableObject
             Output = _buffer.Text;
             _flush.Start();
             int code;
+            using var cts = new CancellationTokenSource();
+            _cts = cts;
+            _ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             try
             {
-                var r = await Task.Run(() => _cli.RunAsync(job.Args, text => _incoming.Enqueue(text)));
+                var r = await Task.Run(() => _cli.RunAsync(job.Args, text => _incoming.Enqueue(text), cts.Token));
                 code = r.ExitCode;
+            }
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
+            {
+                code = CancelledCode;
             }
             catch (Exception e)
             {
@@ -76,11 +112,14 @@ public sealed partial class JobQueue : ObservableObject
                 code = -1;
             }
             _flush.Stop();
-            _incoming.Enqueue(code == 0 ? "\n[finished]\n" : $"\n[failed: exit code {code}]\n");
+            _incoming.Enqueue(code == 0 ? "\n[finished]\n" : code == CancelledCode ? "\n[cancelled]\n" : $"\n[failed: exit code {code}]\n");
             FlushOutput();
             LastOutput = _buffer.Text;
+            _cts = null;
             Current = null;
-            StatusText = code == 0 ? $"{job.Label}: finished." : $"{job.Label}: failed (exit code {code}); details below.";
+            StatusText = code == 0 ? $"{job.Label}: finished." : code == CancelledCode ? $"{job.Label}: cancelled."
+                : $"{job.Label}: failed (exit code {code}); details below.";
+            _ended.TrySetResult();
             // 0.34.1: each handler on its own, so one that fails doesn't stop the jobs still queued.
             foreach (var handler in JobFinished?.GetInvocationList() ?? Array.Empty<Delegate>())
             {

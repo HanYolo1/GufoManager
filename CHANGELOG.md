@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.63.0
+
+- **Cancel downloads.** On the Models page, Cancel beside the progress stops the running task. For a download
+  you choose to keep what's downloaded, so downloading it again carries on from there, or delete it to free the
+  space (it says how much). It also stops a download started outside Gufo Manager.
+- **Remove** takes a queued download off the queue before it starts.
+- Each cancel and removal is written to Activity.
+
 ## 0.62.2
 
 - **A server's "--host" counts every 127.x address as this PC**, so Extra options such as `--host 127.0.0.2`

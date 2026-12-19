@@ -56,6 +56,35 @@ public sealed partial class DownloadMonitor
         return (left, parts);
     }
 
+    /// <summary>0.63.0: the partly downloaded files in a downloads folder (.part and .progress).</summary>
+    public static IReadOnlyList<FileInfo> PartialFiles(string downloadsDir) =>
+        !Directory.Exists(downloadsDir) ? Array.Empty<FileInfo>()
+        : new DirectoryInfo(downloadsDir).EnumerateFiles("*.part").Concat(new DirectoryInfo(downloadsDir).EnumerateFiles("*.progress")).ToList();
+
+    /// <summary>
+    /// 0.63.0: deletes the partly downloaded files after a cancelled download, trying again for a few seconds
+    /// while the stopped process lets go of them. Only .part and .progress files; finished models are elsewhere.
+    /// </summary>
+    public static (int Deleted, long Bytes, List<string> Failed) DeletePartial(string downloadsDir, int tries = 10, int waitMs = 500)
+    {
+        int deleted = 0; long bytes = 0; var failed = new List<string>();
+        foreach (var f in PartialFiles(downloadsDir))
+        {
+            long size = 0;
+            try { size = f.Length; } catch (IOException) { }
+            for (int i = 1; ; i++)
+            {
+                try { f.Delete(); deleted++; bytes += size; break; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    if (i >= tries) { failed.Add(f.Name); break; }
+                    Thread.Sleep(waitMs);
+                }
+            }
+        }
+        return (deleted, bytes, failed);
+    }
+
     /// <summary>Which model a `gufo model install|update` command line works on; null if it isn't one.</summary>
     public static string? ParseInstallTarget(string commandLine)
     {

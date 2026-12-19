@@ -38,7 +38,7 @@ public class CommandSearchCoverageTests
         ["AddServer"] = "takes the kind of server, picked from the Add a server menu",
         ["BrowseEngineFolder"] = Row, ["AddEngineFromServer"] = "the Engine row of a server's Settings; Ctrl+K has Add another engine", ["BrowseExe"] = Row, ["RemoveEngine"] = Row,
         ["OpenQualityReport"] = Row, ["Repair"] = Row, ["UpdateModel"] = Row, ["DownloadModel"] = Row, ["AddPart"] = Row,
-        ["RemoveModel"] = Row, ["CheckFiles"] = Row, ["OpenModelFolder"] = Row,
+        ["RemoveModel"] = Row, ["CheckFiles"] = Row, ["OpenModelFolder"] = Row, ["RemoveQueued"] = Row, ["CancelTask"] = InPage,
         ["AddFoundModel"] = Row, ["AddOwnServer"] = Row, ["BrowseDrafter"] = Row, ["BrowseMmproj"] = Row, ["ClearMmproj"] = Row,
         ["OpenOwnFolder"] = Row, ["RemoveOwn"] = Row, ["RemoveOwnFolder"] = Row,
         ["ViewLog"] = Row, ["Stop"] = Row, ["Start"] = Row, ["Undo"] = Row, ["Manage"] = Row, ["Forget"] = Row,

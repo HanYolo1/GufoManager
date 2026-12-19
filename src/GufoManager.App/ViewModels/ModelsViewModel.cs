@@ -104,8 +104,11 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public bool NeedsExtension => !Installed && Model.NeedsExtension;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTask), nameof(TaskText), nameof(CanGet))]
+    [NotifyPropertyChangedFor(nameof(IsTask), nameof(TaskText), nameof(CanGet), nameof(IsQueued))]
     private string _status;
+
+    /// <summary>0.63.0: waiting its turn in the queue; Remove takes it off.</summary>
+    public bool IsQueued => Status == "queued";
 
     /// <summary>A task in progress for this model (queued, downloading, checking).</summary>
     public bool IsTask => ModelBrowse.IsTask(Status);
@@ -170,6 +173,9 @@ public sealed partial class ModelsViewModel : ObservableObject
     private readonly DownloadMonitor _monitor = new();
     private readonly Dictionary<string, long> _sizes = new();
     private bool _wasDownloading;
+    /// <summary>0.63.0: a gufo download this Gufo Manager didn't start (a terminal, another copy); 0 when none.</summary>
+    private int _otherDownloadPid;
+    private string _otherDownloadWhat = "";
 
     public JobQueue Jobs { get; }
     /// <summary>Every model in Gufo's catalog (installed or not).</summary>
@@ -239,6 +245,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         {
             if (e.PropertyName == nameof(JobQueue.StatusText) && !_wasDownloading) ProgressText = Jobs.StatusText;
             if (e.PropertyName == nameof(JobQueue.Current) && Jobs.IsBusy) OutputVisible = true;
+            if (e.PropertyName == nameof(JobQueue.Current)) OnPropertyChanged(nameof(CanCancel));
         };
     }
 
@@ -630,10 +637,77 @@ public sealed partial class ModelsViewModel : ObservableObject
         if (row is { Installed: true }) Shell.OpenFolder(Path.Combine(ModelsDir, row.Id));
     }
 
+    /// <summary>0.63.0: a task (or a download started elsewhere) runs that Cancel can stop.</summary>
+    public bool CanCancel => Jobs.IsBusy || _otherDownloadPid != 0;
+
+    private void SetOtherDownload(int pid, string what)
+    {
+        if (pid == _otherDownloadPid && what == _otherDownloadWhat) return;
+        _otherDownloadPid = pid;
+        _otherDownloadWhat = what;
+        OnPropertyChanged(nameof(CanCancel));
+    }
+
+    /// <summary>
+    /// 0.63.0: stops the running task. For a download it first asks whether to keep the part downloaded (installing
+    /// again carries on from it) or delete it to free the space; either way it is written to Activity.
+    /// </summary>
+    [RelayCommand]
+    private async Task CancelTask()
+    {
+        var job = Jobs.Current;
+        int otherPid = job is null ? _otherDownloadPid : 0;
+        if (job is null && otherPid == 0) return;
+        bool download = job is null || job.Args is ["model", "install" or "update", ..];
+        var what = job?.Label ?? $"Downloading {_otherDownloadWhat}";
+        var downloads = Path.Combine(ModelsDir, "downloads");
+        bool delete = false;
+        if (download)
+        {
+            long bytes = DownloadMonitor.PartialFiles(downloads).Sum(f => { try { return f.Length; } catch (IOException) { return 0L; } });
+            var queued = job is not null && Jobs.QueuedCount > 0
+                ? $" The {Jobs.QueuedCount} task{(Jobs.QueuedCount == 1 ? "" : "s")} queued after it still run; Remove takes a download off the queue." : "";
+            var elsewhere = job is null ? " It was started outside Gufo Manager (a terminal or another copy); this stops it there too." : "";
+            var pick = Shell.AskChoice("Cancel the download", $"Stop \"{what}\"?{elsewhere}{queued}", new[]
+            {
+                ("Keep what's downloaded", "Downloading it again later carries on from here."),
+                ("Delete what's downloaded", bytes > 0 ? $"Frees about {Format.Size(bytes)} in {downloads}. This can't be undone." : "Nothing has been saved yet."),
+            }, "Stop", "Keep downloading");
+            if (pick is null) return;
+            delete = pick == 1;
+        }
+        else if (!Shell.Confirm($"Stop \"{what}\"?", "Cancel")) return;
+
+        if (job is not null)
+        {
+            if (!ReferenceEquals(Jobs.Current, job)) return;   // it ended while the question was open
+            if (Jobs.CancelCurrent() is { } ended) await ended;
+        }
+        else await GufoProcesses.KillAndWaitAsync(new[] { otherPid });
+
+        if (!download) { _host.Activity.Record($"Cancelled: {what}"); return; }
+        if (!delete) { _host.Activity.Record($"Cancelled: {what}; the part downloaded is kept, and downloading it again carries on from it"); return; }
+        var (count, freed, failed) = await Task.Run(() => DownloadMonitor.DeletePartial(downloads));
+        var note = failed.Count == 0 ? "" : $"; {failed.Count} file(s) still in use weren't deleted";
+        _host.Activity.Record($"Cancelled: {what}; deleted the part downloaded ({count} file(s), {Format.Size(freed)}){note}", problem: failed.Count > 0);
+        if (failed.Count > 0) Shell.Error($"{failed.Count} file(s) in {downloads} are still in use and weren't deleted. Try again in a minute, or delete the .part files there once nothing downloads.");
+        await RefreshAsync();
+    }
+
+    /// <summary>0.63.0: takes a queued download off the queue, before it starts; written to Activity.</summary>
+    [RelayCommand]
+    private void RemoveQueued(ModelRowViewModel? row)
+    {
+        if (row is null || Jobs.RemoveQueued(row.Id) == 0) return;
+        row.Status = row.Model.Status;
+        _host.Activity.Record($"Removed {row.Name} from the download queue");
+    }
+
     /// <summary>Polls download progress (call from the UI timer with a fresh process list).</summary>
     public async Task PollDownloadsAsync(IReadOnlyList<GufoProcess> processes)
     {
         var st = _monitor.Poll(ModelsDir, processes, _sizes);
+        SetOtherDownload(st is not null && Jobs.Current?.Args is not [ "model", "install" or "update", .. ] ? st.Pid : 0, st?.What ?? "");
         if (st is null)
         {
             if (_wasDownloading)
