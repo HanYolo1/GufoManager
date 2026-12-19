@@ -2257,8 +2257,8 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <Grid Margin="0,2">
-                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" MinWidth="92"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,0" MaxWidth="200" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/>
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/>
                                                         <TextBox Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Url, Mode=OneWay}" AutomationProperties.Name="{Binding Label, StringFormat='Address through {0}'}"/>
                                                         <Button Grid.Column="2" Style="{StaticResource Quiet}" Margin="6,0,0,0" CommandParameter="{Binding}"
                                                                 Command="{Binding DataContext.CopyDeviceUrlCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
@@ -2437,12 +2437,14 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                     <WrapPanel>
-                                        <TextBox Text="{Binding NewRange, UpdateSourceTrigger=PropertyChanged}" Width="170" Margin="0,0,8,4" AutomationProperties.Name="Another network to allow"
+                                        <TextBlock Text="Network" VerticalAlignment="Center" Margin="0,0,8,4"/>
+                                        <TextBox Text="{Binding NewRange, UpdateSourceTrigger=PropertyChanged}" Width="170" Margin="0,0,12,4" AutomationProperties.Name="Another network to allow"
                                                  ToolTip="A range of addresses, such as your VPN's: 100.64.0.0/10 for NetBird or Tailscale, 10.8.0.0/24 for a WireGuard server's clients. One address works too. Ranges wider than /8 aren't accepted."/>
+                                        <TextBlock Text="Label" VerticalAlignment="Center" Margin="0,0,8,4"/>
                                         <TextBox Text="{Binding NewRangeLabel, UpdateSourceTrigger=PropertyChanged}" Width="140" Margin="0,0,8,4" AutomationProperties.Name="Label for that network (optional)"
                                                  ToolTip="Optional, such as VPN clients"/>
                                         <Button Content="Add a network" Command="{Binding AddRangeCommand}" Margin="0,0,8,4"/>
-                                        <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,0,4" Text="such as 100.64.0.0/10 · NetBird"/>
+                                        <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,0,4" Text="such as 100.64.0.0/10 and NetBird; the label is optional"/>
                                     </WrapPanel>
                                     <TextBlock Text="{Binding RangeMessage}" Style="{StaticResource Hint}" Foreground="{DynamicResource SystemFillColorCautionBrush}" TextWrapping="Wrap"
                                                Visibility="{Binding RangeMessage, Converter={StaticResource TextToVisible}}"/>

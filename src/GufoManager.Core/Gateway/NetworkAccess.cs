@@ -126,7 +126,10 @@ public static class LocalNetworks
         return list;
     }
 
-    /// <summary>Adapters that are up (not loopback): each IPv4 network, and each IPv6 one that isn't link-local.</summary>
+    /// <summary>
+    /// Adapters that are up: each IPv4 network, and each IPv6 one that isn't link-local. Not loopback, and not Hyper-V's
+    /// virtual switches (WSL and virtual machines), which aren't networks other devices are on.
+    /// </summary>
     public static IReadOnlyList<LocalNetwork> Read()
     {
         var list = new List<LocalNetwork>();
@@ -135,6 +138,7 @@ public static class LocalNetworks
             foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                if (IsVirtualSwitch(nic.Name, nic.Description)) continue;
                 var props = nic.GetIPProperties();
                 bool dhcp = false;
                 try { dhcp = props.GetIPv4Properties()?.IsDhcpEnabled ?? false; }
@@ -154,4 +158,8 @@ public static class LocalNetworks
         catch (NetworkInformationException) { }
         return list;
     }
+
+    /// <summary>Hyper-V's virtual switches ("vEthernet (WSL)", "vEthernet (Default Switch)").</summary>
+    public static bool IsVirtualSwitch(string name, string description) =>
+        name.StartsWith("vEthernet", StringComparison.OrdinalIgnoreCase) || description.Contains("Hyper-V Virtual Ethernet", StringComparison.OrdinalIgnoreCase);
 }

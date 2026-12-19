@@ -87,7 +87,7 @@ public static class PrivacyCheck
         if (s.GatewayOn && s.GatewayNetwork)
             items.Add(new PrivacyItem(s.GatewayKey ? PrivacyTone.Note : PrivacyTone.Problem,
                 $"Gateway: open to {s.GatewayNetworks} · {(s.GatewayKey ? "key required" : "no key")}",
-                $"Devices on {s.GatewayNetworks} can use your running models through port {s.GatewayPort}" +
+                $"Devices on those networks can use your running models through port {s.GatewayPort}" +
                 (s.GatewayKey ? " when they send the Gateway's key." : ". Anyone on those networks can, since no key is asked for.") +
                 " Your servers themselves still listen on this PC only.", PrivacyAction.OpenGateway, "Gateway settings"));
         else if (s.GatewayOn) own.Add($"the Gateway (port {s.GatewayPort})");

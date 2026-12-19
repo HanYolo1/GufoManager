@@ -449,6 +449,9 @@ public class GatewayTests
         Assert.Equal(("100.64.0.0/10", "NetBird"), (IpRange.FromEntry("100.64.0.0/10 NetBird").Range?.ToString(), IpRange.FromEntry("100.64.0.0/10 NetBird").Label));
         Assert.Equal(("10.8.0.0/24", "VPN clients"), (IpRange.FromEntry("10.8.0.0/24  VPN clients").Range?.ToString(), IpRange.FromEntry("10.8.0.0/24  VPN clients").Label));
         Assert.Null(IpRange.FromEntry("nonsense label").Range);
+        Assert.True(LocalNetworks.IsVirtualSwitch("vEthernet (WSL)", "Hyper-V Virtual Ethernet Adapter"));
+        Assert.False(LocalNetworks.IsVirtualSwitch("NetBird", "WireGuard Tunnel"));
+        Assert.False(LocalNetworks.IsVirtualSwitch("Wi-Fi", "Intel(R) Wi-Fi 7"));
     }
 
     [Fact]
