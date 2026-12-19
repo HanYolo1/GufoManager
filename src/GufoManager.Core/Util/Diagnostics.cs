@@ -58,16 +58,24 @@ public static partial class Diagnostics
     /// values that look like secrets (Hugging Face and GitHub tokens, --api-key / --hf-token / token= values),
     /// and what identifies this PC in `gufo diagnose` (its fingerprint and PCI ids).
     /// </summary>
+    /// <summary>
+    /// 0.62.2: the step Diagnostics and MCP answers share: the profile folder (as written, with forward slashes, and
+    /// with JSON's doubled backslashes) becomes <paramref name="placeholder"/>, then the user name (3+ characters,
+    /// a whole word) becomes &lt;user&gt;.
+    /// </summary>
+    public static string ProfileAndUser(string text, string? userProfile, string? userName, string placeholder)
+    {
+        if (!string.IsNullOrEmpty(userProfile) && userProfile.Length > 3)
+            foreach (var p in new[] { userProfile.Replace(@"\", @"\\"), userProfile, userProfile.Replace('\\', '/') })
+                text = text.Replace(p, placeholder, StringComparison.OrdinalIgnoreCase);
+        if (!string.IsNullOrEmpty(userName) && userName.Length >= 3)
+            text = Regex.Replace(text, @"(?<![\w])" + Regex.Escape(userName) + @"(?![\w])", "<user>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return text;
+    }
+
     public static string Redact(string text, string? userProfile, string? userName)
     {
-        if (!string.IsNullOrEmpty(userProfile))
-        {
-            text = text.Replace(userProfile, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);
-            // The same path as JSON writes it (backslashes doubled).
-            text = text.Replace(userProfile.Replace(@"\", @"\\"), "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);
-        }
-        if (!string.IsNullOrEmpty(userName) && userName.Length >= 3)
-            text = Regex.Replace(text, @"(?<![\w])" + Regex.Escape(userName) + @"(?![\w])", "<user>", RegexOptions.IgnoreCase);
+        text = ProfileAndUser(text, userProfile, userName, "%USERPROFILE%");
         text = TokenRegex().Replace(text, "<token>");
         text = SecretOptionRegex().Replace(text, m => m.Groups[1].Value + "<hidden>");
         text = MachineIdRegex().Replace(text, m => m.Groups[1].Value + "<hidden>");

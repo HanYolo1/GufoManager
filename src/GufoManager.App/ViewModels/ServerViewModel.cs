@@ -620,7 +620,7 @@ public sealed partial class ServerViewModel : ObservableObject
         {
             string? host = a[i] == "--host" && i + 1 < a.Count ? a[i + 1]
                 : a[i].StartsWith("--host=", StringComparison.Ordinal) ? a[i]["--host=".Length..] : null;
-            if (host is not null && host is not ("127.0.0.1" or "localhost" or "::1" or "[::1]")) return true;
+            if (host is not null && !ServerArgs.IsThisDevice(host)) return true;   // 127.0.0.2 is this PC too
         }
         return false;
     }

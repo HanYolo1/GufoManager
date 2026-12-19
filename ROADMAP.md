@@ -93,7 +93,8 @@ In this order; small items grouped into one release. Each is checked against the
 - GPU memory bar, a question before a start that would pass the warning, fit hints before downloads.
 - Context calculator (0.56.0): the GPU memory a context and number of sessions need, and "Compare contexts".
 - Task profiles: named sets of servers, switched from the Server page or the tray after a preview. Starter
-  profiles (Chat, Coding, Voice, Search/RAG, Art) with suggested models (0.24.0).
+  profiles (Chat, Coding, Voice, Search/RAG, Art) with suggested models (0.24.0), which use the models you have
+  when they can (0.62.0). New profile... (0.62.0): a profile from your servers and installed models.
 - Profile rules (0.53.0): suggest a profile at certain times, on battery or when plugged in; a rule may switch on
   its own, but never stops a server in use.
 - "Stop all" on the Server page and in the tray: one question for the servers Gufo Manager runs, a separate one
@@ -152,9 +153,14 @@ In this order; small items grouped into one release. Each is checked against the
   stop, switch profile) off until turned on, and then only for apps with the MCP token (0.44.0). "Add to" for
   Copilot, Hermes, Continue and LM Studio.
 - Gateway for other devices (0.61.0): devices on this PC's networks or on ranges you add (such as a VPN's) use
-  the models through the Gateway, optionally with a key; the servers stay on this PC.
+  the models through the Gateway, optionally with a key; the servers stay on this PC. They see the models they
+  can start too, and the Gateway sends requests under the name each server answers to.
+- MCP for other devices (0.62.0): reading tools through the Gateway at `/mcp`, off by default; start, stop and
+  switch as a second opt-in that needs the key, each action logged. Limits, redacted paths and a wrong-key
+  throttle (0.62.0, 0.62.1).
 - Gateway: one address for all servers (stage 1, 0.45.0) with aliases per task profile, and start on demand
-  (stage 2, 0.46.0). Off by default; never picks a model on its own.
+  (stage 2, 0.46.0), for the task profile's servers or any of yours ("Which servers", 0.62.0). Off by default;
+  never picks a model on its own.
 - Privacy page (0.57.0): "Only allow requests from this device", on by default, and a read-only privacy check.
 
 ### App

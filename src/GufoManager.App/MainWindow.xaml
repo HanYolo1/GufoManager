@@ -3232,7 +3232,7 @@
                                             <Button Style="{StaticResource Info}" AutomationProperties.Name="About letting agent tools control servers" Margin="0,-12,0,-12"
                                                     ToolTip="They can also switch profiles. Off by default. When on, Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would pass your GPU memory warning."/>
                                         </ui:InfoAfter>
-                                        <!-- 0.59.2: the port and the token, rarely changed, folded (they showed in the Advanced view) -->
+                                        <!-- 0.59.2: the port and the token, rarely changed, folded -->
                                         <ToggleButton x:Name="McpMore" Cursor="Hand" Padding="0,4" Margin="0,6,0,0"
                                                       HorizontalAlignment="Left" AutomationProperties.Name="Port and token" ToolTip="Show the port and the token">
                                             <ToggleButton.Template>

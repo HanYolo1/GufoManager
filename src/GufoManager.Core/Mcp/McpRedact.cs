@@ -26,10 +26,7 @@ public static partial class McpRedact
         if (string.IsNullOrEmpty(s)) return s;
         // 0.62.1 review: the profile folder and the user name first: a path with a space in it ("C:\Users\John Smith\...")
         // ends the path patterns at the space, which would leave the name behind.
-        foreach (var p in new[] { profile, profile?.Replace('\\', '/') })
-            if (p is { Length: > 3 }) s = s.Replace(p, "<home>", StringComparison.OrdinalIgnoreCase);
-        if (user is { Length: >= 3 })
-            s = Regex.Replace(s, @"(?<![\w])" + Regex.Escape(user) + @"(?![\w])", "<user>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        s = Util.Diagnostics.ProfileAndUser(s, profile, user, "<home>");
         s = Regex.Replace(s, @"(?i)([\\/](?:Users|home)[\\/])[^\\/""'<>|]+(?=[\\/])", "$1<user>");
         s = CommandLine().Replace(s, "<command line>");
         s = WindowsPath().Replace(s, m => "<path>" + Tail(m.Value));

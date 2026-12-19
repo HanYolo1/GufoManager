@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using GufoManager.Core.Mcp;
+using GufoManager.Core.Util;
 
 namespace GufoManager.Core.Gateway;
 
@@ -43,7 +44,7 @@ public sealed class GatewayHost : IDisposable
     public static string ThrottleKey(string address)
     {
         if (!IPAddress.TryParse(address, out var ip)) return address;
-        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        ip = ip.Normalize();
         if (ip.AddressFamily != AddressFamily.InterNetworkV6) return ip.ToString();
         var b = ip.GetAddressBytes();
         Array.Clear(b, 8, 8);
@@ -192,7 +193,7 @@ public sealed class GatewayHost : IDisposable
     /// </summary>
     public Admission Admit(IPAddress? address)
     {
-        if (address is { IsIPv4MappedToIPv6: true }) address = address.MapToIPv4();
+        address = address?.Normalize();
         // Security review (N3): on the network, a connection whose address can't be told is refused, not taken as this PC's.
         if (address is null && (OnNetwork || Network is not null)) return Admission.NotAllowed;
         bool local = address is null || IPAddress.IsLoopback(address);
@@ -240,7 +241,7 @@ public sealed class GatewayHost : IDisposable
             if (admission == Admission.NotAllowed)
             {
                 // Closed at once, nothing read; Recent requests and Activity count it.
-                var from = remote is null ? "unknown address" : (remote.Address.IsIPv4MappedToIPv6 ? remote.Address.MapToIPv4() : remote.Address).ToString();
+                var from = remote is null ? "unknown address" : remote.Address.Normalize().ToString();
                 try { client.Client.LingerState = new LingerOption(true, 0); } catch (Exception) { }
                 client.Dispose();
                 try
@@ -273,7 +274,7 @@ public sealed class GatewayHost : IDisposable
             var remote = client.Client.RemoteEndPoint as IPEndPoint;
             int clientPort = remote?.Port ?? 0;
             // 0.61.0: another device's address ("192.168.1.31"); null for a program on this PC.
-            var address = remote?.Address is { } ra && ra.IsIPv4MappedToIPv6 ? ra.MapToIPv4() : remote?.Address;
+            var address = remote?.Address.Normalize();
             string? from = address is null || IPAddress.IsLoopback(address) ? null : address.ToString();
             McpHttpHost.Head? head = null;
             // Kept out here so a failure later still records what was asked and which server was used.
@@ -499,7 +500,7 @@ public sealed class GatewayHost : IDisposable
         if (host[(colon + 1)..] != port.ToString(CultureInfo.InvariantCulture)) return false;
         var name = host[..colon];
         if (name.StartsWith('[') && name.EndsWith(']')) return IPAddress.TryParse(name[1..^1], out _);
-        if (IPAddress.TryParse(name, out var ip)) return ip.AddressFamily == AddressFamily.InterNetwork && name.Count(c => c == '.') == 3;
+        if (IPAddress.TryParse(name, out _)) return Ip.TryParseStrict(name, out var ip) && ip.AddressFamily == AddressFamily.InterNetwork;
         machine ??= Environment.MachineName;
         var dot = name.IndexOf('.');
         var first = dot < 0 ? name : name[..dot];
