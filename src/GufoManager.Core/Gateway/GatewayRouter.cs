@@ -79,14 +79,19 @@ public static class GatewayRouter
     /// <summary>The name the server answers to; Gufo refuses any other.</summary>
     private static string SendAs(GatewayServer s) => s.ServedModel.Length > 0 ? s.ServedModel : s.ConfiguredModel;
 
-    /// <summary>The names an app can use now (for errors and /v1/models).</summary>
-    public static IReadOnlyList<(string Name, GatewayServer Server, bool Alias)> Names(GatewaySnapshot now)
+    /// <summary>
+    /// The names an app can use now (for errors and /v1/models). With <paramref name="startable"/> (0.61.0, "Start it
+    /// when an app asks for it" on), also the stopped servers of the task profile, which a request would start.
+    /// </summary>
+    public static IReadOnlyList<(string Name, GatewayServer Server, bool Alias)> Names(GatewaySnapshot now, bool startable = false)
     {
+        var p = now.ActiveProfile;
+        bool usable(GatewayServer s) => s.Running || (startable && s.Id is not null && p?.Servers.Contains(s.Id) == true);
         var list = new List<(string, GatewayServer, bool)>();
-        if (now.ActiveProfile is { } p)
+        if (p is not null)
             foreach (var (alias, id) in p.Aliases.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
-                if (now.Servers.FirstOrDefault(s => s.Id == id && s.Running) is { } s) list.Add((alias, s, true));
-        foreach (var s in now.Servers.Where(s => s.Running && SendAs(s).Length > 0))
+                if (now.Servers.FirstOrDefault(s => s.Id == id && usable(s)) is { } s) list.Add((alias, s, true));
+        foreach (var s in now.Servers.Where(s => usable(s) && SendAs(s).Length > 0).OrderByDescending(s => s.Running))
             if (!list.Any(x => Same(x.Item1, SendAs(s)))) list.Add((SendAs(s), s, false));
         return list;
     }
@@ -100,10 +105,11 @@ public static class GatewayRouter
     }
 
     /// <summary>GET /v1/models: the names available now, OpenAI style; each says which server and model answer it.</summary>
-    public static string ModelList(GatewaySnapshot now)
+    /// <param name="startable">Also list stopped servers of the task profile, marked "gufo_running": false (start on demand is on).</param>
+    public static string ModelList(GatewaySnapshot now, bool startable = false)
     {
         var data = new JsonArray();
-        foreach (var (name, server, alias) in Names(now))
+        foreach (var (name, server, alias) in Names(now, startable))
             data.Add(new JsonObject
             {
                 ["id"] = name,
@@ -113,6 +119,7 @@ public static class GatewayRouter
                 ["gufo_kind"] = server.Kind,
                 ["gufo_model"] = SendAs(server),
                 ["gufo_alias"] = alias,
+                ["gufo_running"] = server.Running,
             });
         return new JsonObject { ["object"] = "list", ["data"] = data }.ToJsonString(Mcp.McpJson.Compact);
     }

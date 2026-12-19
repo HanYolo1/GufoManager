@@ -227,7 +227,8 @@ public sealed class GatewayHost : IDisposable
                 var path = head.Target.Split('?')[0];
                 if (head.Method == "GET" && path is "/v1/models" or "/models")
                 {
-                    var list = GatewayRouter.ModelList(await _snapshot(call.Token));
+                    // 0.61.0: with start on demand, stopped models it can start are listed too, so apps (a phone's) can pick them.
+                    var list = GatewayRouter.ModelList(await _snapshot(call.Token), StartOnDemand is not null);
                     await WriteAsync(stream, 200, "application/json", Encoding.UTF8.GetBytes(list), null, call.Token);
                     return;
                 }

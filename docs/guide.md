@@ -354,7 +354,9 @@ model, changing only the model name to the one that server answers to.
 - **When a model isn't running** (off by default): tick "Start it when an app asks for it" and a request for a
   stopped server of the task profile (the active one, or the one you last switched to) starts it and waits. If
   the start would pass your GPU memory warning, the request waits for memory instead, up to the time you set.
-  Servers the Gateway started stop again after the time you set unused; yours are never stopped.
+  Servers the Gateway started stop again after the time you set unused; yours are never stopped. While it's on,
+  the model list apps see (`/v1/models`) includes those stopped models too (`"gufo_running": false`), so an app,
+  on a phone for example, can pick one and start it.
 
 ### Other devices
 

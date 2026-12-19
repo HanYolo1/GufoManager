@@ -70,6 +70,25 @@ public class GatewayTests
         Assert.Equal(new[] { "best", "Qwen4-35B-A3B" }, ids);
         Assert.Equal("Text model", (string?)list["data"]![0]!["gufo_server"]);
         Assert.Equal(true, (bool?)list["data"]![0]!["gufo_alias"]);
+        Assert.Equal(true, (bool?)list["data"]![0]!["gufo_running"]);
+    }
+
+    [Fact]
+    public void With_start_on_demand_the_model_list_also_names_what_it_can_start()
+    {
+        var now = Now(Coding(), Text(), Small(running: false));
+        var list = JsonNode.Parse(GatewayRouter.ModelList(now, startable: true))!["data"]!.AsArray();
+        Assert.Equal(new[] { "best", "fast", "Qwen4-35B-A3B", "qwen4-4b-q4" }, list.Select(d => (string?)d!["id"]));
+        Assert.Equal(new bool?[] { true, false, true, false }, list.Select(d => (bool?)d!["gufo_running"]));
+        // Each listed stopped name is one a request may start.
+        Assert.NotNull(GatewayRouter.Resolve("fast", now).Startable);
+        Assert.NotNull(GatewayRouter.Resolve("qwen4-4b-q4", now).Startable);
+        // A stopped server outside the task profile isn't listed.
+        var other = new GatewayServer("img", "Images", "image", "http://127.0.0.1:8100/v1", "", "flux-q4", false);
+        var ids = JsonNode.Parse(GatewayRouter.ModelList(Now(Coding(), Text(), other), startable: true))!["data"]!.AsArray().Select(d => (string?)d!["id"]);
+        Assert.DoesNotContain("flux-q4", ids);
+        // Without an active task profile, nothing stopped.
+        Assert.Single(JsonNode.Parse(GatewayRouter.ModelList(Now(null, Text(), Small(running: false)), startable: true))!["data"]!.AsArray());
     }
 
     [Fact]
