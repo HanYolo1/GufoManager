@@ -114,7 +114,10 @@ In this order; small items grouped into one release. Each is checked against the
 - Ready for what a later Gufo adds (0.30.0): unknown statuses, model types and draft methods work without an
   update.
 - Bring your own model (0.41.0): GGUF models outside Gufo's catalog, recognised from each file's header, with
-  their engine, speed-up, vision part and samplers.
+  their engine, speed-up, vision part and samplers. It also searches the Hugging Face cache (where Unsloth Studio
+  downloads) and folders you add (0.60.0).
+- Models Gufo streams from the SSD (0.60.2): DeepSeek V4.1 Flash runs though it is bigger than GPU memory, so it
+  gets no memory warning, and its row says "Streams from the SSD".
 - Find duplicate models (0.51.0), compared byte for byte before a copy is removed.
 - Nicknames for models (0.59.2): a short name on cards, in the sidebar, in Usage and in notifications.
 - The Experimental models view (0.26.0) became Bring your own model in 0.41.0; its list was removed in 0.55.0, when
@@ -122,7 +125,7 @@ In this order; small items grouped into one release. Each is checked against the
 
 ### Updates and safety
 
-- Gufo updates with checks, staging, rollback, free-space check, install from ZIP, extension updates.
+- Gufo updates with checks (a folder test before installing, 0.59.5), staging, rollback, free-space check, install from ZIP, extension updates.
 - Stay on a version, "Install tonight", breaking changes that mention the servers' options, the servers' options
   checked against `--help` after updates; what changed from Gufo X to Y (0.31.0).
 - Speed check after each Gufo update, with the offer to roll back.
