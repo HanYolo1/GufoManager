@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.64.0
+
+- **Quit asks first** while a download or another model task runs (it stops; a download carries on from there
+  next time), and, with "Stop the servers when I quit" on, says how many servers run and offers
+  **Quit, keep servers running**.
+- **Cancel** for Measure speed (Benchmarks) and Measure this mode (Hardware); nothing is saved.
+- **Loading time** on a server's card while its model loads, also when the Gateway starts it; Stop works meanwhile.
+- **Try again** and **Open log** when servers don't start after a profile switch or Switch back; each retry is
+  written to Activity.
+
 ## 0.63.0
 
 - **Cancel downloads.** On the Models page, Cancel beside the progress stops the running task. For a download

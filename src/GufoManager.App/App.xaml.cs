@@ -486,12 +486,31 @@ public partial class App : Application
             !Shell.ConfirmRisky($"{n} request(s) through the Gateway are still being answered. Quit anyway? Those apps lose their answers; " +
                                 "apps using a server's own address keep working.", "Quit Gufo Manager"))
             return;
+        // 0.64.0: a running download or model task stops on Quit; say so first.
+        if (stopServers && _vm?.Models.Jobs.Current is { } job &&
+            !Shell.ConfirmRisky($"\"{job.Label}\" is still running. Quit anyway? It stops" +
+                                (job.Args is ["model", "install" or "update", ..] ? "; downloading it again carries on from where it stopped." : "."),
+                                "Quit Gufo Manager"))
+            return;
+        // 0.64.0: with "Stop the servers when I quit" on, ask with the count, and offer to keep them running this time.
+        bool stopThem = stopServers && _host?.Settings.StopServersOnExit == true;
+        if (stopThem && _vm?.OtherServers.Rows.Count(r => r.Profile is not null && r.IsRunning) is > 0 and var running)
+        {
+            var pick = Shell.AskChoice("Quit Gufo Manager", $"{running} server{(running == 1 ? " is" : "s are")} running.", new[]
+            {
+                ($"Quit and stop {(running == 1 ? "it" : $"all {running}")}", "Settings has \"Stop the servers when I quit\" on."),
+                ("Quit, keep servers running", "Apps keep using them; the next Gufo Manager finds them again."),
+            }, "Quit", "Don't quit");
+            if (pick is null) return;
+            stopThem = pick == 0;
+        }
         _quitting = true;
+        if (_vm?.Models.Jobs.CancelCurrent() is { } ended) await ended;
         _vm?.Settings.SaveNow();
         _vm?.StopPolling();
         _vm?.StopMcp();
         _vm?.Gateway.Stop();
-        if (stopServers && _host?.Settings.StopServersOnExit == true)
+        if (stopThem && _host is not null)
             foreach (var p in _host.Settings.Servers) await _host.Servers.StopAsync(p);
         _vm?.WriteServerDirectory(managerRunning: false);
         _tray?.Dispose();

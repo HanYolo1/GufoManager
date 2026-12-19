@@ -112,6 +112,9 @@ public sealed partial class HardwareViewModel : ObservableObject
         finally { Measuring = false; }
     }
 
+    /// <summary>0.64.0: stops "Measure this mode"; nothing is saved.</summary>
+    [RelayCommand] private void CancelMeasureMode() => _text().MeasureCancelCommand.Execute(null);
+
     private void RefreshModes()
     {
         var text = _text();

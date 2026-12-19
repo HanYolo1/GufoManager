@@ -106,7 +106,7 @@ The **Benchmarks** tab (text servers) holds both of Gufo Manager's measurements 
 one table, newest first:
 
 - **Measure speed** sends the same short prompt 4 times and records generation and prompt speed, time to first
-  token, draft tokens accepted and the GPU memory in use.
+  token, draft tokens accepted and the GPU memory in use. **Cancel** stops it; nothing is saved.
 - **Quality check...** runs Gufo's own `gufo eval`: Gufo's pinned DS4 capability questions (hard science,
   maths and reasoning questions from [antirez/ds4](https://github.com/antirez/ds4)), asked one at a time and
   graded by Gufo. It's labelled "Gufo's DS4 capability questions · measured on this PC" and kept apart from
@@ -179,7 +179,8 @@ is for reports about Gufo, and usage counts from Gufo's logs don't cover it.
 A profile is a named set of servers, such as Coding (the text server) or Voice (text, speech to text and text to
 speech). Click one to switch: Gufo Manager first shows what stops (and what that cuts off), what starts and the
 GPU memory afterwards. Stops go first, then starts. The profile that matches what runs now has a tick. The tray
-menu has a Profiles submenu.
+menu has a Profiles submenu. If a server doesn't start, **Try again** starts just those again and **Open log**
+shows why. While a model loads, its card shows how long it has been loading; Stop works meanwhile.
 
 The profile tools are in the "..." menu beside Stop all, at the top of the Server page; the profiles themselves
 show as a row of buttons once you have one.
@@ -552,6 +553,8 @@ Simple/Advanced switch; 0.59.2 removed it.)
     smaller GPU share to give Windows more, or a larger one when servers spill into Windows' share. Gufo Manager
     never changes it: that's AMD Software, the BIOS or Armoury Crate, after a restart. Reports that a small GPU
     share is faster come from Linux; on Windows the GPU can borrow only half of Windows' share.
+  - **Stop the servers when I quit**: Quit then says how many servers run and offers **Quit, keep servers
+    running** for this time. Quitting while a download or another model task runs asks first too.
   - **Start with Windows** starts Gufo Manager in the notification area. The servers that start
     automatically then wait 60 seconds (0 to 600), so signing in isn't slowed down. With **Only when plugged
     in**, on battery they wait until the PC is plugged in. Starting a server by hand is never held back.

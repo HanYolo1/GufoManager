@@ -553,6 +553,9 @@
                         <DockPanel Visibility="{Binding BenchBusy, Converter={StaticResource BoolToVis}}">
                             <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding QualityCancelCommand}" Margin="8,0,0,0"
                                     Visibility="{Binding QualityRunning, Converter={StaticResource BoolToVis}}" ToolTip="Stops gufo eval; nothing is saved"/>
+                            <!-- 0.64.0 -->
+                            <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding MeasureCancelCommand}" Margin="8,0,0,0"
+                                    Visibility="{Binding Measuring, Converter={StaticResource BoolToVis}}" ToolTip="Stops the speed measurement; nothing is saved"/>
                             <Border CornerRadius="6" Padding="10,6" BorderThickness="1" HorizontalAlignment="Left" VerticalAlignment="Center"
                                     BorderBrush="{DynamicResource SystemFillColorCautionBrush}" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
                                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
@@ -2820,6 +2823,9 @@
                                 <WrapPanel Visibility="{Binding NeedsServer, Converter={StaticResource FalseToVisible}}">
                                     <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" MinWidth="160" Margin="0,0,8,8" AutomationProperties.Name="Power mode now"/>
                                     <Button Content="Measure this mode" Command="{Binding MeasureModeCommand}" Margin="0,0,8,8"/>
+                                    <!-- 0.64.0 -->
+                                    <Button Content="Cancel" Command="{Binding CancelMeasureModeCommand}" Margin="0,0,8,8" ToolTip="Stops the measurement; nothing is saved"
+                                            Visibility="{Binding Measuring, Converter={StaticResource BoolToVis}}"/>
                                     <TextBlock Text="{Binding ModeNote}" Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,8"
                                                Visibility="{Binding ModeNote, Converter={StaticResource TextToVisible}}"/>
                                 </WrapPanel>
