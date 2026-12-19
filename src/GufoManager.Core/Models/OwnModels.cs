@@ -96,13 +96,17 @@ public static class OwnModels
     /// Every *.gguf under the folders (at most <paramref name="depth"/> levels down), sorted into models, drafters and vision
     /// parts. 0.60.0: 6 levels, for the Hugging Face cache (hub\models--x\snapshots\&lt;hash&gt;\UD-Q8_K_XL\file.gguf).
     /// </summary>
-    public static GgufScan Scan(IEnumerable<string> folders, int depth = 6)
+    /// <param name="progress">0.65.1: told how many GGUF files have been looked at so far.</param>
+    /// <param name="ct">0.65.1: Cancel on the Models page; throws OperationCanceledException between files.</param>
+    public static GgufScan Scan(IEnumerable<string> folders, int depth = 6, Action<int>? progress = null, CancellationToken ct = default)
     {
         var models = new List<FoundGguf>(); var drafters = new List<FoundGguf>(); var mmprojs = new List<string>(); var bad = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in folders.SelectMany(f => Files(f, depth)))
         {
+            ct.ThrowIfCancellationRequested();
             if (!seen.Add(file)) continue;
+            progress?.Invoke(seen.Count);
             if (GgufFiles.IsMmproj(file)) { mmprojs.Add(file); continue; }
             if (!string.Equals(GgufFiles.FirstPart(file), file, StringComparison.OrdinalIgnoreCase)) continue; // later parts of a split model
             GgufInfo info;

@@ -539,6 +539,11 @@
                                                   ToolTip="Adds a JSON file written by gufo eval --output, run by hand"/>
                                         <MenuItem Header="Open the quality check results folder" Command="{Binding PlacementTarget.DataContext.QualityOpenFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                                         <MenuItem Header="Open the speed history file" Command="{Binding PlacementTarget.DataContext.OpenSpeedHistoryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                        <!-- 0.65.1 -->
+                                        <MenuItem Header="Copy the results" Command="{Binding PlacementTarget.DataContext.CopyBenchResultsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  ToolTip="The table as shown, tab-separated, for a spreadsheet or a message"/>
+                                        <MenuItem Header="Clear the speed history..." Command="{Binding PlacementTarget.DataContext.ClearSpeedHistoryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  ToolTip="Every server's speed measurements; asks first, with Undo. Quality checks stay"/>
                                         <MenuItem Header="Suggest settings from usage" Command="{Binding PlacementTarget.DataContext.SuggestSettingsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                   ToolTip="Looks at the requests in this server's log and suggests a context and sessions. Nothing is changed"/>
                                     </ContextMenu>
@@ -1469,8 +1474,12 @@
 
                     <!-- ===== Installed -->
                     <DockPanel Grid.Row="1" Visibility="{Binding ShowInstalled, Converter={StaticResource BoolToVis}}">
-                        <TextBlock DockPanel.Dock="Top" Text="{Binding InstalledSummary}" Style="{StaticResource Hint}" Margin="2,0,0,8"
-                                   Visibility="{Binding InstalledSummary, Converter={StaticResource TextToVisible}}"/>
+                        <!-- 0.65.1: sort, beside the summary -->
+                        <DockPanel DockPanel.Dock="Top" Margin="2,0,0,8">
+                            <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding SortChoices}" SelectedItem="{Binding InstalledSort}" MinWidth="170" Margin="12,0,0,0"
+                                      AutomationProperties.Name="Sort installed models" ToolTip="Sort installed models"/>
+                            <TextBlock Text="{Binding InstalledSummary}" Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </DockPanel>
                         <!-- 0.59.0: one banner when several models need files -->
                         <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="14,8" Margin="0,0,0,10"
                                 Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
@@ -1608,6 +1617,8 @@
                             <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="260" Margin="0,0,12,4" AutomationProperties.Name="Search models"
                                      ToolTip="Words from the model's name, description or type"/>
                             <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" MinWidth="170" Margin="0,0,12,4" AutomationProperties.Name="Model type"/>
+                            <ComboBox ItemsSource="{Binding SortChoices}" SelectedItem="{Binding CatalogSort}" MinWidth="170" Margin="0,0,12,4"
+                                      AutomationProperties.Name="Sort models" ToolTip="Sort models"/>
                             <CheckBox IsChecked="{Binding ShowRegistry}" VerticalAlignment="Center" Margin="0,0,0,4">
                                 <TextBlock Text="Also show models that need an extra extension" TextWrapping="Wrap"/>
                             </CheckBox>
@@ -1696,6 +1707,9 @@
                             <WrapPanel Margin="0,0,0,6">
                                 <Button Content="Find models on this PC" Style="{StaticResource Primary}" Margin="0,0,8,4" Command="{Binding FindOwnModelsCommand}"
                                         ToolTip="Looks through your GGUF folder (Settings), LM Studio's models folder, the Hugging Face cache and the folders you added, reading each file's header"/>
+                                <!-- 0.65.1 -->
+                                <Button Content="Cancel" Margin="0,0,8,4" Command="{Binding CancelFindCommand}" ToolTip="Stops looking; nothing is changed"
+                                        Visibility="{Binding Finding, Converter={StaticResource BoolToVis}}"/>
                                 <Button Content="Add a folder..." Margin="0,0,8,4" Command="{Binding AddOwnFolderCommand}"
                                         ToolTip="One more folder to look in, such as a second drive's models folder; folders inside it are searched too"/>
                                 <Button Content="Add a file..." Margin="0,0,8,4" Command="{Binding AddOwnFileCommand}"

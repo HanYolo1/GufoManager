@@ -142,6 +142,42 @@ public sealed partial class ServerViewModel
         finally { _measureCts = null; Measuring = false; MeasureSpeedCommand.NotifyCanExecuteChanged(); QualityRunCommand.NotifyCanExecuteChanged(); }
     }
 
+    /// <summary>0.65.1: the table as it's shown (its model filter applied), tab-separated, for a spreadsheet or a message.</summary>
+    [RelayCommand]
+    private void CopyBenchResults()
+    {
+        var lines = new List<string> { "When\tKind\tModel\tSpeed\tScore\tGufo" };
+        lines.AddRange(BenchRows.Select(r => string.Join('\t', r.Run.When, r.Run.KindText, r.Run.ModelWithQuant, r.Run.SpeedText, r.Run.ScoreText, r.Run.GufoText)));
+        Shell.Copy(string.Join(Environment.NewLine, lines));
+    }
+
+    /// <summary>
+    /// 0.65.1: clears the speed history (every server's measurements: one file), after asking. The file is kept as
+    /// .bak and Undo puts it back; written to Activity. Quality checks are deleted one by one on their rows.
+    /// </summary>
+    [RelayCommand]
+    private void ClearSpeedHistory()
+    {
+        var path = _speedTest.HistoryPath;
+        int n = _speedTest.History().Count;
+        if (n == 0) { Shell.Info("No speed measurements yet."); return; }
+        if (!Shell.ConfirmRisky($"Clear all {n} speed measurement(s), of every server? Quality checks stay. Undo at the bottom of the window puts them back for a few seconds; " +
+                                $"after that the old file stays as {Path.GetFileName(path)}.bak until the next clear.", "Clear speed history")) return;
+        var bak = path + ".bak";
+        try { File.Move(path, bak, overwrite: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error("Couldn't clear the speed history: " + ErrorHints.Explain(e)); return; }
+        _host.Activity.Record($"Speed history cleared ({n} measurement(s)); the old file is {Path.GetFileName(bak)}");
+        LoadBenchmarks();
+        UndoBar.Instance.Offer($"Cleared {n} speed measurement(s).", () =>
+        {
+            if (File.Exists(path) || !File.Exists(bak)) return false;
+            File.Move(bak, path);
+            _host.Activity.Record("Speed history put back");
+            LoadBenchmarks();
+            return true;
+        });
+    }
+
     [RelayCommand] private void OpenSpeedHistory() { if (File.Exists(_speedTest.HistoryPath)) Shell.OpenFile(_speedTest.HistoryPath); else Shell.Info("No measurements yet."); }
 
     // ---- Settings advice from real usage ---------------------------------------------------

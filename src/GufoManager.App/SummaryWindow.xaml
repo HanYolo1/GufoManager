@@ -5,8 +5,9 @@
         WindowStartupLocation="CenterScreen" ShowInTaskbar="False">
     <DockPanel Margin="24">
         <TextBlock x:Name="Heading" DockPanel.Dock="Top" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12" TextWrapping="Wrap"/>
-        <Button DockPanel.Dock="Bottom" Content="OK" IsDefault="True" IsCancel="True" Click="Ok_Click" HorizontalAlignment="Right" MinWidth="96" Margin="0,16,0,0"/>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Button DockPanel.Dock="Bottom" Content="OK" IsDefault="True" IsCancel="True" Click="Ok_Click" HorizontalAlignment="Right" MinWidth="96" Margin="0,16,0,0"
+                AutomationProperties.Name="OK, close what Gufo Manager found"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" AutomationProperties.Name="What Gufo Manager found">
             <ItemsControl x:Name="Sections" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>

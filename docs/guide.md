@@ -106,7 +106,9 @@ The **Benchmarks** tab (text servers) holds both of Gufo Manager's measurements 
 one table, newest first:
 
 - **Measure speed** sends the same short prompt 4 times and records generation and prompt speed, time to first
-  token, draft tokens accepted and the GPU memory in use. **Cancel** stops it; nothing is saved.
+  token, draft tokens accepted and the GPU memory in use. **Cancel** stops it; nothing is saved. The **...** menu
+  beside it can **Copy the results** (the table as shown, for a spreadsheet) and **Clear the speed history...**
+  (every server's measurements, with Undo; quality checks stay).
 - **Quality check...** runs Gufo's own `gufo eval`: Gufo's pinned DS4 capability questions (hard science,
   maths and reasoning questions from [antirez/ds4](https://github.com/antirez/ds4)), asked one at a time and
   graded by Gufo. It's labelled "Gufo's DS4 capability questions · measured on this PC" and kept apart from
@@ -254,7 +256,8 @@ out of Gufo bug reports.
 
 1. **Find models on this PC** looks through your GGUF folder (Settings), LM Studio's models folder, the Hugging
    Face cache (where Unsloth Studio and `huggingface-cli` download to: the HF home in Settings, or
-   `%USERPROFILE%\.cache\huggingface`) and the folders you added, and lists the GGUF models there; **Add** puts one
+   `%USERPROFILE%\.cache\huggingface`) and the folders you added (it counts the files as it goes; **Cancel** stops
+   it), and lists the GGUF models there; **Add** puts one
    on your list. Models from the Hugging Face cache show their name there, such as `unsloth/DeepSeek-V4.1-Flash-1214-GGUF`.
    **Add a folder...** adds one more folder to look in, folders inside it included; **Stop looking here** takes it
    off again (models already on your list stay, and no files are changed). **Add a file...** takes any GGUF on
@@ -608,6 +611,7 @@ server to start, stop or show, a profile to switch to, a starter profile, a grou
 that doesn't need a row picked first: Stop all, measure speed, suggest settings, restart the text server, copy
 an address or an MCP setting, update all models, update Gufo, export or import settings, free up disk space,
 check this PC, copy diagnostics and more. Enter runs it; actions still ask first as they always do.
+**Ctrl+F** goes to the search box of the page shown (Models, a server's log), and **Ctrl+,** opens Settings.
 
 ## Where things are
 

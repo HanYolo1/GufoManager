@@ -313,18 +313,33 @@ public sealed partial class ModelsViewModel
         if (FoundRows.Count > 0) await FindOwnModelsAsync();
     }
 
+    private CancellationTokenSource? _findCts;
+
+    /// <summary>0.65.1: stops "Find models on this PC"; what it found so far isn't shown.</summary>
+    [RelayCommand] private void CancelFind() => _findCts?.Cancel();
+
     /// <summary>Looks through the GGUF folder, LM Studio's folder, the Hugging Face cache and added folders for GGUF models.</summary>
     [RelayCommand]
     private async Task FindOwnModelsAsync()
     {
         if (Finding) return;
         Finding = true;
+        using var cts = new CancellationTokenSource();
+        _findCts = cts;
         var folders = OwnSearchFolders();
         FindStatus = folders.Count == 0 ? "No folder to look in: set the GGUF folder in Settings, add a folder, or add a file." : "Looking in " + DescribeFolders(folders) + "...";
         try
         {
             if (folders.Count == 0) return;
-            var scan = await Task.Run(() => OwnModels.Scan(folders));
+            var looking = FindStatus;
+            int count = 0;
+            var tick = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            tick.Tick += (_, _) => { if (count > 0) FindStatus = $"{looking} {count} GGUF file{(count == 1 ? "" : "s")} so far"; };
+            tick.Start();
+            GgufScan scan;
+            try { scan = await Task.Run(() => OwnModels.Scan(folders, progress: n => Volatile.Write(ref count, n), ct: cts.Token)); }
+            catch (OperationCanceledException) { FindStatus = "Cancelled; nothing was changed."; return; }
+            finally { tick.Stop(); }
             var known = await Task.Run(() => OwnModels.KnownTemplates(_host.Settings.GufoExe));
             if (scan.Drafters.Count > 0) _drafters = _drafters.Concat(scan.Drafters).DistinctBy(d => d.Path, StringComparer.OrdinalIgnoreCase).ToList();
             FoundRows.Clear();
@@ -336,7 +351,7 @@ public sealed partial class ModelsViewModel
                 + (scan.Unreadable.Count > 0 ? $" {scan.Unreadable.Count} file{(scan.Unreadable.Count == 1 ? "" : "s")} couldn't be read (incomplete downloads?)." : "");
             foreach (var r in OwnRows) r.FillDrafters(_drafters);
         }
-        finally { Finding = false; OnPropertyChanged(nameof(HasFoundRows)); }
+        finally { _findCts = null; Finding = false; OnPropertyChanged(nameof(HasFoundRows)); }
     }
 
     [RelayCommand]

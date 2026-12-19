@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.65.1
+
+- **Sort** the Installed and Get models lists by name, size or type (the suggested order stays the default).
+- **Benchmarks**: Copy the results (the table as shown, tab-separated) and Clear the speed history... (asks, with
+  Undo; the old file is kept as .bak), in the "..." menu.
+- **Ctrl+F** goes to the page's search box (Models, a server's log); **Ctrl+,** opens Settings.
+- **Find models on this PC** counts the files as it goes and has **Cancel**.
+- Screen readers: the "what it found" window names its list and OK button.
+
 ## 0.65.0
 
 - **Gateway: devices and blocking.** Under Other devices, a Devices list shows each device that used the Gateway
