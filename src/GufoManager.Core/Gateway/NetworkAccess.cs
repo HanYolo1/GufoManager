@@ -89,6 +89,10 @@ public sealed class NetworkAccess
     public bool RequireKey { get; init; }
     /// <summary>0.62.0: allowed devices may also use Gufo Manager's MCP tools at /mcp, the reading ones only.</summary>
     public bool Mcp { get; init; }
+    /// <summary>0.62.0: with <see cref="Mcp"/>, they may also start, stop and switch. Only honoured with a key asked for and set.</summary>
+    public bool McpControl { get; init; }
+    /// <summary>Whether control through MCP is in effect for other devices: never without a key.</summary>
+    public bool McpControlInEffect => Mcp && McpControl && RequireKey && !string.IsNullOrEmpty(Key);
     /// <summary>The networks this PC is on now (read again at most every 30 seconds by default).</summary>
     public Func<IReadOnlyList<LocalNetwork>> Local { get; init; } = LocalNetworks.Cached;
 

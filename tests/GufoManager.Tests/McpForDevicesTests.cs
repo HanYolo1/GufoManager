@@ -67,11 +67,24 @@ public class McpForDevicesTests
     }
 
     [Fact]
+    public void Control_for_other_devices_needs_the_key_asked_for_and_set()
+    {
+        Assert.True(new NetworkAccess { Mcp = true, McpControl = true, RequireKey = true, Key = "gm-k" }.McpControlInEffect);
+        Assert.False(new NetworkAccess { Mcp = true, McpControl = true, RequireKey = false, Key = "gm-k" }.McpControlInEffect);
+        Assert.False(new NetworkAccess { Mcp = true, McpControl = true, RequireKey = true, Key = null }.McpControlInEffect);
+        Assert.False(new NetworkAccess { Mcp = false, McpControl = true, RequireKey = true, Key = "gm-k" }.McpControlInEffect);
+        Assert.Equal("stop_server llm-3", McpServer.ControlCall(Call("stop_server").Replace("\"llm\"", "\"llm-3\"")));
+        Assert.Null(McpServer.ControlCall(Call("list_servers")));
+        Assert.Null(McpServer.ControlCall("nonsense"));
+    }
+
+    [Fact]
     public void Loading_a_settings_file_keeps_mcp_for_devices_as_it_is_here()
     {
-        var here = new AppSettings { GatewayMcp = false };
-        SettingsTransfer.ApplyInto(here, new AppSettings { GatewayMcp = true });
+        var here = new AppSettings { GatewayMcp = false, GatewayMcpControl = false };
+        SettingsTransfer.ApplyInto(here, new AppSettings { GatewayMcp = true, GatewayMcpControl = true });
         Assert.False(here.GatewayMcp);
+        Assert.False(here.GatewayMcpControl);
     }
 
     [Fact]
@@ -87,7 +100,7 @@ public class McpForDevicesTests
         using var gw = new GatewayHost(0, _ => Task.FromResult(GatewaySnapshot.Empty))
         {
             Network = new NetworkAccess { Ranges = new[] { just! }, Key = "gm-k", RequireKey = true, Mcp = true, Local = () => Array.Empty<LocalNetwork>() },
-            Mcp = (text, ct) => server.HandleTextAsync(text, false, true, ct),
+            Mcp = (text, from, control, ct) => server.HandleTextAsync(text, control, !control, ct),
         };
         gw.Start();
         using var http = new HttpClient();

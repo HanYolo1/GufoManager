@@ -151,7 +151,28 @@ public sealed class McpServer
         "Set this app up again from Gufo Manager's Connect apps page (Agent tools), which adds the token; reading tools work without it.";
 
     /// <summary>0.62.0: what a control tool says when another device calls it.</summary>
-    public const string NotFromOtherDevices = "Not from other devices: starting, stopping and profile switches through MCP are only for programs on the PC running Gufo Manager. Other devices can read.";
+    public const string NotFromOtherDevices = "Not from other devices: starting, stopping and profile switches through MCP are off for other devices. " +
+        "The user can turn them on on Gufo Manager's Gateway page (Other devices). Reading works.";
+
+    /// <summary>0.62.0: the control tool an MCP request calls, or null (for Activity).</summary>
+    public static string? ControlCall(string body)
+    {
+        try
+        {
+            var node = JsonNode.Parse(body);
+            if (node is JsonArray a) return a.Select(m => Called(m)).FirstOrDefault(n => n is not null);
+            return Called(node);
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { return null; }
+
+        static string? Called(JsonNode? m)
+        {
+            if (m is not JsonObject o || (string?)o["method"] != "tools/call") return null;
+            var name = (string?)o["params"]?["name"];
+            var arg = (string?)(o["params"]?["arguments"]?["id"] ?? o["params"]?["arguments"]?["profile"]);
+            return Tools.Any(t => t.Control && t.Name == name) ? $"{name} {arg}".Trim() : null;
+        }
+    }
 
     private async Task<JsonNode?> HandleOneAsync(JsonNode? message, bool authorized, bool readOnly, CancellationToken ct)
     {

@@ -198,6 +198,9 @@ public sealed class AppSettings
     public bool GatewayRequireKey { get; set; } = true;
     /// <summary>0.62.0: allowed devices may use Gufo Manager's MCP reading tools through the Gateway (/mcp). Off by default.</summary>
     public bool GatewayMcp { get; set; }
+    /// <summary>0.62.0: with <see cref="GatewayMcp"/>, allowed devices may also start, stop and switch through MCP. Off by default;
+    /// works only while the Gateway asks for its key and MCP control (<see cref="McpControl"/>) is on.</summary>
+    public bool GatewayMcpControl { get; set; }
     /// <summary>0.61.0: the Gateway's key for other devices. A secret: left out of saved settings files and Activity.</summary>
     public string? GatewayKey { get; set; }
     /// <summary>0.46.0: the task profile last switched to; the Gateway's profile when what runs matches none.</summary>

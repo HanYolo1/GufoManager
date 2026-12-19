@@ -24,8 +24,18 @@ public sealed partial class MainViewModel
     {
         // 0.62.0: MCP for other devices, read-only. The server is made here, on the UI thread its tools need.
         var mcp = _mcp ??= new McpServer(new LiveMcpTools(this, Dispatcher.CurrentDispatcher), AppVersion.Replace("Gufo Manager ", ""), McpInstructions);
-        Gateway.McpReadOnly = (text, ct) => _host.Settings.McpEnabled ? mcp.HandleTextAsync(text, false, true, ct)
-            : Task.FromResult<string?>(McpServer.Error(null, -32601, "Gufo Manager's MCP tools are turned off in its Settings.").ToJsonString(McpJson.Compact));
+        var ui = Dispatcher.CurrentDispatcher;
+        // With control allowed (key asked for and set, MCP control on), the Gateway's key stands in for the MCP token.
+        Gateway.McpForOthers = async (text, from, control, ct) =>
+        {
+            if (!_host.Settings.McpEnabled)
+                return McpServer.Error(null, -32601, "Gufo Manager's MCP tools are turned off in its Settings.").ToJsonString(McpJson.Compact);
+            var answer = await mcp.HandleTextAsync(text, control, !control, ct);
+            if (control && McpServer.ControlCall(text) is { } what)
+                _ = ui.BeginInvoke(() =>
+                    _host.Activity.Record($"Gateway: {from} used MCP {what}" + (answer is not null && answer.Contains("\"isError\":true", StringComparison.Ordinal) ? " (refused)" : "")));
+            return answer;
+        };
         Gateway.Served += r =>
         {
             if (r.ServerId is { } id && _gatewayStarted.ContainsKey(id)) _gatewayStarted[id] = DateTime.Now;

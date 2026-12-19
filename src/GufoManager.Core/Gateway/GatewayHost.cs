@@ -51,8 +51,9 @@ public sealed class GatewayHost : IDisposable
     /// </summary>
     public Func<GatewayServer, int, CancellationToken, Task<string?>>? StartOnDemand { get; set; }
 
-    /// <summary>0.62.0: answers an MCP request from another device, read-only (null when there's nothing to send back).</summary>
-    public Func<string, CancellationToken, Task<string?>>? Mcp { get; set; }
+    /// <summary>0.62.0: answers an MCP request from another device (null when there's nothing to send back): the body, the
+    /// device's address, and whether control tools are allowed (<see cref="NetworkAccess.McpControlInEffect"/>).</summary>
+    public Func<string, string, bool, CancellationToken, Task<string?>>? Mcp { get; set; }
     /// <summary>While a server starts, streaming requests get a comment line this often (so apps don't time out).</summary>
     public TimeSpan KeepAliveEvery { get; set; } = TimeSpan.FromSeconds(5);
 
@@ -274,7 +275,7 @@ public sealed class GatewayHost : IDisposable
                         return;
                     }
                     var text = Encoding.UTF8.GetString(body);
-                    var answer = await Mcp(text, call.Token);
+                    var answer = await Mcp(text, from, Network?.McpControlInEffect == true, call.Token);
                     if (answer is null) await WriteAsync(stream, 202, "application/json", Array.Empty<byte>(), null, call.Token);
                     else await WriteAsync(stream, 200, "application/json", Encoding.UTF8.GetBytes(answer), null, call.Token);
                     Record(from, clientPort, head, McpWhat(text), null, "Gufo Manager (MCP)", answer is null ? 202 : 200, clock, null, null);

@@ -11,8 +11,9 @@
 - **Other devices can read the MCP tools.** On the Gateway page, under Other devices, **Let them read Gufo
   Manager's MCP tools** (off by default) gives an app on a phone or laptop that speaks MCP the reading tools
   (servers, models, GPU memory, profiles, errors, benchmarks) at the Gateway's address ending in `/mcp`, with the
-  same networks and key. Starting, stopping and switching stay with programs on this PC. Turning it on or off is
-  written to Activity, and each request appears in Recent requests.
+  same networks and key. **Also let them start, stop and switch profiles** (off by default, asks first) adds the
+  control tools, only while the key is required and MCP control is on in Settings; each action is written to
+  Activity with the device's address. Each request appears in Recent requests.
 
 ## 0.61.0
 

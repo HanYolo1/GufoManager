@@ -66,6 +66,7 @@ public static class SettingsHistory
         [nameof(AppSettings.GatewayRanges)] = "Gateway: more networks allowed",
         [nameof(AppSettings.GatewayRequireKey)] = "Gateway: other devices need the key",
         [nameof(AppSettings.GatewayMcp)] = "Gateway: other devices can read the MCP tools",
+        [nameof(AppSettings.GatewayMcpControl)] = "Gateway: other devices can start, stop and switch through MCP",
         [nameof(ServerProfile.Name)] = "name",
         [nameof(ServerProfile.Kind)] = "type",
         [nameof(ServerProfile.Model)] = "model",
