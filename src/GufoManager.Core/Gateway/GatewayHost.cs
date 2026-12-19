@@ -36,6 +36,31 @@ public sealed class GatewayHost : IDisposable
     // 0.62.0 review: wrong keys from one address: after 5 within a minute, that address is refused for a minute.
     private readonly Dictionary<string, (int Fails, DateTime Since, DateTime Until)> _badKeys = new();
     public const int BadKeyLimit = 5;
+    public const int MaxThrottled = 4096;
+
+    /// <summary>0.62.1 review: what wrong keys are counted against: an IPv4 address, or an IPv6 address's /64 (one
+    /// device can pick any address in its /64).</summary>
+    public static string ThrottleKey(string address)
+    {
+        if (!IPAddress.TryParse(address, out var ip)) return address;
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        if (ip.AddressFamily != AddressFamily.InterNetworkV6) return ip.ToString();
+        var b = ip.GetAddressBytes();
+        Array.Clear(b, 8, 8);
+        return new IPAddress(b) + "/64";
+    }
+
+    /// <summary>0.62.1 review: a full table drops what has expired, then the oldest that aren't blocked; addresses blocked
+    /// now stay blocked. False when every entry is blocked (the new one then isn't counted).</summary>
+    private bool MakeRoom(DateTime now)
+    {
+        foreach (var k in _badKeys.Where(kv => now >= kv.Value.Until && now - kv.Value.Since > BadKeyBlock).Select(kv => kv.Key).ToList())
+            _badKeys.Remove(k);
+        if (_badKeys.Count < MaxThrottled) return true;
+        var oldest = _badKeys.Where(kv => now >= kv.Value.Until).OrderBy(kv => kv.Value.Since).Take(_badKeys.Count - MaxThrottled + 1).Select(kv => kv.Key).ToList();
+        foreach (var k in oldest) _badKeys.Remove(k);
+        return _badKeys.Count < MaxThrottled;
+    }
     /// <summary>The clock for the throttle (tests move it).</summary>
     public Func<DateTime> Now { get; set; } = () => DateTime.UtcNow;
     public static readonly TimeSpan BadKeyBlock = TimeSpan.FromMinutes(1);
@@ -44,6 +69,7 @@ public sealed class GatewayHost : IDisposable
     /// forgets the address on a right one (<paramref name="ok"/>).</summary>
     public bool KeyThrottle(string address, bool failed = false, bool ok = false)
     {
+        address = ThrottleKey(address);
         lock (_badKeys)
         {
             var now = Now();
@@ -54,7 +80,7 @@ public sealed class GatewayHost : IDisposable
             if (!failed) return false;
             e = (e.Fails + 1, e.Fails == 0 ? now : e.Since, default);
             if (e.Fails >= BadKeyLimit) e = (0, now, now + BadKeyBlock);
-            if (_badKeys.Count > 4096) _badKeys.Clear();          // many addresses at once: forget rather than grow
+            if (!_badKeys.ContainsKey(address) && _badKeys.Count >= MaxThrottled && !MakeRoom(now)) return false;
             _badKeys[address] = e;
             return false;
         }

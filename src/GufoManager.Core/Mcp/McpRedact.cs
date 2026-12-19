@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace GufoManager.Core.Mcp;
@@ -17,15 +18,54 @@ public static partial class McpRedact
     [GeneratedRegex(@"\b\S*(?:gufo|llama-server|python)(?:\.exe)?\s+(?:serve|--)\S*(?:\s+\S+)*", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex CommandLine();
 
-    public static string Text(string s)
+    public static string Text(string s) => Text(s, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.UserName);
+
+    /// <summary>The same with a given profile folder and user name (tests).</summary>
+    public static string Text(string s, string? profile, string? user)
     {
         if (string.IsNullOrEmpty(s)) return s;
+        // 0.62.1 review: the profile folder and the user name first: a path with a space in it ("C:\Users\John Smith\...")
+        // ends the path patterns at the space, which would leave the name behind.
+        foreach (var p in new[] { profile, profile?.Replace('\\', '/') })
+            if (p is { Length: > 3 }) s = s.Replace(p, "<home>", StringComparison.OrdinalIgnoreCase);
+        if (user is { Length: > 1 })
+            s = Regex.Replace(s, @"(?<![\w])" + Regex.Escape(user) + @"(?![\w])", "<user>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        s = Regex.Replace(s, @"(?i)([\\/](?:Users|home)[\\/])[^\\/""'<>|]+(?=[\\/])", "$1<user>");
         s = CommandLine().Replace(s, "<command line>");
         s = WindowsPath().Replace(s, m => "<path>" + Tail(m.Value));
         s = UnixPath().Replace(s, m => "<path>" + Tail(m.Value));
-        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        if (profile.Length > 3) s = s.Replace(profile, "<path>", StringComparison.OrdinalIgnoreCase);
+        s = Regex.Replace(s, @"<home>[\\/][^\s""'<>|]*", m => "<path>" + Tail(m.Value));
         return s;
+    }
+
+    /// <summary>0.62.1 review: a model as another device sees it: a file's name instead of its path; an id as it is.</summary>
+    public static string Model(string model)
+    {
+        // A path: a drive, a backslash, or a leading slash. "org/model" (a Hugging Face id) stays as it is.
+        if (string.IsNullOrEmpty(model) || !(model.Contains('\\') || model.Contains(':') || model.StartsWith('/') || model.StartsWith('~'))) return model;
+        var name = model.TrimEnd('\\', '/');
+        var cut = name.LastIndexOfAny(new[] { '\\', '/' });
+        return cut >= 0 ? name[(cut + 1)..] : name;
+    }
+
+    /// <summary>0.62.1 review: every string in an MCP answer for another device: "model" fields become a file name,
+    /// the rest goes through <see cref="Text(string)"/>.</summary>
+    public static JsonNode? Json(JsonNode? node, string? key = null)
+    {
+        switch (node)
+        {
+            case JsonObject o:
+                foreach (var (k, v) in o.ToList()) o[k] = Json(v?.DeepClone(), k);
+                return o;
+            case JsonArray a:
+                for (int i = 0; i < a.Count; i++) a[i] = Json(a[i]?.DeepClone(), key);
+                return a;
+            case JsonValue v when v.GetValueKind() == System.Text.Json.JsonValueKind.String:
+                var s = (string)v!;
+                return JsonValue.Create(key is not null && key.Contains("model", StringComparison.OrdinalIgnoreCase) ? Model(s) : Text(s));
+            default:
+                return node;
+        }
     }
 
     private static string Tail(string path)
