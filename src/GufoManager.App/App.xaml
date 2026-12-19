@@ -312,7 +312,7 @@
                                     <Border x:Name="Badge" CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center"
                                             Background="{DynamicResource AccentFillColorDefaultBrush}"
                                             ToolTip="{Binding (ui:NavBadge.Tip), RelativeSource={RelativeSource TemplatedParent}}">
-                                        <TextBlock Text="{Binding (ui:NavBadge.Text), RelativeSource={RelativeSource TemplatedParent}}" FontSize="11.5" FontWeight="SemiBold"
+                                        <TextBlock x:Name="BadgeText" Text="{Binding (ui:NavBadge.Text), RelativeSource={RelativeSource TemplatedParent}}" FontSize="11.5" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                 </StackPanel>
@@ -329,6 +329,15 @@
                             </Trigger>
                             <Trigger Property="ui:NavBadge.Text" Value="">
                                 <Setter TargetName="Badge" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                            <!-- 0.61.0: "•" is a plain dot (the Gateway lets other devices in), with no text -->
+                            <Trigger Property="ui:NavBadge.Text" Value="•">
+                                <Setter TargetName="Badge" Property="MinWidth" Value="8"/>
+                                <Setter TargetName="Badge" Property="Width" Value="8"/>
+                                <Setter TargetName="Badge" Property="Height" Value="8"/>
+                                <Setter TargetName="Badge" Property="Padding" Value="0"/>
+                                <Setter TargetName="Badge" Property="CornerRadius" Value="4"/>
+                                <Setter TargetName="BadgeText" Property="Visibility" Value="Collapsed"/>
                             </Trigger>
                             <!-- Narrow window: icon only, the name as a tooltip (and still the item's name for Narrator) -->
                             <Trigger Property="ui:Narrow.IsOn" Value="True">

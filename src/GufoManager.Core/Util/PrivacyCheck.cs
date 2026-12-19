@@ -6,7 +6,7 @@ namespace GufoManager.Core.Util;
 public enum PrivacyTone { Good, Note, Problem }
 
 /// <summary>What a privacy item's button does (none: information only).</summary>
-public enum PrivacyAction { None, RestartServer, TurnOnThisDevice, OpenAgentTools, OpenUpdates }
+public enum PrivacyAction { None, RestartServer, TurnOnThisDevice, OpenAgentTools, OpenUpdates, OpenGateway }
 
 /// <summary>One line of the privacy check.</summary>
 /// <param name="Port">The server the action is for (RestartServer).</param>
@@ -22,7 +22,8 @@ public sealed record FirewallState(IReadOnlyList<string> OffFor, IReadOnlyList<s
 
 /// <summary>The settings the check reports on.</summary>
 public sealed record PrivacySettings(bool OnlyThisDevice, bool AppUpdates, bool GufoUpdates, bool GatewayOn, int GatewayPort,
-    bool McpOn, int McpPort, bool McpControl, bool McpToken);
+    bool McpOn, int McpPort, bool McpControl, bool McpToken,
+    bool GatewayNetwork = false, string GatewayNetworks = "", bool GatewayKey = false);
 
 /// <summary>
 /// 0.57.0, the privacy check (Privacy page): whether servers can be reached from other devices, who is connected from
@@ -68,15 +69,28 @@ public static class PrivacyCheck
         var ports = servers.Select(x => x.Port).Append(s.GatewayOn ? s.GatewayPort : -1).Append(s.McpOn ? s.McpPort : -1).Where(p => p > 0).ToHashSet();
         var remote = tcp.Where(r => r.State == TcpState.Established && ports.Contains(r.LocalPort) && r.Remote is not null && !IsThisDevice(r.Remote))
                         .Select(r => (Address: Show(r.Remote!), r.LocalPort)).Distinct().ToList();
+        // 0.61.0: devices you let use the Gateway are expected there: listed, not a problem.
+        bool viaGateway(int port) => s.GatewayOn && s.GatewayNetwork && port == s.GatewayPort;
+        var gatewayUsers = remote.Where(r => viaGateway(r.LocalPort)).Select(r => r.Address).Distinct().ToList();
+        remote = remote.Where(r => !viaGateway(r.LocalPort)).ToList();
+        if (gatewayUsers.Count > 0)
+            items.Add(new PrivacyItem(PrivacyTone.Note, gatewayUsers.Count == 1 ? "Another device is using the Gateway now" : $"{gatewayUsers.Count} other devices are using the Gateway now",
+                string.Join(", ", gatewayUsers) + ". You allow other devices on the Gateway page.", PrivacyAction.OpenGateway, "Gateway settings"));
         if (remote.Count > 0)
             items.Add(new PrivacyItem(PrivacyTone.Problem, "Another device is connected now",
                 string.Join("; ", remote.Select(r => $"{r.Address} to port {r.LocalPort} ({NameOf(r.LocalPort, servers, s)})")) + "."));
-        else
+        else if (gatewayUsers.Count == 0)
             items.Add(new PrivacyItem(PrivacyTone.Good, "No other device is connected", "Only programs on this PC are connected to your servers right now."));
 
         // 3. Gufo Manager's own addresses: always this PC only.
         var own = new List<string>();
-        if (s.GatewayOn) own.Add($"the Gateway (port {s.GatewayPort})");
+        if (s.GatewayOn && s.GatewayNetwork)
+            items.Add(new PrivacyItem(s.GatewayKey ? PrivacyTone.Note : PrivacyTone.Problem,
+                $"Gateway: open to {s.GatewayNetworks} · {(s.GatewayKey ? "key required" : "no key")}",
+                $"Devices on those networks can use your running models through port {s.GatewayPort}" +
+                (s.GatewayKey ? " when they send the Gateway's key." : ". Anyone on those networks can, since no key is asked for.") +
+                " Your servers themselves still listen on this PC only.", PrivacyAction.OpenGateway, "Gateway settings"));
+        else if (s.GatewayOn) own.Add($"the Gateway (port {s.GatewayPort})");
         if (s.McpOn) own.Add($"agent tools (port {s.McpPort})");
         if (own.Count > 0)
             items.Add(new PrivacyItem(PrivacyTone.Good, "Gufo Manager's own addresses: this PC only",
@@ -118,9 +132,10 @@ public static class PrivacyCheck
     private static string Capital(string t) => t.Length == 0 ? t : char.ToUpperInvariant(t[0]) + t[1..];
 
     /// <summary>A one-line summary for the page's header and the Overview: "All private" or the problems' count.</summary>
-    public static string Summary(IReadOnlyList<PrivacyItem> items)
+    /// <param name="gatewayOpen">0.61.0: other devices may use the Gateway, so "everything is private" would be wrong.</param>
+    public static string Summary(IReadOnlyList<PrivacyItem> items, bool gatewayOpen = false)
     {
         int problems = items.Count(i => i.Tone == PrivacyTone.Problem);
-        return problems == 0 ? "Everything is private to this PC." : problems == 1 ? "1 thing needs a look." : $"{problems} things need a look.";
+        return problems == 0 ? (gatewayOpen ? "Open to your network through the Gateway; nothing else needs a look." : "Everything is private to this PC.") : problems == 1 ? "1 thing needs a look." : $"{problems} things need a look.";
     }
 }

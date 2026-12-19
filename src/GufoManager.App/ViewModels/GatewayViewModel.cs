@@ -14,6 +14,15 @@ namespace GufoManager.App.ViewModels;
 /// <summary>A name apps can use now, and where it goes.</summary>
 public sealed record GatewayNameRow(string Name, string GoesTo);
 
+/// <summary>0.61.0: one more network allowed to use the Gateway, as saved ("100.64.0.0/10 NetBird").</summary>
+public sealed record GatewayRangeRow(string Entry)
+{
+    public string Text => IpRange.FromEntry(Entry) is var (r, label) && label.Length > 0 ? $"{r?.ToString() ?? Entry} · {label}" : r?.ToString() ?? Entry;
+}
+
+/// <summary>0.61.0: an address other devices can use for this PC: "Wi-Fi 192.168.1.20" and its base URL.</summary>
+public sealed record GatewayAddressRow(string Label, string Url, bool Dhcp);
+
 /// <summary>One recent request (no content).</summary>
 public sealed record GatewayRequestRow(string Time, string App, string Asked, string Answer, string Took, bool Failed);
 
@@ -69,11 +78,247 @@ public sealed partial class GatewayViewModel : ObservableObject
     public GatewayViewModel(AppHost host, Func<GatewaySnapshot> snapshot, Func<GatewayServer, int, CancellationToken, Task<string?>> start)
     {
         _host = host; _snapshot = snapshot; _start = start;
-        _timer.Tick += (_, _) => RefreshNames();
+        _timer.Tick += (_, _) => { RefreshNames(); RefreshNetworkStatus(); };
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (_, _) => _ui.BeginInvoke(NetworkChanged);
         PortText = host.Settings.GatewayPort.ToString(CultureInfo.InvariantCulture);
         _startOnDemand = host.Settings.GatewayStartOnDemand;
         _waitChoice = WaitChoices.FirstOrDefault(c => c.Seconds == host.Settings.GatewayWaitSeconds) ?? WaitChoices[1];
         _idleChoice = IdleChoices.FirstOrDefault(c => c.Minutes == host.Settings.GatewayIdleMinutes) ?? IdleChoices[1];
+        _setting = true;
+        NetworkOn = host.Settings.GatewayNetwork; OwnNetwork = host.Settings.GatewayOwnNetwork; RequireKey = host.Settings.GatewayRequireKey;
+        _setting = false;
+        foreach (var r in host.Settings.GatewayRanges) Ranges.Add(new GatewayRangeRow(r));
+    }
+
+    // ---- 0.61.0: other devices (through the Gateway only; servers stay on this PC)
+
+    private bool _setting;
+    [ObservableProperty] private bool _networkOn;
+    [ObservableProperty] private bool _ownNetwork;
+    [ObservableProperty] private bool _requireKey;
+    [ObservableProperty] private string _newRange = "";
+    [ObservableProperty] private string _newRangeLabel = "";
+    [ObservableProperty] private string _ownNetworkLabel = "This PC's network";
+    [ObservableProperty] private string _networkStatus = "";
+    /// <summary>Security review (0.61.0): networks this PC is on that aren't trusted on their own (Public, or too wide), and why.</summary>
+    [ObservableProperty] private string _untrustedText = "";
+    public ObservableCollection<GatewayAddressRow> DeviceUrls { get; } = new();
+    public bool HasDeviceUrls => DeviceUrls.Count > 0;
+    public bool AnyDhcp => DeviceUrls.Any(u => u.Dhcp);
+    /// <summary>The sidebar's dot while other devices may use the Gateway.</summary>
+    public string NavBadge => IsOn && NetworkOn ? "•" : "";
+    public string NavBadgeTip => IsOn && NetworkOn ? "Other devices can use your models through the Gateway" : "";
+    private int _refused;
+    private readonly HashSet<string> _refusedFrom = new();
+    private DispatcherTimer? _refusedTimer;
+    [ObservableProperty] private string _rangeMessage = "";
+    [ObservableProperty] private string _ownNetworksText = "";
+    [ObservableProperty] private string _keyText = "";
+    public ObservableCollection<GatewayRangeRow> Ranges { get; } = new();
+    public bool HasRanges => Ranges.Count > 0;
+    public bool ShowKey => NetworkOn && RequireKey;
+
+    /// <summary>Who may come in from other devices, as Settings say; the key only when it's asked for.</summary>
+    public static NetworkAccess Access(Core.Settings.AppSettings s) => new()
+    {
+        OwnNetwork = s.GatewayOwnNetwork,
+        Ranges = s.GatewayRanges.Select(e => IpRange.FromEntry(e).Range).OfType<IpRange>().ToList(),
+        Key = s.GatewayKey,
+        RequireKey = s.GatewayRequireKey,
+    };
+
+    partial void OnIsOnChanged(bool value) { OnPropertyChanged(nameof(NavBadge)); OnPropertyChanged(nameof(NavBadgeTip)); }
+
+    partial void OnNetworkOnChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowKey)); OnPropertyChanged(nameof(NavBadge)); OnPropertyChanged(nameof(NavBadgeTip));
+        if (_setting) return;
+        if (value && !Shell.ConfirmRisky(
+                "Devices on the networks you allow can then use the models running here, through the Gateway's port " +
+                $"({_host.Settings.GatewayPort}). Your servers themselves stay on this PC only." +
+                (StartOnDemand ? " They can also start a stopped server of the task profile, because \"Start it when an app asks for it\" is on." : "") +
+                " Networks Windows calls Public are never trusted on their own.\n\n" +
+                (RequireKey ? "They need the Gateway's key, which you give them." : "No key is asked for: anyone on those networks can use your models and GPU.") +
+                "\n\nWindows may ask whether Gufo Manager may use the network: allow it for the networks you mean (Private, and your VPN's). Let other devices in?",
+                "Gateway: other devices"))
+        {
+            _setting = true; NetworkOn = false; _setting = false;
+            return;
+        }
+        // Switching listens again (on the network, or on this PC only): answers in progress would end.
+        if (InFlight > 0 && !Shell.ConfirmRisky($"{InFlight} request(s) are being answered through the Gateway. Change it now anyway? Those apps lose their answers.", "Gateway: other devices"))
+        {
+            _setting = true; NetworkOn = !value; _setting = false;
+            return;
+        }
+        if (value && RequireKey) EnsureKey();
+        _host.Settings.GatewayNetwork = value;
+        _host.Save();
+        Apply();
+        _host.Activity.Record(value ? $"Gateway: other devices allowed ({Access(_host.Settings).Describe()}{(RequireKey ? ", with the key" : ", no key")})" : "Gateway: other devices no longer allowed");
+    }
+
+    partial void OnOwnNetworkChanged(bool value)
+    {
+        if (_setting) return;
+        _host.Settings.GatewayOwnNetwork = value;
+        _host.Save();
+        AccessChanged();
+    }
+
+    partial void OnRequireKeyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowKey));
+        if (_setting) return;
+        if (!value && NetworkOn && !Shell.ConfirmRisky("Without the key, any device on the allowed networks can use your models. Stop asking for it?", "Gateway: other devices"))
+        {
+            _setting = true; RequireKey = true; _setting = false;
+            return;
+        }
+        if (value) EnsureKey();
+        _host.Settings.GatewayRequireKey = value;
+        _host.Save();
+        AccessChanged();
+        if (NetworkOn) _host.Activity.Record(value ? "Gateway: other devices need the key" : "Gateway: other devices no longer need a key");
+    }
+
+    private void EnsureKey()
+    {
+        if (string.IsNullOrEmpty(_host.Settings.GatewayKey)) { _host.Settings.GatewayKey = "gm-" + Core.Settings.AppSettings.NewMcpToken(); _host.Save(); }
+    }
+
+    /// <summary>Who's allowed changed: the running Gateway uses it from the next request, and the page's lines follow.</summary>
+    private void AccessChanged()
+    {
+        if (_gateway is { OnNetwork: true }) _gateway.Network = Access(_host.Settings);
+        RefreshNetworkText();
+    }
+
+    private void RefreshNetworkText()
+    {
+        var local = LocalNetworks.Read();
+        var v4 = local.Where(n => n.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).ToList();
+        var ranges = v4.Where(n => n.Trusted).Select(n => n.Range.ToString()).Distinct().ToList();
+        OwnNetworkLabel = ranges.Count == 0 ? "This PC's network (none trusted right now)"
+            : ranges.Count == 1 ? $"This PC's network ({ranges[0]})" : $"This PC's networks ({string.Join(", ", ranges)})";
+        OwnNetworksText = v4.Count == 0 ? "" : string.Join(", ", v4.Where(n => n.Trusted).Select(n => $"{n.Adapter} {n.Range}").Distinct());
+        var untrusted = v4.Where(n => !n.Trusted).Select(n => $"{n.Adapter} {n.Range} ({n.WhyNot})").Distinct().ToList();
+        UntrustedText = untrusted.Count == 0 ? ""
+            : $"Not trusted on {(untrusted.Count == 1 ? "its" : "their")} own: {string.Join(", ", untrusted)}. Add it below if you mean it.";
+
+        // Only addresses the allow-list accepts: another device using one that's refused would only get an error.
+        var port = _host.Settings.GatewayPort;
+        var access = Access(_host.Settings);
+        var rows = new List<GatewayAddressRow>();
+        if (NetworkOn)
+        {
+            foreach (var n in v4.Where(n => access.Allows(n.Address)))
+                rows.Add(new GatewayAddressRow($"{n.Adapter} {n.Address}", $"http://{n.Address}:{port}/v1", n.Dhcp));
+            if (rows.Count > 0)
+                rows.Add(new GatewayAddressRow("This PC's name", $"http://{Environment.MachineName}:{port}/v1", false));
+        }
+        if (!rows.SequenceEqual(DeviceUrls))
+        {
+            DeviceUrls.Clear(); foreach (var r in rows) DeviceUrls.Add(r);
+            OnPropertyChanged(nameof(HasDeviceUrls)); OnPropertyChanged(nameof(AnyDhcp));
+        }
+        var key = _host.Settings.GatewayKey ?? "";
+        KeyText = key.Length <= 10 ? key : key[..7] + new string('•', 12) + key[^4..];
+    }
+
+    [RelayCommand]
+    private void AddRange()
+    {
+        if (!IpRange.TryParse(NewRange, out var r, out var error)) { RangeMessage = error!; return; }
+        var text = r!.ToString();
+        if (_host.Settings.GatewayRanges.Any(e => IpRange.FromEntry(e).Range?.ToString() == text)) { RangeMessage = $"{text} is already on the list."; return; }
+        var label = new string(NewRangeLabel.Trim().Where(c => !char.IsControl(c)).Take(40).ToArray());
+        var entry = label.Length == 0 ? text : $"{text} {label}";
+        _host.Settings.GatewayRanges.Add(entry);
+        _host.Save();
+        Ranges.Add(new GatewayRangeRow(entry));
+        OnPropertyChanged(nameof(HasRanges));
+        NewRange = ""; NewRangeLabel = ""; RangeMessage = "";
+        AccessChanged();
+        if (NetworkOn) _host.Activity.Record($"Gateway: devices in {text}{(label.Length > 0 ? $" ({label})" : "")} allowed");
+    }
+
+    [RelayCommand] private void CopyDeviceUrl(GatewayAddressRow? row)
+    {
+        if (row is null) return;
+        Shell.Copy(row.Url);
+        CopiedText = $"Copied {row.Url}. Use it as the base URL on the other device" + (RequireKey ? ", with the key as its API key." : ".");
+    }
+
+    /// <summary>The network changed (a VPN connected, a new Wi-Fi): read the adapters again.</summary>
+    public void NetworkChanged()
+    {
+        LocalNetworks.Invalidate();
+        RefreshNetworkText();
+        if (_gateway is { OnNetwork: true }) _gateway.Network = Access(_host.Settings);
+    }
+
+    /// <summary>"Listening on your network · 2 devices connected now" (every 2 seconds while the page shows).</summary>
+    private void RefreshNetworkStatus()
+    {
+        if (_gateway is not { OnNetwork: true }) { NetworkStatus = ""; return; }
+        int n = 0;
+        try
+        {
+            n = TcpTable.Read().Where(t => t.State == TcpState.Established && t.LocalPort == _host.Settings.GatewayPort && t.Remote is { } a && !PrivacyCheck.IsThisDevice(a))
+                .Select(t => t.Remote!.ToString()).Distinct().Count();
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        NetworkStatus = "Listening on your network · " + (n == 0 ? "no other device connected now" : n == 1 ? "1 device connected now" : $"{n} devices connected now");
+    }
+
+    /// <summary>Refused requests from other devices go to Activity as one line a minute, not one each.</summary>
+    private void CountRefused(GatewayRecord r)
+    {
+        _refused++;
+        if (_refusedFrom.Count < 10) _refusedFrom.Add(r.From!);
+        if (_refusedTimer is not null) return;
+        _refusedTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _refusedTimer.Tick += (_, _) =>
+        {
+            _refusedTimer!.Stop(); _refusedTimer = null;
+            _host.Activity.Record($"Gateway refused {_refused} request(s) from other devices ({string.Join(", ", _refusedFrom)}): not on an allowed network, no key or a wrong one, or from a web page");
+            _refused = 0; _refusedFrom.Clear();
+        };
+        _refusedTimer.Start();
+    }
+
+    [RelayCommand]
+    private void RemoveRange(GatewayRangeRow? row)
+    {
+        if (row is null) return;
+        _host.Settings.GatewayRanges.Remove(row.Entry);
+        _host.Save();
+        Ranges.Remove(row);
+        OnPropertyChanged(nameof(HasRanges));
+        AccessChanged();
+        if (NetworkOn) _host.Activity.Record($"Gateway: devices in {row.Text} no longer allowed");
+    }
+
+    [RelayCommand]
+    private void CopyKey()
+    {
+        EnsureKey();
+        Shell.Copy(_host.Settings.GatewayKey!);
+        CopiedText = "Key copied. On the other device, paste it where the app asks for an API key.";
+    }
+
+    [RelayCommand]
+    private void NewKey()
+    {
+        if (!string.IsNullOrEmpty(_host.Settings.GatewayKey) &&
+            !Shell.ConfirmRisky("Devices using the current key stop getting answers until you give them the new one. Make a new key?", "Gateway: other devices"))
+            return;
+        _host.Settings.GatewayKey = "gm-" + Core.Settings.AppSettings.NewMcpToken();
+        _host.Save();
+        AccessChanged();
+        _host.Activity.Record("Gateway: a new key for other devices; the old one no longer works");
+        CopiedText = "New key made. Copy it to the devices you allow.";
     }
 
     /// <summary>After each request, on the UI thread.</summary>
@@ -107,12 +352,16 @@ public sealed partial class GatewayViewModel : ObservableObject
         var gw = new GatewayHost(s.GatewayPort, ct => _ui.InvokeAsync(_snapshot, DispatcherPriority.Send, ct).Task);
         gw.Served += r => _ui.BeginInvoke(() => { Add(r); Served?.Invoke(r); });
         gw.StartOnDemand = s.GatewayStartOnDemand ? _start : null;
+        // Security review: a key asked for but none stored (a restored or hand-edited file) gets one; until then the
+        // Gateway refuses every other device rather than letting them in without one.
+        if (s.GatewayNetwork && s.GatewayRequireKey) EnsureKey();
+        if (s.GatewayNetwork) gw.Network = Access(s);
         try
         {
             gw.Start();
             _gateway = gw;
             IsOn = true;
-            Status = "On, for apps on this PC only.";
+            Status = s.GatewayNetwork ? "On, for apps on this PC and the other devices you allow below." : "On, for apps on this PC only.";
         }
         catch (SocketException e)
         {
@@ -121,6 +370,8 @@ public sealed partial class GatewayViewModel : ObservableObject
             Status = $"Couldn't use port {s.GatewayPort}: {Core.Servers.ServerManager.PortProblem(s.GatewayPort, e)}. Pick another port below.";
         }
         RefreshNames();
+        RefreshNetworkText();
+        RefreshNetworkStatus();
     }
 
     public void Stop() { _gateway?.Dispose(); _gateway = null; }
@@ -172,6 +423,8 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (!visible) { _timer.Stop(); return; }
         RefreshProfiles();
         RefreshNames();
+        RefreshNetworkText();
+        RefreshNetworkStatus();
         _timer.Start();
     }
 
@@ -188,7 +441,8 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     private void Add(GatewayRecord r)
     {
-        var app = AppName(r.ClientPort);
+        var app = r.From is { } from ? "device " + from : AppName(r.ClientPort);
+        if (r.From is not null && r.Status is 401 or 403) CountRefused(r);
         var answer = r.ServedBy is not null ? $"{r.ServedBy}{(r.Started ? ", started for it" : "")}{(r.Status == 200 ? "" : $" ({r.Status})")}" : $"refused ({r.Status})";
         var took = r.FirstByteMilliseconds is { } fb ? $"{r.Milliseconds / 1000.0:0.0} s (first part {fb / 1000.0:0.0} s)" : $"{r.Milliseconds / 1000.0:0.0} s";
         Recent.Insert(0, new GatewayRequestRow(r.Time.ToString("HH:mm:ss", CultureInfo.CurrentCulture), app,

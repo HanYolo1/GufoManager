@@ -17,6 +17,7 @@ public static class SettingsTransfer
         copy.Window = null;
         copy.Move = move;
         copy.McpToken = null; // 0.44.0: a secret; the PC that loads the file makes its own
+        copy.GatewayKey = null; // 0.61.0: likewise
         copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.MeasuredGpuShapes = new(); copy.WeeklySummaryShown = null; copy.ScheduledUpdate = null; copy.LastGpuDriver = null; // about this PC, not settings
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
@@ -85,7 +86,11 @@ public static class SettingsTransfer
             nameof(AppSettings.Move), nameof(AppSettings.McpToken),
             // Agent tools stay as this PC has them: turning them on (control above all) asks first, in Settings.
             nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpTokenRequired),
-            nameof(AppSettings.GatewayEnabled), nameof(AppSettings.GatewayPort));
+            nameof(AppSettings.GatewayEnabled), nameof(AppSettings.GatewayPort),
+            // 0.61.0: letting other devices in stays as this PC has it (turning it on asks first).
+            nameof(AppSettings.GatewayNetwork), nameof(AppSettings.GatewayKey),
+            // Security review (0.61.0): who may come in stays as this PC has it too, so a file can't widen it or drop the key.
+            nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges));
         target.EnsureMcpToken();
         // 0.53.0: rules come over, but only suggest here until allowed again on this PC.
         target.ProfileRules = imported.ProfileRules.Select(r => { r.SwitchOnItsOwn = false; return r; }).ToList();
