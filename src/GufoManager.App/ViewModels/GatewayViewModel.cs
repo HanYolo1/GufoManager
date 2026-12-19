@@ -86,6 +86,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         _idleChoice = IdleChoices.FirstOrDefault(c => c.Minutes == host.Settings.GatewayIdleMinutes) ?? IdleChoices[1];
         _setting = true;
         NetworkOn = host.Settings.GatewayNetwork; OwnNetwork = host.Settings.GatewayOwnNetwork; RequireKey = host.Settings.GatewayRequireKey;
+        _mcpForDevices = host.Settings.GatewayMcp;
         _setting = false;
         foreach (var r in host.Settings.GatewayRanges) Ranges.Add(new GatewayRangeRow(r));
     }
@@ -125,7 +126,23 @@ public sealed partial class GatewayViewModel : ObservableObject
         Ranges = s.GatewayRanges.Select(e => IpRange.FromEntry(e).Range).OfType<IpRange>().ToList(),
         Key = s.GatewayKey,
         RequireKey = s.GatewayRequireKey,
+        Mcp = s.GatewayMcp && s.McpEnabled,
     };
+
+    /// <summary>0.62.0: answers MCP requests from other devices, read-only (set by the main view model, on the UI thread).</summary>
+    public Func<string, CancellationToken, Task<string?>>? McpReadOnly { get; set; }
+
+    /// <summary>0.62.0: allowed devices may read Gufo Manager's MCP tools through the Gateway.</summary>
+    [ObservableProperty] private bool _mcpForDevices;
+
+    partial void OnMcpForDevicesChanged(bool value)
+    {
+        if (_setting) return;
+        _host.Settings.GatewayMcp = value;
+        _host.Save();
+        AccessChanged();
+        if (NetworkOn) _host.Activity.Record(value ? "Gateway: other devices can read the MCP tools (never start or stop)" : "Gateway: other devices can no longer use the MCP tools");
+    }
 
     partial void OnIsOnChanged(bool value) { OnPropertyChanged(nameof(NavBadge)); OnPropertyChanged(nameof(NavBadgeTip)); }
 
@@ -215,7 +232,12 @@ public sealed partial class GatewayViewModel : ObservableObject
             foreach (var n in v4.Where(n => access.Allows(n.Address)))
                 rows.Add(new GatewayAddressRow($"{n.Adapter} {n.Address}", $"http://{n.Address}:{port}/v1", n.Dhcp));
             if (rows.Count > 0)
+            {
                 rows.Add(new GatewayAddressRow("This PC's name", $"http://{Environment.MachineName}:{port}/v1", false));
+                // 0.62.0: the MCP address, for an app on the other device that speaks MCP.
+                if (access.Mcp)
+                    rows.Add(new GatewayAddressRow("MCP (reading tools)", rows[0].Url[..^3] + "/mcp", rows[0].Dhcp));
+            }
         }
         if (!rows.SequenceEqual(DeviceUrls))
         {
@@ -352,6 +374,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         var gw = new GatewayHost(s.GatewayPort, ct => _ui.InvokeAsync(_snapshot, DispatcherPriority.Send, ct).Task);
         gw.Served += r => _ui.BeginInvoke(() => { Add(r); Served?.Invoke(r); });
         gw.StartOnDemand = s.GatewayStartOnDemand ? _start : null;
+        gw.Mcp = McpReadOnly;
         // Security review: a key asked for but none stored (a restored or hand-edited file) gets one; until then the
         // Gateway refuses every other device rather than letting them in without one.
         if (s.GatewayNetwork && s.GatewayRequireKey) EnsureKey();

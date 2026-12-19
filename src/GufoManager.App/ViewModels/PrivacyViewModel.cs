@@ -82,7 +82,8 @@ public sealed partial class PrivacyViewModel : ObservableObject
             var (tcp, firewall) = await Task.Run(() => (TcpTable.Read(), Firewall.Read(programs, ports)));
             var settings = new PrivacySettings(s.OnlyThisDevice, s.CheckForAppUpdates, s.CheckForUpdatesOnStart, s.GatewayEnabled, s.GatewayPort,
                 s.McpEnabled, s.McpPort, s.McpControl, s.McpTokenRequired,
-                s.GatewayNetwork, GatewayViewModel.Access(s).Describe(), s.GatewayRequireKey && !string.IsNullOrEmpty(s.GatewayKey));
+                s.GatewayNetwork, GatewayViewModel.Access(s).Describe(), s.GatewayRequireKey && !string.IsNullOrEmpty(s.GatewayKey),
+                s.GatewayMcp && s.McpEnabled);
             var items = PrivacyCheck.Run(servers, tcp, firewall, settings);
             Items.Clear();
             foreach (var i in items.OrderBy(i => i.Tone == PrivacyTone.Problem ? 0 : i.Tone == PrivacyTone.Note ? 1 : 2)) Items.Add(i);

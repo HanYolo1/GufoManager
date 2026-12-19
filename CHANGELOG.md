@@ -8,6 +8,11 @@
 - **Starter profiles use the models you have.** A starter now takes your model of the same kind instead of a
   download (Q8 when it suggests Q4; for text, the largest of yours that fits), and opens the same window, filled
   in, so each model can be changed before the profile is created. Only models you have none of are downloaded.
+- **Other devices can read the MCP tools.** On the Gateway page, under Other devices, **Let them read Gufo
+  Manager's MCP tools** (off by default) gives an app on a phone or laptop that speaks MCP the reading tools
+  (servers, models, GPU memory, profiles, errors, benchmarks) at the Gateway's address ending in `/mcp`, with the
+  same networks and key. Starting, stopping and switching stay with programs on this PC. Turning it on or off is
+  written to Activity, and each request appears in Recent requests.
 
 ## 0.61.0
 

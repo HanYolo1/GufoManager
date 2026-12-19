@@ -2459,6 +2459,9 @@
                                         <Button Content="Copy key" Command="{Binding CopyKeyCommand}" Margin="0,0,8,4"/>
                                         <Button Content="New key..." Command="{Binding NewKeyCommand}" Margin="0,0,0,4"/>
                                     </WrapPanel>
+                                    <CheckBox IsChecked="{Binding McpForDevices}" MinWidth="0" Margin="0,8,0,0" Content="Let them read Gufo Manager's MCP tools"
+                                              AutomationProperties.Name="Let other devices read Gufo Manager's MCP tools"
+                                              ToolTip="For an app on the other device that speaks MCP: the reading tools only (servers, models, GPU memory, profiles, errors, benchmarks). Starting, stopping and switching stay with programs on this PC. Same networks and key as above."/>
                                     <StackPanel Margin="0,10,0,0" Visibility="{Binding HasDeviceUrls, Converter={StaticResource BoolToVis}}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="Address to use on the other device" FontWeight="SemiBold" VerticalAlignment="Center"/>

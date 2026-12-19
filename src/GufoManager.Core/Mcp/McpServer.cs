@@ -115,36 +115,45 @@ public sealed class McpServer
     /// the control tools then refuse, the read-only ones still answer.</param>
     public Task<JsonNode?> HandleAsync(JsonNode? message, CancellationToken ct = default) => HandleAsync(message, true, ct);
 
-    public async Task<JsonNode?> HandleAsync(JsonNode? message, bool authorized, CancellationToken ct = default)
+    public Task<JsonNode?> HandleAsync(JsonNode? message, bool authorized, CancellationToken ct = default) => HandleAsync(message, authorized, false, ct);
+
+    /// <param name="readOnly">0.62.0: for other devices (through the Gateway): the control tools aren't listed, and calling one is refused.</param>
+    public async Task<JsonNode?> HandleAsync(JsonNode? message, bool authorized, bool readOnly, CancellationToken ct = default)
     {
         if (message is JsonArray batch)
         {
             if (batch.Count == 0) return Error(null, -32600, "Empty batch");
             var answers = new JsonArray();
             foreach (var m in batch.ToList())
-                if (await HandleOneAsync(m?.DeepClone(), authorized, ct) is { } a) answers.Add(a);
+                if (await HandleOneAsync(m?.DeepClone(), authorized, readOnly, ct) is { } a) answers.Add(a);
             return answers.Count == 0 ? null : answers;
         }
-        return await HandleOneAsync(message, authorized, ct);
+        return await HandleOneAsync(message, authorized, readOnly, ct);
     }
 
     /// <summary>Handles one message as text (a stdio line or an HTTP body); null when there's nothing to send back.</summary>
     public Task<string?> HandleTextAsync(string text, CancellationToken ct = default) => HandleTextAsync(text, true, ct);
 
     /// <summary>The same, saying whether the request brought the MCP token (0.44.0).</summary>
-    public async Task<string?> HandleTextAsync(string text, bool authorized, CancellationToken ct = default)
+    public Task<string?> HandleTextAsync(string text, bool authorized, CancellationToken ct = default) => HandleTextAsync(text, authorized, false, ct);
+
+    /// <summary>0.62.0: the same, read-only for other devices.</summary>
+    public async Task<string?> HandleTextAsync(string text, bool authorized, bool readOnly, CancellationToken ct = default)
     {
         JsonNode? node;
         try { node = JsonNode.Parse(text); }
         catch (JsonException) { return Error(null, -32700, "Parse error").ToJsonString(McpJson.Compact); }
-        return (await HandleAsync(node, authorized, ct))?.ToJsonString(McpJson.Compact);
+        return (await HandleAsync(node, authorized, readOnly, ct))?.ToJsonString(McpJson.Compact);
     }
 
     /// <summary>0.44.0: what a control tool says when the token is asked for and wasn't sent.</summary>
     public const string NeedsToken = "This needs Gufo Manager's MCP token: starting, stopping and profile switches are protected by one. " +
         "Set this app up again from Gufo Manager's Connect apps page (Agent tools), which adds the token; reading tools work without it.";
 
-    private async Task<JsonNode?> HandleOneAsync(JsonNode? message, bool authorized, CancellationToken ct)
+    /// <summary>0.62.0: what a control tool says when another device calls it.</summary>
+    public const string NotFromOtherDevices = "Not from other devices: starting, stopping and profile switches through MCP are only for programs on the PC running Gufo Manager. Other devices can read.";
+
+    private async Task<JsonNode?> HandleOneAsync(JsonNode? message, bool authorized, bool readOnly, CancellationToken ct)
     {
         if (message is not JsonObject msg || msg["jsonrpc"]?.GetValueKind() != JsonValueKind.String || (string?)msg["jsonrpc"] != "2.0")
             return Error(null, -32600, "Invalid Request");
@@ -173,7 +182,7 @@ public sealed class McpServer
                 return Result(id, new JsonObject());
             case "tools/list":
                 var list = new JsonArray();
-                foreach (var t in Tools)
+                foreach (var t in Tools.Where(t => !readOnly || !t.Control))
                     list.Add(new JsonObject
                     {
                         ["name"] = t.Name,
@@ -195,7 +204,8 @@ public sealed class McpServer
                 if (name is null || Tools.All(t => t.Name != name)) return Error(id, -32602, $"Unknown tool: {name}");
                 var args = p["arguments"] as JsonObject ?? new JsonObject();
                 McpToolResult r;
-                if (!authorized && Tools.First(t => t.Name == name).Control) r = McpToolResult.Error(NeedsToken);
+                if (readOnly && Tools.First(t => t.Name == name).Control) r = McpToolResult.Error(NotFromOtherDevices);
+                else if (!authorized && Tools.First(t => t.Name == name).Control) r = McpToolResult.Error(NeedsToken);
                 else try { r = await _tools.CallAsync(name, (JsonObject)args.DeepClone(), ct); }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception e) { r = McpToolResult.Error($"Gufo Manager couldn't do that: {e.Message}"); }

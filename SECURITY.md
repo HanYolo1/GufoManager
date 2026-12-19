@@ -37,7 +37,10 @@ its address is in this PC's own networks (Private or Domain in Windows, at most 
 trusted on their own) or a range you added, and, when **Require a key** is on (the default), when it sends the
 Gateway's key. Requests web pages send (with an Origin or Sec-Fetch header) are refused; over plain HTTP a browser
 sends neither for an address typed in, so that gets the key check like any app, and a page can't read the answer. An allowed device can use every model that's running, and start
-a stopped server of the task profile if "Start it when an app asks for it" is on, like a program on this PC. The
+a stopped server of the task profile if "Start it when an app asks for it" is on, like a program on this PC. With
+**Let them read Gufo Manager's MCP tools** on (off by default), an allowed device can also POST MCP requests to the
+Gateway's `/mcp`: the control tools (start, stop, switch profile) aren't listed for it and are refused even with the
+MCP token. The MCP endpoint itself stays on 127.0.0.1. The
 Gufo servers themselves keep listening on 127.0.0.1. Other devices get at most 16 connections of their own, and a
 device that isn't allowed is turned away before anything is read.
 

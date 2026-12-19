@@ -50,6 +50,9 @@ public sealed class GatewayHost : IDisposable
     /// until it answers; returns null when it does, or why not. Null (the default): never start anything.
     /// </summary>
     public Func<GatewayServer, int, CancellationToken, Task<string?>>? StartOnDemand { get; set; }
+
+    /// <summary>0.62.0: answers an MCP request from another device, read-only (null when there's nothing to send back).</summary>
+    public Func<string, CancellationToken, Task<string?>>? Mcp { get; set; }
     /// <summary>While a server starts, streaming requests get a comment line this often (so apps don't time out).</summary>
     public TimeSpan KeepAliveEvery { get; set; } = TimeSpan.FromSeconds(5);
 
@@ -106,6 +109,20 @@ public sealed class GatewayHost : IDisposable
             return l;
         }
         catch { l.Stop(); throw; }
+    }
+
+    /// <summary>"MCP tools/call list_servers": what an MCP request asked, for Recent requests.</summary>
+    public static string McpWhat(string body)
+    {
+        try
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(body);
+            if (node is System.Text.Json.Nodes.JsonArray) return "MCP (batch)";
+            var method = (string?)node?["method"] ?? "";
+            var tool = method == "tools/call" ? (string?)node?["params"]?["name"] : null;
+            return tool is null ? $"MCP {method}" : $"MCP {method} {tool}";
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or FormatException) { return "MCP"; }
     }
 
     /// <summary>The local address it listens on (for tests and the page).</summary>
@@ -241,6 +258,28 @@ public sealed class GatewayHost : IDisposable
                 _ = WatchHangUpAsync(stream, call);
 
                 var path = head.Target.Split('?')[0];
+                if (path == "/mcp")
+                {
+                    // 0.62.0: only other devices come here (RemoteRefusal let it through); programs on this PC have the MCP endpoint itself.
+                    if (from is null || Mcp is null)
+                    {
+                        await WriteErrorAsync(stream, 404, "Not found: programs on this PC use Gufo Manager's MCP endpoint (Connect apps, Agent tools).", call.Token);
+                        Record(from, clientPort, head, "", null, null, 404, clock, null, "MCP is for other devices here");
+                        return;
+                    }
+                    if (body.Length > McpHttpHost.MaxBody)
+                    {
+                        await WriteErrorAsync(stream, 413, "Too large: MCP requests are limited to 1 MB", call.Token);
+                        Record(from, clientPort, head, "MCP", null, null, 413, clock, null, "MCP request too large");
+                        return;
+                    }
+                    var text = Encoding.UTF8.GetString(body);
+                    var answer = await Mcp(text, call.Token);
+                    if (answer is null) await WriteAsync(stream, 202, "application/json", Array.Empty<byte>(), null, call.Token);
+                    else await WriteAsync(stream, 200, "application/json", Encoding.UTF8.GetBytes(answer), null, call.Token);
+                    Record(from, clientPort, head, McpWhat(text), null, "Gufo Manager (MCP)", answer is null ? 202 : 200, clock, null, null);
+                    return;
+                }
                 if (head.Method == "GET" && path is "/v1/models" or "/models")
                 {
                     // 0.61.0: with start on demand, stopped models it can start are listed too, so apps (a phone's) can pick them.
@@ -377,6 +416,10 @@ public sealed class GatewayHost : IDisposable
         if (!network.KeyOk(h["authorization"], h["x-api-key"]))
             return (401, "Unauthorized: send the Gateway's key as the API key (Gateway page, Other devices).");
         var path = h.Target.Split('?')[0];
+        if (path == "/mcp")
+            return !network.Mcp ? (404, "Not found: MCP for other devices is off. It can be turned on on the Gateway page, under Other devices.")
+                : h.Method != "POST" ? (405, "Method not allowed: send MCP requests with POST")
+                : null;
         if (path != "/models" && !path.StartsWith("/v1/", StringComparison.Ordinal))
             return (404, "Not found: Gufo Manager's Gateway answers under /v1 (for example /v1/chat/completions)");
         return null;

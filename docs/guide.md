@@ -391,6 +391,10 @@ models running here through the Gateway. Your servers themselves stay on this PC
   If devices on a VPN can't connect, check which network type Windows gave the VPN's adapter, and that Gufo Manager
   is allowed on it.
 - If "Start it when an app asks for it" is on, allowed devices can start a stopped server of the task profile too.
+- **Let them read Gufo Manager's MCP tools** (off by default) gives an app on the other device that speaks MCP the
+  reading tools: servers, models, GPU memory, profiles, errors, benchmarks. Its address appears with the others,
+  ending in `/mcp`, and it takes the same key. Starting, stopping and switching profiles through MCP stay with
+  programs on this PC. Turning agent tools off in Settings turns this off too.
 - Requests from a device that isn't allowed, without the key, or sent by a web page are refused (a device that
   isn't allowed is cut off before anything is read). An address typed into a phone's browser gets the same key
   check as an app, so it answers "Unauthorized" without the key: a quick way to see the device can reach this PC. Other devices get at most 16 connections of their own; Activity gets one line
