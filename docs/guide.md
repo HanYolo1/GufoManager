@@ -383,8 +383,9 @@ models running here through the Gateway. Your servers themselves stay on this PC
   If devices on a VPN can't connect, check which network type Windows gave the VPN's adapter, and that Gufo Manager
   is allowed on it.
 - If "Start it when an app asks for it" is on, allowed devices can start a stopped server of the task profile too.
-- Requests from a device that isn't allowed, without the key, or from a browser are refused (a device that isn't
-  allowed is cut off before anything is read). Other devices get at most 16 connections of their own; Activity gets one line
+- Requests from a device that isn't allowed, without the key, or sent by a web page are refused (a device that
+  isn't allowed is cut off before anything is read). An address typed into a phone's browser gets the same key
+  check as an app, so it answers "Unauthorized" without the key: a quick way to see the device can reach this PC. Other devices get at most 16 connections of their own; Activity gets one line
   a minute with how many and from where. Recent requests shows each device's address, and the Privacy page lists
   devices using the Gateway now. Turning it on or off, the networks and new keys are written to Activity.
 
