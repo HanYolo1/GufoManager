@@ -225,7 +225,12 @@ public sealed partial class OtherServersViewModel : ObservableObject
             if (!r.IsRunning) r.ServedModel = "";
             else if (r.Profile is not null && r.ServedModel.Length == 0) _ = ProbeServedAsync(r);
             r.UsedBy = r.IsRunning ? _host.Users.Text(r.Port, DateTime.Now) : "";
+            bool wasLoading = r.LoadingSince is not null;   // its model list may have come in since (probed apart)
+            var loadingSince = r.LoadingSince;
             r.TickLoading(before, DateTime.Now);
+            // 0.65.0: a model that took a while to load: say so when Gufo Manager isn't in front (the text server does it itself).
+            if (wasLoading && !r.IsLoading && r.IsRunning && loadingSince is { } since && DateTime.Now - since > TimeSpan.FromSeconds(30))
+                _host.NotifyIfAway($"{r.KindTitle} ready", $"{r.ModelDisplay} loaded in {Format.Elapsed(DateTime.Now - since)} and is answering on port {r.Port}.", Pages.Server);
             if (r.IsRunning) r.IdleNote = null;
             if (r.CanUndo && DateTime.Now > r.UndoUntil) r.CanUndo = false;
             if (gpu is not null) r.GpuText = w.Pid is { } pid && gpu.TryGetValue(pid, out var b) && b > 0 ? $"{Format.Size(b)} GPU memory" : "";

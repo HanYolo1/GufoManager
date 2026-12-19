@@ -42,6 +42,14 @@ public sealed class AppConnections
         }
     }
 
+    /// <summary>0.65.0: forgets the programs seen earlier (not the ones connected now); how many were forgotten.</summary>
+    public int ForgetEarlier()
+    {
+        var old = _seen.Where(kv => !kv.Value.Now).Select(kv => kv.Key).ToList();
+        foreach (var k in old) _seen.Remove(k);
+        return old.Count;
+    }
+
     /// <summary>Connected now (longest first), then the ones seen earlier today (latest first).</summary>
     public IReadOnlyList<AppSeen> List(DateTime now) =>
         _seen.Values.Where(s => s.Now || s.LastSeen.Date == now.Date)

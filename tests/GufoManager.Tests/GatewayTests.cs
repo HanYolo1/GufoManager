@@ -573,6 +573,12 @@ public class GatewayTests
         Assert.Null(GatewayHost.RemoteRefusal(Req(), 41100, phone, both));
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(), 41100, IPAddress.Parse("8.8.8.8"), both)?.Status);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(), 41100, phone, null)?.Status);
+        // 0.65.0: a blocked device is refused with the right key on an allowed network, also as IPv6 sees it.
+        var blocked = new NetworkAccess { Ranges = both.Ranges, OwnNetwork = both.OwnNetwork, Local = both.Local, RequireKey = true, Key = "gm-secret", Blocked = new[] { phone } };
+        Assert.Contains("blocked", GatewayHost.RemoteRefusal(Req(), 41100, phone, blocked)?.Text);
+        Assert.Equal(403, GatewayHost.RemoteRefusal(Req(), 41100, IPAddress.Parse("::ffff:100.92.1.1"), blocked)?.Status);
+        Assert.False(blocked.Allows(phone));
+        Assert.Null(GatewayHost.RemoteRefusal(Req(), 41100, IPAddress.Parse("100.92.1.2"), blocked));
         Assert.Equal(401, GatewayHost.RemoteRefusal(Req(auth: null), 41100, phone, both)?.Status);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(origin: "http://192.168.1.20:41100"), 41100, phone, both)?.Status);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(host: "evil.example:41100"), 41100, phone, both)?.Status);

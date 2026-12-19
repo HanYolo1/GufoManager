@@ -81,6 +81,7 @@ public sealed partial class MainViewModel
 
         var errors = await RunSwitchAsync(profile, plan);
         await PollAsync();
+        if (errors.Count == 0 && !_switchCancelled) _host.NotifyIfAway("Switched profile", $"Now running \"{profile.Name}\".", Pages.Server);
         if (errors.Count > 0) await OfferRetryAsync($"Switched to \"{profile.Name}\", but some servers didn't start", errors);
     }
 
@@ -128,6 +129,13 @@ public sealed partial class MainViewModel
         await PollAsync();
     }
 
+    /// <summary>0.65.0: a switch is running and Cancel can stop it before its next step.</summary>
+    [ObservableProperty] private bool _switchCancellable;
+    private bool _switchCancelled;
+
+    /// <summary>0.65.0: stops a profile switch before its next step; what already stopped or started stays so.</summary>
+    [RelayCommand] private void CancelSwitch() { _switchCancelled = true; SwitchText = "Cancelling after this step..."; }
+
     /// <summary>0.64.0: the ids of the servers the last switch couldn't start, for Try again.</summary>
     private List<string> _lastFailed = new();
 
@@ -169,17 +177,28 @@ public sealed partial class MainViewModel
         _switching = true;
         var errors = new List<string>();
         _lastFailed = new List<string>();
+        int total = plan.Stop.Count + plan.Start.Count, step = 0;
+        _switchCancelled = false;
+        SwitchCancellable = total > 1;
+        bool Cancelled()
+        {
+            if (!_switchCancelled) return false;
+            _host.Activity.Record($"Switching to {profile.Name} cancelled after {step} of {total} steps; what already stopped or started stays so");
+            return true;
+        }
         try
         {
             foreach (var s in plan.Stop)
             {
-                SwitchText = $"Switching to {profile.Name}: stopping {s.Name}...";
+                if (Cancelled()) return errors;
+                SwitchText = $"Switching to {profile.Name}, {++step} of {total}: stopping {s.Name}...";
                 if (s.Id == TextServer.Profile.Id) await TextServer.StopForSwitchAsync();
                 else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row) await OtherServers.StopForSwitchAsync(row);
             }
             foreach (var s in plan.Start)
             {
-                SwitchText = $"Switching to {profile.Name}: starting {s.Name}...";
+                if (Cancelled()) return errors;
+                SwitchText = $"Switching to {profile.Name}, {++step} of {total}: starting {s.Name}...";
                 if (s.Id == TextServer.Profile.Id) await TextServer.StartForSwitchAsync();
                 else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row &&
                          await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err)
@@ -189,7 +208,7 @@ public sealed partial class MainViewModel
                 }
             }
         }
-        finally { _switching = false; SwitchText = ""; _chipsKey = ""; }
+        finally { _switching = false; SwitchCancellable = false; SwitchText = ""; _chipsKey = ""; }
         return errors;
     }
 

@@ -50,7 +50,8 @@ leave out this PC's paths and user name (`McpRedact`, 0.62.1): `recent_errors` g
 paths and command lines replaced, and `list_servers` gives a model's file name, not its path. After 5 wrong keys within a minute, the Gateway
 refuses that address for a minute (429). The MCP endpoint itself stays on 127.0.0.1. The
 Gufo servers themselves keep listening on 127.0.0.1. Other devices get at most 16 connections of their own, and a
-device that isn't allowed is turned away before anything is read.
+device that isn't allowed is turned away before anything is read. A device blocked on the Gateway page (0.65.0) is
+refused whatever network it's on and whatever key it sends.
 
 Each endpoint serves at most 32 connections at once and refuses large requests (MCP 1 MB, Gateway 100 MB),
 so a local program can't tie it up.

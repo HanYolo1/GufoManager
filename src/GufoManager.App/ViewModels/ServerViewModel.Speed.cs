@@ -76,7 +76,7 @@ public sealed partial class ServerViewModel
     {
         if (!Shell.Confirm("Measure generation speed?\n\nGufo Manager sends the same short coding prompt 4 times (about 20 seconds). " +
             "Apps using the server meanwhile get slower answers. The result is saved under Benchmarks.", "Measure speed")) return;
-        await MeasureAsync("Measuring: ");
+        if (await MeasureAsync("Measuring: ") is { } r) _host.NotifyIfAway("Speed measured", $"{Profile.Name}: {r.Describe()}.", Pages.Server);
     }
 
     /// <summary>

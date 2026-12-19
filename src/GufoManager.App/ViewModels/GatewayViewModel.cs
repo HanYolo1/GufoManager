@@ -23,6 +23,19 @@ public sealed record GatewayRangeRow(string Entry)
 /// <summary>0.61.0: an address other devices can use for this PC: "Wi-Fi 192.168.1.20" and its base URL.</summary>
 public sealed record GatewayAddressRow(string Label, string Url, bool Dhcp);
 
+/// <summary>0.65.0: another device seen using the Gateway since Gufo Manager started, or blocked.</summary>
+public sealed partial class GatewayDeviceRow(string address) : ObservableObject
+{
+    public string Address { get; } = address;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Text))] private int _requests;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Text))] private DateTime? _lastSeen;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Text), nameof(ActionText))] private bool _blocked;
+    public string Text => Address + (Blocked ? "  ·  blocked" : "") +
+        (Requests > 0 ? $"  ·  {Requests} request{(Requests == 1 ? "" : "s")}" : "") +
+        (LastSeen is { } t ? $", last at {t.ToString("HH:mm", CultureInfo.CurrentCulture)}" : "");
+    public string ActionText => Blocked ? "Unblock" : "Block";
+}
+
 /// <summary>One recent request (no content).</summary>
 public sealed record GatewayRequestRow(string Time, string App, string Asked, string Answer, string Took, bool Failed);
 
@@ -91,6 +104,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         _mcpControlForDevices = host.Settings.GatewayMcpControl;
         _setting = false;
         foreach (var r in host.Settings.GatewayRanges) Ranges.Add(new GatewayRangeRow(r));
+        foreach (var b in host.Settings.GatewayBlocked) Devices.Add(new GatewayDeviceRow(b) { Blocked = true });
     }
 
     // ---- 0.61.0: other devices (through the Gateway only; servers stay on this PC)
@@ -118,6 +132,37 @@ public sealed partial class GatewayViewModel : ObservableObject
     [ObservableProperty] private string _ownNetworksText = "";
     [ObservableProperty] private string _keyText = "";
     public ObservableCollection<GatewayRangeRow> Ranges { get; } = new();
+    /// <summary>0.65.0: devices seen since Gufo Manager started, and blocked ones.</summary>
+    public ObservableCollection<GatewayDeviceRow> Devices { get; } = new();
+    public bool HasDevices => Devices.Count > 0;
+
+    /// <summary>
+    /// 0.65.0: blocks one device (refused whatever network or key) or unblocks it, so a new key isn't the only way to
+    /// cut one off. Saved, applied at once, and written to Activity.
+    /// </summary>
+    [RelayCommand]
+    private void ToggleBlock(GatewayDeviceRow? row)
+    {
+        if (row is null) return;
+        if (!row.Blocked && !Shell.Confirm($"Block {row.Address}? Its requests are refused from now on, whatever network it's on and whatever key it sends. Unblock undoes it.", "Block a device")) return;
+        row.Blocked = !row.Blocked;
+        var list = _host.Settings.GatewayBlocked;
+        list.RemoveAll(a => a == row.Address);
+        if (row.Blocked) list.Add(row.Address);
+        _host.Save();
+        AccessChanged();
+        _host.Activity.Record(row.Blocked ? $"Gateway: blocked {row.Address}" : $"Gateway: unblocked {row.Address}");
+        if (!row.Blocked && row.Requests == 0) { Devices.Remove(row); OnPropertyChanged(nameof(HasDevices)); }
+    }
+
+    /// <summary>0.65.0: empties Recent requests (kept in memory only); written to Activity.</summary>
+    [RelayCommand]
+    private void ClearRecent()
+    {
+        Recent.Clear();
+        OnPropertyChanged(nameof(HasRecent));
+        _host.Activity.Record("Gateway: recent requests cleared");
+    }
     public bool HasRanges => Ranges.Count > 0;
     public bool ShowKey => NetworkOn && RequireKey;
 
@@ -126,6 +171,7 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         OwnNetwork = s.GatewayOwnNetwork,
         Ranges = s.GatewayRanges.Select(e => IpRange.FromEntry(e).Range).OfType<IpRange>().ToList(),
+        Blocked = s.GatewayBlocked.Select(b => System.Net.IPAddress.TryParse(b, out var a) ? a.Normalize() : null).OfType<System.Net.IPAddress>().ToList(),
         Key = s.GatewayKey,
         RequireKey = s.GatewayRequireKey,
         Mcp = s.GatewayMcp && s.McpEnabled,
@@ -518,6 +564,13 @@ public sealed partial class GatewayViewModel : ObservableObject
     private void Add(GatewayRecord r)
     {
         var app = r.From is { } from ? "device " + from : AppName(r.ClientPort);
+        if (r.From is { } who)
+        {
+            var dev = Devices.FirstOrDefault(d => d.Address == who);
+            if (dev is null) { dev = new GatewayDeviceRow(who); Devices.Add(dev); OnPropertyChanged(nameof(HasDevices)); }
+            dev.Requests++;
+            dev.LastSeen = r.Time;
+        }
         if (r.From is not null && r.Status is 401 or 403) CountRefused(r);
         var answer = r.ServedBy is not null ? $"{r.ServedBy}{(r.Started ? ", started for it" : "")}{(r.Status == 200 ? "" : $" ({r.Status})")}" : $"refused ({r.Status})";
         var took = r.FirstByteMilliseconds is { } fb ? $"{r.Milliseconds / 1000.0:0.0} s (first part {fb / 1000.0:0.0} s)" : $"{r.Milliseconds / 1000.0:0.0} s";

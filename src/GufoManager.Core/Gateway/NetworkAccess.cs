@@ -83,6 +83,10 @@ public sealed class NetworkAccess
 {
     public bool OwnNetwork { get; init; }
     public IReadOnlyList<IpRange> Ranges { get; init; } = Array.Empty<IpRange>();
+    /// <summary>0.65.0: devices blocked on the Gateway page, refused whatever network they're on and whatever key they send.</summary>
+    public IReadOnlyList<IPAddress> Blocked { get; init; } = Array.Empty<IPAddress>();
+
+    public bool IsBlocked(IPAddress? address) => address is not null && Blocked.Contains(address.Normalize());
     /// <summary>The key other devices must send (when <see cref="RequireKey"/>).</summary>
     public string? Key { get; init; }
     /// <summary>A key is asked for. Security review: with none stored, every other device is refused (fails closed).</summary>
@@ -98,7 +102,7 @@ public sealed class NetworkAccess
 
     public bool Allows(IPAddress? address)
     {
-        if (address is null) return false;
+        if (address is null || IsBlocked(address)) return false;
         if (Ranges.Any(r => r.Contains(address))) return true;
         return OwnNetwork && Local().Any(n => n.Trusted && n.Range.Contains(address));
     }

@@ -263,5 +263,15 @@ public sealed class AppHost
         if (NotifyPolicy.Shows(Settings, problem)) Notify?.Invoke(title, text, page);
     }
 
+    /// <summary>
+    /// 0.65.0: a notification for something the user started and may have walked away from (a speed measure, a quality
+    /// check, a profile switch, a model load), only while Gufo Manager isn't the window in front. Activity is written by the caller.
+    /// </summary>
+    public void NotifyIfAway(string title, string text, int? page = null)
+    {
+        if (System.Windows.Application.Current?.MainWindow is { IsVisible: true, IsActive: true }) return;
+        if (NotifyPolicy.Shows(Settings, problem: false)) Notify?.Invoke(title, text, page);
+    }
+
     public static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "GufoManager.exe");
 }

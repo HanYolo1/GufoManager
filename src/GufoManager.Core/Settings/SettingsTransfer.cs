@@ -90,7 +90,7 @@ public static class SettingsTransfer
             // 0.61.0: letting other devices in stays as this PC has it (turning it on asks first).
             nameof(AppSettings.GatewayNetwork), nameof(AppSettings.GatewayKey),
             // Security review (0.61.0): who may come in stays as this PC has it too, so a file can't widen it or drop the key.
-            nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges),
+            nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges), nameof(AppSettings.GatewayBlocked),
             nameof(AppSettings.GatewayMcp), nameof(AppSettings.GatewayMcpControl),
             nameof(AppSettings.GatewayStartOnDemand), nameof(AppSettings.GatewayStartAny));
         target.EnsureMcpToken();

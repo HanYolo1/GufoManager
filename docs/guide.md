@@ -326,7 +326,8 @@ server is stopped too.
     catalog id. An app you set up by hand with the catalog id now gets an error: this check lists it as "a model
     name the server doesn't serve"; copy the app's settings again from this page.
 - **Connected now** lists programs with a connection open to your servers; **Seen earlier today** the ones that
-  left. Connections are checked every 2 seconds, so a very short one can be missed.
+  left (**Clear** forgets them; the Usage page's counts stay). Connections are checked every 2 seconds, so a very
+  short one can be missed.
 - **servers.json** (path on this page) lists every server with its kind, address, model, whether it runs and the
   task profiles. Agent tools can read it to choose a model themselves. To give apps one address instead, see Gateway.
 
@@ -354,7 +355,8 @@ model, changing only the model name to the one that server answers to.
 - Answers stream back as they come, and an app hanging up cancels its request. The `X-Gufo-Served-By` header
   names the server that answered.
 - It listens on this PC only (unless you let other devices in, below) and stores nothing that's asked or answered. The page lists the last 30 requests
-  (names and times only) until Gufo Manager closes. Quitting while requests are being answered asks first.
+  (names and times only) until Gufo Manager closes; **Clear** empties the list. Quitting while requests are being
+  answered asks first.
 - The port (41100) can be changed beside **Port**; while requests are being answered it asks first, and the move
   is written to Activity. Servers' own addresses keep working.
 - A server that stops while answering ends that answer early; Recent requests shows it as "stopped while
@@ -413,6 +415,9 @@ models running here through the Gateway. Your servers themselves stay on this PC
   refused for a minute. Other devices get at most 16 connections of their own; Activity gets one line
   a minute with how many and from where. Recent requests shows each device's address, and the Privacy page lists
   devices using the Gateway now. Turning it on or off, the networks and new keys are written to Activity.
+- **Devices** lists each device that used the Gateway since Gufo Manager started, with its requests and when it
+  was last seen. **Block** refuses one, whatever network it's on and whatever key it sends; **Unblock** undoes it.
+  Blocking is saved and written to Activity, so a new key isn't the only way to cut one device off.
 
 ## Privacy
 
