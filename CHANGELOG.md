@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.62.0
+
+- **New profile...** (Server page, the "..." menu beside Stop all, and Ctrl+K) makes a task profile from the
+  servers you have and new servers for models you have, your own models included, with a model and context per
+  server. Nothing is downloaded. Creating it is written to Activity, with an Undo.
+- **Starter profiles use the models you have.** A starter now takes your model of the same kind instead of a
+  download (Q8 when it suggests Q4; for text, the largest of yours that fits), and opens the same window, filled
+  in, so each model can be changed before the profile is created. Only models you have none of are downloaded.
+
 ## 0.61.0
 
 - **Other devices can use your models through the Gateway.** On the Gateway page, **Other devices** lets PCs,

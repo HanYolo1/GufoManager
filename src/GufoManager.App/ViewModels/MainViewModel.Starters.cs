@@ -66,27 +66,25 @@ public sealed partial class MainViewModel
             return;
         }
         starter = checkedStarter;
-        long? free = null;
-        free = DiskSpace.FreeBytes(s.ModelsDir);
-        var plan = StarterProfiles.Plan(starter, s.Servers, installed, id => sizes.TryGetValue(id, out var b) && b > 0 ? b : null,
-            s.Servers.Select(p => p.Port).Concat(OtherServers.Ports), ServerManager.PortInUse, free, s.Profiles);
-        var text = StarterProfiles.Preview(plan);
-        if (notes.Count > 0) text += "\n\n" + string.Join("\n", notes);
+        // 0.62.0: models you have of each kind take the place of downloads; the window lets you swap any of them.
+        var options = InstalledOptions();
+        Func<ModelOption, bool>? fits = reachable is { } r ? o => o.Bytes == 0 || o.Bytes <= r * 0.85 : null;
+        var (servers, swapped) = ProfileBuilder.FromStarter(starter, options, id => sizes.TryGetValue(id, out var b) && b > 0 ? b : null, fits);
+        // A server you have with the same model (and context) is ticked rather than added again.
+        var tick = new List<ServerProfile>();
+        var add = new List<NewServer>();
+        foreach (var n in servers)
+        {
+            var same = s.Servers.FirstOrDefault(x => x.Kind == n.Kind && string.Equals(x.Model, n.Model.Model, StringComparison.OrdinalIgnoreCase)
+                                                     && (n.Kind != ServerKind.Llm || x.Context == n.Context));
+            if (same is not null) { if (!tick.Contains(same)) tick.Add(same); }
+            else add.Add(n);
+        }
+        var allNotes = swapped.Concat(notes).ToList();
         if (reachable is null)
-            text += $"\n\nThe GPU memory isn't known yet (no server has run), so the text model is the smaller {StarterProfiles.SmallText}. Once a server has run, Starter profiles offers the larger one if it fits.";
-        else if (!StarterProfiles.BigTextFits(reachable))
-            text += $"\n\nThe GPU can use about {MemoryPlan.Gb(reachable.Value)}, less than {StarterProfiles.BigText} needs ({MemoryPlan.Gb(StarterProfiles.BigTextGpuBytes)}), so the text model is the smaller {StarterProfiles.SmallText}.";
-        if (!Shell.Confirm(text, $"Starter profile: {starter.Name}")) return;
-        s.Servers.AddRange(plan.Added);
-        s.Profiles.Add(plan.Profile);
-        _host.Save();
-        foreach (var id in plan.Downloads)
-            Models.Jobs.Enqueue(new GufoJob($"Downloading {id}", ModelParts.InstallArgs(id), id));
-        OtherServers.Rebuild();
-        _chipsKey = "";
-        RefreshProfileChips();
-        RefreshAddChoices();
-        if (plan.Downloads.Count > 0)
-            Shell.Info($"The \"{plan.Profile.Name}\" profile is ready. Its downloads run on the Models page; switch to the profile once they're done.");
+            allNotes.Add($"The GPU memory isn't known yet (no server has run), so the suggested text model is the smaller {StarterProfiles.SmallText}.");
+        OpenProfileEditor($"Starter profile: {starter.Name}",
+            $"{starter.Use}. The models are Gufo Manager's suggestion, with yours used where you have one; change any of them before creating it. Afterwards the profile is yours to change.",
+            StarterProfiles.UniqueName(starter.Name, s.Profiles), tick, add, allNotes);
     }
 }

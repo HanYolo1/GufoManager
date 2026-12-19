@@ -1005,6 +1005,8 @@
                                                 ui:MenuButton.IsEnabled="True" AutomationProperties.Name="Profile tools" ToolTip="Save, add or set rules for profiles">
                                             <Button.ContextMenu>
                                                 <ContextMenu>
+                                                    <MenuItem Header="New profile..." Command="{Binding NewProfileCommand}"
+                                                              ToolTip="Make a profile from servers you have, or add servers for models you have. Nothing is downloaded unless you choose a model to download."/>
                                                     <MenuItem Header="Save as a profile..." Command="{Binding SaveProfileCommand}"
                                                               ToolTip="Remember which servers run now as a profile (Coding, Voice...), to switch back in one click. Right-click a profile to update, rename or delete it."/>
                                                     <MenuItem Header="Starter profiles" ItemsSource="{Binding Starters}"

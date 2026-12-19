@@ -184,6 +184,10 @@ menu has a Profiles submenu.
 The profile tools are in the "..." menu beside Stop all, at the top of the Server page; the profiles themselves
 show as a row of buttons once you have one.
 
+- **New profile...** makes a profile from the servers you have (tick them) and new servers for models you have:
+  your installed Gufo models and your own (Bring your own model). Pick a model and, for text, a context; new
+  servers stay stopped until you switch to the profile. Nothing is downloaded. Creating it is written to Activity,
+  with an Undo.
 - **Save as a profile...** remembers what runs now.
 - Right-click a profile to update it to what runs now, rename or delete it.
 - Profiles don't change a server's settings. For a different text model per task, add a second text server.
@@ -204,10 +208,12 @@ suggestion, not Gufo's:
 
 On a GPU with less than 24 GB, the text model is Qwen3.8 27B (Q4) instead.
 
-Before anything is added you see the servers it reuses (a server with the same model and context), the ones it
-adds (stopped, with their ports), the downloads, their size where Gufo gives it, and the free space on the models
-drive. On Yes the servers and the profile are added and the downloads queue on the Models page. The profile is
-yours afterwards: it isn't changed when the suggestions change.
+Where you have a model of the same kind, it's used instead of a download: the same model in another file first
+(Q8 for Q4), then, for text, the largest of yours that fits the GPU. A starter opens the same window as New
+profile..., filled in: servers you have with the same model and context are ticked, each new server's model can be
+changed to another of yours, and the line at the bottom says what would still be downloaded, its size and the free
+space on the models drive. On Create profile the servers and the profile are added and any downloads queue on the
+Models page. The profile is yours afterwards: it isn't changed when the suggestions change.
 
 ## Models
 
