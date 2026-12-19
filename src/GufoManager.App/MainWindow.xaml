@@ -2348,7 +2348,7 @@
                                 <WrapPanel Margin="0,0,0,8">
                                     <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Apps send every request to one address."/>
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="About the Gateway" Margin="2,-12,0,-12"
-                                            ToolTip="Apps send every request to one address and name a model (or an alias). Gufo Manager passes the request to the server running that model. Optional. Gufo Manager never picks a model on its own: only the model the app names, or your profiles' aliases. It listens on this PC only, stores nothing that's asked or answered, and each answer says which server gave it (X-Gufo-Served-By). Servers' own addresses keep working."/>
+                                            ToolTip="Apps send every request to one address and name a model (or an alias). Gufo Manager passes the request to the server running that model. Optional. Gufo Manager never picks a model on its own: only the model the app names, or your profiles' aliases. It listens on this PC only unless you let other devices in below, stores nothing that's asked or answered, and each answer says which server gave it (X-Gufo-Served-By). Servers' own addresses keep working."/>
                                 </WrapPanel>
                                 <Button Content="Turn on" Style="{StaticResource Primary}" Command="{Binding TurnOnCommand}" HorizontalAlignment="Left"
                                         Visibility="{Binding IsOn, Converter={StaticResource FalseToVisible}}"/>
@@ -2368,6 +2368,54 @@
                                     <Button Content="Use this port" Command="{Binding SavePortCommand}"/>
                                     <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" Text="default 41100"/>
                                 </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 0.61.0: other devices, through the Gateway only -->
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="Other devices" Style="{StaticResource Section}"/>
+                                <WrapPanel>
+                                    <CheckBox IsChecked="{Binding NetworkOn}" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Let other devices use the Gateway">
+                                        <TextBlock Text="Let other devices on these networks use it" TextWrapping="Wrap"/>
+                                    </CheckBox>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="About other devices" Margin="0,-12,0,-12"
+                                            ToolTip="Other PCs, laptops and phones on your network or your VPN (such as NetBird or WireGuard) can then use the models running here, through the Gateway's address. Your servers themselves keep listening on this PC only. Each request from another device is checked: its address must be in a network below and, if you ask for one, it must send the key. Turning it on and off is written to Activity, and the Privacy page shows which devices are connected."/>
+                                </WrapPanel>
+                                <StackPanel Margin="28,6,0,0">
+                                    <CheckBox IsChecked="{Binding OwnNetwork}" MinWidth="0" Content="This PC's own networks" AutomationProperties.Name="Allow devices on this PC's own networks"/>
+                                    <TextBlock Text="{Binding OwnNetworksText}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,6"/>
+                                    <ItemsControl ItemsSource="{Binding Ranges}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <WrapPanel Margin="0,0,0,4">
+                                                    <TextBlock Text="{Binding Range}" FontFamily="{StaticResource Mono}" VerticalAlignment="Center" MinWidth="200" Margin="0,0,8,0"/>
+                                                    <Button Content="Remove" Command="{Binding DataContext.RemoveRangeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}" AutomationProperties.Name="{Binding Range, StringFormat='Stop allowing {0}'}"/>
+                                                </WrapPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <WrapPanel>
+                                        <TextBox Text="{Binding NewRange, UpdateSourceTrigger=PropertyChanged}" Width="200" Margin="0,0,8,4" AutomationProperties.Name="Another network to allow"
+                                                 ToolTip="A range of addresses, such as your VPN's: 100.64.0.0/10 for NetBird or Tailscale, 10.8.0.0/24 for a WireGuard server's clients. One address works too."/>
+                                        <Button Content="Add a network" Command="{Binding AddRangeCommand}" Margin="0,0,8,4"/>
+                                        <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,0,4" Text="such as your VPN's, 100.64.0.0/10"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding RangeMessage}" Style="{StaticResource Hint}" Foreground="{DynamicResource SystemFillColorCautionBrush}" TextWrapping="Wrap"
+                                               Visibility="{Binding RangeMessage, Converter={StaticResource TextToVisible}}"/>
+                                    <CheckBox IsChecked="{Binding RequireKey}" MinWidth="0" Margin="0,8,0,0" Content="Other devices need a key" AutomationProperties.Name="Other devices need a key"
+                                              ToolTip="Recommended. Devices send the key where their app asks for an API key. Programs on this PC never need it."/>
+                                    <WrapPanel Margin="28,2,0,0" Visibility="{Binding ShowKey, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding KeyText}" FontFamily="{StaticResource Mono}" VerticalAlignment="Center" Margin="0,0,8,4" AutomationProperties.Name="The Gateway's key, partly hidden"/>
+                                        <Button Content="Copy key" Command="{Binding CopyKeyCommand}" Margin="0,0,8,4"/>
+                                        <Button Content="New key..." Command="{Binding NewKeyCommand}" Margin="0,0,0,4"/>
+                                    </WrapPanel>
+                                    <StackPanel Margin="0,8,0,0" Visibility="{Binding DeviceAddresses, Converter={StaticResource TextToVisible}}">
+                                        <TextBlock Text="Base URL on other devices" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding DeviceAddresses}" FontFamily="{StaticResource Mono}" TextWrapping="Wrap" AutomationProperties.Name="Addresses for other devices"/>
+                                    </StackPanel>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.61.0
+
+- **Other devices can use your models through the Gateway.** On the Gateway page, **Other devices** lets PCs,
+  laptops and phones on this PC's own networks, or on ranges you add (such as your VPN's: `100.64.0.0/10` for
+  NetBird or Tailscale, a WireGuard subnet), use the models running here with one base URL. A key is asked for by
+  default and is optional. Your servers themselves stay on this PC only; each request from another device is checked
+  (address, key, no web pages), the key isn't passed on to the servers, and Recent requests shows the device's
+  address. The Privacy check lists devices using the Gateway and says whether a key is asked for. Turning it on asks
+  first; changes are written to Activity.
+
 ## 0.60.3
 
 - Get models: the DeepSeek V4.1 Flash rows say just "Streams from the SSD", in grey beside the size, instead of a

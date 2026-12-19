@@ -418,4 +418,129 @@ public class GatewayTests
         }
         finally { holder.Stop(); }
     }
+
+    // ---- 0.61.0: other devices
+
+    [Fact]
+    public void Ranges_are_read_like_people_write_them_and_too_wide_ones_are_refused()
+    {
+        Assert.True(IpRange.TryParse(" 192.168.1.77/24 ", out var lan, out _));
+        Assert.Equal("192.168.1.0/24", lan!.ToString());
+        Assert.True(lan.Contains(IPAddress.Parse("192.168.1.200")));
+        Assert.True(lan.Contains(IPAddress.Parse("::ffff:192.168.1.5")));
+        Assert.False(lan.Contains(IPAddress.Parse("192.168.2.1")));
+        Assert.True(IpRange.TryParse("100.64.0.0/10", out var cgnat, out _));
+        Assert.True(cgnat!.Contains(IPAddress.Parse("100.92.14.3")));
+        Assert.False(cgnat.Contains(IPAddress.Parse("100.128.0.1")));
+        Assert.True(IpRange.TryParse("10.8.0.5", out var one, out _));
+        Assert.Equal("10.8.0.5/32", one!.ToString());
+        Assert.True(IpRange.TryParse("fd00:1::/64", out var v6, out _));
+        Assert.True(v6!.Contains(IPAddress.Parse("fd00:1::abcd")));
+
+        Assert.False(IpRange.TryParse("0.0.0.0/0", out _, out var wide));
+        Assert.Contains("too much", wide);
+        Assert.False(IpRange.TryParse("10", out _, out var bad));
+        Assert.Contains("isn't an address", bad);
+        Assert.False(IpRange.TryParse("10.0.0.0/33", out _, out var prefix));
+        Assert.Contains("0 to 32", prefix);
+        Assert.False(IpRange.TryParse("", out _, out _));
+    }
+
+    [Fact]
+    public void Another_device_needs_an_allowed_address_and_the_key_when_one_is_asked_for()
+    {
+        IpRange.TryParse("192.168.1.0/24", out var lan, out _);
+        IpRange.TryParse("100.64.0.0/10", out var vpn, out _);
+        var own = new NetworkAccess { OwnNetwork = true, Local = () => new[] { new LocalNetwork(lan!, "Wi-Fi", IPAddress.Parse("192.168.1.20")) } };
+        Assert.True(own.Allows(IPAddress.Parse("192.168.1.31")));
+        Assert.False(own.Allows(IPAddress.Parse("100.92.1.1")));
+        Assert.False((new NetworkAccess { OwnNetwork = false, Local = own.Local }).Allows(IPAddress.Parse("192.168.1.31")));
+        var both = new NetworkAccess { OwnNetwork = true, Local = own.Local, Ranges = new[] { vpn! }, Key = "gm-secret" };
+        Assert.True(both.Allows(IPAddress.Parse("100.92.1.1")));
+        Assert.Equal("192.168.1.0/24 (Wi-Fi), 100.64.0.0/10", both.Describe());
+
+        Assert.True(both.KeyOk("Bearer gm-secret", null));
+        Assert.True(both.KeyOk(null, "gm-secret"));
+        Assert.False(both.KeyOk("Bearer gm-wrong", null));
+        Assert.False(both.KeyOk(null, null));
+        Assert.True(own.KeyOk(null, null));   // no key asked for
+
+        var phone = IPAddress.Parse("100.92.1.1");
+        McpHttpHost.Head Req(string? host = "192.168.1.20:41100", string? auth = "Bearer gm-secret", string? origin = null)
+        {
+            var h = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["content-type"] = "application/json" };
+            if (host is not null) h["host"] = host;
+            if (auth is not null) h["authorization"] = auth;
+            if (origin is not null) h["origin"] = origin;
+            return new McpHttpHost.Head("POST", "/v1/chat/completions", h);
+        }
+        Assert.Null(GatewayHost.RemoteRefusal(Req(), 41100, phone, both));
+        Assert.Equal(403, GatewayHost.RemoteRefusal(Req(), 41100, IPAddress.Parse("8.8.8.8"), both)?.Status);
+        Assert.Equal(403, GatewayHost.RemoteRefusal(Req(), 41100, phone, null)?.Status);
+        Assert.Equal(401, GatewayHost.RemoteRefusal(Req(auth: null), 41100, phone, both)?.Status);
+        Assert.Equal(403, GatewayHost.RemoteRefusal(Req(origin: "http://192.168.1.20:41100"), 41100, phone, both)?.Status);
+        Assert.Equal(403, GatewayHost.RemoteRefusal(Req(host: "evil.example:41100"), 41100, phone, both)?.Status);
+    }
+
+    [Fact]
+    public void Another_device_may_name_this_pc_by_address_or_by_its_name_with_any_domain()
+    {
+        Assert.True(GatewayHost.IsThisPcHost("192.168.1.20:41100", 41100, "STRIX"));
+        Assert.True(GatewayHost.IsThisPcHost("[fd00::5]:41100", 41100, "STRIX"));
+        Assert.True(GatewayHost.IsThisPcHost("strix:41100", 41100, "STRIX"));
+        Assert.True(GatewayHost.IsThisPcHost("strix.netbird.cloud:41100", 41100, "STRIX"));
+        Assert.False(GatewayHost.IsThisPcHost("strix:8080", 41100, "STRIX"));
+        Assert.False(GatewayHost.IsThisPcHost("strix", 41100, "STRIX"));
+        Assert.False(GatewayHost.IsThisPcHost("attacker.example:41100", 41100, "STRIX"));
+        Assert.False(GatewayHost.IsThisPcHost("10.1:41100", 41100, "STRIX"));
+    }
+
+    [Fact]
+    public async Task On_the_network_it_checks_each_device_and_keeps_its_key_from_the_server()
+    {
+        // Listening on the network makes Windows ask about the firewall on a PC with a person at it: CI only.
+        if (Environment.GetEnvironmentVariable("CI") != "true") return;
+        var lan = LocalNetworks.Read().FirstOrDefault(n => n.Address.AddressFamily == AddressFamily.InterNetwork)?.Address;
+        if (lan is null) return;
+        using var gufo = new FakeGufo();
+        var now = Now(Coding(), Text(port: gufo.Port));
+        var records = new List<GatewayRecord>();
+        IpRange.TryParse(lan + "/32", out var just, out _);
+        using var gw = new GatewayHost(0, _ => Task.FromResult(now))
+        {
+            Network = new NetworkAccess { Ranges = new[] { just! }, Key = "gm-test-key", Local = () => Array.Empty<LocalNetwork>() },
+        };
+        gw.Served += r => { lock (records) records.Add(r); };
+        gw.Start();
+        Assert.True(gw.OnNetwork);
+        using var http = new HttpClient();
+        var url = $"http://{lan}:{gw.Port}/v1/chat/completions";
+        HttpRequestMessage Req(string? key)
+        {
+            var m = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent("""{"model":"best","messages":[]}""", Encoding.UTF8, "application/json") };
+            if (key is not null) m.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key);
+            return m;
+        }
+        using (var noKey = await http.SendAsync(Req(null))) Assert.Equal(HttpStatusCode.Unauthorized, noKey.StatusCode);
+        using (var ok = await http.SendAsync(Req("gm-test-key")))
+        {
+            Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+            await ok.Content.ReadAsStringAsync();
+        }
+        Assert.DoesNotContain("gm-test-key", gufo.Requests.Single().Head);
+
+        // Programs on this PC need no key; a device that isn't allowed is refused.
+        using (var local = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json")))
+            Assert.Equal(HttpStatusCode.OK, local.StatusCode);
+        gw.Network = new NetworkAccess { Ranges = Array.Empty<IpRange>(), Local = () => Array.Empty<LocalNetwork>() };
+        using (var refused = await http.SendAsync(Req("gm-test-key"))) Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+
+        await Task.Delay(100);
+        lock (records)
+        {
+            Assert.Contains(records, r => r.Status == 200 && r.From == lan.ToString());
+            Assert.Contains(records, r => r.Status == 200 && r.From is null);
+            Assert.Contains(records, r => r.Status == 401 && r.From == lan.ToString());
+        }
+    }
 }

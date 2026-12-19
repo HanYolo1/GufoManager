@@ -188,6 +188,16 @@ public sealed class AppSettings
     public int GatewayWaitSeconds { get; set; } = 120;
     /// <summary>Stop servers the Gateway started after this many minutes unused (0: never).</summary>
     public int GatewayIdleMinutes { get; set; } = 15;
+    /// <summary>0.61.0: other devices may use the Gateway too (off by default; servers themselves stay on this PC).</summary>
+    public bool GatewayNetwork { get; set; }
+    /// <summary>0.61.0: devices on the networks this PC is on may use it.</summary>
+    public bool GatewayOwnNetwork { get; set; } = true;
+    /// <summary>0.61.0: more ranges allowed, such as a VPN's ("100.64.0.0/10").</summary>
+    public List<string> GatewayRanges { get; set; } = new();
+    /// <summary>0.61.0: other devices must send <see cref="GatewayKey"/> as their API key (optional; on by default).</summary>
+    public bool GatewayRequireKey { get; set; } = true;
+    /// <summary>0.61.0: the Gateway's key for other devices. A secret: left out of saved settings files and Activity.</summary>
+    public string? GatewayKey { get; set; }
     /// <summary>0.46.0: the task profile last switched to; the Gateway's profile when what runs matches none.</summary>
     public string? LastProfileId { get; set; }
     /// <summary>0.44.0: the MCP token, made when first needed. Left out of saved settings files and diagnostics.</summary>

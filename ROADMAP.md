@@ -151,6 +151,8 @@ In this order; small items grouped into one release. Each is checked against the
 - MCP server (local HTTP on 127.0.0.1 and stdio): read tools on by default (more in 0.33.0), control tools (start,
   stop, switch profile) off until turned on, and then only for apps with the MCP token (0.44.0). "Add to" for
   Copilot, Hermes, Continue and LM Studio.
+- Gateway for other devices (0.61.0): devices on this PC's networks or on ranges you add (such as a VPN's) use
+  the models through the Gateway, optionally with a key; the servers stay on this PC.
 - Gateway: one address for all servers (stage 1, 0.45.0) with aliases per task profile, and start on demand
   (stage 2, 0.46.0). Off by default; never picks a model on its own.
 - Privacy page (0.57.0): "Only allow requests from this device", on by default, and a read-only privacy check.
@@ -177,7 +179,8 @@ In this order; small items grouped into one release. Each is checked against the
 
 - A phone dashboard, several users, online preset sharing, GPU temperature alerts (heat is shown as text only).
 - Translations: English only, unless users ask.
-- Home automation (MQTT); network exposure with an API key, unless Gufo adds key support.
+- Home automation (MQTT). Servers themselves on the network with a key, unless Gufo adds key support (other
+  devices use the Gateway instead, 0.61.0).
 - A custom agent harness.
 - Running NPU runtimes other than Gufo (Ryzen AI SDK, ONNX and the like): Gufo Manager manages Gufo.
 - A Hugging Face sign-in indicator: none of the models in Gufo 0.42.0's catalog is gated. Revisit if one becomes

@@ -14,7 +14,8 @@ namespace GufoManager.Core.Gateway;
 /// <param name="Asked">The model name the app sent ("" for none).</param>
 /// <param name="ServedBy">The server that answered, or null when refused.</param>
 public sealed record GatewayRecord(DateTime Time, int ClientPort, string Method, string Path, string Asked, string? Alias,
-    string? ServedBy, string? Model, int Status, long Milliseconds, long? FirstByteMilliseconds, string? Error, string? ServerId = null, bool Started = false);
+    string? ServedBy, string? Model, int Status, long Milliseconds, long? FirstByteMilliseconds, string? Error, string? ServerId = null, bool Started = false,
+    string? From = null);
 
 /// <summary>
 /// 0.45.0: the Gateway. One OpenAI-compatible address on 127.0.0.1 that passes each request to the Gufo server
@@ -51,6 +52,15 @@ public sealed class GatewayHost : IDisposable
     /// <summary>After each request (on a worker thread).</summary>
     public event Action<GatewayRecord>? Served;
 
+    /// <summary>
+    /// 0.61.0: other devices allowed in, or null for programs on this PC only. Set before <see cref="Start"/> to listen
+    /// on the network; changing who is allowed later (another range, a new key) needs no restart.
+    /// </summary>
+    public NetworkAccess? Network { get => Volatile.Read(ref _network); set => Volatile.Write(ref _network, value); }
+    private NetworkAccess? _network;
+    /// <summary>Whether it listens on the network (it was started with <see cref="Network"/> set).</summary>
+    public bool OnNetwork { get; private set; }
+
     public static string Url(int port) => $"http://127.0.0.1:{port}/v1";
 
     public GatewayHost(int port, Func<CancellationToken, Task<GatewaySnapshot>> snapshot, HttpClient? http = null)
@@ -65,7 +75,10 @@ public sealed class GatewayHost : IDisposable
     /// <summary>Starts listening; throws <see cref="SocketException"/> when the port is taken.</summary>
     public void Start()
     {
-        _listener = new TcpListener(IPAddress.Loopback, Port);
+        // 0.61.0: with other devices allowed, every address of this PC (IPv4 and IPv6); each request is checked below.
+        OnNetwork = Network is not null;
+        _listener = OnNetwork ? new TcpListener(IPAddress.IPv6Any, Port) : new TcpListener(IPAddress.Loopback, Port);
+        if (OnNetwork) _listener.Server.DualMode = true;
         _listener.Server.ExclusiveAddressUse = true;
         _listener.Start();
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
@@ -100,7 +113,11 @@ public sealed class GatewayHost : IDisposable
         using (client)
         {
             var clock = Stopwatch.StartNew();
-            int clientPort = (client.Client.RemoteEndPoint as IPEndPoint)?.Port ?? 0;
+            var remote = client.Client.RemoteEndPoint as IPEndPoint;
+            int clientPort = remote?.Port ?? 0;
+            // 0.61.0: another device's address ("192.168.1.31"); null for a program on this PC.
+            var address = remote?.Address is { } ra && ra.IsIPv4MappedToIPv6 ? ra.MapToIPv4() : remote?.Address;
+            string? from = address is null || IPAddress.IsLoopback(address) ? null : address.ToString();
             McpHttpHost.Head? head = null;
             // Kept out here so a failure later still records what was asked and which server was used.
             string? asked = null;
@@ -117,11 +134,12 @@ public sealed class GatewayHost : IDisposable
                 head = await reader.ReadHeadAsync(idle.Token);
                 if (head is null) return;
 
-                // Host and Origin first, before reading a body of up to 100 MB.
-                if (Refusal(head, Port) is { } r)
+                // Host and Origin first, before reading a body of up to 100 MB. 0.61.0: another device also needs an
+                // allowed address and, when one is asked for, the key.
+                if ((from is null ? Refusal(head, Port) : RemoteRefusal(head, Port, address!, Network)) is { } r)
                 {
-                    await WriteErrorAsync(stream, r.Status, r.Text, _cts.Token, "forbidden", null);
-                    Record(clientPort, head, "", null, null, r.Status, clock, null, r.Text);
+                    await WriteErrorAsync(stream, r.Status, r.Text, _cts.Token, r.Status == 401 ? "authentication_error" : "forbidden", null);
+                    Record(from, clientPort, head, "", null, null, r.Status, clock, null, r.Text);
                     return;
                 }
 
@@ -162,14 +180,14 @@ public sealed class GatewayHost : IDisposable
                     {
                         await WriteChunkAsync(stream, Encoding.UTF8.GetBytes("data: " + GatewayRouter.ErrorBody(route.Error!, "server_error", null) + "\n\n"), call.Token);
                         await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), call.Token);
-                        Record(clientPort, head, asked ?? "", route.Alias, wanted.Name, 503, clock, null, route.Error, null, wanted.Id);
+                        Record(from, clientPort, head, asked ?? "", route.Alias, wanted.Name, 503, clock, null, route.Error, null, wanted.Id);
                         return;
                     }
                 }
                 if (!route.Ok)
                 {
                     await WriteErrorAsync(stream, route.Status, route.Error!, call.Token);
-                    Record(clientPort, head, asked ?? "", route.Alias, null, route.Status, clock, null, route.Error);
+                    Record(from, clientPort, head, asked ?? "", route.Alias, null, route.Status, clock, null, route.Error);
                     return;
                 }
 
@@ -177,13 +195,13 @@ public sealed class GatewayHost : IDisposable
                 try
                 {
                     var (status, firstByte) = await ForwardAsync(stream, head, body, asked, route, clock, progress, call.Token);
-                    Record(clientPort, head, asked ?? "", route.Alias, route.Server!.Name, status, clock, firstByte, null, route.Model, route.Server.Id, started);
+                    Record(from, clientPort, head, asked ?? "", route.Alias, route.Server!.Name, status, clock, firstByte, null, route.Model, route.Server.Id, started);
                 }
                 catch (Exception e) when (e is HttpIOException or HttpRequestException && progress.Answering)
                 {
                     // The server stopped while answering (it crashed or was stopped). The app sees the answer end
                     // without its last chunk; Recent requests says what happened.
-                    Record(clientPort, head, asked ?? "", route.Alias, route.Server!.Name, 502, clock, progress.FirstByte,
+                    Record(from, clientPort, head, asked ?? "", route.Alias, route.Server!.Name, 502, clock, progress.FirstByte,
                         $"{route.Server.Name} stopped while answering.", route.Model, route.Server.Id, started);
                 }
                 catch (HttpRequestException e)
@@ -195,14 +213,14 @@ public sealed class GatewayHost : IDisposable
                         await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), call.Token);
                     }
                     else await WriteErrorAsync(stream, 502, text, call.Token, "server_error", null);
-                    Record(clientPort, head, asked ?? "", route.Alias, route.Server.Name, 502, clock, null, text, route.Model, route.Server.Id, started);
+                    Record(from, clientPort, head, asked ?? "", route.Alias, route.Server.Name, 502, clock, null, text, route.Model, route.Server.Id, started);
                 }
                 finally { Interlocked.Decrement(ref _inFlight); }
             }
             catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or InvalidDataException or ObjectDisposedException)
             {
                 if (head is not null && e is OperationCanceledException && !_cts.IsCancellationRequested)
-                    Record(clientPort, head, asked ?? "", route?.Alias, route?.Server?.Name, 499, clock, progress.FirstByte,
+                    Record(from, clientPort, head, asked ?? "", route?.Alias, route?.Server?.Name, 499, clock, progress.FirstByte,
                         "The app hung up before the answer finished.", route?.Model, route?.Server?.Id, started);
             }
             catch (Exception e)
@@ -212,7 +230,7 @@ public sealed class GatewayHost : IDisposable
                     try { await WriteErrorAsync(stream, 500, "Gufo Manager's Gateway failed: " + e.Message, _cts.Token, "server_error", null); }
                     catch (Exception w) when (w is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
                 if (head is not null)
-                    Record(clientPort, head, asked ?? "", route?.Alias, route?.Server?.Name, 500, clock, null, "The Gateway failed: " + e.Message, route?.Model);
+                    Record(from, clientPort, head, asked ?? "", route?.Alias, route?.Server?.Name, 500, clock, null, "The Gateway failed: " + e.Message, route?.Model);
             }
         }
     }
@@ -228,13 +246,13 @@ public sealed class GatewayHost : IDisposable
         try { call.Cancel(); } catch (ObjectDisposedException) { }
     }
 
-    private void Record(int clientPort, McpHttpHost.Head h, string asked, string? alias, string? servedBy, int status, Stopwatch clock,
+    private void Record(string? from, int clientPort, McpHttpHost.Head h, string asked, string? alias, string? servedBy, int status, Stopwatch clock,
         long? firstByte, string? error, string? model = null, string? serverId = null, bool started = false)
     {
         try
         {
             Served?.Invoke(new GatewayRecord(DateTime.Now, clientPort, h.Method, h.Target.Split('?')[0], asked, alias, servedBy, model,
-                status, clock.ElapsedMilliseconds, firstByte, error, serverId, started));
+                status, clock.ElapsedMilliseconds, firstByte, error, serverId, started, from));
         }
         catch (Exception) { /* a listener's problem must never break a request */ }
     }
@@ -251,6 +269,41 @@ public sealed class GatewayHost : IDisposable
         if (path != "/models" && !path.StartsWith("/v1/", StringComparison.Ordinal))
             return (404, "Not found: Gufo Manager's Gateway answers under /v1 (for example /v1/chat/completions)");
         return null;
+    }
+
+    /// <summary>
+    /// 0.61.0: the same checks for a request from another device: its address must be in an allowed network, the key
+    /// sent when one is asked for, Host this PC (an address, or its name with any suffix such as .local or a VPN's
+    /// domain) with this port, and no web page's Origin (a page on that device could otherwise use the models).
+    /// </summary>
+    public static (int Status, string Text)? RemoteRefusal(McpHttpHost.Head h, int port, IPAddress address, NetworkAccess? network)
+    {
+        if (network is null || !network.Allows(address))
+            return (403, $"Forbidden: {address} isn't on a network Gufo Manager's Gateway accepts. Add it on the Gateway page, under Other devices.");
+        if (!IsThisPcHost(h["host"], port)) return (403, "Forbidden: wrong Host");
+        if (h["origin"] is not null) return (403, "Forbidden: requests from web pages aren't allowed");
+        if (!network.KeyOk(h["authorization"], h["x-api-key"]))
+            return (401, "Unauthorized: send the Gateway's key as the API key (Gateway page, Other devices).");
+        var path = h.Target.Split('?')[0];
+        if (path != "/models" && !path.StartsWith("/v1/", StringComparison.Ordinal))
+            return (404, "Not found: Gufo Manager's Gateway answers under /v1 (for example /v1/chat/completions)");
+        return null;
+    }
+
+    /// <summary>A Host for this PC from another device: an address, or this PC's name (with any domain), and this port.</summary>
+    public static bool IsThisPcHost(string? host, int port, string? machine = null)
+    {
+        if (string.IsNullOrWhiteSpace(host)) return false;
+        host = host.Trim();
+        int colon = host.LastIndexOf(':');
+        if (colon < 0 || host.EndsWith(']')) return false;   // the port is required, as apps send it
+        if (host[(colon + 1)..] != port.ToString(CultureInfo.InvariantCulture)) return false;
+        var name = host[..colon];
+        if (name.StartsWith('[') && name.EndsWith(']')) return IPAddress.TryParse(name[1..^1], out _);
+        if (IPAddress.TryParse(name, out var ip)) return ip.AddressFamily == AddressFamily.InterNetwork && name.Count(c => c == '.') == 3;
+        machine ??= Environment.MachineName;
+        var first = name.Split('.')[0];
+        return first.Length > 0 && string.Equals(first, machine, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The "model" the request names: a JSON body's field, or a form's "model" part; null when none.</summary>
@@ -323,6 +376,9 @@ public sealed class GatewayHost : IDisposable
         foreach (var (name, value) in head.Headers)
         {
             if (NotPassedOn.Contains(name)) continue;
+            // 0.61.0: the Gateway's key is for the Gateway: it isn't passed on (or written to a server's log).
+            if (Network?.Key is { Length: > 0 } && (name.Equals("authorization", StringComparison.OrdinalIgnoreCase) || name.Equals("x-api-key", StringComparison.OrdinalIgnoreCase)))
+                continue;
             if (!req.Headers.TryAddWithoutValidation(name, value)) req.Content?.Headers.TryAddWithoutValidation(name, value);
         }
 
@@ -412,7 +468,7 @@ public sealed class GatewayHost : IDisposable
     {
         var reason = status switch
         {
-            200 => "OK", 400 => "Bad Request", 403 => "Forbidden", 404 => "Not Found", 413 => "Content Too Large",
+            200 => "OK", 400 => "Bad Request", 401 => "Unauthorized", 403 => "Forbidden", 404 => "Not Found", 413 => "Content Too Large",
             502 => "Bad Gateway", 503 => "Service Unavailable", _ => "Error",
         };
         var head = $"HTTP/1.1 {status} {reason}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\n" +
