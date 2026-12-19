@@ -577,9 +577,12 @@ public class GatewayTests
         gw.Release(GatewayHost.Admission.Local);
         gw.Release(taken[0]);
         Assert.Equal(GatewayHost.Admission.Remote, gw.Admit(device));
+        // On the network, a connection whose address can't be told is refused (not taken as this PC's).
+        Assert.Equal(GatewayHost.Admission.NotAllowed, gw.Admit(null));
         // Without Other devices, nobody from outside gets in.
         using var off = new GatewayHost(0, _ => Task.FromResult(Now(null)));
         Assert.Equal(GatewayHost.Admission.NotAllowed, off.Admit(IPAddress.Parse("192.168.1.31")));
+        Assert.Equal(GatewayHost.Admission.Local, off.Admit(null));   // loopback-only listener: only this PC can connect
     }
 
     [Fact]

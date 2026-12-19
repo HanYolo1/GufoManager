@@ -33,6 +33,7 @@ public sealed class GatewayHost : IDisposable
     public const int MaxRemoteConnections = 16;
     private int _active;
     private int _remoteActive;
+    private int _admitFailed;
 
     private readonly Func<CancellationToken, Task<GatewaySnapshot>> _snapshot;
     private readonly HttpClient _http;
@@ -120,6 +121,8 @@ public sealed class GatewayHost : IDisposable
     public Admission Admit(IPAddress? address)
     {
         if (address is { IsIPv4MappedToIPv6: true }) address = address.MapToIPv4();
+        // Security review (N3): on the network, a connection whose address can't be told is refused, not taken as this PC's.
+        if (address is null && (OnNetwork || Network is not null)) return Admission.NotAllowed;
         bool local = address is null || IPAddress.IsLoopback(address);
         if (!local && Network?.Allows(address) != true) return Admission.NotAllowed;
         if (Interlocked.Increment(ref _active) > McpHttpHost.MaxConnections) { Interlocked.Decrement(ref _active); return Admission.Busy; }
@@ -147,18 +150,31 @@ public sealed class GatewayHost : IDisposable
             try { client = await _listener!.AcceptTcpClientAsync(_cts.Token); }
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
             client.NoDelay = true;
-            var remote = client.Client.RemoteEndPoint as IPEndPoint;
-            var admission = Admit(remote?.Address);
+            IPEndPoint? remote = null;
+            Admission admission;
+            string why = "isn't on a network the Gateway accepts";
+            try
+            {
+                remote = client.Client.RemoteEndPoint as IPEndPoint;
+                admission = Admit(remote?.Address);
+            }
+            catch (Exception e)
+            {
+                // Security review (N2): an unexpected adapter or Windows error refuses this connection only; the Gateway keeps
+                // serving this PC's apps. Recorded once, so a repeating error doesn't flood Recent requests.
+                admission = Admission.NotAllowed;
+                if (Interlocked.Exchange(ref _admitFailed, 1) == 0) why = "couldn't be checked: " + e.Message;
+            }
             if (admission == Admission.NotAllowed)
             {
                 // Closed at once, nothing read; Recent requests and Activity count it.
-                var from = (remote!.Address.IsIPv4MappedToIPv6 ? remote.Address.MapToIPv4() : remote.Address).ToString();
-                client.Client.LingerState = new LingerOption(true, 0);
+                var from = remote is null ? "unknown address" : (remote.Address.IsIPv4MappedToIPv6 ? remote.Address.MapToIPv4() : remote.Address).ToString();
+                try { client.Client.LingerState = new LingerOption(true, 0); } catch (Exception) { }
                 client.Dispose();
                 try
                 {
-                    Served?.Invoke(new GatewayRecord(DateTime.Now, remote.Port, "", "(connection)", "", null, null, null, 403, 0, null,
-                        $"{from} isn't on a network the Gateway accepts", From: from));
+                    Served?.Invoke(new GatewayRecord(DateTime.Now, remote?.Port ?? 0, "", "(connection)", "", null, null, null, 403, 0, null,
+                        $"{from} {why}", From: from));
                 }
                 catch (Exception) { /* a listener's problem must never break the Gateway */ }
                 continue;
@@ -353,7 +369,9 @@ public sealed class GatewayHost : IDisposable
         if (network is null || !network.Allows(address))
             return (403, $"Forbidden: {address} isn't on a network Gufo Manager's Gateway accepts. Add it on the Gateway page, under Other devices.");
         if (!IsThisPcHost(h["host"], port)) return (403, "Forbidden: wrong Host");
-        // Security review: browsers send Sec-Fetch-* with every request (and Origin with most): no web page, even a GET.
+        // Security review: refuses requests web pages send (fetch, forms: Origin and/or Sec-Fetch-*). An http:// address
+        // typed into a browser arrives without either and gets the key check like any app; that's acceptable only
+        // because GET answers here (/v1/models) change nothing and a page can't read them. Keep GET side-effect free.
         if (h["origin"] is not null || h.Headers.Keys.Any(k => k.StartsWith("sec-fetch-", StringComparison.OrdinalIgnoreCase)))
             return (403, "Forbidden: requests from web pages aren't allowed");
         if (!network.KeyOk(h["authorization"], h["x-api-key"]))

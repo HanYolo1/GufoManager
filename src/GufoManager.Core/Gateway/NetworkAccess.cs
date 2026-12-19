@@ -121,21 +121,48 @@ public sealed class NetworkAccess
 /// <summary>The networks this PC is on, from its network adapters.</summary>
 public static class LocalNetworks
 {
-    private static (DateTime At, IReadOnlyList<LocalNetwork> List) _cache = (DateTime.MinValue, Array.Empty<LocalNetwork>());
+    private static (DateTime At, IReadOnlyList<LocalNetwork> List)? _cache;
     private static readonly object Lock = new();
+    private static int _refreshing;
 
-    /// <summary>Forget the cached list (the network changed).</summary>
-    public static void Invalidate() { lock (Lock) _cache = (DateTime.MinValue, Array.Empty<LocalNetwork>()); }
+    /// <summary>The network changed: read the adapters again now, in the background.</summary>
+    public static void Invalidate()
+    {
+        lock (Lock) if (_cache is { } c) _cache = (DateTime.MinValue, c.List);
+        Refresh();
+    }
 
+    /// <summary>
+    /// The list, at most 30 s old. Security review (N2): only the very first call reads the adapters itself; after
+    /// that a stale list starts a refresh in the background, so connections never wait on Windows' network list.
+    /// </summary>
     public static IReadOnlyList<LocalNetwork> Cached()
     {
-        lock (Lock)
+        (DateTime At, IReadOnlyList<LocalNetwork> List)? now;
+        lock (Lock) now = _cache;
+        if (now is null)
         {
-            if (DateTime.UtcNow - _cache.At < TimeSpan.FromSeconds(30)) return _cache.List;
+            var list = Read();
+            lock (Lock) _cache ??= (DateTime.UtcNow, list);
+            return list;
         }
-        var list = Read();
-        lock (Lock) _cache = (DateTime.UtcNow, list);
-        return list;
+        if (DateTime.UtcNow - now.Value.At >= TimeSpan.FromSeconds(30)) Refresh();
+        return now.Value.List;
+    }
+
+    private static void Refresh()
+    {
+        if (Interlocked.Exchange(ref _refreshing, 1) == 1) return;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var list = Read();
+                lock (Lock) _cache = (DateTime.UtcNow, list);
+            }
+            catch (Exception) { /* keep the last list; the next call tries again */ }
+            finally { Volatile.Write(ref _refreshing, 0); }
+        });
     }
 
     /// <summary>
