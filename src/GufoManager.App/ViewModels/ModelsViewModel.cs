@@ -520,6 +520,22 @@ public sealed partial class ModelsViewModel : ObservableObject
         return r.Installed && r.OnDiskBytes > 0 ? r.OnDiskBytes : r.Model.DefaultBytes > 0 ? r.Model.DefaultBytes : null;
     }
 
+    /// <summary>
+    /// 0.61.0: the model surely can't run: a catalog model that isn't installed, or a GGUF file that's gone. False
+    /// when it can't tell (the catalog isn't read yet, or a name it doesn't know), so nothing is refused by mistake.
+    /// </summary>
+    public bool Missing(string model)
+    {
+        model = model.Trim();
+        if (model.Length == 0) return false;
+        if (Core.Servers.ServerArgs.IsGgufPath(model))
+        {
+            try { return !File.Exists(model); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return false; }
+        }
+        return Rows.FirstOrDefault(x => x.Id.Equals(model, StringComparison.OrdinalIgnoreCase)) is { } r && !r.Installed;
+    }
+
     /// <summary>0.60.2: whether Gufo streams this catalog model from the SSD (its GPU use isn't its file size).</summary>
     public bool Streams(string model) =>
         Rows.FirstOrDefault(x => x.Id.Equals(model.Trim(), StringComparison.OrdinalIgnoreCase)) is { } r && r.Model.StreamsExperts;

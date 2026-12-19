@@ -1,6 +1,7 @@
 using System.Windows.Threading;
 using GufoManager.Core.Gateway;
 using GufoManager.Core.Servers;
+using GufoManager.Core.Util;
 
 namespace GufoManager.App.ViewModels;
 
@@ -52,6 +53,9 @@ public sealed partial class MainViewModel
         var row = isText ? null : OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id);
         var profile = isText ? t.Profile : row?.Profile;
         if (profile is null) return $"{server.Name} no longer exists in Gufo Manager.";
+        // 0.61.0: Gufo would exit at once; say why now instead of waiting out the time.
+        if (Models.Missing(profile.Model))
+            return $"{server.Name} can't start: its model, {profile.Model}, isn't installed. Get it on the Models page, or set {server.Name} to a model you have.";
         if (isText)
         {
             if (t.State == ServerState.External) return $"A server started outside Gufo Manager is on {server.Name}'s port; Gufo Manager leaves it alone.";
@@ -88,9 +92,30 @@ public sealed partial class MainViewModel
             await PollAsync();
             if (isText ? t.State == ServerState.Running && t.ServedModel.Length > 0 : row!.IsRunning && row.Model.Length > 0) return null;
             if (isText && t.State == ServerState.Stopped) return $"{server.Name} stopped while starting. Its log on the Server page says why.";
+            // 0.61.0: another server whose process ended (Gufo refused the model, the port was taken...): say so now, with Gufo's reason.
+            if (!isText && !row!.IsRunning && waited.Elapsed > TimeSpan.FromSeconds(3))
+            {
+                var reason = LastLogError(profile);
+                _host.Activity.Record($"Gateway: {server.Name} stopped while starting for {app}{(reason is null ? "" : ": " + reason)}", problem: true);
+                return $"{server.Name} stopped while starting{(reason is null ? "" : ": " + reason)}. Its log on the Server page says more.";
+            }
             await Task.Delay(1000);
         }
         return $"{server.Name} wasn't ready after {wait.TotalSeconds:0} s. It may still be loading: try again shortly.";
+    }
+
+    /// <summary>The last "Error..." line of a server's log, or null.</summary>
+    private string? LastLogError(ServerProfile p)
+    {
+        try
+        {
+            var path = _host.Settings.LogFileFor(p);
+            if (!File.Exists(path)) return null;
+            return FileTail.Read(path, 8 * 1024).Split('\n').Select(l => l.Trim())
+                .LastOrDefault(l => l.StartsWith("Error", StringComparison.OrdinalIgnoreCase)) is { Length: > 0 } line
+                ? (line.Length > 200 ? line[..200] + "…" : line) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>Stops servers the Gateway started once they've been unused for the minutes the user set.</summary>

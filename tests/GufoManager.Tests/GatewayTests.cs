@@ -318,6 +318,26 @@ public class GatewayTests
         Assert.Contains("isn't in task profile \"Coding\"", outside.Error);
     }
 
+    [Fact]
+    public void A_server_whose_model_isnt_installed_isnt_offered_or_started()
+    {
+        var missing = Text(running: false) with { Missing = true };
+        var now = Now(Coding(), missing, Small(running: false));
+        var ids = JsonNode.Parse(GatewayRouter.ModelList(now, startable: true))!["data"]!.AsArray().Select(d => (string?)d!["id"]).ToList();
+        Assert.DoesNotContain("best", ids);
+        Assert.DoesNotContain("qwen4-35b-a3b-q4", ids);
+        Assert.Contains("fast", ids);
+        foreach (var name in new[] { "best", "qwen4-35b-a3b-q4" })
+        {
+            var route = GatewayRouter.Resolve(name, now);
+            Assert.Null(route.Startable);
+            Assert.Contains("isn't installed", route.Error);
+        }
+        // Another server of that model in the profile that is installed wins.
+        var both = new TaskProfile { Id = "c", Name = "Coding", Servers = { "text", "rag" } };
+        Assert.Equal("rag", GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(both, missing, Rag())).Startable?.Id);
+    }
+
     private static (GatewayHost Gw, Func<int> Starts) StartingGateway(FakeGufo gufo, string? fail = null)
     {
         bool running = false;

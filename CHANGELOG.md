@@ -10,7 +10,9 @@
   address. The Privacy check lists devices using the Gateway and says whether a key is asked for. Turning it on asks
   first; changes are written to Activity.
 - With "Start it when an app asks for it" on, the Gateway's model list also names the task profile's stopped
-  models (marked `"gufo_running": false`), so an app on another device can pick one and start it.
+  models (marked `"gufo_running": false`), so an app on another device can pick one and start it. A server whose
+  model isn't installed isn't offered or started (the app is told why at once), and a server that stops while
+  starting for an app is reported at once with Gufo's reason, in the answer and in Activity.
 - Checked by a security review before release: "This PC's network" trusts only networks Windows calls Private or
   Domain, up to /16 (a café's Wi-Fi or a company VPN's 10.0.0.0/8 is listed but not trusted unless you add it); a
   device that isn't allowed is cut off before anything is read, and other devices get 16 connections of their own;

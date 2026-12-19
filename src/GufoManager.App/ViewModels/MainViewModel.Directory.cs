@@ -44,11 +44,12 @@ public sealed partial class MainViewModel
         {
             new(t.State == ServerState.External ? null : t.Profile.Id, t.Profile.Name, t.Profile.Kind.Subcommand(), t.BaseUrl,
                 t.State == ServerState.External ? t.ServedModel : t.ModelForApps,   // 0.59.2: a stopped server is found by its served name too
-                t.Profile.Model, t.State is ServerState.Running or ServerState.External),
+                t.Profile.Model, t.State is ServerState.Running or ServerState.External,
+                t.State is not (ServerState.Running or ServerState.External) && Models.Missing(t.Profile.Model)),
         };
         foreach (var r in OtherServers.Rows.ToList())
             servers.Add(new Core.Gateway.GatewayServer(r.Profile?.Id, r.Profile?.Name ?? $"{r.KindTitle} (started elsewhere)", r.Kind.Subcommand(),
-                r.BaseUrl, r.Model, r.Profile?.Model ?? "", r.IsRunning));
+                r.BaseUrl, r.Model, r.Profile?.Model ?? "", r.IsRunning, !r.IsRunning && r.Profile is { } rp && Models.Missing(rp.Model)));
         var profiles = _host.Settings.Profiles;
         var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
         var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now))

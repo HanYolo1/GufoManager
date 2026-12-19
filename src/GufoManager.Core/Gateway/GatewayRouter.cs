@@ -8,7 +8,8 @@ namespace GufoManager.Core.Gateway;
 /// <param name="BaseUrl">"http://127.0.0.1:8080/v1".</param>
 /// <param name="ServedModel">The name the server answers to (what it reports), "" when not known yet.</param>
 /// <param name="ConfiguredModel">The model it was set up with ("qwen4-35b-a3b-q4"), "" for none.</param>
-public sealed record GatewayServer(string? Id, string Name, string Kind, string BaseUrl, string ServedModel, string ConfiguredModel, bool Running);
+/// <param name="Missing">0.61.0: stopped, and its model isn't installed (or its GGUF file is gone), so starting it can't work.</param>
+public sealed record GatewayServer(string? Id, string Name, string Kind, string BaseUrl, string ServedModel, string ConfiguredModel, bool Running, bool Missing = false);
 
 /// <summary>What the Gateway may use now: the servers, and the aliases of the active task profile.</summary>
 /// <param name="ActiveProfile">The task profile that matches what runs now, or null.</param>
@@ -49,6 +50,8 @@ public static class GatewayRouter
             var target = now.Servers.FirstOrDefault(s => s.Id == serverId);
             if (target is null)
                 return GatewayRoute.Fail($"\"{model}\" in task profile \"{active.Name}\" points at a server that no longer exists. Change it on the Gateway page.");
+            if (!target.Running && target.Missing)
+                return GatewayRoute.Fail(MissingText($"\"{model}\"", target), 503) with { Alias = model };
             if (!target.Running)
                 return GatewayRoute.Fail($"\"{model}\" ({target.Name}) isn't running. Start it, or switch to a task profile that runs it.", 503,
                     target.Id is not null && active.Servers.Contains(target.Id) ? target : null) with { Alias = model };
@@ -65,7 +68,9 @@ public static class GatewayRouter
         // phone picked a listed model and got another server of that model, outside the profile, which can't start).
         bool inProfile(GatewayServer s) => s.Id is not null && now.ActiveProfile?.Servers.Contains(s.Id) == true;
         var matches = now.Servers.Where(s => !s.Running && (Same(s.ServedModel, model) || Same(s.ConfiguredModel, model))).ToList();
-        var stopped = matches.FirstOrDefault(inProfile) ?? matches.FirstOrDefault();
+        var stopped = matches.FirstOrDefault(s => inProfile(s) && !s.Missing) ?? matches.FirstOrDefault(inProfile) ?? matches.FirstOrDefault();
+        if (stopped is { Missing: true })
+            return GatewayRoute.Fail(MissingText($"Model \"{model}\"", stopped), 503);
         if (stopped is not null)
             return GatewayRoute.Fail(inProfile(stopped) || now.ActiveProfile is null
                     ? $"Model \"{model}\" ({stopped.Name}) isn't running. Start it in Gufo Manager, or switch to a task profile that runs it."
@@ -76,6 +81,9 @@ public static class GatewayRouter
             return GatewayRoute.Fail($"\"{model}\" is an alias in task profile \"{elsewhere.Name}\", which isn't the active one. Switch to it in Gufo Manager.", 503);
         return GatewayRoute.Fail($"No Gufo server here answers to \"{model}\". " + Available(now));
     }
+
+    private static string MissingText(string what, GatewayServer s) =>
+        $"{what} ({s.Name}) can't start: its model, {s.ConfiguredModel}, isn't installed. Get it on Gufo Manager's Models page, or set {s.Name} to a model you have.";
 
     private static string? FindAlias(TaskProfile p, string name) =>
         p.Aliases.FirstOrDefault(kv => Same(kv.Key, name)).Value;
@@ -92,7 +100,7 @@ public static class GatewayRouter
     public static IReadOnlyList<(string Name, GatewayServer Server, bool Alias)> Names(GatewaySnapshot now, bool startable = false)
     {
         var p = now.ActiveProfile;
-        bool usable(GatewayServer s) => s.Running || (startable && s.Id is not null && p?.Servers.Contains(s.Id) == true);
+        bool usable(GatewayServer s) => s.Running || (startable && !s.Missing && s.Id is not null && p?.Servers.Contains(s.Id) == true);
         var list = new List<(string, GatewayServer, bool)>();
         if (p is not null)
             foreach (var (alias, id) in p.Aliases.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
