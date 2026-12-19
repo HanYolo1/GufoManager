@@ -30,11 +30,12 @@ public sealed partial class MainViewModel
         {
             if (!_host.Settings.McpEnabled)
                 return McpServer.Error(null, -32601, "Gufo Manager's MCP tools are turned off in its Settings.").ToJsonString(McpJson.Compact);
-            var answer = await mcp.HandleTextAsync(text, control, !control, ct);
-            if (control && McpServer.ControlCall(text) is { } what)
-                _ = ui.BeginInvoke(() =>
-                    _host.Activity.Record($"Gateway: {from} used MCP {what}" + (answer is not null && answer.Contains("\"isError\":true", StringComparison.Ordinal) ? " (refused)" : "")));
-            return answer;
+            // 0.62.0 review: each control call is written to Activity with its own result, from the dispatch path itself.
+            var caller = McpCaller.OtherDevice(control, (tool, arg, r) => _ = ui.BeginInvoke(() =>
+                _host.Activity.Record($"Gateway: {from} used MCP {tool} {arg}".TrimEnd() + (r.IsError ? $" (refused: {Short(r.Text)})" : ""), r.IsError)));
+            return await mcp.HandleTextAsync(text, caller, ct);
+
+            static string Short(string s) { s = s.ReplaceLineEndings(" "); return s.Length > 120 ? s[..120] + "…" : s; }
         };
         Gateway.Served += r =>
         {

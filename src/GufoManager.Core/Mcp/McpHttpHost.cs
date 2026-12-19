@@ -224,7 +224,7 @@ public sealed class McpHttpHost : IDisposable
 
     /// <summary>Reads request heads and bodies (Content-Length or chunked) from a connection.</summary>
     /// <summary>Reads HTTP/1.1 requests; also used by the Gateway (0.45.0) with a larger body limit.</summary>
-    internal sealed class Reader(Stream s, int maxBody = MaxBody)
+    public sealed class Reader(Stream s, int maxBody = MaxBody)
     {
         private readonly byte[] _buf = new byte[16384];
         private int _start, _end;
@@ -288,7 +288,8 @@ public sealed class McpHttpHost : IDisposable
             return result;
         }
 
-        public async Task<byte[]> ReadBodyAsync(Head h, CancellationToken ct)
+        /// <param name="limit">0.62.0 review: a smaller limit for this body (the Gateway's /mcp: 1 MB), checked while reading.</param>
+        public async Task<byte[]> ReadBodyAsync(Head h, CancellationToken ct, int? limit = null)
         {
             if (h["transfer-encoding"] is { } te && te.Contains("chunked", StringComparison.OrdinalIgnoreCase))
             {
@@ -301,14 +302,14 @@ public sealed class McpHttpHost : IDisposable
                             System.Globalization.CultureInfo.InvariantCulture, out var size) || size < 0)
                         throw new InvalidDataException(BadChunk);
                     if (size == 0) { while ((await ReadLineAsync(ct))?.Length > 0) { } break; }
-                    if (ms.Length + size > maxBody) throw new InvalidDataException("Request too large");
+                    if (ms.Length + size > (limit ?? maxBody)) throw new InvalidDataException("Request too large");
                     ms.Write(await ReadExactAsync(size, ct));
                     await ReadLineAsync(ct);
                 }
                 return ms.ToArray();
             }
             if (!int.TryParse(h["content-length"], out var length) || length <= 0) return Array.Empty<byte>();
-            if (length > maxBody) throw new InvalidDataException("Request too large");
+            if (length > (limit ?? maxBody)) throw new InvalidDataException("Request too large");
             return await ReadExactAsync(length, ct);
         }
     }

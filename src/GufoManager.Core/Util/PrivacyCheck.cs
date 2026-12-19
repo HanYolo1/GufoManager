@@ -89,8 +89,9 @@ public static class PrivacyCheck
                 $"Gateway: open to {s.GatewayNetworks} · {(s.GatewayKey ? "key required" : "no key")}",
                 $"Devices on those networks can use your running models through port {s.GatewayPort}" +
                 (s.GatewayKey ? " when they send the Gateway's key." : ". Anyone on those networks can, since no key is asked for.") +
-                (s.GatewayMcpControl ? " They can also use Gufo Manager's MCP tools, including starting and stopping servers and switching profiles."
-                    : s.GatewayMcp ? " They can also read Gufo Manager's MCP tools (servers, models, GPU memory, errors), never start or stop anything." : "") +
+                (s.GatewayMcpControl ? " They can also use Gufo Manager's MCP tools: start servers, switch profiles, and stop servers, even ones programs on this PC are using."
+                    : s.GatewayMcp ? " They can also read Gufo Manager's MCP tools (servers, models, GPU memory, errors), never start or stop anything" +
+                        (s.GatewayKey ? "." : "; with no key asked for, anyone on those networks can read them.") : "") +
                 " Your servers themselves still listen on this PC only.", PrivacyAction.OpenGateway, "Gateway settings"));
         else if (s.GatewayOn) own.Add($"the Gateway (port {s.GatewayPort})");
         if (s.McpOn) own.Add($"agent tools (port {s.McpPort})");

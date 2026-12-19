@@ -75,20 +75,22 @@ public sealed partial class MainViewModel
     /// <summary>Tool calls from the endpoint's threads, run on the UI thread where the servers' state lives.</summary>
     private sealed class LiveMcpTools(MainViewModel vm, Dispatcher ui) : IMcpTools
     {
-        public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct) =>
-            ui.InvokeAsync(() => vm.McpCallAsync(name, arguments)).Task.Unwrap();
+        public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct) => CallAsync(name, arguments, false, ct);
+
+        public Task<McpToolResult> CallAsync(string name, JsonObject arguments, bool remote, CancellationToken ct) =>
+            ui.InvokeAsync(() => vm.McpCallAsync(name, arguments, remote)).Task.Unwrap();
     }
 
     private static McpToolResult Json(JsonNode node) => new(node.ToJsonString(McpJson.Indented));
 
-    private async Task<McpToolResult> McpCallAsync(string name, JsonObject args)
+    private async Task<McpToolResult> McpCallAsync(string name, JsonObject args, bool remote = false)
     {
         switch (name)
         {
             case "list_servers": return new McpToolResult(BuildServerDirectory(managerRunning: true));
             case "memory_use": return McpMemory();
             case "list_profiles": return McpProfiles();
-            case "recent_errors": return await McpRecentErrorsAsync(McpServer.Arg(args, "id"));
+            case "recent_errors": return await McpRecentErrorsAsync(McpServer.Arg(args, "id"), remote);
             case "benchmark_results": return await McpBenchmarksAsync(McpServer.Arg(args, "model"));
             case "model_updates": return McpModelUpdates();
             case "settings_advice": return await McpAdviceAsync(McpServer.Arg(args, "id"));
@@ -119,7 +121,9 @@ public sealed partial class MainViewModel
     private static List<string> LogLines(string file, int bytes) =>
         FileTail.Read(file, bytes).Split('\n').Select(l => l.TrimEnd('\r')).ToList();
 
-    private async Task<McpToolResult> McpRecentErrorsAsync(string? id)
+    /// <param name="remote">0.62.0 review: for another device: no log path, and paths and command lines in the log
+    /// lines replaced, so only the error text leaves this PC.</param>
+    private async Task<McpToolResult> McpRecentErrorsAsync(string? id, bool remote = false)
     {
         var (picked, err) = McpPick(id);
         if (err is not null) return err;
@@ -130,15 +134,17 @@ public sealed partial class MainViewModel
             var file = _host.Settings.LogFileFor(p);
             var lines = await Task.Run(() => LogLines(file, 64 * 1024));
             bool running = ServerManager.FindProcess(p, procs) is not null;
-            var o = new JsonObject { ["id"] = p.Id, ["name"] = p.Name, ["running"] = running, ["log"] = file };
+            var o = new JsonObject { ["id"] = p.Id, ["name"] = p.Name, ["running"] = running };
+            if (!remote) o["log"] = file;
+            Func<string, string> clean = remote ? McpRedact.Text : s => s;
             if (!running && lines.Any(l => l.Length > 0))
             {
                 var why = p.IsOtherEngine ? StopReasons.ExplainEngine(lines, Core.Servers.Engines.Find(p.Engine)?.Name ?? "The engine") : StopReasons.Explain(lines);
-                o["stoppedBecause"] = why.Cause;
-                if (why.Fix.Length > 0) o["whatToTry"] = why.Fix;
-                if (why.Evidence.Length > 0) o["fromLogLine"] = why.Evidence;
+                o["stoppedBecause"] = clean(why.Cause);
+                if (why.Fix.Length > 0) o["whatToTry"] = clean(why.Fix);
+                if (why.Evidence.Length > 0) o["fromLogLine"] = clean(why.Evidence);
             }
-            o["recentErrorsAndWarnings"] = new JsonArray(StopReasons.RecentErrors(lines).Select(l => (JsonNode?)JsonValue.Create(l)).ToArray());
+            o["recentErrorsAndWarnings"] = new JsonArray(StopReasons.RecentErrors(lines).Select(l => (JsonNode?)JsonValue.Create(clean(l))).ToArray());
             list.Add(o);
         }
         return Json(new JsonObject

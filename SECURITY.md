@@ -43,7 +43,11 @@ when an app asks for it" is on, like a program on this PC. With
 Gateway's `/mcp`: the control tools (start, stop, switch profile) aren't listed for it and are refused even with the
 MCP token, unless **Also let them start, stop and switch profiles** is on too (off by default, confirmed when turned
 on). That takes effect only while the Gateway asks for its key and one is set, and MCP control is on in Settings; the
-Gateway's key then stands in for the MCP token, and each control call is written to Activity with the device's address. The MCP endpoint itself stays on 127.0.0.1. The
+Gateway's key then stands in for the MCP token. Every control call, refused ones included, is written to Activity
+with the device's address and its own result, from inside the MCP dispatcher, batches included. From other devices
+an MCP request is at most 1 MB (checked while reading), 20 messages a batch and 3 control calls; `recent_errors`
+answers with error text only, file paths and command lines replaced. After 5 wrong keys within a minute, the Gateway
+refuses that address for a minute (429). The MCP endpoint itself stays on 127.0.0.1. The
 Gufo servers themselves keep listening on 127.0.0.1. Other devices get at most 16 connections of their own, and a
 device that isn't allowed is turned away before anything is read.
 

@@ -169,7 +169,9 @@ public sealed partial class GatewayViewModel : ObservableObject
         _host.Settings.GatewayMcp = value;
         _host.Save();
         AccessChanged();
-        if (NetworkOn) _host.Activity.Record(value ? "Gateway: other devices can read the MCP tools (never start or stop)" : "Gateway: other devices can no longer use the MCP tools");
+        // 0.62.0 review: logged whether or not other devices are allowed right now, like the control setting.
+        _host.Activity.Record((value ? "Gateway: other devices can read the MCP tools" : "Gateway: other devices can no longer use the MCP tools") +
+            (NetworkOn ? "" : " (other devices aren't allowed right now)"));
     }
 
     partial void OnIsOnChanged(bool value) { OnPropertyChanged(nameof(NavBadge)); OnPropertyChanged(nameof(NavBadgeTip)); }

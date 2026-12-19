@@ -16,7 +16,10 @@
   (servers, models, GPU memory, profiles, errors, benchmarks) at the Gateway's address ending in `/mcp`, with the
   same networks and key. **Also let them start, stop and switch profiles** (off by default, asks first) adds the
   control tools, only while the key is required and MCP control is on in Settings; each action is written to
-  Activity with the device's address. Each request appears in Recent requests.
+  Activity with the device's address, refused ones too. Each request appears in Recent requests. Requests from
+  other devices are limited (1 MB, 20 messages, 3 starts or stops), and error excerpts leave out file paths.
+- **Wrong keys are slowed down.** A device that sends a wrong Gateway key 5 times within a minute is refused for a
+  minute.
 
 ## 0.61.0
 

@@ -32,6 +32,33 @@ public sealed class GatewayHost : IDisposable
     /// <summary>Security review (0.61.0): other devices get their own, smaller share, so they can't crowd out this PC's apps.</summary>
     public const int MaxRemoteConnections = 16;
     private int _active;
+
+    // 0.62.0 review: wrong keys from one address: after 5 within a minute, that address is refused for a minute.
+    private readonly Dictionary<string, (int Fails, DateTime Since, DateTime Until)> _badKeys = new();
+    public const int BadKeyLimit = 5;
+    /// <summary>The clock for the throttle (tests move it).</summary>
+    public Func<DateTime> Now { get; set; } = () => DateTime.UtcNow;
+    public static readonly TimeSpan BadKeyBlock = TimeSpan.FromMinutes(1);
+
+    /// <summary>Whether this address is refused for now because of wrong keys; counts a wrong key when <paramref name="failed"/>,
+    /// forgets the address on a right one (<paramref name="ok"/>).</summary>
+    public bool KeyThrottle(string address, bool failed = false, bool ok = false)
+    {
+        lock (_badKeys)
+        {
+            var now = Now();
+            _badKeys.TryGetValue(address, out var e);
+            if (now < e.Until) return true;                       // refused until the minute is up
+            if (ok) { _badKeys.Remove(address); return false; }
+            if (now - e.Since > BadKeyBlock) e = (0, now, default);  // older wrong keys are forgotten
+            if (!failed) return false;
+            e = (e.Fails + 1, e.Fails == 0 ? now : e.Since, default);
+            if (e.Fails >= BadKeyLimit) e = (0, now, now + BadKeyBlock);
+            if (_badKeys.Count > 4096) _badKeys.Clear();          // many addresses at once: forget rather than grow
+            _badKeys[address] = e;
+            return false;
+        }
+    }
     private int _remoteActive;
     private int _admitFailed;
 
@@ -239,7 +266,16 @@ public sealed class GatewayHost : IDisposable
 
                 // Host and Origin first, before reading a body of up to 100 MB. 0.61.0: another device also needs an
                 // allowed address and, when one is asked for, the key.
-                if ((from is null ? Refusal(head, Port) : RemoteRefusal(head, Port, address!, Network)) is { } r)
+                if (from is not null && KeyThrottle(from))
+                {
+                    const string slow = "Too many requests: wrong keys from this device. Wait a minute, then send the Gateway's key.";
+                    await WriteErrorAsync(stream, 429, slow, _cts.Token, "rate_limit_error", null);
+                    Record(from, clientPort, head, "", null, null, 429, clock, null, slow);
+                    return;
+                }
+                var refusal = from is null ? Refusal(head, Port) : RemoteRefusal(head, Port, address!, Network);
+                if (from is not null && refusal is not { Status: 403 }) KeyThrottle(from, failed: refusal is { Status: 401 }, ok: refusal is null || refusal.Value.Status != 401);
+                if (refusal is { } r)
                 {
                     await WriteErrorAsync(stream, r.Status, r.Text, _cts.Token, r.Status == 401 ? "authentication_error" : "forbidden", null);
                     Record(from, clientPort, head, "", null, null, r.Status, clock, null, r.Text);
@@ -247,7 +283,9 @@ public sealed class GatewayHost : IDisposable
                 }
 
                 byte[] body;
-                try { body = await reader.ReadBodyAsync(head, idle.Token); }
+                // 0.62.0 review: MCP bodies are limited to 1 MB while reading, not after reading up to 100 MB.
+                bool mcpPath = head.Target.Split('?')[0] == "/mcp";
+                try { body = await reader.ReadBodyAsync(head, idle.Token, mcpPath ? McpHttpHost.MaxBody : null); }
                 catch (InvalidDataException e)
                 {
                     await WriteErrorAsync(stream, e.Message.Contains("large", StringComparison.Ordinal) ? 413 : 400, e.Message, _cts.Token);
@@ -266,12 +304,6 @@ public sealed class GatewayHost : IDisposable
                     {
                         await WriteErrorAsync(stream, 404, "Not found: programs on this PC use Gufo Manager's MCP endpoint (Connect apps, Agent tools).", call.Token);
                         Record(from, clientPort, head, "", null, null, 404, clock, null, "MCP is for other devices here");
-                        return;
-                    }
-                    if (body.Length > McpHttpHost.MaxBody)
-                    {
-                        await WriteErrorAsync(stream, 413, "Too large: MCP requests are limited to 1 MB", call.Token);
-                        Record(from, clientPort, head, "MCP", null, null, 413, clock, null, "MCP request too large");
                         return;
                     }
                     var text = Encoding.UTF8.GetString(body);
@@ -628,7 +660,7 @@ public sealed class GatewayHost : IDisposable
     {
         var reason = status switch
         {
-            200 => "OK", 400 => "Bad Request", 401 => "Unauthorized", 403 => "Forbidden", 404 => "Not Found", 413 => "Content Too Large",
+            200 => "OK", 400 => "Bad Request", 401 => "Unauthorized", 403 => "Forbidden", 404 => "Not Found", 413 => "Content Too Large", 429 => "Too Many Requests",
             502 => "Bad Gateway", 503 => "Service Unavailable", _ => "Error",
         };
         var head = $"HTTP/1.1 {status} {reason}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\n" +

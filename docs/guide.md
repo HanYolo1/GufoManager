@@ -395,14 +395,18 @@ models running here through the Gateway. Your servers themselves stay on this PC
 - If "Start it when an app asks for it" is on, allowed devices can start a stopped server too (of the task profile, or any of yours, as Which servers says).
 - **Let them read Gufo Manager's MCP tools** (off by default) gives an app on the other device that speaks MCP the
   reading tools: servers, models, GPU memory, profiles, errors, benchmarks. Its address appears with the others,
-  ending in `/mcp`, and it takes the same key. Turning agent tools off in Settings turns this off too.
+  ending in `/mcp`, and it takes the same key. Turning agent tools off in Settings turns this off too. Requests
+  from other devices are limited to 1 MB and 20 messages, and error excerpts they get leave out file paths and
+  command lines.
 - **Also let them start, stop and switch profiles** (off by default, asks first) adds the control tools for those
   devices. It works only while **Require a key** is on and starting and stopping for agent tools is on in Settings;
   a line under the checkbox says when it isn't in effect. The memory check and busy checks apply as on this PC, and
-  each action is written to Activity with the device's address.
+  each action is written to Activity with the device's address, refused ones too. At most 3 such actions go in
+  one request.
 - Requests from a device that isn't allowed, without the key, or sent by a web page are refused (a device that
   isn't allowed is cut off before anything is read). An address typed into a phone's browser gets the same key
-  check as an app, so it answers "Unauthorized" without the key: a quick way to see the device can reach this PC. Other devices get at most 16 connections of their own; Activity gets one line
+  check as an app, so it answers "Unauthorized" without the key: a quick way to see the device can reach this PC. A device that sends a wrong key 5 times within a minute is
+  refused for a minute. Other devices get at most 16 connections of their own; Activity gets one line
   a minute with how many and from where. Recent requests shows each device's address, and the Privacy page lists
   devices using the Gateway now. Turning it on or off, the networks and new keys are written to Activity.
 

@@ -19,7 +19,14 @@ public class McpForDevicesTests
         public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct)
         {
             Calls.Add(name);
-            return Task.FromResult(new McpToolResult("{\"ok\":true}"));
+            return Task.FromResult(name == "stop_server" && McpServer.Arg(arguments, "id") == "busy" ? McpToolResult.Error("busy") : new McpToolResult("{\"ok\":true}"));
+        }
+
+        public bool LastRemote;
+        public Task<McpToolResult> CallAsync(string name, JsonObject arguments, bool remote, CancellationToken ct)
+        {
+            LastRemote = remote;
+            return CallAsync(name, arguments, ct);
         }
     }
 
@@ -31,17 +38,17 @@ public class McpForDevicesTests
     {
         var tools = new FakeTools();
         var server = new McpServer(tools, "test");
-        var names = JsonNode.Parse((await server.HandleTextAsync(List, false, true))!)!["result"]!["tools"]!.AsArray().Select(t => (string)t!["name"]!).ToList();
+        var names = JsonNode.Parse((await server.HandleTextAsync(List, McpCaller.OtherDevice(false, null)))!)!["result"]!["tools"]!.AsArray().Select(t => (string)t!["name"]!).ToList();
         Assert.Equal(McpServer.Tools.Where(t => !t.Control).Select(t => t.Name), names);
         Assert.DoesNotContain("start_server", names);
         foreach (var control in McpServer.Tools.Where(t => t.Control).Select(t => t.Name))
         {
-            var answer = JsonNode.Parse((await server.HandleTextAsync(Call(control), true, true))!)!["result"]!;
+            var answer = JsonNode.Parse((await server.HandleTextAsync(Call(control), new McpCaller { Authorized = true, ReadOnly = true }))!)!["result"]!;
             Assert.True((bool)answer["isError"]!);
             Assert.Contains("Not from other devices", (string)answer["content"]![0]!["text"]!);
         }
         Assert.Empty(tools.Calls);   // even with the token, nothing was started or stopped
-        var read = JsonNode.Parse((await server.HandleTextAsync(Call("list_servers"), false, true))!)!["result"]!;
+        var read = JsonNode.Parse((await server.HandleTextAsync(Call("list_servers"), McpCaller.OtherDevice(false, null)))!)!["result"]!;
         Assert.False((bool)read["isError"]!);
         Assert.Equal(new[] { "list_servers" }, tools.Calls);
         // On this PC, unchanged: every tool is listed.
@@ -73,18 +80,101 @@ public class McpForDevicesTests
         Assert.False(new NetworkAccess { Mcp = true, McpControl = true, RequireKey = false, Key = "gm-k" }.McpControlInEffect);
         Assert.False(new NetworkAccess { Mcp = true, McpControl = true, RequireKey = true, Key = null }.McpControlInEffect);
         Assert.False(new NetworkAccess { Mcp = false, McpControl = true, RequireKey = true, Key = "gm-k" }.McpControlInEffect);
-        Assert.Equal("stop_server llm-3", McpServer.ControlCall(Call("stop_server").Replace("\"llm\"", "\"llm-3\"")));
-        Assert.Null(McpServer.ControlCall(Call("list_servers")));
-        Assert.Null(McpServer.ControlCall("nonsense"));
+    }
+
+    private static string Call(string tool, string id, int n) =>
+        "{\"jsonrpc\":\"2.0\",\"id\":" + n + ",\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool + "\",\"arguments\":{\"id\":\"" + id + "\"}}}";
+
+    [Fact]
+    public async Task Every_control_call_in_a_batch_is_reported_with_its_own_result()
+    {
+        var tools = new FakeTools();
+        var server = new McpServer(tools, "test");
+        var seen = new List<string>();
+        var caller = McpCaller.OtherDevice(true, (tool, arg, r) => seen.Add($"{tool} {arg} {(r.IsError ? "refused" : "ok")}"));
+        // A malformed element (method not a string) first, then a stop that works, one refused, and a read.
+        var batch = "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":5}," + Call("stop_server", "llm-3", 2) + "," + Call("stop_server", "busy", 3) + "," + Call("list_servers", "x", 4) + "]";
+        var answer = await server.HandleTextAsync(batch, caller);
+        Assert.Equal(new[] { "stop_server llm-3 ok", "stop_server busy refused" }, seen);
+        Assert.Equal(new[] { "stop_server", "stop_server", "list_servers" }, tools.Calls);
+        Assert.True(tools.LastRemote);
+        Assert.NotNull(answer);
+    }
+
+    [Fact]
+    public async Task Other_devices_get_at_most_20_messages_and_3_control_calls_a_request()
+    {
+        var tools = new FakeTools();
+        var server = new McpServer(tools, "test");
+        var seen = new List<string>();
+        var many = "[" + string.Join(",", Enumerable.Range(1, 21).Select(i => Call("list_servers", "x", i))) + "]";
+        Assert.Contains("Too many messages", await server.HandleTextAsync(many, McpCaller.OtherDevice(true, null)));
+        Assert.Empty(tools.Calls);
+        var four = "[" + string.Join(",", Enumerable.Range(1, 4).Select(i => Call("start_server", "s" + i, i))) + "]";
+        await server.HandleTextAsync(four, McpCaller.OtherDevice(true, (tool, arg, r) => seen.Add(arg + (r.IsError ? " refused" : ""))));
+        Assert.Equal(3, tools.Calls.Count);
+        Assert.Equal(new[] { "s1", "s2", "s3", "s4 refused" }, seen);
+        // An id longer than 100 characters is cut in the report.
+        seen.Clear();
+        await server.HandleTextAsync(Call("start_server", new string('a', 300), 1), McpCaller.OtherDevice(true, (tool, arg, r) => seen.Add(arg)));
+        Assert.True(seen[0].Length <= 101);
+        // This PC: no limits.
+        Assert.DoesNotContain("Too many", await server.HandleTextAsync(many, true));
+    }
+
+    [Fact]
+    public void Error_text_for_other_devices_has_no_paths_or_command_lines()
+    {
+        var line = @"2026-12-19 [ERROR] failed to load C:\Users\someone\.lmstudio\models\x\model.Q4_K_M.gguf: out of memory";
+        var clean = McpRedact.Text(line);
+        Assert.DoesNotContain(@"C:\", clean);
+        Assert.DoesNotContain("someone", clean);
+        Assert.Contains("model.Q4_K_M.gguf", clean);
+        Assert.Contains("out of memory", clean);
+        Assert.Equal("ran <command line>", McpRedact.Text(@"ran C:\Gufo\gufo.exe serve --port 8092 llm --model q"));
+        Assert.Contains("<path>", McpRedact.Text(@"see \\server\share\logs\llm.log"));
+    }
+
+    [Fact]
+    public void Wrong_keys_from_one_address_are_refused_for_a_minute()
+    {
+        using var gw = new GatewayHost(0, _ => Task.FromResult(GatewaySnapshot.Empty));
+        var now = new DateTime(2026, 12, 19, 12, 0, 0, DateTimeKind.Utc);
+        gw.Now = () => now;
+        for (int i = 0; i < 4; i++) Assert.False(gw.KeyThrottle("192.168.1.9", failed: true));
+        Assert.False(gw.KeyThrottle("192.168.1.9"));
+        gw.KeyThrottle("192.168.1.9", failed: true);       // the 5th
+        Assert.True(gw.KeyThrottle("192.168.1.9"));
+        Assert.True(gw.KeyThrottle("192.168.1.9", ok: true));   // even the right key waits out the minute
+        Assert.False(gw.KeyThrottle("192.168.1.10"));
+        now += TimeSpan.FromSeconds(61);
+        Assert.False(gw.KeyThrottle("192.168.1.9"));
+        // Wrong keys spread out over more than a minute don't add up.
+        for (int i = 0; i < 4; i++) { gw.KeyThrottle("10.0.0.2", failed: true); now += TimeSpan.FromSeconds(20); }
+        gw.KeyThrottle("10.0.0.2", failed: true);
+        Assert.False(gw.KeyThrottle("10.0.0.2"));
+    }
+
+    [Fact]
+    public async Task An_mcp_body_over_1_mb_is_refused_while_reading()
+    {
+        var big = new string('x', McpHttpHost.MaxBody + 10);
+        var text = "POST /mcp HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n" + (big.Length).ToString("x") + "\r\n" + big + "\r\n0\r\n\r\n";
+        using var ms = new MemoryStream(Encoding.ASCII.GetBytes(text));
+        var reader = new McpHttpHost.Reader(ms, 100 << 20);
+        var head = await reader.ReadHeadAsync(CancellationToken.None);
+        await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadBodyAsync(head!, CancellationToken.None, McpHttpHost.MaxBody));
     }
 
     [Fact]
     public void Loading_a_settings_file_keeps_mcp_for_devices_as_it_is_here()
     {
-        var here = new AppSettings { GatewayMcp = false, GatewayMcpControl = false };
-        SettingsTransfer.ApplyInto(here, new AppSettings { GatewayMcp = true, GatewayMcpControl = true });
+        var here = new AppSettings { GatewayMcp = false, GatewayMcpControl = false, GatewayStartOnDemand = false, GatewayStartAny = false };
+        SettingsTransfer.ApplyInto(here, new AppSettings { GatewayMcp = true, GatewayMcpControl = true, GatewayStartOnDemand = true, GatewayStartAny = true });
         Assert.False(here.GatewayMcp);
         Assert.False(here.GatewayMcpControl);
+        Assert.False(here.GatewayStartOnDemand);
+        Assert.False(here.GatewayStartAny);
     }
 
     [Fact]
@@ -100,7 +190,7 @@ public class McpForDevicesTests
         using var gw = new GatewayHost(0, _ => Task.FromResult(GatewaySnapshot.Empty))
         {
             Network = new NetworkAccess { Ranges = new[] { just! }, Key = "gm-k", RequireKey = true, Mcp = true, Local = () => Array.Empty<LocalNetwork>() },
-            Mcp = (text, from, control, ct) => server.HandleTextAsync(text, control, !control, ct),
+            Mcp = (text, from, control, ct) => server.HandleTextAsync(text, McpCaller.OtherDevice(control, null), ct),
         };
         gw.Start();
         using var http = new HttpClient();
