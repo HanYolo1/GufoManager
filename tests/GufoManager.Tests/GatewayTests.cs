@@ -291,6 +291,33 @@ public class GatewayTests
         Assert.Null(GatewayRouter.Resolve("qwen4-4b-q4", Now(null, Text(), Small(running: false))).Startable);
     }
 
+    /// <summary>Another server of the same model as Text, outside the Coding profile, listed before it (as on the user's PC).</summary>
+    private static GatewayServer Rag() => new("rag", "Search/RAG text", "llm", "http://127.0.0.1:8095/v1", "", "qwen4-35b-a3b-q4", false);
+
+    [Fact]
+    public void Every_name_the_model_list_offers_with_start_on_demand_is_one_a_request_can_use_or_start()
+    {
+        var snapshots = new[]
+        {
+            Now(Coding(), Rag(), Text(running: false), Small(running: false)),
+            Now(Coding(), Text(running: false), Rag(), Small(running: true)),
+            Now(Coding(), Text(), Small(running: false)),
+            Now(null, Rag(), Text(running: false)),
+        };
+        foreach (var now in snapshots)
+            foreach (var name in JsonNode.Parse(GatewayRouter.ModelList(now, startable: true))!["data"]!.AsArray().Select(d => (string)d!["id"]!))
+            {
+                var route = GatewayRouter.Resolve(name, now);
+                Assert.True(route.Ok || route.Startable is not null, $"{name}: {route.Error}");
+            }
+        // The profile's server is the one started, not the other server of that model.
+        Assert.Equal("text", GatewayRouter.Resolve("qwen4-35b-a3b-q4", snapshots[0]).Startable?.Id);
+        // Asked for by a model only a server outside the profile has: says why it won't start.
+        var outside = GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(Coding(), Rag()));
+        Assert.Null(outside.Startable);
+        Assert.Contains("isn't in task profile \"Coding\"", outside.Error);
+    }
+
     private static (GatewayHost Gw, Func<int> Starts) StartingGateway(FakeGufo gufo, string? fail = null)
     {
         bool running = false;
@@ -652,5 +679,39 @@ public class GatewayTests
             Assert.Contains(records, r => r.Status == 401 && r.From == lan.ToString());
             Assert.Contains(records, r => r.Status == 403 && r.From == lan.ToString() && r.Path == "(connection)");
         }
+    }
+
+    [Fact]
+    public async Task Another_device_can_start_a_listed_stopped_model()
+    {
+        // Listening on the network: CI only (see above).
+        if (Environment.GetEnvironmentVariable("CI") != "true") return;
+        var lan = LocalNetworks.Read().FirstOrDefault(n => n.Address.AddressFamily == AddressFamily.InterNetwork)?.Address;
+        if (lan is null) return;
+        using var gufo = new FakeGufo();
+        bool running = false;
+        int starts = 0;
+        IpRange.TryParse(lan + "/32", out var just, out _);
+        using var gw = new GatewayHost(0, _ => Task.FromResult(Now(Coding(), Rag(), Text(running, gufo.Port))))
+        {
+            Network = new NetworkAccess { Ranges = new[] { just! }, Key = "gm-test-key", RequireKey = true, Local = () => Array.Empty<LocalNetwork>() },
+            StartOnDemand = (server, _, _) =>
+            {
+                Interlocked.Increment(ref starts);
+                Assert.Equal("text", server.Id);
+                running = true;
+                return Task.FromResult<string?>(null);
+            },
+        };
+        gw.Start();
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "gm-test-key");
+        var models = JsonNode.Parse(await http.GetStringAsync($"http://{lan}:{gw.Port}/v1/models"))!["data"]!.AsArray();
+        Assert.Contains(models, m => (string?)m!["id"] == "qwen4-35b-a3b-q4" && (bool?)m["gufo_running"] == false);
+        using var res = await http.PostAsync($"http://{lan}:{gw.Port}/v1/chat/completions",
+            new StringContent("""{"model":"qwen4-35b-a3b-q4","messages":[]}""", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        await res.Content.ReadAsStringAsync();
+        Assert.Equal(1, starts);
     }
 }

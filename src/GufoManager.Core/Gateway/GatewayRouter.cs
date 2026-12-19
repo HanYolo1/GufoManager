@@ -61,10 +61,16 @@ public static class GatewayRouter
         if (byName is not null) return new GatewayRoute(byName, SendAs(byName), null, null);
 
         // 3. Not here: say why.
-        var stopped = now.Servers.FirstOrDefault(s => !s.Running && (Same(s.ServedModel, model) || Same(s.ConfiguredModel, model)));
+        // 0.61.0: several servers may use one model; the task profile's own comes first, as the model list names it (a
+        // phone picked a listed model and got another server of that model, outside the profile, which can't start).
+        bool inProfile(GatewayServer s) => s.Id is not null && now.ActiveProfile?.Servers.Contains(s.Id) == true;
+        var matches = now.Servers.Where(s => !s.Running && (Same(s.ServedModel, model) || Same(s.ConfiguredModel, model))).ToList();
+        var stopped = matches.FirstOrDefault(inProfile) ?? matches.FirstOrDefault();
         if (stopped is not null)
-            return GatewayRoute.Fail($"Model \"{model}\" ({stopped.Name}) isn't running. Start it in Gufo Manager, or switch to a task profile that runs it.", 503,
-                stopped.Id is not null && now.ActiveProfile?.Servers.Contains(stopped.Id) == true ? stopped : null);
+            return GatewayRoute.Fail(inProfile(stopped) || now.ActiveProfile is null
+                    ? $"Model \"{model}\" ({stopped.Name}) isn't running. Start it in Gufo Manager, or switch to a task profile that runs it."
+                    : $"Model \"{model}\" ({stopped.Name}) isn't running, and it isn't in task profile \"{now.ActiveProfile.Name}\", the only one whose servers start when an app asks. Start it in Gufo Manager, or switch to a task profile that runs it.",
+                503, inProfile(stopped) ? stopped : null);
         var elsewhere = now.AllProfiles.FirstOrDefault(p => p != now.ActiveProfile && FindAlias(p, model) is not null);
         if (elsewhere is not null)
             return GatewayRoute.Fail($"\"{model}\" is an alias in task profile \"{elsewhere.Name}\", which isn't the active one. Switch to it in Gufo Manager.", 503);
