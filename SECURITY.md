@@ -15,7 +15,9 @@ You will get a reply as soon as possible; fixes ship as a new release, with the 
 
 - The MCP endpoint (`127.0.0.1:41180/mcp`, and `GufoManager.exe --mcp`): its Host and Origin checks, the
   control tools being off until turned on, and anything that reaches it from outside this PC.
-- The Gateway (`127.0.0.1:41100`): the same Host and Origin checks, and its routing to your servers.
+- The Gateway (`127.0.0.1:41100`): the same Host and Origin checks, and its routing to your servers. With
+  **Other devices** on (0.61.0, off by default), also its checks of requests from other devices: the allowed
+  networks, the optional key, Host, and refusing requests sent by web pages.
 - The installer (setup.exe) and the ZIP: what they install, where, and with which rights.
 - Updates: Gufo updates (download, SHA-256 checks, staging, rollback) and Gufo Manager's own update check.
 - The configs Gufo Manager writes for other apps (VS Code, Hermes, Continue) and its own files
@@ -24,10 +26,20 @@ You will get a reply as soon as possible; fixes ship as a new release, with the 
 
 ## By design
 
-Both endpoints listen on this PC only (127.0.0.1) and refuse web pages. Other programs on this PC can:
+Both endpoints listen on this PC only (127.0.0.1) and refuse web pages, unless you turn on the Gateway's
+**Other devices**. Other programs on this PC can:
 
-- use the Gateway, like any local model server (it has no key);
+- use the Gateway, like any local model server (programs on this PC never need its key);
 - use the MCP read tools (status, models, usage). The control tools need the MCP token if you asked for one.
+
+With **Other devices** on, the Gateway also listens on this PC's network addresses. A device may use it only when
+its address is in this PC's own networks (Private or Domain in Windows, at most /16; Public networks are never
+trusted on their own) or a range you added, and, when **Require a key** is on (the default), when it sends the
+Gateway's key. Requests web pages send (with an Origin or Sec-Fetch header) are refused; over plain HTTP a browser
+sends neither for an address typed in, so that gets the key check like any app, and a page can't read the answer. An allowed device can use every model that's running, and start
+a stopped server of the task profile if "Start it when an app asks for it" is on, like a program on this PC. The
+Gufo servers themselves keep listening on 127.0.0.1. Other devices get at most 16 connections of their own, and a
+device that isn't allowed is turned away before anything is read.
 
 Each endpoint serves at most 32 connections at once and refuses large requests (MCP 1 MB, Gateway 100 MB),
 so a local program can't tie it up.

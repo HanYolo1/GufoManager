@@ -20,6 +20,7 @@ public static class SettingsHistory
         nameof(AppSettings.HardwareCheckedFor), nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.MeasuredGpuShapes), nameof(AppSettings.WeeklySummaryShown), nameof(AppSettings.OnlyThisDeviceChecked),
         nameof(AppSettings.ScheduledUpdate), nameof(AppSettings.LastGpuDriver),
         nameof(AppSettings.McpToken), // a secret: never written to Activity
+        nameof(AppSettings.GatewayKey), // 0.61.0: likewise
         nameof(AppSettings.LastProfileId),
     };
 
@@ -60,6 +61,10 @@ public static class SettingsHistory
         [nameof(AppSettings.GatewayStartOnDemand)] = "Gateway starts servers apps ask for",
         [nameof(AppSettings.GatewayWaitSeconds)] = "Gateway wait (s)",
         [nameof(AppSettings.GatewayIdleMinutes)] = "Gateway stops its servers after (min)",
+        [nameof(AppSettings.GatewayNetwork)] = "Gateway: other devices allowed",
+        [nameof(AppSettings.GatewayOwnNetwork)] = "Gateway: devices on this PC's networks",
+        [nameof(AppSettings.GatewayRanges)] = "Gateway: more networks allowed",
+        [nameof(AppSettings.GatewayRequireKey)] = "Gateway: other devices need the key",
         [nameof(ServerProfile.Name)] = "name",
         [nameof(ServerProfile.Kind)] = "type",
         [nameof(ServerProfile.Model)] = "model",

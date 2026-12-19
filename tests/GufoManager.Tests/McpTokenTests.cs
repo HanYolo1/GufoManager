@@ -156,4 +156,16 @@ public class McpTokenTests
         Assert.True(here.McpTokenRequired);
         Assert.False(string.IsNullOrEmpty(here.McpToken));
     }
+
+    [Fact]
+    public void Loading_a_file_keeps_who_may_use_the_gateway_from_other_devices_as_it_is_here()
+    {
+        var here = new AppSettings { GatewayNetwork = true, GatewayRequireKey = true, GatewayKey = "gm-here", GatewayOwnNetwork = false, GatewayRanges = new() { "100.64.0.0/10 NetBird" } };
+        var other = new AppSettings { GatewayNetwork = false, GatewayRequireKey = false, GatewayKey = "gm-other", GatewayOwnNetwork = true, GatewayRanges = new() { "10.0.0.0/8" } };
+        SettingsTransfer.ApplyInto(here, other);
+        Assert.Equal((true, true, "gm-here", false), (here.GatewayNetwork, here.GatewayRequireKey, here.GatewayKey, here.GatewayOwnNetwork));
+        Assert.Equal(new[] { "100.64.0.0/10 NetBird" }, here.GatewayRanges);
+        // And an exported file never carries the key.
+        Assert.DoesNotContain("gm-here", SettingsTransfer.Export(here));
+    }
 }

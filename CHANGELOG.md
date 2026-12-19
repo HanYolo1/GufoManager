@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.61.0
+
+- **Other devices can use your models through the Gateway.** On the Gateway page, **Other devices** lets PCs,
+  laptops and phones on this PC's own networks, or on ranges you add (such as your VPN's: `100.64.0.0/10` for
+  NetBird or Tailscale, a WireGuard subnet), use the models running here with one base URL. A key is asked for by
+  default and is optional. Your servers themselves stay on this PC only; each request from another device is checked
+  (address, key, no web pages), the key isn't passed on to the servers, and Recent requests shows the device's
+  address. The Privacy check lists devices using the Gateway and says whether a key is asked for. Turning it on asks
+  first; changes are written to Activity.
+- With "Start it when an app asks for it" on, the Gateway's model list also names the task profile's stopped
+  models (marked `"gufo_running": false`), so an app on another device can pick one and start it. A server whose
+  model isn't installed isn't offered or started (the app is told why at once), and a server that stops while
+  starting for an app is reported at once with Gufo's reason, in the answer and in Activity. A server other than
+  the main text server is ready for the app once it answers with its model list, and requests go to it under the
+  name it answers to (Gufo names models its own way, such as Qwen4-35B-A3B for qwen4-35b-a3b-q8).
+- Checked by a security review before release: "This PC's network" trusts only networks Windows calls Private or
+  Domain, up to /16 (a café's Wi-Fi or a company VPN's 10.0.0.0/8 is listed but not trusted unless you add it); a
+  device that isn't allowed is cut off before anything is read, and other devices get 16 connections of their own;
+  requests web pages send are refused (Origin and Sec-Fetch headers), and only this PC's own names are accepted as its address; a key asked
+  for but missing refuses everyone until one is made; other devices get no error details; loading a settings file
+  keeps this PC's networks and key setting; without IPv6, the Gateway listens on IPv4 only.
+
 ## 0.60.3
 
 - Get models: the DeepSeek V4.1 Flash rows say just "Streams from the SSD", in grey beside the size, instead of a

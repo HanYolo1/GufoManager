@@ -8,7 +8,8 @@ namespace GufoManager.Core.Gateway;
 /// <param name="BaseUrl">"http://127.0.0.1:8080/v1".</param>
 /// <param name="ServedModel">The name the server answers to (what it reports), "" when not known yet.</param>
 /// <param name="ConfiguredModel">The model it was set up with ("qwen4-35b-a3b-q4"), "" for none.</param>
-public sealed record GatewayServer(string? Id, string Name, string Kind, string BaseUrl, string ServedModel, string ConfiguredModel, bool Running);
+/// <param name="Missing">0.61.0: stopped, and its model isn't installed (or its GGUF file is gone), so starting it can't work.</param>
+public sealed record GatewayServer(string? Id, string Name, string Kind, string BaseUrl, string ServedModel, string ConfiguredModel, bool Running, bool Missing = false);
 
 /// <summary>What the Gateway may use now: the servers, and the aliases of the active task profile.</summary>
 /// <param name="ActiveProfile">The task profile that matches what runs now, or null.</param>
@@ -49,6 +50,8 @@ public static class GatewayRouter
             var target = now.Servers.FirstOrDefault(s => s.Id == serverId);
             if (target is null)
                 return GatewayRoute.Fail($"\"{model}\" in task profile \"{active.Name}\" points at a server that no longer exists. Change it on the Gateway page.");
+            if (!target.Running && target.Missing)
+                return GatewayRoute.Fail(MissingText($"\"{model}\"", target), 503) with { Alias = model };
             if (!target.Running)
                 return GatewayRoute.Fail($"\"{model}\" ({target.Name}) isn't running. Start it, or switch to a task profile that runs it.", 503,
                     target.Id is not null && active.Servers.Contains(target.Id) ? target : null) with { Alias = model };
@@ -61,15 +64,26 @@ public static class GatewayRouter
         if (byName is not null) return new GatewayRoute(byName, SendAs(byName), null, null);
 
         // 3. Not here: say why.
-        var stopped = now.Servers.FirstOrDefault(s => !s.Running && (Same(s.ServedModel, model) || Same(s.ConfiguredModel, model)));
+        // 0.61.0: several servers may use one model; the task profile's own comes first, as the model list names it (a
+        // phone picked a listed model and got another server of that model, outside the profile, which can't start).
+        bool inProfile(GatewayServer s) => s.Id is not null && now.ActiveProfile?.Servers.Contains(s.Id) == true;
+        var matches = now.Servers.Where(s => !s.Running && (Same(s.ServedModel, model) || Same(s.ConfiguredModel, model))).ToList();
+        var stopped = matches.FirstOrDefault(s => inProfile(s) && !s.Missing) ?? matches.FirstOrDefault(inProfile) ?? matches.FirstOrDefault();
+        if (stopped is { Missing: true })
+            return GatewayRoute.Fail(MissingText($"Model \"{model}\"", stopped), 503);
         if (stopped is not null)
-            return GatewayRoute.Fail($"Model \"{model}\" ({stopped.Name}) isn't running. Start it in Gufo Manager, or switch to a task profile that runs it.", 503,
-                stopped.Id is not null && now.ActiveProfile?.Servers.Contains(stopped.Id) == true ? stopped : null);
+            return GatewayRoute.Fail(inProfile(stopped) || now.ActiveProfile is null
+                    ? $"Model \"{model}\" ({stopped.Name}) isn't running. Start it in Gufo Manager, or switch to a task profile that runs it."
+                    : $"Model \"{model}\" ({stopped.Name}) isn't running, and it isn't in task profile \"{now.ActiveProfile.Name}\", the only one whose servers start when an app asks. Start it in Gufo Manager, or switch to a task profile that runs it.",
+                503, inProfile(stopped) ? stopped : null);
         var elsewhere = now.AllProfiles.FirstOrDefault(p => p != now.ActiveProfile && FindAlias(p, model) is not null);
         if (elsewhere is not null)
             return GatewayRoute.Fail($"\"{model}\" is an alias in task profile \"{elsewhere.Name}\", which isn't the active one. Switch to it in Gufo Manager.", 503);
         return GatewayRoute.Fail($"No Gufo server here answers to \"{model}\". " + Available(now));
     }
+
+    private static string MissingText(string what, GatewayServer s) =>
+        $"{what} ({s.Name}) can't start: its model, {s.ConfiguredModel}, isn't installed. Get it on Gufo Manager's Models page, or set {s.Name} to a model you have.";
 
     private static string? FindAlias(TaskProfile p, string name) =>
         p.Aliases.FirstOrDefault(kv => Same(kv.Key, name)).Value;
@@ -79,14 +93,19 @@ public static class GatewayRouter
     /// <summary>The name the server answers to; Gufo refuses any other.</summary>
     private static string SendAs(GatewayServer s) => s.ServedModel.Length > 0 ? s.ServedModel : s.ConfiguredModel;
 
-    /// <summary>The names an app can use now (for errors and /v1/models).</summary>
-    public static IReadOnlyList<(string Name, GatewayServer Server, bool Alias)> Names(GatewaySnapshot now)
+    /// <summary>
+    /// The names an app can use now (for errors and /v1/models). With <paramref name="startable"/> (0.61.0, "Start it
+    /// when an app asks for it" on), also the stopped servers of the task profile, which a request would start.
+    /// </summary>
+    public static IReadOnlyList<(string Name, GatewayServer Server, bool Alias)> Names(GatewaySnapshot now, bool startable = false)
     {
+        var p = now.ActiveProfile;
+        bool usable(GatewayServer s) => s.Running || (startable && !s.Missing && s.Id is not null && p?.Servers.Contains(s.Id) == true);
         var list = new List<(string, GatewayServer, bool)>();
-        if (now.ActiveProfile is { } p)
+        if (p is not null)
             foreach (var (alias, id) in p.Aliases.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
-                if (now.Servers.FirstOrDefault(s => s.Id == id && s.Running) is { } s) list.Add((alias, s, true));
-        foreach (var s in now.Servers.Where(s => s.Running && SendAs(s).Length > 0))
+                if (now.Servers.FirstOrDefault(s => s.Id == id && usable(s)) is { } s) list.Add((alias, s, true));
+        foreach (var s in now.Servers.Where(s => usable(s) && SendAs(s).Length > 0).OrderByDescending(s => s.Running))
             if (!list.Any(x => Same(x.Item1, SendAs(s)))) list.Add((SendAs(s), s, false));
         return list;
     }
@@ -100,10 +119,11 @@ public static class GatewayRouter
     }
 
     /// <summary>GET /v1/models: the names available now, OpenAI style; each says which server and model answer it.</summary>
-    public static string ModelList(GatewaySnapshot now)
+    /// <param name="startable">Also list stopped servers of the task profile, marked "gufo_running": false (start on demand is on).</param>
+    public static string ModelList(GatewaySnapshot now, bool startable = false)
     {
         var data = new JsonArray();
-        foreach (var (name, server, alias) in Names(now))
+        foreach (var (name, server, alias) in Names(now, startable))
             data.Add(new JsonObject
             {
                 ["id"] = name,
@@ -113,6 +133,7 @@ public static class GatewayRouter
                 ["gufo_kind"] = server.Kind,
                 ["gufo_model"] = SendAs(server),
                 ["gufo_alias"] = alias,
+                ["gufo_running"] = server.Running,
             });
         return new JsonObject { ["object"] = "list", ["data"] = data }.ToJsonString(Mcp.McpJson.Compact);
     }

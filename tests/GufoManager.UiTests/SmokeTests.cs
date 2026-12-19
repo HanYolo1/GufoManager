@@ -75,6 +75,11 @@ public sealed class AppUnderTest : IDisposable
             };
             // 0.59.2: a nickname, shown on the text card, in the sidebar and in Usage
             settings["ModelNicknames"] = new Dictionary<string, string> { ["qwen27-q8"] = "Qwen 27 Main" };
+            // 0.61.0: the Gateway on, with other devices allowed (own network and a VPN range, a sample key)
+            settings["GatewayEnabled"] = true;
+            settings["GatewayNetwork"] = true;
+            settings["GatewayRanges"] = new[] { "100.64.0.0/10 NetBird" };
+            settings["GatewayKey"] = "gm-sample-key-for-pictures-0000000000000000";
             Directory.CreateDirectory(local);
             var rows = new List<object>();
             for (int d = 0; d < 7; d++)

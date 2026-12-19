@@ -70,7 +70,7 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 **Connect**
 - [Connect apps](docs/guide.md#connect-apps): VS Code, Continue, Hermes, GitHub Copilot, OpenCode, Cline and
   more, set up in one click with Undo.
-- [Gateway](docs/guide.md#gateway): one address for all your servers; apps name a model or an alias.
+- [Gateway](docs/guide.md#gateway): one address for all your servers; apps name a model or an alias. Other devices on your network or VPN can use it too, with an optional key.
 - [Privacy](docs/guide.md#privacy): every server on this PC only, and a check of what's reachable.
 - [Agent tools (MCP)](docs/guide.md#agent-tools-mcp): read tools always; start and stop only when you allow it.
 
