@@ -134,6 +134,7 @@ public sealed class McpHttpHost : IDisposable
         return null;
     }
 
+    /// <summary>The Host and Origin names that mean this PC (a fixed list: headers name the address as typed).</summary>
     private static readonly string[] LocalNames = { "127.0.0.1", "localhost", "[::1]" };
 
     public static bool IsLocalHost(string? host, int port) =>
@@ -141,7 +142,7 @@ public sealed class McpHttpHost : IDisposable
 
     public static bool IsLocalOrigin(string origin) =>
         Uri.TryCreate(origin.Trim(), UriKind.Absolute, out var u) && (u.Scheme is "http" or "https") &&
-        (u.Host is "127.0.0.1" or "localhost" or "[::1]" or "::1");
+        (LocalNames.Contains(u.Host, StringComparer.OrdinalIgnoreCase) || u.Host == "::1");
 
     /// <summary>The refusal text for a chunk size that isn't a size: answered with 400, not 413.</summary>
     private const string BadChunk = "Bad chunk size";
