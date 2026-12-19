@@ -90,7 +90,8 @@ public sealed partial class MainViewModel
         while (waited.Elapsed < wait)
         {
             await PollAsync();
-            if (isText ? t.State == ServerState.Running && t.ServedModel.Length > 0 : row!.IsRunning && row.Model.Length > 0) return null;
+            // 0.61.0: another server is ready once it answers with its model list (not when its process starts: it's still loading).
+            if (isText ? t.State == ServerState.Running && t.ServedModel.Length > 0 : row!.IsRunning && (row.ServedModel.Length > 0 || await OtherServers.ProbeServedAsync(row))) return null;
             if (isText && t.State == ServerState.Stopped) return $"{server.Name} stopped while starting. Its log on the Server page says why.";
             // 0.61.0: another server whose process ended (Gufo refused the model, the port was taken...): say so now, with Gufo's reason.
             if (!isText && !row!.IsRunning && waited.Elapsed > TimeSpan.FromSeconds(3))

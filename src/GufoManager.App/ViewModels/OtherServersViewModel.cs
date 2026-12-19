@@ -21,6 +21,9 @@ public sealed partial class OtherServerRow : ObservableObject
     public OutsideServer? Outside { get; init; }
 
     [ObservableProperty] private string _model = "";
+    /// <summary>0.61.0: the name the running server answers to (from its model list), "" until it answers. The Gateway sends this.</summary>
+    [ObservableProperty] private string _servedModel = "";
+    internal bool Probing;
     [ObservableProperty] private int? _pid;
     [ObservableProperty] private string _gpuText = "";
     [ObservableProperty] private string? _logPath;
@@ -205,6 +208,8 @@ public sealed partial class OtherServersViewModel : ObservableObject
             }
             if (r.Outside is not null)
                 r.StartedBy = ServerOrigins.Label(_host.Origins.For(r.Outside.Pid, procs.FirstOrDefault(p => p.Pid == r.Outside.Pid)?.StartedAt));
+            if (!r.IsRunning) r.ServedModel = "";
+            else if (r.Profile is not null && r.ServedModel.Length == 0) _ = ProbeServedAsync(r);
             r.UsedBy = r.IsRunning ? _host.Users.Text(r.Port, DateTime.Now) : "";
             if (r.IsRunning) r.IdleNote = null;
             if (r.CanUndo && DateTime.Now > r.UndoUntil) r.CanUndo = false;
@@ -316,6 +321,26 @@ public sealed partial class OtherServersViewModel : ObservableObject
     }
 
     /// <summary>Servers other apps started that run now (for "Stop all").</summary>
+    /// <summary>
+    /// 0.61.0: asks a running server which name it answers to (Gufo names a model its own way, "Qwen4-35B-A3B" for
+    /// qwen4-35b-a3b-q8); true once it answers. A server still loading doesn't, so this also says when it's ready.
+    /// </summary>
+    public async Task<bool> ProbeServedAsync(OtherServerRow r)
+    {
+        if (r.Probing) return r.ServedModel.Length > 0;
+        r.Probing = true;
+        try
+        {
+            var (models, _) = await ServerManager.QueryModelsAsync(r.Port, r.Kind);
+            if (models is null || !r.IsRunning) return false;
+            // Servers without a model list (some kinds) answer to the model they were started with.
+            r.ServedModel = models.Count > 0 ? models[0] : r.Model;
+            return true;
+        }
+        catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { return false; }
+        finally { r.Probing = false; }
+    }
+
     public List<OtherServerRow> OutsideRunning() => Rows.Where(r => r.Outside is not null && r.IsRunning).ToList();
 
     /// <summary>For "Stop all" (the user already agreed): stops a server another app started.</summary>

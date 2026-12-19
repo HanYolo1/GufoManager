@@ -49,7 +49,8 @@ public sealed partial class MainViewModel
         };
         foreach (var r in OtherServers.Rows.ToList())
             servers.Add(new Core.Gateway.GatewayServer(r.Profile?.Id, r.Profile?.Name ?? $"{r.KindTitle} (started elsewhere)", r.Kind.Subcommand(),
-                r.BaseUrl, r.Model, r.Profile?.Model ?? "", r.IsRunning, !r.IsRunning && r.Profile is { } rp && Models.Missing(rp.Model)));
+                // 0.61.0: a managed server's served name comes from the server itself (Gufo's own naming), not its settings.
+                r.BaseUrl, r.Profile is null ? r.Model : r.IsRunning ? r.ServedModel : "", r.Profile?.Model ?? "", r.IsRunning, !r.IsRunning && r.Profile is { } rp && Models.Missing(rp.Model)));
         var profiles = _host.Settings.Profiles;
         var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
         var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now))

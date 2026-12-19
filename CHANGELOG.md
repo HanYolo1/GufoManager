@@ -21,7 +21,9 @@
 - With "Start it when an app asks for it" on, the Gateway's model list also names the task profile's stopped
   models (marked `"gufo_running": false`), so an app on another device can pick one and start it. A server whose
   model isn't installed isn't offered or started (the app is told why at once), and a server that stops while
-  starting for an app is reported at once with Gufo's reason, in the answer and in Activity.
+  starting for an app is reported at once with Gufo's reason, in the answer and in Activity. A server other than
+  the main text server is ready for the app once it answers with its model list, and requests go to it under the
+  name it answers to (Gufo names models its own way, such as Qwen4-35B-A3B for qwen4-35b-a3b-q8).
 - Checked by a security review before release: "This PC's network" trusts only networks Windows calls Private or
   Domain, up to /16 (a café's Wi-Fi or a company VPN's 10.0.0.0/8 is listed but not trusted unless you add it); a
   device that isn't allowed is cut off before anything is read, and other devices get 16 connections of their own;
