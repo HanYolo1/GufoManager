@@ -430,7 +430,8 @@ Agent tools that speak MCP (Claude Code, GitHub Copilot in VS Code, the Copilot 
 Continue, LM Studio) can connect to Gufo Manager itself, at `http://127.0.0.1:41180/mcp` (this PC only) or by
 starting `GufoManager.exe --mcp`. Connect apps has copy buttons for each tool, and "Add to Copilot..." and
 "Add to Hermes..." write the setting after asking (keeping a copy of the file first). LM Studio gets the tools
-only: it can't load Gufo's models.
+only: it can't load Gufo's models. Apps on other devices (a phone's chat app, another PC) reach the same tools
+through the Gateway at its address ending in `/mcp`, once you allow it: see [Gateway](#gateway), Other devices.
 
 - **Read tools**, always on: `list_servers`, `memory_use`, `list_profiles`, and (0.33.0) `recent_errors` (why a
   server stopped, in plain words, and its last errors), `benchmark_results` (your speed and quality runs),

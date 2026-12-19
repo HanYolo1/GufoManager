@@ -30,6 +30,8 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
   point to, with the same server cards.
 - **Ready for agents.** One-click setup for your apps, `servers.json`, and an MCP server for Claude Code,
   Copilot, Hermes, LM Studio and others.
+- **Your phone and other PCs too.** Through the Gateway, devices on your network or VPN can chat with your
+  models, start the one they pick, and (if you allow it) use the MCP tools, with a key.
 - **Local and private.** No telemetry. Gufo Manager only contacts GitHub, for Gufo and Gufo Manager releases;
   everything it serves stays on 127.0.0.1 unless you say otherwise.
 - **Safe to try.** Changes can be undone, settings are backed up with each new version, and uninstalling never
@@ -54,7 +56,8 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 - [Servers](docs/guide.md#servers): a card and a page for each server, with a status line that turns amber only
   when something needs you.
 - [Context calculator](docs/guide.md#servers): the GPU memory a context and sessions need, before you start.
-- [Task profiles](docs/guide.md#task-profiles): switch sets of servers in one click, after a preview.
+- [Task profiles](docs/guide.md#task-profiles): switch sets of servers in one click, after a preview; make one
+  from the servers and models you have with New profile..., or start from a starter that uses your models.
 - [Profile rules](docs/guide.md#profile-rules): suggest a profile by time of day or power source.
 - [Benchmarks](docs/guide.md#benchmarks): speed and Gufo's quality check in one table, with run-to-run comparison.
 - [Blind A/B test](docs/guide.md#blind-ab-test): two servers answer the same message; pick the better one unseen.
@@ -70,9 +73,12 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 **Connect**
 - [Connect apps](docs/guide.md#connect-apps): VS Code, Continue, Hermes, GitHub Copilot, OpenCode, Cline and
   more, set up in one click with Undo.
-- [Gateway](docs/guide.md#gateway): one address for all your servers; apps name a model or an alias. Other devices on your network or VPN can use it too, with an optional key.
+- [Gateway](docs/guide.md#gateway): one address for all your servers; apps name a model or an alias, and a
+  stopped one can start when asked (the task profile's, or any of yours). Other devices on your network or VPN
+  can use it too, with an optional key.
 - [Privacy](docs/guide.md#privacy): every server on this PC only, and a check of what's reachable.
 - [Agent tools (MCP)](docs/guide.md#agent-tools-mcp): read tools always; start and stop only when you allow it.
+  Other devices can use them through the Gateway: reading, and control only if you turn it on.
 
 **Keep it running**
 - [Updates](docs/guide.md#updates): Gufo and Gufo Manager, checked, staged, with rollback and a known-good setup.
