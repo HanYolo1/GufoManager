@@ -33,7 +33,7 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 - **Your phone and other PCs too.** Through the Gateway, devices on your network or VPN can chat with your
   models, start the one they pick, and (if you allow it) use the MCP tools, with a key.
 - **Local and private.** No telemetry. Gufo Manager only contacts GitHub, for Gufo and Gufo Manager releases;
-  everything it serves stays on 127.0.0.1 unless you say otherwise.
+  everything it serves stays on 127.0.0.1 unless you turn on the Gateway's Other devices.
 - **Safe to try.** Changes can be undone, settings are backed up with each new version, and uninstalling never
   removes Gufo or your models.
 
@@ -75,8 +75,9 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
   more, set up in one click with Undo.
 - [Gateway](docs/guide.md#gateway): one address for all your servers; apps name a model or an alias, and a
   stopped one can start when asked (the task profile's, or any of yours). Other devices on your network or VPN
-  can use it too, with an optional key.
-- [Privacy](docs/guide.md#privacy): every server on this PC only, and a check of what's reachable.
+  can use it too, with an optional key; wrong keys are slowed down.
+- [Privacy](docs/guide.md#privacy): Gufo's servers stay on this PC, and a check of what's reachable, including
+  other devices using the Gateway.
 - [Agent tools (MCP)](docs/guide.md#agent-tools-mcp): read tools always; start and stop only when you allow it.
   Other devices can use them through the Gateway: reading, and control only if you turn it on.
 

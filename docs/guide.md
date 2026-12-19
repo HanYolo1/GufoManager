@@ -337,7 +337,7 @@ against the week before, unexpected stops, updates, disk space, and models with 
 
 ## Gateway
 
-![The Gateway page while it's off: "One address for all your servers", Turn on, and the port, 41100 by default](screenshots/gateway.png)
+![The Gateway page while it's on: its address http://127.0.0.1:41100/v1 with Copy and Turn off, the port, and Other devices: "Let other devices use your models" ticked, This PC's network (none trusted right now), a NetBird range 100.64.0.0/10, and Require a key with the key partly hidden (sample data)](screenshots/gateway.png)
 
 Optional, off until you press **Turn on** on the **Gateway** page. Apps then use one base URL,
 `http://127.0.0.1:41100/v1`, and name a model. Gufo Manager passes each request to the Gufo server running that
@@ -412,7 +412,7 @@ models running here through the Gateway. Your servers themselves stay on this PC
 
 ## Privacy
 
-![The Privacy page: "Only allow requests from this device" ticked, and a privacy check where every server listens on this PC only, no other device is connected, Windows Firewall is on and prompts and replies stay on this PC (sample data)](screenshots/privacy.png)
+![The Privacy page: "Only allow requests from this device" ticked, and a privacy check that says the Gateway is open to 100.64.0.0/10 with a key required, every server listens on this PC only, no other device is connected, Windows Firewall is on and prompts and replies stay on this PC (sample data)](screenshots/privacy.png)
 
 - **Only allow requests from this device** (on by default): servers listen only on this PC (127.0.0.1), whatever a
   server's address or extra options say. Turning it off asks first, and only servers that ask for a network

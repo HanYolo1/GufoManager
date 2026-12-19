@@ -32,10 +32,10 @@ public sealed record PrivacySettings(bool OnlyThisDevice, bool AppUpdates, bool 
 /// </summary>
 public static class PrivacyCheck
 {
-    public static bool IsThisDevice(IPAddress? a) => a is not null && IPAddress.IsLoopback(a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a);
+    public static bool IsThisDevice(IPAddress? a) => a is not null && IPAddress.IsLoopback(a.Normalize());
 
     /// <summary>"0.0.0.0", "192.168.1.20": an address for people.</summary>
-    public static string Show(IPAddress a) => (a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a).ToString();
+    public static string Show(IPAddress a) => a.Normalize().ToString();
 
     public static IReadOnlyList<PrivacyItem> Run(IReadOnlyList<PrivacyServer> servers, IReadOnlyList<TcpRow> tcp, FirewallState? firewall, PrivacySettings s)
     {

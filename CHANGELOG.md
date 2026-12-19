@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.62.2
+
+- **A server's "--host" counts every 127.x address as this PC**, so Extra options such as `--host 127.0.0.2`
+  no longer look like opening it to the network.
+- **Diagnostics hide your user name in forward-slash paths too**, now that they share one step with MCP answers.
+- Clean-up: shared IP helpers, an old comment, and README, ROADMAP, guide and SECURITY brought up to 0.62.1.
+
 ## 0.62.1
 
 - **Other devices see less of this PC.** Error text sent to them no longer shows your user name, even in paths

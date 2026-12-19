@@ -3,6 +3,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using GufoManager.Core.Util;
 
 namespace GufoManager.Core.Gateway;
 
@@ -16,10 +17,9 @@ public sealed record IpRange(IPAddress Network, int Prefix)
         if (t.Length == 0) { error = "Type a range, such as 192.168.1.0/24 or 100.64.0.0/10."; return false; }
         var slash = t.IndexOf('/');
         var addrText = slash < 0 ? t : t[..slash];
-        if (!IPAddress.TryParse(addrText, out var addr) || addr.AddressFamily is not (AddressFamily.InterNetwork or AddressFamily.InterNetworkV6)
-            || (addr.AddressFamily == AddressFamily.InterNetwork && addrText.Count(c => c == '.') != 3))
+        if (!Ip.TryParseStrict(addrText, out var addr))
         { error = $"\"{addrText}\" isn't an address. Use four numbers, such as 192.168.1.0/24."; return false; }
-        if (addr.IsIPv4MappedToIPv6) addr = addr.MapToIPv4();
+        addr = addr.Normalize();
         int max = addr.AddressFamily == AddressFamily.InterNetwork ? 32 : 128;
         int prefix = max;
         if (slash >= 0 && (!int.TryParse(t[(slash + 1)..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out prefix) || prefix < 0 || prefix > max))
@@ -33,7 +33,7 @@ public sealed record IpRange(IPAddress Network, int Prefix)
     public bool Contains(IPAddress? address)
     {
         if (address is null) return false;
-        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        address = address.Normalize();
         if (address.AddressFamily != Network.AddressFamily) return false;
         return Masked(address, Prefix).Equals(Network);
     }
