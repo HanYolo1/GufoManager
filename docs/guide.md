@@ -361,22 +361,28 @@ model, changing only the model name to the one that server answers to.
 Other PCs, laptops and phones on your network or your VPN (NetBird, Tailscale, WireGuard and the like) can use the
 models running here through the Gateway. Your servers themselves stay on this PC only.
 
-- Tick **Let other devices on these networks use it** under **Other devices** (it asks first). Then pick who:
-  - **This PC's own networks**: devices on the same networks as this PC. The page lists them now, such as
-    `192.168.1.0/24 (Wi-Fi)`; a VPN's adapter counts too while it's connected.
+- Tick **Let other devices use your models** under **Other devices** (it asks first). The line under it says
+  "Listening on your network" and how many devices are connected now, and the Gateway gets a dot in the sidebar.
+- **Who can connect:**
+  - **This PC's network**, with the range filled in (such as `192.168.1.0/24`). A VPN's adapter counts too while it's
+    connected.
   - **Add a network**: a range such as `100.64.0.0/10` (NetBird's and Tailscale's addresses) or `10.8.0.0/24` (a
-    WireGuard server's clients), or one address. Ranges wider than /8 aren't accepted.
-- **Other devices need a key** (on by default, optional): devices send it where their app asks for an API key.
-  **Copy key** copies it; **New key...** replaces it (devices with the old one stop getting answers). Programs on
-  this PC never need it, and it isn't passed on to the servers or saved in settings files you export.
-- On the other device, the base URL is one of the addresses listed under **Base URL on other devices**, such as
-  `http://192.168.1.20:41100/v1`, and the model is a name from **Names apps can use now**. A VPN's name for this PC
-  works too (`http://my-pc.netbird.cloud:41100/v1`).
+    WireGuard server's clients), or one address, with an optional label such as "VPN clients". Each shows as a tag
+    you can remove. Ranges wider than /8 aren't accepted.
+- **Require a key** (on by default, optional): devices send it where their app asks for an API key. **Copy key**
+  copies it; **New key...** replaces it (devices with the old one stop getting answers). Programs on this PC never
+  need it, and it isn't passed on to the servers or saved in settings files you export.
+- **Address to use on the other device** lists each address of this PC that the networks above allow, by adapter
+  (such as "Wi-Fi 192.168.1.20" and "NetBird 100.92.1.5"), with its full base URL and Copy, plus this PC's name,
+  which keeps working when the router hands out another address. The list follows network changes. The same
+  addresses are under **Connect apps > Manual setup > From another device**. The model is a name from **Names apps
+  can use now**.
 - Windows asks whether Gufo Manager may use the network the first time: allow it for the network types you mean.
-  If devices on a VPN can't connect, check which network type Windows gave the VPN's adapter, and that Gufo Manager is allowed on it.
-- Requests from a device that isn't allowed, without the key, or from a web page are refused. Recent requests
-  shows each device's address; the Privacy page lists devices using the Gateway now. Turning it on or off, the
-  networks and new keys are written to Activity.
+  If devices on a VPN can't connect, check which network type Windows gave the VPN's adapter, and that Gufo Manager
+  is allowed on it.
+- Requests from a device that isn't allowed, without the key, or from a web page are refused; Activity gets one line
+  a minute with how many and from where. Recent requests shows each device's address, and the Privacy page lists
+  devices using the Gateway now. Turning it on or off, the networks and new keys are written to Activity.
 
 ## Privacy
 

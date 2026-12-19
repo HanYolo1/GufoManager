@@ -444,6 +444,11 @@ public class GatewayTests
         Assert.False(IpRange.TryParse("10.0.0.0/33", out _, out var prefix));
         Assert.Contains("0 to 32", prefix);
         Assert.False(IpRange.TryParse("", out _, out _));
+
+        // Saved with an optional label
+        Assert.Equal(("100.64.0.0/10", "NetBird"), (IpRange.FromEntry("100.64.0.0/10 NetBird").Range?.ToString(), IpRange.FromEntry("100.64.0.0/10 NetBird").Label));
+        Assert.Equal(("10.8.0.0/24", "VPN clients"), (IpRange.FromEntry("10.8.0.0/24  VPN clients").Range?.ToString(), IpRange.FromEntry("10.8.0.0/24  VPN clients").Label));
+        Assert.Null(IpRange.FromEntry("nonsense label").Range);
     }
 
     [Fact]

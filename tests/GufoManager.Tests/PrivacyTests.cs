@@ -130,11 +130,12 @@ public class PrivacyTests
         var tcp = new[] { Conn(41100, 1, "192.168.1.31") };
         var items = PrivacyCheck.Run(Array.Empty<PrivacyServer>(), tcp, new FirewallState(Array.Empty<string>(), Array.Empty<string>()), withKey);
         Assert.Contains(items, i => i is { Tone: PrivacyTone.Note, Title: "Another device is using the Gateway now", Action: PrivacyAction.OpenGateway });
-        Assert.Contains(items, i => i.Title == "The Gateway accepts other devices, with its key" && i.Detail.Contains("192.168.1.0/24 (Wi-Fi)"));
+        Assert.Contains(items, i => i.Title == "Gateway: open to 192.168.1.0/24 (Wi-Fi) · key required");
         Assert.DoesNotContain(items, i => i.Tone == PrivacyTone.Problem);
+        Assert.StartsWith("Open to your network through the Gateway", PrivacyCheck.Summary(items, gatewayOpen: true));
 
         var noKey = PrivacyCheck.Run(Array.Empty<PrivacyServer>(), tcp, new FirewallState(Array.Empty<string>(), Array.Empty<string>()), withKey with { GatewayKey = false });
-        Assert.Contains(noKey, i => i is { Tone: PrivacyTone.Problem, Title: "The Gateway accepts other devices without a key" });
+        Assert.Contains(noKey, i => i is { Tone: PrivacyTone.Problem, Title: "Gateway: open to 192.168.1.0/24 (Wi-Fi) · no key" });
 
         // Without "other devices", a device on the Gateway's port is still a problem.
         var off = PrivacyCheck.Run(Array.Empty<PrivacyServer>(), tcp, null, withKey with { GatewayNetwork = false });

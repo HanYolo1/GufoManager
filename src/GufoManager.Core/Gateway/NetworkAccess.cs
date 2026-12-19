@@ -50,10 +50,20 @@ public sealed record IpRange(IPAddress Network, int Prefix)
     }
 
     public override string ToString() => $"{Network}/{Prefix}";
+
+    /// <summary>A saved entry, "100.64.0.0/10 NetBird": the range and its optional label; null range when unreadable.</summary>
+    public static (IpRange? Range, string Label) FromEntry(string? entry)
+    {
+        var t = (entry ?? "").Trim();
+        int space = t.IndexOf(' ');
+        var label = space < 0 ? "" : t[(space + 1)..].Trim();
+        return (TryParse(space < 0 ? t : t[..space], out var r, out _) ? r : null, label);
+    }
 }
 
 /// <summary>A network this PC is on now: its range, the adapter's name, and this PC's address in it.</summary>
-public sealed record LocalNetwork(IpRange Range, string Adapter, IPAddress Address);
+/// <param name="Dhcp">The address came from DHCP, so the router may give this PC another one later.</param>
+public sealed record LocalNetwork(IpRange Range, string Adapter, IPAddress Address, bool Dhcp = false);
 
 /// <summary>
 /// 0.61.0: who may use the Gateway from another device. Programs on this PC always may. Another device may when its
@@ -102,6 +112,9 @@ public static class LocalNetworks
     private static (DateTime At, IReadOnlyList<LocalNetwork> List) _cache = (DateTime.MinValue, Array.Empty<LocalNetwork>());
     private static readonly object Lock = new();
 
+    /// <summary>Forget the cached list (the network changed).</summary>
+    public static void Invalidate() { lock (Lock) _cache = (DateTime.MinValue, Array.Empty<LocalNetwork>()); }
+
     public static IReadOnlyList<LocalNetwork> Cached()
     {
         lock (Lock)
@@ -122,7 +135,11 @@ public static class LocalNetworks
             foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-                foreach (var u in nic.GetIPProperties().UnicastAddresses)
+                var props = nic.GetIPProperties();
+                bool dhcp = false;
+                try { dhcp = props.GetIPv4Properties()?.IsDhcpEnabled ?? false; }
+                catch (Exception e) when (e is NetworkInformationException or PlatformNotSupportedException) { }
+                foreach (var u in props.UnicastAddresses)
                 {
                     var a = u.Address;
                     if (IPAddress.IsLoopback(a) || a.IsIPv6LinkLocal || a.IsIPv6Multicast) continue;
@@ -130,7 +147,7 @@ public static class LocalNetworks
                     int prefix = u.PrefixLength;
                     if (prefix <= 0) continue;
                     if (IpRange.TryParse($"{a}/{Math.Max(prefix, a.AddressFamily == AddressFamily.InterNetwork ? 8 : 16)}", out var r, out _))
-                        list.Add(new LocalNetwork(r!, nic.Name, a));
+                        list.Add(new LocalNetwork(r!, nic.Name, a, dhcp && a.AddressFamily == AddressFamily.InterNetwork));
                 }
             }
         }

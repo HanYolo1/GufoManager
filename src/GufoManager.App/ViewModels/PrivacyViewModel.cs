@@ -37,8 +37,13 @@ public sealed partial class PrivacyViewModel : ObservableObject
     }
 
     public string SwitchHint => OnlyThisDevice
-        ? "Servers listen on 127.0.0.1, so only programs on this PC can use them, whatever a server's address or extra options say."
-        : "Servers use the address in their own settings or extra options. With none, Gufo listens on this PC only.";
+        ? "Servers listen on 127.0.0.1, so only programs on this PC can use them, whatever a server's address or extra options say. " + GatewayNote
+        : "Servers use the address in their own settings or extra options. With none, Gufo listens on this PC only. " + GatewayNote;
+
+    /// <summary>0.61.0: the Gateway's Other devices is a separate setting.</summary>
+    private string GatewayNote => _host.Settings.GatewayEnabled && _host.Settings.GatewayNetwork
+        ? "Other devices can use your models through the Gateway (Gateway page, Other devices)."
+        : "The Gateway's Other devices setting, if you turn it on, lets other devices use them through the Gateway.";
 
     partial void OnOnlyThisDeviceChanged(bool value)
     {
@@ -60,7 +65,7 @@ public sealed partial class PrivacyViewModel : ObservableObject
     }
 
     /// <summary>The page shows: check again (cheap: the TCP table and the firewall's rules).</summary>
-    public void Shown(bool visible) { if (visible) _ = RunCheckAsync(); }
+    public void Shown(bool visible) { if (visible) { OnPropertyChanged(nameof(SwitchHint)); _ = RunCheckAsync(); } }
 
     [RelayCommand(CanExecute = nameof(CanCheck))]
     private async Task RunCheckAsync()
@@ -81,7 +86,7 @@ public sealed partial class PrivacyViewModel : ObservableObject
             var items = PrivacyCheck.Run(servers, tcp, firewall, settings);
             Items.Clear();
             foreach (var i in items.OrderBy(i => i.Tone == PrivacyTone.Problem ? 0 : i.Tone == PrivacyTone.Note ? 1 : 2)) Items.Add(i);
-            Summary = PrivacyCheck.Summary(items);
+            Summary = PrivacyCheck.Summary(items, s.GatewayEnabled && s.GatewayNetwork);
             HasProblem = items.Any(i => i.Tone == PrivacyTone.Problem);
             CheckedAt = $"Checked at {DateTime.Now:t}";
         }

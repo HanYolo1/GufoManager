@@ -86,7 +86,7 @@ public static class PrivacyCheck
         var own = new List<string>();
         if (s.GatewayOn && s.GatewayNetwork)
             items.Add(new PrivacyItem(s.GatewayKey ? PrivacyTone.Note : PrivacyTone.Problem,
-                s.GatewayKey ? "The Gateway accepts other devices, with its key" : "The Gateway accepts other devices without a key",
+                $"Gateway: open to {s.GatewayNetworks} · {(s.GatewayKey ? "key required" : "no key")}",
                 $"Devices on {s.GatewayNetworks} can use your running models through port {s.GatewayPort}" +
                 (s.GatewayKey ? " when they send the Gateway's key." : ". Anyone on those networks can, since no key is asked for.") +
                 " Your servers themselves still listen on this PC only.", PrivacyAction.OpenGateway, "Gateway settings"));
@@ -132,9 +132,10 @@ public static class PrivacyCheck
     private static string Capital(string t) => t.Length == 0 ? t : char.ToUpperInvariant(t[0]) + t[1..];
 
     /// <summary>A one-line summary for the page's header and the Overview: "All private" or the problems' count.</summary>
-    public static string Summary(IReadOnlyList<PrivacyItem> items)
+    /// <param name="gatewayOpen">0.61.0: other devices may use the Gateway, so "everything is private" would be wrong.</param>
+    public static string Summary(IReadOnlyList<PrivacyItem> items, bool gatewayOpen = false)
     {
         int problems = items.Count(i => i.Tone == PrivacyTone.Problem);
-        return problems == 0 ? "Everything is private to this PC." : problems == 1 ? "1 thing needs a look." : $"{problems} things need a look.";
+        return problems == 0 ? (gatewayOpen ? "Open to your network through the Gateway; nothing else needs a look." : "Everything is private to this PC.") : problems == 1 ? "1 thing needs a look." : $"{problems} things need a look.";
     }
 }

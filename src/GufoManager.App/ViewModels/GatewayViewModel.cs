@@ -14,8 +14,14 @@ namespace GufoManager.App.ViewModels;
 /// <summary>A name apps can use now, and where it goes.</summary>
 public sealed record GatewayNameRow(string Name, string GoesTo);
 
-/// <summary>0.61.0: one more network allowed to use the Gateway.</summary>
-public sealed record GatewayRangeRow(string Range);
+/// <summary>0.61.0: one more network allowed to use the Gateway, as saved ("100.64.0.0/10 NetBird").</summary>
+public sealed record GatewayRangeRow(string Entry)
+{
+    public string Text => IpRange.FromEntry(Entry) is var (r, label) && label.Length > 0 ? $"{r?.ToString() ?? Entry} · {label}" : r?.ToString() ?? Entry;
+}
+
+/// <summary>0.61.0: an address other devices can use for this PC: "Wi-Fi 192.168.1.20" and its base URL.</summary>
+public sealed record GatewayAddressRow(string Label, string Url, bool Dhcp);
 
 /// <summary>One recent request (no content).</summary>
 public sealed record GatewayRequestRow(string Time, string App, string Asked, string Answer, string Took, bool Failed);
@@ -72,7 +78,8 @@ public sealed partial class GatewayViewModel : ObservableObject
     public GatewayViewModel(AppHost host, Func<GatewaySnapshot> snapshot, Func<GatewayServer, int, CancellationToken, Task<string?>> start)
     {
         _host = host; _snapshot = snapshot; _start = start;
-        _timer.Tick += (_, _) => RefreshNames();
+        _timer.Tick += (_, _) => { RefreshNames(); RefreshNetworkStatus(); };
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (_, _) => _ui.BeginInvoke(NetworkChanged);
         PortText = host.Settings.GatewayPort.ToString(CultureInfo.InvariantCulture);
         _startOnDemand = host.Settings.GatewayStartOnDemand;
         _waitChoice = WaitChoices.FirstOrDefault(c => c.Seconds == host.Settings.GatewayWaitSeconds) ?? WaitChoices[1];
@@ -90,9 +97,20 @@ public sealed partial class GatewayViewModel : ObservableObject
     [ObservableProperty] private bool _ownNetwork;
     [ObservableProperty] private bool _requireKey;
     [ObservableProperty] private string _newRange = "";
+    [ObservableProperty] private string _newRangeLabel = "";
+    [ObservableProperty] private string _ownNetworkLabel = "This PC's network";
+    [ObservableProperty] private string _networkStatus = "";
+    public ObservableCollection<GatewayAddressRow> DeviceUrls { get; } = new();
+    public bool HasDeviceUrls => DeviceUrls.Count > 0;
+    public bool AnyDhcp => DeviceUrls.Any(u => u.Dhcp);
+    /// <summary>The sidebar's dot while other devices may use the Gateway.</summary>
+    public string NavBadge => IsOn && NetworkOn ? "•" : "";
+    public string NavBadgeTip => IsOn && NetworkOn ? "Other devices can use your models through the Gateway" : "";
+    private int _refused;
+    private readonly HashSet<string> _refusedFrom = new();
+    private DispatcherTimer? _refusedTimer;
     [ObservableProperty] private string _rangeMessage = "";
     [ObservableProperty] private string _ownNetworksText = "";
-    [ObservableProperty] private string _deviceAddresses = "";
     [ObservableProperty] private string _keyText = "";
     public ObservableCollection<GatewayRangeRow> Ranges { get; } = new();
     public bool HasRanges => Ranges.Count > 0;
@@ -102,13 +120,15 @@ public sealed partial class GatewayViewModel : ObservableObject
     public static NetworkAccess Access(Core.Settings.AppSettings s) => new()
     {
         OwnNetwork = s.GatewayOwnNetwork,
-        Ranges = s.GatewayRanges.Select(r => IpRange.TryParse(r, out var x, out _) ? x : null).OfType<IpRange>().ToList(),
+        Ranges = s.GatewayRanges.Select(e => IpRange.FromEntry(e).Range).OfType<IpRange>().ToList(),
         Key = s.GatewayRequireKey ? s.GatewayKey : null,
     };
 
+    partial void OnIsOnChanged(bool value) { OnPropertyChanged(nameof(NavBadge)); OnPropertyChanged(nameof(NavBadgeTip)); }
+
     partial void OnNetworkOnChanged(bool value)
     {
-        OnPropertyChanged(nameof(ShowKey));
+        OnPropertyChanged(nameof(ShowKey)); OnPropertyChanged(nameof(NavBadge)); OnPropertyChanged(nameof(NavBadgeTip));
         if (_setting) return;
         if (value && !Shell.ConfirmRisky(
                 "Devices on the networks you allow can then use the models running here, through the Gateway's port " +
@@ -172,11 +192,28 @@ public sealed partial class GatewayViewModel : ObservableObject
     private void RefreshNetworkText()
     {
         var local = LocalNetworks.Read();
-        OwnNetworksText = local.Count == 0 ? "This PC isn't on a network right now."
-            : "Now: " + string.Join(", ", local.Select(n => $"{n.Range} ({n.Adapter})").Distinct());
+        var v4 = local.Where(n => n.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).ToList();
+        var ranges = v4.Select(n => n.Range.ToString()).Distinct().ToList();
+        OwnNetworkLabel = ranges.Count == 0 ? "This PC's network (not on one right now)"
+            : ranges.Count == 1 ? $"This PC's network ({ranges[0]})" : $"This PC's networks ({string.Join(", ", ranges)})";
+        OwnNetworksText = v4.Count == 0 ? "" : string.Join(", ", v4.Select(n => $"{n.Adapter} {n.Range}").Distinct());
+
+        // Only addresses the allow-list accepts: another device using one that's refused would only get an error.
         var port = _host.Settings.GatewayPort;
-        DeviceAddresses = !NetworkOn ? "" : string.Join("\n", local.Where(n => n.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-            .Select(n => $"http://{n.Address}:{port}/v1   ({n.Adapter})").Distinct());
+        var access = Access(_host.Settings);
+        var rows = new List<GatewayAddressRow>();
+        if (NetworkOn)
+        {
+            foreach (var n in v4.Where(n => access.Allows(n.Address)))
+                rows.Add(new GatewayAddressRow($"{n.Adapter} {n.Address}", $"http://{n.Address}:{port}/v1", n.Dhcp));
+            if (rows.Count > 0)
+                rows.Add(new GatewayAddressRow("This PC's name", $"http://{Environment.MachineName}:{port}/v1", false));
+        }
+        if (!rows.SequenceEqual(DeviceUrls))
+        {
+            DeviceUrls.Clear(); foreach (var r in rows) DeviceUrls.Add(r);
+            OnPropertyChanged(nameof(HasDeviceUrls)); OnPropertyChanged(nameof(AnyDhcp));
+        }
         var key = _host.Settings.GatewayKey ?? "";
         KeyText = key.Length <= 10 ? key : key[..7] + new string('•', 12) + key[^4..];
     }
@@ -186,26 +223,73 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         if (!IpRange.TryParse(NewRange, out var r, out var error)) { RangeMessage = error!; return; }
         var text = r!.ToString();
-        if (_host.Settings.GatewayRanges.Contains(text)) { RangeMessage = $"{text} is already on the list."; return; }
-        _host.Settings.GatewayRanges.Add(text);
+        if (_host.Settings.GatewayRanges.Any(e => IpRange.FromEntry(e).Range?.ToString() == text)) { RangeMessage = $"{text} is already on the list."; return; }
+        var label = new string(NewRangeLabel.Trim().Where(c => !char.IsControl(c)).Take(40).ToArray());
+        var entry = label.Length == 0 ? text : $"{text} {label}";
+        _host.Settings.GatewayRanges.Add(entry);
         _host.Save();
-        Ranges.Add(new GatewayRangeRow(text));
+        Ranges.Add(new GatewayRangeRow(entry));
         OnPropertyChanged(nameof(HasRanges));
-        NewRange = ""; RangeMessage = "";
+        NewRange = ""; NewRangeLabel = ""; RangeMessage = "";
         AccessChanged();
-        if (NetworkOn) _host.Activity.Record($"Gateway: devices in {text} allowed");
+        if (NetworkOn) _host.Activity.Record($"Gateway: devices in {text}{(label.Length > 0 ? $" ({label})" : "")} allowed");
+    }
+
+    [RelayCommand] private void CopyDeviceUrl(GatewayAddressRow? row)
+    {
+        if (row is null) return;
+        Shell.Copy(row.Url);
+        CopiedText = $"Copied {row.Url}. Use it as the base URL on the other device" + (RequireKey ? ", with the key as its API key." : ".");
+    }
+
+    /// <summary>The network changed (a VPN connected, a new Wi-Fi): read the adapters again.</summary>
+    public void NetworkChanged()
+    {
+        LocalNetworks.Invalidate();
+        RefreshNetworkText();
+        if (_gateway is { OnNetwork: true }) _gateway.Network = Access(_host.Settings);
+    }
+
+    /// <summary>"Listening on your network · 2 devices connected now" (every 2 seconds while the page shows).</summary>
+    private void RefreshNetworkStatus()
+    {
+        if (_gateway is not { OnNetwork: true }) { NetworkStatus = ""; return; }
+        int n = 0;
+        try
+        {
+            n = TcpTable.Read().Where(t => t.State == TcpState.Established && t.LocalPort == _host.Settings.GatewayPort && t.Remote is { } a && !PrivacyCheck.IsThisDevice(a))
+                .Select(t => t.Remote!.ToString()).Distinct().Count();
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        NetworkStatus = "Listening on your network · " + (n == 0 ? "no other device connected now" : n == 1 ? "1 device connected now" : $"{n} devices connected now");
+    }
+
+    /// <summary>Refused requests from other devices go to Activity as one line a minute, not one each.</summary>
+    private void CountRefused(GatewayRecord r)
+    {
+        _refused++;
+        if (_refusedFrom.Count < 10) _refusedFrom.Add(r.From!);
+        if (_refusedTimer is not null) return;
+        _refusedTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _refusedTimer.Tick += (_, _) =>
+        {
+            _refusedTimer!.Stop(); _refusedTimer = null;
+            _host.Activity.Record($"Gateway refused {_refused} request(s) from other devices ({string.Join(", ", _refusedFrom)}): not on an allowed network, no key or a wrong one, or from a web page");
+            _refused = 0; _refusedFrom.Clear();
+        };
+        _refusedTimer.Start();
     }
 
     [RelayCommand]
     private void RemoveRange(GatewayRangeRow? row)
     {
         if (row is null) return;
-        _host.Settings.GatewayRanges.Remove(row.Range);
+        _host.Settings.GatewayRanges.Remove(row.Entry);
         _host.Save();
         Ranges.Remove(row);
         OnPropertyChanged(nameof(HasRanges));
         AccessChanged();
-        if (NetworkOn) _host.Activity.Record($"Gateway: devices in {row.Range} no longer allowed");
+        if (NetworkOn) _host.Activity.Record($"Gateway: devices in {row.Text} no longer allowed");
     }
 
     [RelayCommand]
@@ -276,6 +360,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         }
         RefreshNames();
         RefreshNetworkText();
+        RefreshNetworkStatus();
     }
 
     public void Stop() { _gateway?.Dispose(); _gateway = null; }
@@ -328,6 +413,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         RefreshProfiles();
         RefreshNames();
         RefreshNetworkText();
+        RefreshNetworkStatus();
         _timer.Start();
     }
 
@@ -345,6 +431,7 @@ public sealed partial class GatewayViewModel : ObservableObject
     private void Add(GatewayRecord r)
     {
         var app = r.From is { } from ? "device " + from : AppName(r.ClientPort);
+        if (r.From is not null && r.Status is 401 or 403) CountRefused(r);
         var answer = r.ServedBy is not null ? $"{r.ServedBy}{(r.Started ? ", started for it" : "")}{(r.Status == 200 ? "" : $" ({r.Status})")}" : $"refused ({r.Status})";
         var took = r.FirstByteMilliseconds is { } fb ? $"{r.Milliseconds / 1000.0:0.0} s (first part {fb / 1000.0:0.0} s)" : $"{r.Milliseconds / 1000.0:0.0} s";
         Recent.Insert(0, new GatewayRequestRow(r.Time.ToString("HH:mm:ss", CultureInfo.CurrentCulture), app,
