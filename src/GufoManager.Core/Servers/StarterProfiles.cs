@@ -140,7 +140,7 @@ public static class StarterProfiles
         return new StarterPlan(starter, reused, added, downloads, sizes.Sum(s => s ?? 0), sizes.Count(s => s is null), freeDiskBytes, profile);
     }
 
-    private static string UniqueName(string name, IEnumerable<TaskProfile> profiles)
+    public static string UniqueName(string name, IEnumerable<TaskProfile> profiles)
     {
         var names = profiles.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (!names.Contains(name)) return name;

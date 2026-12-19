@@ -338,6 +338,22 @@ public class GatewayTests
         Assert.Equal("rag", GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(both, missing, Rag())).Startable?.Id);
     }
 
+    [Fact]
+    public void Any_of_your_servers_lists_and_starts_those_outside_the_profile_too()
+    {
+        // Rag isn't in Coding: listed and startable only with "Any of your servers".
+        var profileOnly = Now(Coding(), Text(running: true), Rag());
+        Assert.DoesNotContain("qwen4-35b-a3b-q4", GatewayRouter.Names(profileOnly, startable: true).Where(n => !n.Server.Running).Select(n => n.Name));
+        Assert.Null(GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(Coding(), Rag())).Startable);
+        var any = Now(Coding(), Rag()) with { StartAny = true };
+        Assert.Contains("qwen4-35b-a3b-q4", GatewayRouter.Names(any, startable: true).Select(n => n.Name));
+        Assert.Equal("rag", GatewayRouter.Resolve("qwen4-35b-a3b-q4", any).Startable?.Id);
+        // Still never one started elsewhere, or one whose model isn't installed.
+        var elsewhere = Rag() with { Id = null };
+        Assert.Null(GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(Coding(), elsewhere) with { StartAny = true }).Startable);
+        Assert.Null(GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(Coding(), Rag() with { Missing = true }) with { StartAny = true }).Startable);
+    }
+
     private static (GatewayHost Gw, Func<int> Starts) StartingGateway(FakeGufo gufo, string? fail = null)
     {
         bool running = false;

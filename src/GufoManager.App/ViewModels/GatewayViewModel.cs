@@ -82,10 +82,13 @@ public sealed partial class GatewayViewModel : ObservableObject
         System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (_, _) => _ui.BeginInvoke(NetworkChanged);
         PortText = host.Settings.GatewayPort.ToString(CultureInfo.InvariantCulture);
         _startOnDemand = host.Settings.GatewayStartOnDemand;
+        _startScope = host.Settings.GatewayStartAny ? StartScopes[1] : StartScopes[0];
         _waitChoice = WaitChoices.FirstOrDefault(c => c.Seconds == host.Settings.GatewayWaitSeconds) ?? WaitChoices[1];
         _idleChoice = IdleChoices.FirstOrDefault(c => c.Minutes == host.Settings.GatewayIdleMinutes) ?? IdleChoices[1];
         _setting = true;
         NetworkOn = host.Settings.GatewayNetwork; OwnNetwork = host.Settings.GatewayOwnNetwork; RequireKey = host.Settings.GatewayRequireKey;
+        _mcpForDevices = host.Settings.GatewayMcp;
+        _mcpControlForDevices = host.Settings.GatewayMcpControl;
         _setting = false;
         foreach (var r in host.Settings.GatewayRanges) Ranges.Add(new GatewayRangeRow(r));
     }
@@ -125,7 +128,51 @@ public sealed partial class GatewayViewModel : ObservableObject
         Ranges = s.GatewayRanges.Select(e => IpRange.FromEntry(e).Range).OfType<IpRange>().ToList(),
         Key = s.GatewayKey,
         RequireKey = s.GatewayRequireKey,
+        Mcp = s.GatewayMcp && s.McpEnabled,
+        McpControl = s.GatewayMcpControl && s.McpControl,
     };
+
+    /// <summary>0.62.0: answers MCP requests from other devices (set by the main view model).</summary>
+    public Func<string, string, bool, CancellationToken, Task<string?>>? McpForOthers { get; set; }
+
+    /// <summary>0.62.0: allowed devices may also start, stop and switch through MCP.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(McpControlNote))] private bool _mcpControlForDevices;
+
+    /// <summary>Why control isn't in effect though ticked (key off, or MCP control off in Settings); empty when it is.</summary>
+    public string McpControlNote => !McpForDevices || !McpControlForDevices ? ""
+        : !RequireKey ? "Not in effect: it needs Require a key on."
+        : !_host.Settings.McpControl ? "Not in effect: turn on starting and stopping for agent tools in Settings."
+        : "";
+
+    partial void OnMcpControlForDevicesChanged(bool value)
+    {
+        if (_setting) return;
+        if (value && !Shell.ConfirmRisky("Devices with the Gateway's key will be able to start and stop your servers and switch profiles through MCP. " +
+                "Gufo Manager's memory check and busy checks still apply, and each action is written to Activity. Allow it?", "Gateway: other devices"))
+        {
+            _setting = true; McpControlForDevices = false; _setting = false;
+            return;
+        }
+        _host.Settings.GatewayMcpControl = value;
+        _host.Save();
+        AccessChanged();
+        _host.Activity.Record(value ? "Gateway: other devices with the key can start, stop and switch through MCP" : "Gateway: other devices can no longer start, stop or switch through MCP");
+    }
+
+    /// <summary>0.62.0: allowed devices may read Gufo Manager's MCP tools through the Gateway.</summary>
+    [ObservableProperty] private bool _mcpForDevices;
+
+    partial void OnMcpForDevicesChanged(bool value)
+    {
+        OnPropertyChanged(nameof(McpControlNote));
+        if (_setting) return;
+        _host.Settings.GatewayMcp = value;
+        _host.Save();
+        AccessChanged();
+        // 0.62.0 review: logged whether or not other devices are allowed right now, like the control setting.
+        _host.Activity.Record((value ? "Gateway: other devices can read the MCP tools" : "Gateway: other devices can no longer use the MCP tools") +
+            (NetworkOn ? "" : " (other devices aren't allowed right now)"));
+    }
 
     partial void OnIsOnChanged(bool value) { OnPropertyChanged(nameof(NavBadge)); OnPropertyChanged(nameof(NavBadgeTip)); }
 
@@ -136,7 +183,8 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (value && !Shell.ConfirmRisky(
                 "Devices on the networks you allow can then use the models running here, through the Gateway's port " +
                 $"({_host.Settings.GatewayPort}). Your servers themselves stay on this PC only." +
-                (StartOnDemand ? " They can also start a stopped server of the task profile, because \"Start it when an app asks for it\" is on." : "") +
+                (StartOnDemand ? (_host.Settings.GatewayStartAny ? " They can also start any of your stopped servers, because \"Start it when an app asks for it\" is on."
+                    : " They can also start a stopped server of the task profile, because \"Start it when an app asks for it\" is on.") : "") +
                 " Networks Windows calls Public are never trusted on their own.\n\n" +
                 (RequireKey ? "They need the Gateway's key, which you give them." : "No key is asked for: anyone on those networks can use your models and GPU.") +
                 "\n\nWindows may ask whether Gufo Manager may use the network: allow it for the networks you mean (Private, and your VPN's). Let other devices in?",
@@ -188,6 +236,13 @@ public sealed partial class GatewayViewModel : ObservableObject
     }
 
     /// <summary>Who's allowed changed: the running Gateway uses it from the next request, and the page's lines follow.</summary>
+    /// <summary>0.62.0: agent tools or their control changed in Settings: other devices' MCP access follows at once.</summary>
+    public void McpSettingsChanged()
+    {
+        OnPropertyChanged(nameof(McpControlNote));
+        AccessChanged();
+    }
+
     private void AccessChanged()
     {
         if (_gateway is { OnNetwork: true }) _gateway.Network = Access(_host.Settings);
@@ -215,7 +270,12 @@ public sealed partial class GatewayViewModel : ObservableObject
             foreach (var n in v4.Where(n => access.Allows(n.Address)))
                 rows.Add(new GatewayAddressRow($"{n.Adapter} {n.Address}", $"http://{n.Address}:{port}/v1", n.Dhcp));
             if (rows.Count > 0)
+            {
                 rows.Add(new GatewayAddressRow("This PC's name", $"http://{Environment.MachineName}:{port}/v1", false));
+                // 0.62.0: the MCP address, for an app on the other device that speaks MCP.
+                if (access.Mcp)
+                    rows.Add(new GatewayAddressRow(access.McpControlInEffect ? "MCP" : "MCP (reading tools)", rows[0].Url[..^3] + "/mcp", rows[0].Dhcp));
+            }
         }
         if (!rows.SequenceEqual(DeviceUrls))
         {
@@ -338,6 +398,21 @@ public sealed partial class GatewayViewModel : ObservableObject
         _host.Save();
         if (_gateway is not null) _gateway.StartOnDemand = value ? _start : null;
     }
+    /// <summary>0.62.0: which stopped servers a request may start.</summary>
+    public static readonly string[] StartScopes = { "In the task profile", "Any of your servers" };
+    public IReadOnlyList<string> StartScopeChoices => StartScopes;
+    [ObservableProperty] private string _startScope = StartScopes[0];
+
+    partial void OnStartScopeChanged(string value)
+    {
+        bool any = value == StartScopes[1];
+        if (any == _host.Settings.GatewayStartAny) return;
+        _host.Settings.GatewayStartAny = any;
+        _host.Save();
+        _host.Activity.Record(any ? "Gateway: apps may start any of your servers" : "Gateway: apps may start only the task profile's servers");
+        RefreshNames();
+    }
+
     partial void OnWaitChoiceChanged(GatewayWait value) { _host.Settings.GatewayWaitSeconds = value.Seconds; _host.Save(); }
     partial void OnIdleChoiceChanged(GatewayIdle value) { _host.Settings.GatewayIdleMinutes = value.Minutes; _host.Save(); }
 
@@ -352,6 +427,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         var gw = new GatewayHost(s.GatewayPort, ct => _ui.InvokeAsync(_snapshot, DispatcherPriority.Send, ct).Task);
         gw.Served += r => _ui.BeginInvoke(() => { Add(r); Served?.Invoke(r); });
         gw.StartOnDemand = s.GatewayStartOnDemand ? _start : null;
+        gw.Mcp = McpForOthers;
         // Security review: a key asked for but none stored (a restored or hand-edited file) gets one; until then the
         // Gateway refuses every other device rather than letting them in without one.
         if (s.GatewayNetwork && s.GatewayRequireKey) EnsureKey();

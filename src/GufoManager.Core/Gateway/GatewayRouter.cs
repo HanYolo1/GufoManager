@@ -16,6 +16,13 @@ public sealed record GatewayServer(string? Id, string Name, string Kind, string 
 /// <param name="AllProfiles">Every profile, to say where an alias lives when it isn't active.</param>
 public sealed record GatewaySnapshot(IReadOnlyList<GatewayServer> Servers, TaskProfile? ActiveProfile, IReadOnlyList<TaskProfile> AllProfiles)
 {
+    /// <summary>0.62.0: apps may start any of Gufo Manager's servers, not only the active task profile's.</summary>
+    public bool StartAny { get; init; }
+
+    /// <summary>Whether a request may start this stopped server (start on demand on): one of Gufo Manager's, in the
+    /// active task profile unless <see cref="StartAny"/>.</summary>
+    public bool MayStart(GatewayServer s) => s.Id is not null && (StartAny || ActiveProfile?.Servers.Contains(s.Id) == true);
+
     public static readonly GatewaySnapshot Empty = new(Array.Empty<GatewayServer>(), null, Array.Empty<TaskProfile>());
 }
 
@@ -54,7 +61,7 @@ public static class GatewayRouter
                 return GatewayRoute.Fail(MissingText($"\"{model}\"", target), 503) with { Alias = model };
             if (!target.Running)
                 return GatewayRoute.Fail($"\"{model}\" ({target.Name}) isn't running. Start it, or switch to a task profile that runs it.", 503,
-                    target.Id is not null && active.Servers.Contains(target.Id) ? target : null) with { Alias = model };
+                    now.MayStart(target) ? target : null) with { Alias = model };
             return new GatewayRoute(target, SendAs(target), model, null);
         }
 
@@ -66,7 +73,8 @@ public static class GatewayRouter
         // 3. Not here: say why.
         // 0.61.0: several servers may use one model; the task profile's own comes first, as the model list names it (a
         // phone picked a listed model and got another server of that model, outside the profile, which can't start).
-        bool inProfile(GatewayServer s) => s.Id is not null && now.ActiveProfile?.Servers.Contains(s.Id) == true;
+        // 0.62.0: or any of Gufo Manager's servers, when the user lets apps start any.
+        bool inProfile(GatewayServer s) => now.MayStart(s);
         var matches = now.Servers.Where(s => !s.Running && (Same(s.ServedModel, model) || Same(s.ConfiguredModel, model))).ToList();
         var stopped = matches.FirstOrDefault(s => inProfile(s) && !s.Missing) ?? matches.FirstOrDefault(inProfile) ?? matches.FirstOrDefault();
         if (stopped is { Missing: true })
@@ -100,7 +108,7 @@ public static class GatewayRouter
     public static IReadOnlyList<(string Name, GatewayServer Server, bool Alias)> Names(GatewaySnapshot now, bool startable = false)
     {
         var p = now.ActiveProfile;
-        bool usable(GatewayServer s) => s.Running || (startable && !s.Missing && s.Id is not null && p?.Servers.Contains(s.Id) == true);
+        bool usable(GatewayServer s) => s.Running || (startable && !s.Missing && now.MayStart(s));
         var list = new List<(string, GatewayServer, bool)>();
         if (p is not null)
             foreach (var (alias, id) in p.Aliases.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))

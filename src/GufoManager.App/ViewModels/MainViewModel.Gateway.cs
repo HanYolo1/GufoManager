@@ -1,5 +1,6 @@
 using System.Windows.Threading;
 using GufoManager.Core.Gateway;
+using GufoManager.Core.Mcp;
 using GufoManager.Core.Servers;
 using GufoManager.Core.Util;
 
@@ -21,6 +22,21 @@ public sealed partial class MainViewModel
 
     private void WireGateway()
     {
+        // 0.62.0: MCP for other devices, read-only. The server is made here, on the UI thread its tools need.
+        var mcp = _mcp ??= new McpServer(new LiveMcpTools(this, Dispatcher.CurrentDispatcher), AppVersion.Replace("Gufo Manager ", ""), McpInstructions);
+        var ui = Dispatcher.CurrentDispatcher;
+        // With control allowed (key asked for and set, MCP control on), the Gateway's key stands in for the MCP token.
+        Gateway.McpForOthers = async (text, from, control, ct) =>
+        {
+            if (!_host.Settings.McpEnabled)
+                return McpServer.Error(null, -32601, "Gufo Manager's MCP tools are turned off in its Settings.").ToJsonString(McpJson.Compact);
+            // 0.62.0 review: each control call is written to Activity with its own result, from the dispatch path itself.
+            var caller = McpCaller.OtherDevice(control, (tool, arg, r) => _ = ui.BeginInvoke(() =>
+                _host.Activity.Record($"Gateway: {from} used MCP {tool} {arg}".TrimEnd() + (r.IsError ? $" (refused: {Short(r.Text)})" : ""), r.IsError)));
+            return await mcp.HandleTextAsync(text, caller, ct);
+
+            static string Short(string s) { s = s.ReplaceLineEndings(" "); return s.Length > 120 ? s[..120] + "…" : s; }
+        };
         Gateway.Served += r =>
         {
             if (r.ServerId is { } id && _gatewayStarted.ContainsKey(id)) _gatewayStarted[id] = DateTime.Now;

@@ -32,6 +32,33 @@ public sealed class GatewayHost : IDisposable
     /// <summary>Security review (0.61.0): other devices get their own, smaller share, so they can't crowd out this PC's apps.</summary>
     public const int MaxRemoteConnections = 16;
     private int _active;
+
+    // 0.62.0 review: wrong keys from one address: after 5 within a minute, that address is refused for a minute.
+    private readonly Dictionary<string, (int Fails, DateTime Since, DateTime Until)> _badKeys = new();
+    public const int BadKeyLimit = 5;
+    /// <summary>The clock for the throttle (tests move it).</summary>
+    public Func<DateTime> Now { get; set; } = () => DateTime.UtcNow;
+    public static readonly TimeSpan BadKeyBlock = TimeSpan.FromMinutes(1);
+
+    /// <summary>Whether this address is refused for now because of wrong keys; counts a wrong key when <paramref name="failed"/>,
+    /// forgets the address on a right one (<paramref name="ok"/>).</summary>
+    public bool KeyThrottle(string address, bool failed = false, bool ok = false)
+    {
+        lock (_badKeys)
+        {
+            var now = Now();
+            _badKeys.TryGetValue(address, out var e);
+            if (now < e.Until) return true;                       // refused until the minute is up
+            if (ok) { _badKeys.Remove(address); return false; }
+            if (now - e.Since > BadKeyBlock) e = (0, now, default);  // older wrong keys are forgotten
+            if (!failed) return false;
+            e = (e.Fails + 1, e.Fails == 0 ? now : e.Since, default);
+            if (e.Fails >= BadKeyLimit) e = (0, now, now + BadKeyBlock);
+            if (_badKeys.Count > 4096) _badKeys.Clear();          // many addresses at once: forget rather than grow
+            _badKeys[address] = e;
+            return false;
+        }
+    }
     private int _remoteActive;
     private int _admitFailed;
 
@@ -50,6 +77,10 @@ public sealed class GatewayHost : IDisposable
     /// until it answers; returns null when it does, or why not. Null (the default): never start anything.
     /// </summary>
     public Func<GatewayServer, int, CancellationToken, Task<string?>>? StartOnDemand { get; set; }
+
+    /// <summary>0.62.0: answers an MCP request from another device (null when there's nothing to send back): the body, the
+    /// device's address, and whether control tools are allowed (<see cref="NetworkAccess.McpControlInEffect"/>).</summary>
+    public Func<string, string, bool, CancellationToken, Task<string?>>? Mcp { get; set; }
     /// <summary>While a server starts, streaming requests get a comment line this often (so apps don't time out).</summary>
     public TimeSpan KeepAliveEvery { get; set; } = TimeSpan.FromSeconds(5);
 
@@ -106,6 +137,20 @@ public sealed class GatewayHost : IDisposable
             return l;
         }
         catch { l.Stop(); throw; }
+    }
+
+    /// <summary>"MCP tools/call list_servers": what an MCP request asked, for Recent requests.</summary>
+    public static string McpWhat(string body)
+    {
+        try
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(body);
+            if (node is System.Text.Json.Nodes.JsonArray) return "MCP (batch)";
+            var method = (string?)node?["method"] ?? "";
+            var tool = method == "tools/call" ? (string?)node?["params"]?["name"] : null;
+            return tool is null ? $"MCP {method}" : $"MCP {method} {tool}";
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or FormatException) { return "MCP"; }
     }
 
     /// <summary>The local address it listens on (for tests and the page).</summary>
@@ -221,7 +266,16 @@ public sealed class GatewayHost : IDisposable
 
                 // Host and Origin first, before reading a body of up to 100 MB. 0.61.0: another device also needs an
                 // allowed address and, when one is asked for, the key.
-                if ((from is null ? Refusal(head, Port) : RemoteRefusal(head, Port, address!, Network)) is { } r)
+                if (from is not null && KeyThrottle(from))
+                {
+                    const string slow = "Too many requests: wrong keys from this device. Wait a minute, then send the Gateway's key.";
+                    await WriteErrorAsync(stream, 429, slow, _cts.Token, "rate_limit_error", null);
+                    Record(from, clientPort, head, "", null, null, 429, clock, null, slow);
+                    return;
+                }
+                var refusal = from is null ? Refusal(head, Port) : RemoteRefusal(head, Port, address!, Network);
+                if (from is not null && refusal is not { Status: 403 }) KeyThrottle(from, failed: refusal is { Status: 401 }, ok: refusal is null || refusal.Value.Status != 401);
+                if (refusal is { } r)
                 {
                     await WriteErrorAsync(stream, r.Status, r.Text, _cts.Token, r.Status == 401 ? "authentication_error" : "forbidden", null);
                     Record(from, clientPort, head, "", null, null, r.Status, clock, null, r.Text);
@@ -229,7 +283,9 @@ public sealed class GatewayHost : IDisposable
                 }
 
                 byte[] body;
-                try { body = await reader.ReadBodyAsync(head, idle.Token); }
+                // 0.62.0 review: MCP bodies are limited to 1 MB while reading, not after reading up to 100 MB.
+                bool mcpPath = head.Target.Split('?')[0] == "/mcp";
+                try { body = await reader.ReadBodyAsync(head, idle.Token, mcpPath ? McpHttpHost.MaxBody : null); }
                 catch (InvalidDataException e)
                 {
                     await WriteErrorAsync(stream, e.Message.Contains("large", StringComparison.Ordinal) ? 413 : 400, e.Message, _cts.Token);
@@ -241,6 +297,22 @@ public sealed class GatewayHost : IDisposable
                 _ = WatchHangUpAsync(stream, call);
 
                 var path = head.Target.Split('?')[0];
+                if (path == "/mcp")
+                {
+                    // 0.62.0: only other devices come here (RemoteRefusal let it through); programs on this PC have the MCP endpoint itself.
+                    if (from is null || Mcp is null)
+                    {
+                        await WriteErrorAsync(stream, 404, "Not found: programs on this PC use Gufo Manager's MCP endpoint (Connect apps, Agent tools).", call.Token);
+                        Record(from, clientPort, head, "", null, null, 404, clock, null, "MCP is for other devices here");
+                        return;
+                    }
+                    var text = Encoding.UTF8.GetString(body);
+                    var answer = await Mcp(text, from, Network?.McpControlInEffect == true, call.Token);
+                    if (answer is null) await WriteAsync(stream, 202, "application/json", Array.Empty<byte>(), null, call.Token);
+                    else await WriteAsync(stream, 200, "application/json", Encoding.UTF8.GetBytes(answer), null, call.Token);
+                    Record(from, clientPort, head, McpWhat(text), null, "Gufo Manager (MCP)", answer is null ? 202 : 200, clock, null, null);
+                    return;
+                }
                 if (head.Method == "GET" && path is "/v1/models" or "/models")
                 {
                     // 0.61.0: with start on demand, stopped models it can start are listed too, so apps (a phone's) can pick them.
@@ -377,6 +449,10 @@ public sealed class GatewayHost : IDisposable
         if (!network.KeyOk(h["authorization"], h["x-api-key"]))
             return (401, "Unauthorized: send the Gateway's key as the API key (Gateway page, Other devices).");
         var path = h.Target.Split('?')[0];
+        if (path == "/mcp")
+            return !network.Mcp ? (404, "Not found: MCP for other devices is off. It can be turned on on the Gateway page, under Other devices.")
+                : h.Method != "POST" ? (405, "Method not allowed: send MCP requests with POST")
+                : null;
         if (path != "/models" && !path.StartsWith("/v1/", StringComparison.Ordinal))
             return (404, "Not found: Gufo Manager's Gateway answers under /v1 (for example /v1/chat/completions)");
         return null;
@@ -584,7 +660,7 @@ public sealed class GatewayHost : IDisposable
     {
         var reason = status switch
         {
-            200 => "OK", 400 => "Bad Request", 401 => "Unauthorized", 403 => "Forbidden", 404 => "Not Found", 413 => "Content Too Large",
+            200 => "OK", 400 => "Bad Request", 401 => "Unauthorized", 403 => "Forbidden", 404 => "Not Found", 413 => "Content Too Large", 429 => "Too Many Requests",
             502 => "Bad Gateway", 503 => "Service Unavailable", _ => "Error",
         };
         var head = $"HTTP/1.1 {status} {reason}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\n" +

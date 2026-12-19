@@ -68,6 +68,7 @@ public sealed partial class MainViewModel
         // every command of the view models is here or named there with the reason it isn't.
         void Cmd(string title, string hint, int page, System.Windows.Input.ICommand command) =>
             list.Add(new(title, hint, () => { SelectedTab = page; if (command.CanExecute(null)) command.Execute(null); }));
+        Cmd("New profile from servers and models you have...", "Server page", Pages.Server, NewProfileCommand);
         Cmd("Save what runs now as a profile...", "Server page", Pages.Server, SaveProfileCommand);
         Cmd("Restart the text server", "Server page", Pages.Server, TextServer.RestartCommand);
         Cmd("Open the text server's log", "Server page", Pages.Server, TextServer.OpenLogCommand);

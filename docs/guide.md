@@ -184,6 +184,10 @@ menu has a Profiles submenu.
 The profile tools are in the "..." menu beside Stop all, at the top of the Server page; the profiles themselves
 show as a row of buttons once you have one.
 
+- **New profile...** makes a profile from the servers you have (tick them) and new servers for models you have:
+  your installed Gufo models and your own (Bring your own model). Pick a model and, for text, a context; new
+  servers stay stopped until you switch to the profile. Nothing is downloaded. Creating it is written to Activity,
+  with an Undo.
 - **Save as a profile...** remembers what runs now.
 - Right-click a profile to update it to what runs now, rename or delete it.
 - Profiles don't change a server's settings. For a different text model per task, add a second text server.
@@ -204,10 +208,12 @@ suggestion, not Gufo's:
 
 On a GPU with less than 24 GB, the text model is Qwen3.8 27B (Q4) instead.
 
-Before anything is added you see the servers it reuses (a server with the same model and context), the ones it
-adds (stopped, with their ports), the downloads, their size where Gufo gives it, and the free space on the models
-drive. On Yes the servers and the profile are added and the downloads queue on the Models page. The profile is
-yours afterwards: it isn't changed when the suggestions change.
+Where you have a model of the same kind, it's used instead of a download: the same model in another file first
+(Q8 for Q4), then, for text, the largest of yours that fits the GPU. A starter opens the same window as New
+profile..., filled in: servers you have with the same model and context are ticked, each new server's model can be
+changed to another of yours, and the line at the bottom says what would still be downloaded, its size and the free
+space on the models drive. On Create profile the servers and the profile are added and any downloads queue on the
+Models page. The profile is yours afterwards: it isn't changed when the suggestions change.
 
 ## Models
 
@@ -356,7 +362,9 @@ model, changing only the model name to the one that server answers to.
   the start would pass your GPU memory warning, the request waits for memory instead, up to the time you set.
   Servers the Gateway started stop again after the time you set unused; yours are never stopped. While it's on,
   the model list apps see (`/v1/models`) includes those stopped models too (`"gufo_running": false`), so an app,
-  on a phone for example, can pick one and start it.
+  on a phone for example, can pick one and start it. **Which servers** decides which: those **In the task profile**
+  (the default), or **Any of your servers**, so an app lists and can start every server Gufo Manager runs whose
+  model is installed. Servers started outside Gufo Manager are never started.
 
 ### Other devices
 
@@ -384,10 +392,21 @@ models running here through the Gateway. Your servers themselves stay on this PC
 - Windows asks whether Gufo Manager may use the network the first time: allow it for the network types you mean.
   If devices on a VPN can't connect, check which network type Windows gave the VPN's adapter, and that Gufo Manager
   is allowed on it.
-- If "Start it when an app asks for it" is on, allowed devices can start a stopped server of the task profile too.
+- If "Start it when an app asks for it" is on, allowed devices can start a stopped server too (of the task profile, or any of yours, as Which servers says).
+- **Let them read Gufo Manager's MCP tools** (off by default) gives an app on the other device that speaks MCP the
+  reading tools: servers, models, GPU memory, profiles, errors, benchmarks. Its address appears with the others,
+  ending in `/mcp`, and it takes the same key. Turning agent tools off in Settings turns this off too. Requests
+  from other devices are limited to 1 MB and 20 messages, and error excerpts they get leave out file paths and
+  command lines.
+- **Also let them start, stop and switch profiles** (off by default, asks first) adds the control tools for those
+  devices. It works only while **Require a key** is on and starting and stopping for agent tools is on in Settings;
+  a line under the checkbox says when it isn't in effect. The memory check and busy checks apply as on this PC, and
+  each action is written to Activity with the device's address, refused ones too. At most 3 such actions go in
+  one request.
 - Requests from a device that isn't allowed, without the key, or sent by a web page are refused (a device that
   isn't allowed is cut off before anything is read). An address typed into a phone's browser gets the same key
-  check as an app, so it answers "Unauthorized" without the key: a quick way to see the device can reach this PC. Other devices get at most 16 connections of their own; Activity gets one line
+  check as an app, so it answers "Unauthorized" without the key: a quick way to see the device can reach this PC. A device that sends a wrong key 5 times within a minute is
+  refused for a minute. Other devices get at most 16 connections of their own; Activity gets one line
   a minute with how many and from where. Recent requests shows each device's address, and the Privacy page lists
   devices using the Gateway now. Turning it on or off, the networks and new keys are written to Activity.
 
