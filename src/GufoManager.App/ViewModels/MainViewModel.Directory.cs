@@ -55,7 +55,7 @@ public sealed partial class MainViewModel
         var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
         var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now))
                      ?? profiles.FirstOrDefault(p => p.Id == _host.Settings.LastProfileId);
-        return new Core.Gateway.GatewaySnapshot(servers, active, profiles.ToList());
+        return new Core.Gateway.GatewaySnapshot(servers, active, profiles.ToList()) { StartAny = _host.Settings.GatewayStartAny };
     }
 
     // ---- Per-harness setup (Connect apps): role-to-model settings from the running servers or a task profile

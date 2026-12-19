@@ -184,6 +184,8 @@ public sealed class AppSettings
     public int GatewayPort { get; set; } = GufoManager.Core.Gateway.GatewayHost.DefaultPort;
     /// <summary>0.46.0: start a stopped server of the task profile when an app asks the Gateway for it (off by default).</summary>
     public bool GatewayStartOnDemand { get; set; }
+    /// <summary>0.62.0: with start on demand, apps may start any of Gufo Manager's servers, not only the task profile's.</summary>
+    public bool GatewayStartAny { get; set; }
     /// <summary>How long a request waits for a start (and for GPU memory), in seconds.</summary>
     public int GatewayWaitSeconds { get; set; } = 120;
     /// <summary>Stop servers the Gateway started after this many minutes unused (0: never).</summary>

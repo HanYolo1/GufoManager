@@ -82,6 +82,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (_, _) => _ui.BeginInvoke(NetworkChanged);
         PortText = host.Settings.GatewayPort.ToString(CultureInfo.InvariantCulture);
         _startOnDemand = host.Settings.GatewayStartOnDemand;
+        _startScope = host.Settings.GatewayStartAny ? StartScopes[1] : StartScopes[0];
         _waitChoice = WaitChoices.FirstOrDefault(c => c.Seconds == host.Settings.GatewayWaitSeconds) ?? WaitChoices[1];
         _idleChoice = IdleChoices.FirstOrDefault(c => c.Minutes == host.Settings.GatewayIdleMinutes) ?? IdleChoices[1];
         _setting = true;
@@ -180,7 +181,8 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (value && !Shell.ConfirmRisky(
                 "Devices on the networks you allow can then use the models running here, through the Gateway's port " +
                 $"({_host.Settings.GatewayPort}). Your servers themselves stay on this PC only." +
-                (StartOnDemand ? " They can also start a stopped server of the task profile, because \"Start it when an app asks for it\" is on." : "") +
+                (StartOnDemand ? (_host.Settings.GatewayStartAny ? " They can also start any of your stopped servers, because \"Start it when an app asks for it\" is on."
+                    : " They can also start a stopped server of the task profile, because \"Start it when an app asks for it\" is on.") : "") +
                 " Networks Windows calls Public are never trusted on their own.\n\n" +
                 (RequireKey ? "They need the Gateway's key, which you give them." : "No key is asked for: anyone on those networks can use your models and GPU.") +
                 "\n\nWindows may ask whether Gufo Manager may use the network: allow it for the networks you mean (Private, and your VPN's). Let other devices in?",
@@ -394,6 +396,21 @@ public sealed partial class GatewayViewModel : ObservableObject
         _host.Save();
         if (_gateway is not null) _gateway.StartOnDemand = value ? _start : null;
     }
+    /// <summary>0.62.0: which stopped servers a request may start.</summary>
+    public static readonly string[] StartScopes = { "In the task profile", "Any of your servers" };
+    public IReadOnlyList<string> StartScopeChoices => StartScopes;
+    [ObservableProperty] private string _startScope = StartScopes[0];
+
+    partial void OnStartScopeChanged(string value)
+    {
+        bool any = value == StartScopes[1];
+        if (any == _host.Settings.GatewayStartAny) return;
+        _host.Settings.GatewayStartAny = any;
+        _host.Save();
+        _host.Activity.Record(any ? "Gateway: apps may start any of your servers" : "Gateway: apps may start only the task profile's servers");
+        RefreshNames();
+    }
+
     partial void OnWaitChoiceChanged(GatewayWait value) { _host.Settings.GatewayWaitSeconds = value.Seconds; _host.Save(); }
     partial void OnIdleChoiceChanged(GatewayIdle value) { _host.Settings.GatewayIdleMinutes = value.Minutes; _host.Save(); }
 

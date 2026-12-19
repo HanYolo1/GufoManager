@@ -8,6 +8,9 @@
 - **Starter profiles use the models you have.** A starter now takes your model of the same kind instead of a
   download (Q8 when it suggests Q4; for text, the largest of yours that fits), and opens the same window, filled
   in, so each model can be changed before the profile is created. Only models you have none of are downloaded.
+- **Apps can start any of your servers.** Under "Start it when an app asks for it" on the Gateway page, **Which
+  servers** can now be **Any of your servers** instead of the task profile's: apps such as a phone's chat app then
+  list every server whose model is installed and start the one you pick (the memory check still applies).
 - **Other devices can read the MCP tools.** On the Gateway page, under Other devices, **Let them read Gufo
   Manager's MCP tools** (off by default) gives an app on a phone or laptop that speaks MCP the reading tools
   (servers, models, GPU memory, profiles, errors, benchmarks) at the Gateway's address ending in `/mcp`, with the

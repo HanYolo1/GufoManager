@@ -362,7 +362,9 @@ model, changing only the model name to the one that server answers to.
   the start would pass your GPU memory warning, the request waits for memory instead, up to the time you set.
   Servers the Gateway started stop again after the time you set unused; yours are never stopped. While it's on,
   the model list apps see (`/v1/models`) includes those stopped models too (`"gufo_running": false`), so an app,
-  on a phone for example, can pick one and start it.
+  on a phone for example, can pick one and start it. **Which servers** decides which: those **In the task profile**
+  (the default), or **Any of your servers**, so an app lists and can start every server Gufo Manager runs whose
+  model is installed. Servers started outside Gufo Manager are never started.
 
 ### Other devices
 
@@ -390,7 +392,7 @@ models running here through the Gateway. Your servers themselves stay on this PC
 - Windows asks whether Gufo Manager may use the network the first time: allow it for the network types you mean.
   If devices on a VPN can't connect, check which network type Windows gave the VPN's adapter, and that Gufo Manager
   is allowed on it.
-- If "Start it when an app asks for it" is on, allowed devices can start a stopped server of the task profile too.
+- If "Start it when an app asks for it" is on, allowed devices can start a stopped server too (of the task profile, or any of yours, as Which servers says).
 - **Let them read Gufo Manager's MCP tools** (off by default) gives an app on the other device that speaks MCP the
   reading tools: servers, models, GPU memory, profiles, errors, benchmarks. Its address appears with the others,
   ending in `/mcp`, and it takes the same key. Turning agent tools off in Settings turns this off too.

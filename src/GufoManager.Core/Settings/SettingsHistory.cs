@@ -59,6 +59,7 @@ public static class SettingsHistory
         [nameof(AppSettings.GatewayEnabled)] = "Gateway",
         [nameof(AppSettings.GatewayPort)] = "Gateway port",
         [nameof(AppSettings.GatewayStartOnDemand)] = "Gateway starts servers apps ask for",
+        [nameof(AppSettings.GatewayStartAny)] = "Gateway may start any server, not only the task profile's",
         [nameof(AppSettings.GatewayWaitSeconds)] = "Gateway wait (s)",
         [nameof(AppSettings.GatewayIdleMinutes)] = "Gateway stops its servers after (min)",
         [nameof(AppSettings.GatewayNetwork)] = "Gateway: other devices allowed",
