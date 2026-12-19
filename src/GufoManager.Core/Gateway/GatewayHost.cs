@@ -51,7 +51,7 @@ public sealed class GatewayHost : IDisposable
     }
 
     /// <summary>0.62.1 review: a full table drops what has expired, then the oldest that aren't blocked; addresses blocked
-    /// now stay blocked. False when every entry is blocked (the new one then isn't counted).</summary>
+    /// now stay blocked. False when every entry is blocked (a new address is then refused).</summary>
     private bool MakeRoom(DateTime now)
     {
         foreach (var k in _badKeys.Where(kv => now >= kv.Value.Until && now - kv.Value.Since > BadKeyBlock).Select(kv => kv.Key).ToList())
@@ -73,14 +73,15 @@ public sealed class GatewayHost : IDisposable
         lock (_badKeys)
         {
             var now = Now();
-            _badKeys.TryGetValue(address, out var e);
+            // 0.62.1 review: a table full of blocked addresses refuses new ones rather than letting them in uncounted.
+            if (!_badKeys.TryGetValue(address, out var e) && _badKeys.Count >= MaxThrottled && !MakeRoom(now)) return true;
             if (now < e.Until) return true;                       // refused until the minute is up
             if (ok) { _badKeys.Remove(address); return false; }
             if (now - e.Since > BadKeyBlock) e = (0, now, default);  // older wrong keys are forgotten
             if (!failed) return false;
             e = (e.Fails + 1, e.Fails == 0 ? now : e.Since, default);
             if (e.Fails >= BadKeyLimit) e = (0, now, now + BadKeyBlock);
-            if (!_badKeys.ContainsKey(address) && _badKeys.Count >= MaxThrottled && !MakeRoom(now)) return false;
+            if (!_badKeys.ContainsKey(address) && _badKeys.Count >= MaxThrottled && !MakeRoom(now)) return true;
             _badKeys[address] = e;
             return false;
         }

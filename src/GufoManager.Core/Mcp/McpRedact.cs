@@ -9,7 +9,7 @@ namespace GufoManager.Core.Mcp;
 /// </summary>
 public static partial class McpRedact
 {
-    [GeneratedRegex(@"(?:[A-Za-z]:|\\\\[^\\/\s]+)[\\/][^\s""'<>|]*", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9])[A-Za-z]:|\\\\[^\\/\s]+)[\\/][^\s""'<>|]*", RegexOptions.CultureInvariant)]
     private static partial Regex WindowsPath();
 
     [GeneratedRegex(@"(?<![\w.])/(?:home|Users|mnt|opt|usr|var|tmp)/[^\s""'<>|]*", RegexOptions.CultureInvariant)]
@@ -28,7 +28,7 @@ public static partial class McpRedact
         // ends the path patterns at the space, which would leave the name behind.
         foreach (var p in new[] { profile, profile?.Replace('\\', '/') })
             if (p is { Length: > 3 }) s = s.Replace(p, "<home>", StringComparison.OrdinalIgnoreCase);
-        if (user is { Length: > 1 })
+        if (user is { Length: >= 3 })
             s = Regex.Replace(s, @"(?<![\w])" + Regex.Escape(user) + @"(?![\w])", "<user>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         s = Regex.Replace(s, @"(?i)([\\/](?:Users|home)[\\/])[^\\/""'<>|]+(?=[\\/])", "$1<user>");
         s = CommandLine().Replace(s, "<command line>");
@@ -48,8 +48,12 @@ public static partial class McpRedact
         return cut >= 0 ? name[(cut + 1)..] : name;
     }
 
-    /// <summary>0.62.1 review: every string in an MCP answer for another device: "model" fields become a file name,
-    /// the rest goes through <see cref="Text(string)"/>.</summary>
+    /// <summary>Free-text fields of an answer that may hold a path or a name; everything else (ids, kinds, server-id
+    /// lists, URLs, times) is left exactly as it is, so another device can still use it.</summary>
+    private static readonly HashSet<string> FreeText = new(StringComparer.OrdinalIgnoreCase) { "name", "kindName", "about", "log", "path", "file", "exe", "folder" };
+
+    /// <summary>0.62.1 review: an MCP answer for another device: "model" fields become a file name, free-text fields go
+    /// through <see cref="Text(string)"/>, and ids, kinds and other fields stay as they are.</summary>
     public static JsonNode? Json(JsonNode? node, string? key = null)
     {
         switch (node)
@@ -62,7 +66,9 @@ public static partial class McpRedact
                 return a;
             case JsonValue v when v.GetValueKind() == System.Text.Json.JsonValueKind.String:
                 var s = (string)v!;
-                return JsonValue.Create(key is not null && key.Contains("model", StringComparison.OrdinalIgnoreCase) ? Model(s) : Text(s));
+                return JsonValue.Create(key is null ? s
+                    : key.Equals("model", StringComparison.OrdinalIgnoreCase) ? Model(s)
+                    : FreeText.Contains(key) ? Text(s) : s);
             default:
                 return node;
         }

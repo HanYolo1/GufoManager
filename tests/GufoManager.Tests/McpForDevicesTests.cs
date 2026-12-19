@@ -156,6 +156,39 @@ public class McpForDevicesTests
     }
 
     [Fact]
+    public void Ids_kinds_and_urls_stay_as_they_are_whatever_the_user_name()
+    {
+        // A user named like part of an id or a kind.
+        foreach (var user in new[] { "qwen", "llm" })
+        {
+            var json = new JsonObject
+            {
+                ["activeProfile"] = new JsonObject { ["id"] = "qwen-main", ["name"] = "Coding" },
+                ["servers"] = new JsonArray(new JsonObject { ["id"] = "qwen-main", ["kind"] = "llm", ["baseUrl"] = "http://127.0.0.1:8092/v1", ["model"] = "qwen4-35b-a3b-q8" }),
+                ["profiles"] = new JsonArray(new JsonObject { ["id"] = "p1", ["servers"] = new JsonArray("qwen-main", "llm-2") }),
+            };
+            var before = json.ToJsonString();
+            Assert.Equal(before, McpRedact.Json(json.DeepClone())!.ToJsonString());
+            Assert.Equal("http://127.0.0.1:8092/v1", McpRedact.Text("http://127.0.0.1:8092/v1", @"C:\Users\" + user, user));
+        }
+        Assert.Equal("see http://localhost:41100/v1 now", McpRedact.Text("see http://localhost:41100/v1 now", null, null));
+        Assert.Equal("ab", McpRedact.Text("ab", null, "ab"));   // names under 3 characters aren't replaced
+    }
+
+    [Fact]
+    public void A_table_full_of_blocked_addresses_refuses_a_new_one()
+    {
+        using var gw = new GatewayHost(0, _ => Task.FromResult(GatewaySnapshot.Empty));
+        var now = new DateTime(2026, 12, 19, 12, 0, 0, DateTimeKind.Utc);
+        gw.Now = () => now;
+        for (int i = 0; i < GatewayHost.MaxThrottled; i++)
+            for (int k = 0; k < GatewayHost.BadKeyLimit; k++) gw.KeyThrottle($"10.{i / 65536 % 256}.{i / 256 % 256}.{i % 256}", failed: true);
+        Assert.True(gw.KeyThrottle("192.168.50.50"));
+        now += TimeSpan.FromSeconds(61);
+        Assert.False(gw.KeyThrottle("192.168.50.50"));
+    }
+
+    [Fact]
     public void Model_paths_become_file_names_for_other_devices()
     {
         Assert.Equal("model.Q4_K_M.gguf", McpRedact.Model(@"C:\Users\someone\.lmstudio\models\model.Q4_K_M.gguf"));
