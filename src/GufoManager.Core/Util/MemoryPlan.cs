@@ -64,6 +64,23 @@ public sealed class MemoryPlan
         }
     }
 
+    /// <summary>
+    /// Ideas: what the bar says while a "Ready to run" row is pointed at: "Running Coder adds about 18.0 GB:
+    /// 41.2 GB would stay free", or how short it falls.
+    /// </summary>
+    public string PreviewLine(string name, long bytes)
+    {
+        if (Total <= 0 || bytes <= 0) return "";
+        var left = Free - bytes;
+        if (left >= 0)
+            return $"Running {name} adds about {Gb(bytes)}: {Gb(left)} would stay free" + (PercentAfter(bytes) >= WarnPercent ? $", past your {WarnPercent}% warning" : "");
+        return bytes > Total ? $"{name} needs about {Gb(bytes)}, more than this GPU has"
+            : $"{name} needs about {Gb(bytes)}; only {Gb(Free)} is free";
+    }
+
+    /// <summary>The part of the bar a preview takes: what fits in the free part (the rest is said in words).</summary>
+    public double PreviewFraction(long bytes) => Fraction(Math.Min(Math.Max(0, bytes), Free));
+
     /// <summary>Use after a start, in percent of the total (0 when the total isn't known).</summary>
     public double PercentAfter(long extra) => Total > 0 ? (Math.Max(Used, ServersBytes) + Math.Max(0, extra)) * 100.0 / Total : 0;
 

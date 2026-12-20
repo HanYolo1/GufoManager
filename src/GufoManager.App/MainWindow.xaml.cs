@@ -230,4 +230,13 @@ public partial class MainWindow : Window
 
     private void UndoBar_FocusChanged(object sender, DependencyPropertyChangedEventArgs e) =>
         Services.UndoBar.Instance.Hold(UndoBarPanel.IsMouseOver || UndoBarPanel.IsKeyboardFocusWithin);
+
+    /// <summary>Ideas: pointing at (or tabbing into) a Ready to run row shows on the GPU memory bar what running it would add.</summary>
+    private void ReadyRow_Preview(object sender, System.Windows.Input.MouseEventArgs e) => PreviewRow(sender);
+    private void ReadyRow_FocusPreview(object sender, DependencyPropertyChangedEventArgs e) => PreviewRow(sender);
+    private void PreviewRow(object sender)
+    {
+        if (sender is FrameworkElement { DataContext: ReadyRow row } el && DataContext is MainViewModel vm)
+            vm.PreviewMemory(row, el.IsMouseOver || el.IsKeyboardFocusWithin);
+    }
 }

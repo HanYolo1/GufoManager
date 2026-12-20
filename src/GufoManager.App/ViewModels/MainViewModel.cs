@@ -21,7 +21,7 @@ public static class Pages
 }
 
 /// <summary>A coloured part of the GPU memory bar: who uses it, and its share of the total.</summary>
-public sealed record MemorySegment(string Label, double Fraction, System.Windows.Media.Brush Fill);
+public sealed record MemorySegment(string Label, double Fraction, System.Windows.Media.Brush Fill, bool IsPreview = false);
 
 /// <summary>A task profile button on the Server page; IsActive when what runs now is that profile.</summary>
 public sealed record ProfileChip(TaskProfile Profile, string Name, bool IsActive, string Tip)

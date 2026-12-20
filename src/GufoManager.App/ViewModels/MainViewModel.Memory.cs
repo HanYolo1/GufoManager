@@ -124,6 +124,25 @@ public sealed partial class MainViewModel
             return;
         }
         var plan = _memory = new MemoryPlan(s.GpuTotalBytes, used.Value, servers.Select(x => x.Use), s.GpuWarnPercent);
+        ShowMemory();
+        HasMemory = true;
+        _host.SetGpuMemory(plan, byPid);
+    }
+
+    /// <summary>Ideas: the Ready to run row the pointer (or keyboard focus) is on: the bar shows what running it would add.</summary>
+    private ReadyRow? _memoryPreview;
+    public void PreviewMemory(ReadyRow? row, bool on)
+    {
+        if (on) _memoryPreview = row;
+        else if (_memoryPreview == row) _memoryPreview = null;
+        else return;
+        if (_memory is not null) ShowMemory();
+    }
+
+    /// <summary>Fills the bar's parts, its legend and its note from the last reading (and the preview, if any).</summary>
+    private void ShowMemory()
+    {
+        if (_memory is not { } plan) return;
         MemorySegments.Clear();
         int i = 0;
         foreach (var u in plan.Servers)
@@ -132,12 +151,18 @@ public sealed partial class MainViewModel
             MemorySegments.Add(new MemorySegment($"Other programs  {MemoryPlan.Gb(plan.Other)}", plan.Fraction(plan.Other), GufoManager.App.Services.Accessible.IsOn ? System.Windows.SystemColors.GrayTextBrush : OtherFill));
         MemoryText = plan.Summary;
         MemoryWarnFraction = plan.WarnFraction;
-        MemoryNote = $"{MemoryPlan.Gb(plan.Free)} free  ·  " + (plan.OverWarning
+        string? preview = null;
+        if (_memoryPreview is { } row && ReadyRows.Contains(row) && EstimateBytes(row.SelectedSetup) is { } est and > 0)
+        {
+            preview = plan.PreviewLine(row.Name, est);
+            if (plan.PreviewFraction(est) > 0)
+                MemorySegments.Add(new MemorySegment($"If you run {row.Name}  about {MemoryPlan.Gb(est)}", plan.PreviewFraction(est), PreviewFill, IsPreview: true));
+        }
+        MemoryNote = preview ?? ($"{MemoryPlan.Gb(plan.Free)} free  ·  " + (plan.OverWarning
             ? $"past your {plan.WarnPercent}% warning: starting another server may fail or slow Windows down"
-            : $"Gufo Manager asks before a start would pass {plan.WarnPercent}% (Settings)");
-        HasMemory = true;
-        _host.SetGpuMemory(plan, byPid);
+            : $"Gufo Manager asks before a start would pass {plan.WarnPercent}% (Settings)"));
     }
+    private static readonly System.Windows.Media.Brush PreviewFill = Frozen("#663B82F6");
 
     /// <summary>
     /// Remembers what each model used when it last ran here, for the check before a start. Kept apart from
