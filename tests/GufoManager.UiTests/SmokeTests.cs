@@ -172,7 +172,7 @@ public sealed class AppUnderTest : IDisposable
     private AutomationElement? TextModelButton()
     {
         var buttons = Window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))
-            .Cast<AutomationElement>().Where(b => b.Current.Name.StartsWith("Settings for ", StringComparison.Ordinal)).ToList();
+            .Cast<AutomationElement>().Where(b => b.Current.Name.StartsWith("More for ", StringComparison.Ordinal)).ToList();
         return buttons.FirstOrDefault(b => b.Current.Name.Contains("wen", StringComparison.Ordinal)) ?? buttons.FirstOrDefault();
     }
 
@@ -183,14 +183,19 @@ public sealed class AppUnderTest : IDisposable
         Thread.Sleep(400);
         if (sub == "Overview")
         {
-            if (Find(Window, "Back to all servers", ControlType.Button) is { } back)
+            if (Find(Window, "Back to Server", ControlType.Button) is { } back)
                 ((InvokePattern)back.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
             Thread.Sleep(400);
             return;
         }
         if (Find(Window, sub, ControlType.RadioButton) is null && TextModelButton() is { } open)
         {
+            // A Ready to run row's "..." menu: Settings opens the model's own page
             ((InvokePattern)open.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            Thread.Sleep(500);
+            AutomationElement? item = null;
+            for (int i = 0; i < 10 && item is null; i++) { item = Find(AutomationElement.RootElement, "Settings", ControlType.MenuItem); if (item is null) Thread.Sleep(200); }
+            if (item is not null) ((InvokePattern)item.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
             Thread.Sleep(600);
         }
         if (Find(Window, sub, ControlType.RadioButton) is { } segment)
