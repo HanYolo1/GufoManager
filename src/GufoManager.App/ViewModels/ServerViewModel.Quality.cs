@@ -101,6 +101,7 @@ public sealed partial class ServerViewModel
                 Math.Round(sw.Elapsed.TotalSeconds), imported: false, moveFile: true, gpuUsedMiB: gpu);
             QualityStatus = $"Finished: {run.Score}, in {Format.Duration(sw.Elapsed)}. It's ticked in the table below.";
             _host.Activity.Record($"Quality check on {Profile.Name}: {run.Score} ({model})");
+            _host.NotifyIfAway("Quality check finished", $"{Profile.Name}: {run.Score}, in {Format.Duration(sw.Elapsed)}.", Pages.Server);
             PickOnly(run.Id);
         }
         catch (OperationCanceledException)

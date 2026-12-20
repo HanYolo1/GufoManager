@@ -107,6 +107,7 @@ public sealed partial class HardwareViewModel : ObservableObject
                 return;
             }
             MeasureText = $"{Mode}: {result.TokensPerSecond:N1} tokens/s" + (HeatNote.Gpu(result) is { Length: > 0 } g ? $", {g}" : "") + ".";
+            _host.NotifyIfAway("Power mode measured", MeasureText);
             RefreshModes();
         }
         finally { Measuring = false; }

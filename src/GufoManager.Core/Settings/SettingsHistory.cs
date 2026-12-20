@@ -65,6 +65,7 @@ public static class SettingsHistory
         [nameof(AppSettings.GatewayNetwork)] = "Gateway: other devices allowed",
         [nameof(AppSettings.GatewayOwnNetwork)] = "Gateway: devices on this PC's networks",
         [nameof(AppSettings.GatewayRanges)] = "Gateway: more networks allowed",
+        [nameof(AppSettings.GatewayBlocked)] = "Gateway: blocked devices",
         [nameof(AppSettings.GatewayRequireKey)] = "Gateway: other devices need the key",
         [nameof(AppSettings.GatewayMcp)] = "Gateway: other devices can read the MCP tools",
         [nameof(AppSettings.GatewayMcpControl)] = "Gateway: other devices can start, stop and switch through MCP",

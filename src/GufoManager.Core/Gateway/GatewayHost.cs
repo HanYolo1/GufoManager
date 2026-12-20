@@ -466,6 +466,8 @@ public sealed class GatewayHost : IDisposable
     /// </summary>
     public static (int Status, string Text)? RemoteRefusal(McpHttpHost.Head h, int port, IPAddress address, NetworkAccess? network)
     {
+        if (network is not null && network.IsBlocked(address))
+            return (403, "Forbidden: this device is blocked on Gufo Manager's Gateway page.");
         if (network is null || !network.Allows(address))
             return (403, $"Forbidden: {address} isn't on a network Gufo Manager's Gateway accepts. Add it on the Gateway page, under Other devices.");
         if (!IsThisPcHost(h["host"], port)) return (403, "Forbidden: wrong Host");

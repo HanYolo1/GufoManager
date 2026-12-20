@@ -1102,6 +1102,10 @@
                                     </ItemsControl>
                                     <TextBlock Text="{Binding SwitchText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="4,0,0,4"
                                                Visibility="{Binding SwitchText, Converter={StaticResource TextToVisible}}"/>
+                                    <!-- 0.65.0: stops the switch before its next step -->
+                                    <Button Content="Cancel" Command="{Binding CancelSwitchCommand}" Margin="8,0,0,4" VerticalAlignment="Center" AutomationProperties.Name="Cancel the profile switch"
+                                            ToolTip="Stops before the next step; servers already stopped or started stay so"
+                                            Visibility="{Binding SwitchCancellable, Converter={StaticResource BoolToVis}}"/>
                                 </WrapPanel>
                                 <!-- 0.53.0: a profile rule's suggestion; Switch asks the usual question. -->
                                 <WrapPanel Margin="0,0,0,10" Visibility="{Binding HasRuleSuggestion, Converter={StaticResource BoolToVis}}">
@@ -2188,7 +2192,12 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                     <StackPanel Visibility="{Binding HasRecent, Converter={StaticResource BoolToVis}}" Margin="0,6,0,0">
-                                        <TextBlock Text="Seen earlier today" Style="{StaticResource Label}"/>
+                                        <DockPanel>
+                                            <!-- 0.65.0 -->
+                                            <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearSeenCommand}" AutomationProperties.Name="Clear the apps seen earlier today"
+                                                    ToolTip="Forgets which apps were connected earlier today. The Usage page's request counts stay."/>
+                                            <TextBlock Text="Seen earlier today" Style="{StaticResource Label}" VerticalAlignment="Center"/>
+                                        </DockPanel>
                                         <ItemsControl ItemsSource="{Binding Recent}" Focusable="False">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
@@ -2478,6 +2487,23 @@
                                               ToolTip="Needs Require a key, and starting and stopping for agent tools on in Settings. The memory check and busy checks apply, and each action is written to Activity with the device's address."/>
                                     <TextBlock Text="{Binding McpControlNote}" Style="{StaticResource Hint}" Margin="56,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                                Visibility="{Binding McpControlNote, Converter={StaticResource TextToVisible}}"/>
+                                    <!-- 0.65.0: devices that used it since Gufo Manager started, and blocked ones -->
+                                    <StackPanel Margin="0,10,0,0" Visibility="{Binding HasDevices, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="Devices" FontWeight="SemiBold"/>
+                                        <ItemsControl ItemsSource="{Binding Devices}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,2">
+                                                        <Button DockPanel.Dock="Right" Content="{Binding ActionText}" MinWidth="80" Margin="8,0,0,0"
+                                                                Command="{Binding DataContext.ToggleBlockCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                                AutomationProperties.Name="{Binding ActionName}"
+                                                                ToolTip="Refuses this address whatever key it sends. A device can come back with another address; a new key cuts it off for sure. Written to Activity."/>
+                                                        <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text}"/>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
                                     <StackPanel Margin="0,10,0,0" Visibility="{Binding HasDeviceUrls, Converter={StaticResource BoolToVis}}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="Address to use on the other device" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -2590,7 +2616,12 @@
 
                         <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasRecent, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
-                                <TextBlock Text="Recent requests" Style="{StaticResource Section}"/>
+                                <DockPanel>
+                                    <!-- 0.65.0 -->
+                                    <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearRecentCommand}" VerticalAlignment="Top" AutomationProperties.Name="Clear recent requests"
+                                            ToolTip="Empties this list (kept in memory only); Devices stays"/>
+                                    <TextBlock Text="Recent requests" Style="{StaticResource Section}"/>
+                                </DockPanel>
                                 <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"
                                            Text="The last 30, kept until Gufo Manager closes: names and times only, never what was asked or answered."/>
                                 <ItemsControl ItemsSource="{Binding Recent}" Focusable="False">

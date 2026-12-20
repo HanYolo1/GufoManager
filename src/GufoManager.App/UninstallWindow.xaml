@@ -13,6 +13,11 @@
         <TextBlock x:Name="FolderList" TextWrapping="Wrap" Opacity="0.75" Margin="28,0,0,0" FontSize="12"/>
         <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="28,8,0,0" FontSize="12"
                    Text="Leave it unticked to keep them: installing Gufo Manager again finds everything as it was."/>
-        <Button Content="Continue" IsDefault="True" Click="Continue_Click" HorizontalAlignment="Right" MinWidth="110" Margin="0,20,0,0"/>
+        <!-- 0.65.0: Esc keeps the data (the program is being removed either way, so there's nothing else to cancel) -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="Continue" IsDefault="True" Click="Continue_Click" MinWidth="110"/>
+            <Button Content="Keep my data" IsCancel="True" MinWidth="110" Margin="8,0,0,0" AutomationProperties.Name="Keep my data and continue"
+                    ToolTip="Continues without removing anything of yours (Esc does the same)"/>
+        </StackPanel>
     </StackPanel>
 </Window>

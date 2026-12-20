@@ -177,6 +177,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     private int _otherDownloadPid;
     private string _otherDownloadWhat = "";
     private DateTime? _otherDownloadStart;
+    private IReadOnlyDictionary<string, DateTime> _otherDownloadSnapshot = new Dictionary<string, DateTime>();
     private bool _cancelling;
 
     public JobQueue Jobs { get; }
@@ -236,6 +237,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         _host = host;
         host.NicknamesChanged += ShowNicknames;
         Jobs = new JobQueue(host.Cli);
+        Jobs.TakeSnapshot = () => Path.IsPathRooted(ModelsDir) ? DownloadMonitor.Snapshot(Path.Combine(ModelsDir, "downloads")) : new Dictionary<string, DateTime>();
         Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(EmptyText));
         Jobs.JobFinished += async (job, code) =>
         {
@@ -645,6 +647,8 @@ public sealed partial class ModelsViewModel : ObservableObject
     private void SetOtherDownload(int pid, string what, DateTime? started)
     {
         if (pid == _otherDownloadPid && what == _otherDownloadWhat && started == _otherDownloadStart) return;
+        // First seen: what is in the downloads folder now isn't its doing unless written from here on.
+        _otherDownloadSnapshot = pid != 0 && Path.IsPathRooted(ModelsDir) ? DownloadMonitor.Snapshot(Path.Combine(ModelsDir, "downloads")) : new Dictionary<string, DateTime>();
         _otherDownloadPid = pid;
         _otherDownloadWhat = what;
         _otherDownloadStart = started;
@@ -675,14 +679,14 @@ public sealed partial class ModelsViewModel : ObservableObject
         var otherStart = _otherDownloadStart;
         bool download = job is null || job.Args is ["model", "install" or "update", ..];
         var what = job?.Label ?? $"Downloading {otherWhat}";
-        // Only the files this download wrote: since the job started, or since the process elsewhere started.
-        DateTime since = job is not null ? Jobs.CurrentStartedUtc : (otherStart ?? DateTime.Now).ToUniversalTime();
+        // Only the files this download wrote: new or written since the job started, or since the download elsewhere was first seen.
+        var before = job is not null ? Jobs.CurrentSnapshot : _otherDownloadSnapshot;
         bool dirOk = Path.IsPathRooted(ModelsDir) && Directory.Exists(ModelsDir);
         var downloads = dirOk ? Path.Combine(ModelsDir, "downloads") : "";
         bool delete = false;
         if (download)
         {
-            long bytes = dirOk ? DownloadMonitor.SizeOf(DownloadMonitor.PartialFilesSince(downloads, since)) : 0;
+            long bytes = dirOk ? DownloadMonitor.SizeOf(DownloadMonitor.PartialFilesChanged(downloads, before)) : 0;
             var queued = job is not null && Jobs.QueuedCount > 0
                 ? $" The {Jobs.QueuedCount} task{(Jobs.QueuedCount == 1 ? "" : "s")} queued after it still run; Remove takes a download off the queue." : "";
             var elsewhere = job is null ? " It was started outside Gufo Manager (a terminal or another copy); this stops it there too." : "";
@@ -700,7 +704,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         delete &= dirOk;
         (int Count, long Freed, List<string> Failed)? result = null;
         async Task DeleteAsync() =>
-            result = await Task.Run(() => DownloadMonitor.DeletePartial(DownloadMonitor.PartialFilesSince(downloads, since)));
+            result = await Task.Run(() => DownloadMonitor.DeletePartial(DownloadMonitor.PartialFilesChanged(downloads, before)));
 
         if (job is not null)
         {
@@ -722,6 +726,13 @@ public sealed partial class ModelsViewModel : ObservableObject
         }
 
         if (!download) { _host.Activity.Record($"Cancelled: {what}"); return; }
+        if (delete && result is null)
+        {
+            // Asked to delete, but the task ended on its own first: say so rather than "kept".
+            _host.Activity.Record($"\"{what}\" ended before it could be stopped; nothing was deleted");
+            Shell.Info($"\"{what}\" ended before it could be stopped, so nothing was deleted. Cancel a download while it runs to delete its part.", "Cancel the download");
+            return;
+        }
         if (!delete || result is not { } r) { _host.Activity.Record($"Cancelled: {what}; the part downloaded is kept, and downloading it again carries on from it"); return; }
         var note = r.Failed.Count == 0 ? "" : $"; {r.Failed.Count} file(s) still in use weren't deleted";
         _host.Activity.Record($"Cancelled: {what}; deleted the part downloaded ({r.Count} file(s), {Format.Size(r.Freed)}){note}", problem: r.Failed.Count > 0);
@@ -750,7 +761,8 @@ public sealed partial class ModelsViewModel : ObservableObject
     {
         var st = _monitor.Poll(ModelsDir, processes, _sizes);
         // "Elsewhere" means a gufo process none of our jobs started (not "our job isn't a download": our last one may still be exiting).
-        bool other = st is not null && !Jobs.IsOwnProcess(st.Pid);
+        // A gufo our job started, or a child of it (if gufo ever fetches through one), is ours.
+        bool other = st is not null && !Jobs.IsOwnProcess(st.Pid) && !Jobs.IsOwnProcess(processes.FirstOrDefault(p => p.Pid == st.Pid)?.ParentPid ?? 0);
         SetOtherDownload(other ? st!.Pid : 0, other ? st!.What : "", other ? processes.FirstOrDefault(p => p.Pid == st!.Pid)?.StartedAt : null);
         if (st is null)
         {

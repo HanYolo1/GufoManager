@@ -30,8 +30,11 @@ public sealed partial class JobQueue : ObservableObject
     // Written only by the job running (one at a time), read on the UI thread: swapped whole, never locked.
     private volatile int[] _ownPids = Array.Empty<int>();
 
-    /// <summary>0.63.0: when the running job started (UTC); its partial files are the ones written since.</summary>
-    public DateTime CurrentStartedUtc { get; private set; }
+    /// <summary>0.65.0: takes the snapshot of the partial download files when a job starts (set by the Models page).</summary>
+    public Func<IReadOnlyDictionary<string, DateTime>>? TakeSnapshot { get; set; }
+
+    /// <summary>0.65.0: the partial files there when the running job started; its own are the ones new or written since.</summary>
+    public IReadOnlyDictionary<string, DateTime> CurrentSnapshot { get; private set; } = new Dictionary<string, DateTime>();
 
     /// <summary>0.63.0: whether a gufo process is one a job here started (the running one or the two before it, which may still be exiting).</summary>
     public bool IsOwnProcess(int pid) => pid != 0 && _ownPids.Contains(pid);
@@ -118,7 +121,8 @@ public sealed partial class JobQueue : ObservableObject
             _cts = cts;
             _ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _afterCancel = null;
-            CurrentStartedUtc = DateTime.UtcNow;
+            try { CurrentSnapshot = TakeSnapshot?.Invoke() ?? new Dictionary<string, DateTime>(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { CurrentSnapshot = new Dictionary<string, DateTime>(); }
             void Started(int pid) => _ownPids = _ownPids.Append(pid).TakeLast(3).ToArray();
             try
             {

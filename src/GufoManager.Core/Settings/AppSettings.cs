@@ -196,6 +196,8 @@ public sealed class AppSettings
     public bool GatewayOwnNetwork { get; set; } = true;
     /// <summary>0.61.0: more ranges allowed, such as a VPN's ("100.64.0.0/10").</summary>
     public List<string> GatewayRanges { get; set; } = new();
+    /// <summary>0.65.0: other devices' addresses blocked on the Gateway page.</summary>
+    public List<string> GatewayBlocked { get; set; } = new();
     /// <summary>0.61.0: other devices must send <see cref="GatewayKey"/> as their API key (optional; on by default).</summary>
     public bool GatewayRequireKey { get; set; } = true;
     /// <summary>0.62.0: allowed devices may use Gufo Manager's MCP reading tools through the Gateway (/mcp). Off by default.</summary>

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.65.0
+
+- **Gateway: devices and blocking.** Under Other devices, a Devices list shows each device that used the Gateway
+  since Gufo Manager started (address, requests, last time; the 50 most recent). **Block** refuses its address whatever
+  key it sends; Unblock undoes it. Saved (not in a saved settings file), and
+  written to Activity. A device can come back with another address; a new key is the sure way to cut it off.
+- **Clear** for the Gateway's Recent requests and for Connect apps' "Seen earlier today". Chat already has New chat.
+- **Profile switches** show each step ("2 of 3: starting Voice") and have **Cancel**, which stops before the next
+  step and says after how many. One notification for a switch, once the servers it started have loaded.
+- **Uninstall**: Keep my data (and Esc) continues without removing anything of yours.
+- **Notifications** when a speed measure, quality check, power mode measure, profile switch or a long model load
+  (over 30 seconds) finishes, only while Gufo Manager isn't the window in front.
+- **Cancel a download, delete its part**: it now deletes only the files that download added or wrote to (compared
+  with what was there when it started), so another model's part you kept a moment before stays. If the download
+  ended on its own before it could be stopped, it says nothing was deleted.
+
 ## 0.64.0
 
 - **Quit asks first** while a download or another model task runs (it stops; a download carries on from there

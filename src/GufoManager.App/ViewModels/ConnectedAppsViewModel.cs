@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using GufoManager.App.Services;
 using GufoManager.Core.Servers;
 
@@ -43,6 +44,15 @@ public sealed partial class ConnectedAppsViewModel : ObservableObject
         OnPropertyChanged(nameof(HasRecent));
         VsCodeConnected = seen.Any(s => s.Now && AppConnections.GuideOf(s.Program) == "vscode");
         HermesConnected = seen.Any(s => s.Now && AppConnections.GuideOf(s.Program) == "hermes");
+    }
+
+    /// <summary>0.65.0: empties "Seen earlier today" (kept in memory only; the Usage page's counts stay); written to Activity.</summary>
+    [RelayCommand]
+    private void ClearSeen()
+    {
+        _host.Apps.ForgetEarlier();
+        Refresh();
+        _host.Activity.Record("Connect apps: \"Seen earlier today\" cleared");
     }
 
     private string ServerOf(int port) =>

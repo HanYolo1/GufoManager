@@ -83,6 +83,33 @@ public sealed class NetworkAccess
 {
     public bool OwnNetwork { get; init; }
     public IReadOnlyList<IpRange> Ranges { get; init; } = Array.Empty<IpRange>();
+    /// <summary>
+    /// 0.65.0: addresses blocked on the Gateway page, as <see cref="BlockKey"/> gives them: each one exact. Not by IPv6
+    /// /64 (unlike the wrong-key throttle): on a home network every device, this PC included, shares one /64.
+    /// </summary>
+    public IReadOnlyCollection<string> Blocked { get; init; } = Array.Empty<string>();
+
+    public bool IsBlocked(IPAddress? address) => address is not null && Blocked.Count > 0 && Blocked.Contains(AddressKey(address));
+
+    /// <summary>
+    /// 0.65.0: what a saved block entry blocks: exactly one address, written the same way every time ("::ffff:a.b.c.d" as
+    /// the IPv4 address, an IPv6 address without its %zone). Null for anything else, including "123" and ranges: it
+    /// blocks nothing, and the page shows it as not valid.
+    /// </summary>
+    public static string? BlockKey(string entry)
+    {
+        var e = entry.Trim();
+        int zone = e.IndexOf('%', StringComparison.Ordinal);
+        if (zone > 0) e = e[..zone];
+        return e.Contains('/', StringComparison.Ordinal) || !Util.Ip.TryParseStrict(e, out var a) ? null : AddressKey(a);
+    }
+
+    private static string AddressKey(IPAddress a)
+    {
+        a = a.Normalize();
+        if (a.AddressFamily == AddressFamily.InterNetworkV6 && a.ScopeId != 0) a = new IPAddress(a.GetAddressBytes());
+        return a.ToString();
+    }
     /// <summary>The key other devices must send (when <see cref="RequireKey"/>).</summary>
     public string? Key { get; init; }
     /// <summary>A key is asked for. Security review: with none stored, every other device is refused (fails closed).</summary>
@@ -98,7 +125,7 @@ public sealed class NetworkAccess
 
     public bool Allows(IPAddress? address)
     {
-        if (address is null) return false;
+        if (address is null || IsBlocked(address)) return false;
         if (Ranges.Any(r => r.Contains(address))) return true;
         return OwnNetwork && Local().Any(n => n.Trusted && n.Range.Contains(address));
     }
