@@ -68,8 +68,9 @@ public sealed class AppUnderTest : IDisposable
             { ["Id"] = id, ["Name"] = name, ["Kind"] = kind, ["Model"] = model, ["Port"] = port, ["StartAutomatically"] = auto };
             settings["Servers"] = new[]
             {
-                Server("text", "Test text", "Llm", "qwen27-q8", 39281, true),
-                Server("asr", "Speech", "Asr", "qwen3-asr", 39282, true),
+                // Ideas: load times measured here, so cards and rows show them (and estimates for the rest)
+                new Dictionary<string, object?>(Server("text", "Test text", "Llm", "qwen27-q8", 39281, true)) { ["LoadSeconds"] = 38 },
+                new Dictionary<string, object?>(Server("asr", "Speech", "Asr", "qwen3-asr", 39282, true)) { ["LoadSeconds"] = 12 },
                 Server("embed", "Embeddings", "Embedding", "embeddinggemma-2", 39283, true),
                 Server("image", "Pictures", "Image", "qwen-image-2.1-turbo", 39284, false),
                 // 0.59.2: a long GGUF file name, stopped, to show it ends in an ellipsis instead of being cut mid-letter
@@ -108,6 +109,15 @@ public sealed class AppUnderTest : IDisposable
                 new { Time = now.AddMinutes(-3), Text = "Run: Speech (qwen3-asr, port 39282)", Problem = false },
             };
             File.WriteAllText(Path.Combine(local, "activity.jsonl"), string.Join("\n", activity.Select(a => JsonSerializer.Serialize(a))) + "\n");
+            // Ideas: the Activity page was last looked at 6 hours ago (its "Since you last looked" card), and speed
+            // measurements for two installed text models that aren't running (their Ready to run rows)
+            settings["ActivitySeenAt"] = now.AddHours(-6);
+            var speed = new[]
+            {
+                new { Time = now.AddDays(-2), Model = "qwen4-35b-a3b-q4", MtpSource = "", GufoVersion = "0.9.2", Context = 32768, Sessions = 1, TokensPerSecond = 61.4, Tokens = 512, DraftTokens = (int?)null, DraftAccepted = (int?)null },
+                new { Time = now.AddDays(-1), Model = "qwen4-35b-a3b-q8", MtpSource = "", GufoVersion = "0.9.2", Context = 32768, Sessions = 1, TokensPerSecond = 44.8, Tokens = 512, DraftTokens = (int?)null, DraftAccepted = (int?)null },
+            };
+            File.WriteAllText(Path.Combine(local, "speed-history.jsonl"), string.Join("\n", speed.Select(s => JsonSerializer.Serialize(s))) + "\n");
         }
         File.WriteAllText(Path.Combine(Root, "settings.json"), JsonSerializer.Serialize(settings));
 
