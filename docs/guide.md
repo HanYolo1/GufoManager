@@ -337,10 +337,9 @@ Optional, off until you press **Turn on** on the **Connect** page, **Other devic
 `http://127.0.0.1:41100/v1`, and name a model. Gufo Manager passes each request to the Gufo server running that
 model, changing only the model name to the one that server answers to.
 
-- It never picks a model on its own: only the model the app names, or an **alias** you set. An unknown or stopped
-  model gets an error listing the names that work now.
-- **Aliases** (such as `code` or `fast`) belong to a task profile and work while that profile is the active one.
-  Edit them on the Connect page, Other devices. `GET /v1/models` lists the names that work now.
+- It never picks a model on its own: only the setup the app names, by its **name** (shown on its page; rename it
+  with **Name...**), or a model's own name for that model's default setup. An unknown or stopped model gets an
+  error listing the names that work now. `GET /v1/models` lists the names that work now.
 - Answers stream back as they come, and an app hanging up cancels its request. The `X-Gufo-Served-By` header
   names the server that answered.
 - It listens on this PC only (unless you let other devices in, below) and stores nothing that's asked or answered. The page lists the last 30 requests

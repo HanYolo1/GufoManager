@@ -44,23 +44,12 @@ public sealed partial class GatewayDeviceRow(string address, bool invalid = fals
 /// <summary>One recent request (no content).</summary>
 public sealed record GatewayRequestRow(string Time, string App, string Asked, string Answer, string Took, bool Failed);
 
-/// <summary>One alias of the profile being edited.</summary>
-public sealed partial class GatewayAliasRow(string name, string serverId, IReadOnlyList<ServerChoice> servers) : ObservableObject
-{
-    public string Name { get; } = name;
-    public IReadOnlyList<ServerChoice> Servers { get; } = servers;
-    [ObservableProperty] private string _serverId = serverId;
-    public event Action? Changed;
-    partial void OnServerIdChanged(string value) => Changed?.Invoke();
-}
-
-public sealed record ServerChoice(string Id, string Name);
 public sealed record GatewayWait(int Seconds, string Text) { public override string ToString() => Text; }
 public sealed record GatewayIdle(int Minutes, string Text) { public override string ToString() => Text; }
 
 /// <summary>
 /// 0.45.0: Connect > Other devices. Off: one card that says what it is, with "Turn on". On: the address, the names apps can
-/// use now, the aliases of each task profile, and the last requests (in memory only, no content).
+/// use now, and the last requests (in memory only, no content).
 /// </summary>
 public sealed partial class GatewayViewModel : ObservableObject
 {
@@ -77,18 +66,10 @@ public sealed partial class GatewayViewModel : ObservableObject
     [ObservableProperty] private string _address = "";
     [ObservableProperty] private string _activeText = "";
     [ObservableProperty] private string _portText = "";
-    [ObservableProperty] private string _aliasProfile = "";
-    [ObservableProperty] private string _newAlias = "";
-    [ObservableProperty] private ServerChoice? _newAliasServer;
-    [ObservableProperty] private string _aliasMessage = "";
     [ObservableProperty] private string _copiedText = "";
 
     public ObservableCollection<GatewayNameRow> Names { get; } = new();
     public ObservableCollection<GatewayRequestRow> Recent { get; } = new();
-    public ObservableCollection<string> Profiles { get; } = new();
-    public ObservableCollection<GatewayAliasRow> Aliases { get; } = new();
-    public ObservableCollection<ServerChoice> ProfileServers { get; } = new();
-    public bool HasProfiles => Profiles.Count > 0;
     public bool HasRecent => Recent.Count > 0;
     /// <summary>Review fix: no names yet (no server running): the page says what to do instead of an empty list.</summary>
     public bool NoNames => Names.Count == 0;
@@ -579,7 +560,6 @@ public sealed partial class GatewayViewModel : ObservableObject
     public void Shown(bool visible)
     {
         if (!visible) { _timer.Stop(); return; }
-        RefreshProfiles();
         RefreshNames();
         RefreshNetworkText();
         RefreshNetworkStatus();
@@ -590,10 +570,9 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         var now = _snapshot();
         ActiveText = now.ActiveProfile is { } p
-            ? $"Task profile: {p.Name}{(p.Id == _host.Settings.LastProfileId ? " (the one you last switched to)" : "")}. Its aliases work now."
-            : _host.Settings.Profiles.Count == 0 ? "No task profiles: apps use model names." : "No task profile is active (what runs matches none), so aliases don't work now; model names do.";
-        var rows = GatewayRouter.Names(now).Select(n => new GatewayNameRow(n.Name,
-            n.Alias ? $"alias → {n.Server.Name} ({n.Server.ServedModel})" : n.Server.Name)).ToList();
+            ? $"Profile: {p.Name}{(p.Id == _host.Settings.LastProfileId ? " (the one you last switched to)" : "")}."
+            : "";
+        var rows = GatewayRouter.Names(now).Select(n => new GatewayNameRow(n.Name, n.Server.Name)).ToList();
         if (!rows.SequenceEqual(Names)) { Names.Clear(); foreach (var r in rows) Names.Add(r); OnPropertyChanged(nameof(NoNames)); }
     }
 
@@ -618,7 +597,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         var answer = r.ServedBy is not null ? $"{r.ServedBy}{(r.Started ? ", started for it" : "")}{(r.Status == 200 ? "" : $" ({r.Status})")}" : $"refused ({r.Status})";
         var took = r.FirstByteMilliseconds is { } fb ? $"{r.Milliseconds / 1000.0:0.0} s (first part {fb / 1000.0:0.0} s)" : $"{r.Milliseconds / 1000.0:0.0} s";
         Recent.Insert(0, new GatewayRequestRow(r.Time.ToString("HH:mm:ss", CultureInfo.CurrentCulture), app,
-            r.Asked.Length == 0 ? r.Path : (r.Alias is null ? r.Asked : r.Asked + " (alias)"), r.Error is null ? answer : $"{answer}: {r.Error}", took, r.Status >= 400));
+            r.Asked.Length == 0 ? r.Path : r.Asked, r.Error is null ? answer : $"{answer}: {r.Error}", took, r.Status >= 400));
         while (Recent.Count > 30) Recent.RemoveAt(Recent.Count - 1);
         OnPropertyChanged(nameof(HasRecent));
     }
@@ -637,60 +616,5 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (_apps.Count > 500) _apps.Clear();
         _apps[clientPort] = n;
         return n;
-    }
-
-    // ---- Aliases, edited per task profile
-
-    public void RefreshProfiles()
-    {
-        var names = _host.Settings.Profiles.Select(p => p.Name).ToList();
-        if (!names.SequenceEqual(Profiles)) { Profiles.Clear(); foreach (var n in names) Profiles.Add(n); }
-        if (!Profiles.Contains(AliasProfile)) AliasProfile = Profiles.FirstOrDefault() ?? "";
-        else LoadAliases();
-        OnPropertyChanged(nameof(HasProfiles));
-    }
-
-    partial void OnAliasProfileChanged(string value) => LoadAliases();
-
-    private TaskProfile? EditedProfile => _host.Settings.Profiles.FirstOrDefault(p => p.Name == AliasProfile);
-
-    private void LoadAliases()
-    {
-        Aliases.Clear(); ProfileServers.Clear(); AliasMessage = "";
-        if (EditedProfile is not { } p) return;
-        foreach (var id in p.Servers)
-            if (_host.Settings.Servers.FirstOrDefault(s => s.Id == id) is { } sp) ProfileServers.Add(new ServerChoice(sp.Id, sp.Name));
-        foreach (var (alias, id) in p.Aliases.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            var row = new GatewayAliasRow(alias, id, ProfileServers.ToList());
-            row.Changed += () => { if (EditedProfile is { } e) { e.Aliases[row.Name] = row.ServerId; _host.Save(); RefreshNames(); } };
-            Aliases.Add(row);
-        }
-        NewAliasServer = ProfileServers.FirstOrDefault();
-    }
-
-    [RelayCommand]
-    private void AddAlias()
-    {
-        if (EditedProfile is not { } p) return;
-        var name = NewAlias.Trim();
-        if (NewAliasServer is null) { AliasMessage = "This profile runs no models yet. Add some to it on the Profiles page first."; return; }
-        var models = _host.Installed().SelectMany(m => new[] { m.Key, m.Model });
-        if (Core.Servers.Setups.AliasProblem(_host.Settings, name, p, models) is { } problem) { AliasMessage = problem; return; }
-        p.Aliases[name] = NewAliasServer.Id;
-        _host.Save();
-        NewAlias = "";
-        LoadAliases();
-        RefreshNames();
-    }
-
-    [RelayCommand]
-    private void RemoveAlias(GatewayAliasRow? row)
-    {
-        if (row is null || EditedProfile is not { } p) return;
-        p.Aliases.Remove(row.Name);
-        _host.Save();
-        LoadAliases();
-        RefreshNames();
     }
 }

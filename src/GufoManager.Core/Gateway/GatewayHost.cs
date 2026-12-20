@@ -14,13 +14,13 @@ namespace GufoManager.Core.Gateway;
 /// <param name="ClientPort">The app's own TCP port, to find which program sent it.</param>
 /// <param name="Asked">The model name the app sent ("" for none).</param>
 /// <param name="ServedBy">The server that answered, or null when refused.</param>
-public sealed record GatewayRecord(DateTime Time, int ClientPort, string Method, string Path, string Asked, string? Alias,
+public sealed record GatewayRecord(DateTime Time, int ClientPort, string Method, string Path, string Asked,
     string? ServedBy, string? Model, int Status, long Milliseconds, long? FirstByteMilliseconds, string? Error, string? ServerId = null, bool Started = false,
     string? From = null);
 
 /// <summary>
 /// 0.45.0: the Gateway. One OpenAI-compatible address on 127.0.0.1 that passes each request to the Gufo server
-/// running the model it names (or an alias of the active task profile). The body passes unchanged, except the
+/// running the model it names (a setup's name, or a model's own name for its default setup). The body passes unchanged, except the
 /// "model" field, which is set to the name the server answers to. Answers stream back as they come. Each answer
 /// says who answered in an X-Gufo-Served-By header. Nothing is stored.
 /// </summary>
@@ -246,7 +246,7 @@ public sealed class GatewayHost : IDisposable
                 client.Dispose();
                 try
                 {
-                    Served?.Invoke(new GatewayRecord(DateTime.Now, remote?.Port ?? 0, "", "(connection)", "", null, null, null, 403, 0, null,
+                    Served?.Invoke(new GatewayRecord(DateTime.Now, remote?.Port ?? 0, "", "(connection)", "", null, null, 403, 0, null,
                         $"{from} {why}", From: from));
                 }
                 catch (Exception) { /* a listener's problem must never break the Gateway */ }
@@ -298,7 +298,7 @@ public sealed class GatewayHost : IDisposable
                 {
                     const string slow = "Too many requests: wrong keys from this device. Wait a minute, then send the Gateway's key.";
                     await WriteErrorAsync(stream, 429, slow, _cts.Token, "rate_limit_error", null);
-                    Record(from, clientPort, head, "", null, null, 429, clock, null, slow);
+                    Record(from, clientPort, head, "", null, 429, clock, null, slow);
                     return;
                 }
                 var refusal = from is null ? Refusal(head, Port) : RemoteRefusal(head, Port, address!, Network);
@@ -306,7 +306,7 @@ public sealed class GatewayHost : IDisposable
                 if (refusal is { } r)
                 {
                     await WriteErrorAsync(stream, r.Status, r.Text, _cts.Token, r.Status == 401 ? "authentication_error" : "forbidden", null);
-                    Record(from, clientPort, head, "", null, null, r.Status, clock, null, r.Text);
+                    Record(from, clientPort, head, "", null, r.Status, clock, null, r.Text);
                     return;
                 }
 
@@ -331,14 +331,14 @@ public sealed class GatewayHost : IDisposable
                     if (from is null || Mcp is null)
                     {
                         await WriteErrorAsync(stream, 404, "Not found: programs on this PC use Gufo Manager's MCP endpoint (Connect apps, Agent tools).", call.Token);
-                        Record(from, clientPort, head, "", null, null, 404, clock, null, "MCP is for other devices here");
+                        Record(from, clientPort, head, "", null, 404, clock, null, "MCP is for other devices here");
                         return;
                     }
                     var text = Encoding.UTF8.GetString(body);
                     var answer = await Mcp(text, from, Network?.McpControlInEffect == true, call.Token);
                     if (answer is null) await WriteAsync(stream, 202, "application/json", Array.Empty<byte>(), null, call.Token);
                     else await WriteAsync(stream, 200, "application/json", Encoding.UTF8.GetBytes(answer), null, call.Token);
-                    Record(from, clientPort, head, McpWhat(text), null, "Gufo Manager (MCP)", answer is null ? 202 : 200, clock, null, null);
+                    Record(from, clientPort, head, McpWhat(text), "Gufo Manager (MCP)", answer is null ? 202 : 200, clock, null, null);
                     return;
                 }
                 if (head.Method == "GET" && path is "/v1/models" or "/models")
@@ -366,14 +366,14 @@ public sealed class GatewayHost : IDisposable
                     {
                         await WriteChunkAsync(stream, Encoding.UTF8.GetBytes("data: " + GatewayRouter.ErrorBody(route.Error!, "server_error", null) + "\n\n"), call.Token);
                         await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), call.Token);
-                        Record(from, clientPort, head, asked ?? "", route.Alias, wanted.Name, 503, clock, null, route.Error, null, wanted.Id);
+                        Record(from, clientPort, head, asked ?? "", wanted.Name, 503, clock, null, route.Error, null, wanted.Id);
                         return;
                     }
                 }
                 if (!route.Ok)
                 {
                     await WriteErrorAsync(stream, route.Status, route.Error!, call.Token);
-                    Record(from, clientPort, head, asked ?? "", route.Alias, null, route.Status, clock, null, route.Error);
+                    Record(from, clientPort, head, asked ?? "", null, route.Status, clock, null, route.Error);
                     return;
                 }
 
@@ -381,13 +381,13 @@ public sealed class GatewayHost : IDisposable
                 try
                 {
                     var (status, firstByte) = await ForwardAsync(stream, head, body, asked, route, clock, progress, call.Token);
-                    Record(from, clientPort, head, asked ?? "", route.Alias, route.Server!.Name, status, clock, firstByte, null, route.Model, route.Server.Id, started);
+                    Record(from, clientPort, head, asked ?? "", route.Server!.Name, status, clock, firstByte, null, route.Model, route.Server.Id, started);
                 }
                 catch (Exception e) when (e is HttpIOException or HttpRequestException && progress.Answering)
                 {
                     // The server stopped while answering (it crashed or was stopped). The app sees the answer end
                     // without its last chunk; Recent requests says what happened.
-                    Record(from, clientPort, head, asked ?? "", route.Alias, route.Server!.Name, 502, clock, progress.FirstByte,
+                    Record(from, clientPort, head, asked ?? "", route.Server!.Name, 502, clock, progress.FirstByte,
                         $"{route.Server.Name} stopped while answering.", route.Model, route.Server.Id, started);
                 }
                 catch (HttpRequestException e)
@@ -400,14 +400,14 @@ public sealed class GatewayHost : IDisposable
                         await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), call.Token);
                     }
                     else await WriteErrorAsync(stream, 502, text, call.Token, "server_error", null);
-                    Record(from, clientPort, head, asked ?? "", route.Alias, route.Server.Name, 502, clock, null, detail, route.Model, route.Server.Id, started);
+                    Record(from, clientPort, head, asked ?? "", route.Server.Name, 502, clock, null, detail, route.Model, route.Server.Id, started);
                 }
                 finally { Interlocked.Decrement(ref _inFlight); }
             }
             catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or InvalidDataException or ObjectDisposedException)
             {
                 if (head is not null && e is OperationCanceledException && !_cts.IsCancellationRequested)
-                    Record(from, clientPort, head, asked ?? "", route?.Alias, route?.Server?.Name, 499, clock, progress.FirstByte,
+                    Record(from, clientPort, head, asked ?? "", route?.Server?.Name, 499, clock, progress.FirstByte,
                         "The app hung up before the answer finished.", route?.Model, route?.Server?.Id, started);
             }
             catch (Exception e)
@@ -418,7 +418,7 @@ public sealed class GatewayHost : IDisposable
                     try { await WriteErrorAsync(stream, 500, from is null ? "Gufo Manager's Gateway failed: " + e.Message : "Gufo Manager's Gateway failed. Details are on the PC running it.", _cts.Token, "server_error", null); }
                     catch (Exception w) when (w is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
                 if (head is not null)
-                    Record(from, clientPort, head, asked ?? "", route?.Alias, route?.Server?.Name, 500, clock, null, "The Gateway failed: " + e.Message, route?.Model);
+                    Record(from, clientPort, head, asked ?? "", route?.Server?.Name, 500, clock, null, "The Gateway failed: " + e.Message, route?.Model);
             }
         }
     }
@@ -434,12 +434,12 @@ public sealed class GatewayHost : IDisposable
         try { call.Cancel(); } catch (ObjectDisposedException) { }
     }
 
-    private void Record(string? from, int clientPort, McpHttpHost.Head h, string asked, string? alias, string? servedBy, int status, Stopwatch clock,
+    private void Record(string? from, int clientPort, McpHttpHost.Head h, string asked, string? servedBy, int status, Stopwatch clock,
         long? firstByte, string? error, string? model = null, string? serverId = null, bool started = false)
     {
         try
         {
-            Served?.Invoke(new GatewayRecord(DateTime.Now, clientPort, h.Method, h.Target.Split('?')[0], asked, alias, servedBy, model,
+            Served?.Invoke(new GatewayRecord(DateTime.Now, clientPort, h.Method, h.Target.Split('?')[0], asked, servedBy, model,
                 status, clock.ElapsedMilliseconds, firstByte, error, serverId, started, from));
         }
         catch (Exception) { /* a listener's problem must never break a request */ }

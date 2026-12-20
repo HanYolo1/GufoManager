@@ -574,6 +574,7 @@ public sealed partial class MainViewModel : ObservableObject
                 ? $"New Server and Profiles layout: started fresh from the installed models; the old settings are kept in {backup}"
                 : "New Server and Profiles layout: one setup per installed model");
         EnsureSetups();
+        DropOldAliases();
         if (fresh) { StartMcp(); Gateway.Apply(); }
         await RunStartupProfileAsync();
         _ = Updates.CheckOptionsAsync(notify: false);

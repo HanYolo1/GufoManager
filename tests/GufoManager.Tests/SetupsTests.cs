@@ -161,8 +161,6 @@ public class SetupsTests
         Assert.Contains("another model", Setups.NicknameProblem(s, "QWEN3.8-coder", q, others));
         Assert.NotNull(Setups.NicknameProblem(s, "default", q, others));
         Assert.NotNull(Setups.NicknameProblem(s, "bad/name", q, others));
-        s.Profiles.Add(new TaskProfile { Id = "p", Name = "Code", Aliases = { ["coder"] = q.Id } });
-        Assert.Contains("alias", Setups.NicknameProblem(s, "coder", q, others));
         Assert.Null(Setups.NicknameProblem(s, "Qwen 27 Main_2", q, others));          // spaces and _ as in aliases
         Assert.Null(Setups.NicknameProblem(s, "qwen4-35b-a3b", q, others));           // its own model's name
         Assert.Equal("qwen3.8-coder-2", Setups.UniqueNickname(s, "qwen3.8-coder", null, others));
@@ -193,10 +191,12 @@ public class SetupsTests
     }
 
     [Fact]
-    public void Aliases_ignore_case_after_loading()
+    public void Old_aliases_are_read_to_be_dropped_and_never_written()
     {
-        var t = System.Text.Json.JsonSerializer.Deserialize<TaskProfile>("{\"Aliases\":{\"Code\":\"a\"}}", SettingsStore.Json)!;
-        Assert.True(t.Aliases.ContainsKey("code"));
+        var t = System.Text.Json.JsonSerializer.Deserialize<TaskProfile>("{\"Aliases\":{\"code\":\"a\"}}", SettingsStore.Json)!;
+        Assert.Equal("a", t.OldAliases!["code"]);
+        t.OldAliases = null;
+        Assert.DoesNotContain("Aliases", System.Text.Json.JsonSerializer.Serialize(t, SettingsStore.Json));
     }
     [Fact]
     public void A_deleted_setups_port_isnt_handed_out_again_soon()

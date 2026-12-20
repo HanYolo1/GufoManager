@@ -95,7 +95,6 @@ public sealed partial class MainViewModel
         {
             Name = ProfileSwitch.UniqueName(p.Name + " copy", profiles),
             Servers = p.Servers.ToList(),
-            Aliases = new(p.Aliases, StringComparer.OrdinalIgnoreCase),
             Context = new(p.Context),
             Uses = p.Uses.ToList(),
         };

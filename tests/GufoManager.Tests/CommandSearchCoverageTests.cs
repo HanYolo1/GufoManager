@@ -43,8 +43,6 @@ public class CommandSearchCoverageTests
         ["RenameModel"] = Row + " (a model's nickname: its ... menu on Models, or Nickname beside Model in a server's Settings)", ["RenameOwn"] = Row,
         ["StartFromSettings"] = "the picked server's Start on its Settings page; the Overview cards start servers",
         ["OpenStatusItem"] = "a button on each line under the Overview's status line; it opens that line's page",
-        ["AddAlias"] = "needs a name and a server typed beside it (Connect > Other devices)",
-        ["RemoveAlias"] = "a button on each alias's own row (Connect > Other devices)",
         ["SavePort"] = "needs the port typed beside it (Connect > Other devices, Port)",
         ["AddRange"] = "needs a range typed beside it (Connect > Other devices, Other devices)",
         ["RemoveRange"] = "a button on each network's own row (Connect > Other devices, Other devices)",

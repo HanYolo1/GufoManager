@@ -12,31 +12,27 @@ namespace GufoManager.Tests;
 public class GatewayTests
 {
     private static GatewayServer Text(bool running = true, int port = 8080) =>
-        new("text", "Text model", "llm", $"http://127.0.0.1:{port}/v1", running ? "Qwen4-35B-A3B" : "", "qwen4-35b-a3b-q4", running);
+        new("text", "Text model", "llm", $"http://127.0.0.1:{port}/v1", running ? "Qwen4-35B-A3B" : "", "qwen4-35b-a3b-q4", running, false, "best");
     private static GatewayServer Small(bool running = true) =>
-        new("text-2", "Small text", "llm", "http://127.0.0.1:8090/v1", running ? "Qwen4-4B" : "", "qwen4-4b-q4", running);
+        new("text-2", "Small text", "llm", "http://127.0.0.1:8090/v1", running ? "Qwen4-4B" : "", "qwen4-4b-q4", running, false, "fast");
 
-    private static TaskProfile Coding() => new()
-    {
-        Id = "coding", Name = "Coding", Servers = { "text", "text-2" },
-        Aliases = { ["best"] = "text", ["fast"] = "text-2" },
-    };
+    private static TaskProfile Coding() => new() { Id = "coding", Name = "Coding", Servers = { "text", "text-2" } };
 
     private static GatewaySnapshot Now(TaskProfile? active, params GatewayServer[] servers)
     {
-        var voice = new TaskProfile { Id = "voice", Name = "Voice", Aliases = { ["voice"] = "tts" } };
+        var voice = new TaskProfile { Id = "voice", Name = "Voice" };
         return new GatewaySnapshot(servers, active, active is null ? new[] { voice } : new[] { active, voice });
     }
 
     [Fact]
-    public void Aliases_of_the_active_profile_and_real_names_route_to_the_server_by_its_served_name()
+    public void Setup_names_and_real_names_route_to_the_server_by_its_served_name()
     {
         var now = Now(Coding(), Text(), Small());
         var best = GatewayRouter.Resolve("best", now);
-        Assert.Equal(("Text model", "Qwen4-35B-A3B", "best"), (best.Server!.Name, best.Model, best.Alias));
+        Assert.Equal(("Text model", "Qwen4-35B-A3B"), (best.Server!.Name, best.Model));
         Assert.Equal("Small text", GatewayRouter.Resolve("FAST", now).Server!.Name);
         var real = GatewayRouter.Resolve("qwen4-35b-a3b-q4", now);
-        Assert.Equal(("Text model", "Qwen4-35B-A3B", (string?)null), (real.Server!.Name, real.Model, real.Alias));
+        Assert.Equal(("Text model", "Qwen4-35B-A3B"), (real.Server!.Name, real.Model));
         Assert.Equal("Qwen4-4B", GatewayRouter.Resolve("Qwen4-4B", Now(null, Text(), Small())).Model);
     }
 
@@ -45,7 +41,7 @@ public class GatewayTests
     {
         var none = GatewayRouter.Resolve(null, Now(Coding(), Text()));
         Assert.Equal(400, none.Status);
-        Assert.Contains("Available now: best, Qwen4-35B-A3B", none.Error);
+        Assert.Contains("Available now: best", none.Error);
 
         var unknown = GatewayRouter.Resolve("gpt-4o", Now(Coding(), Text()));
         Assert.Equal(404, unknown.Status);
@@ -56,20 +52,20 @@ public class GatewayTests
         Assert.Contains("\"fast\" (Small text) isn't running", stopped.Error);
 
         Assert.Contains("isn't running", GatewayRouter.Resolve("qwen4-4b-q4", Now(null, Text(), Small(running: false))).Error);
-        Assert.Contains("task profile \"Voice\", which isn't the active one", GatewayRouter.Resolve("voice", Now(Coding(), Text())).Error);
-        // Without an active profile, aliases don't apply.
-        Assert.False(GatewayRouter.Resolve("best", Now(null, Text())).Ok);
+        Assert.Equal(404, GatewayRouter.Resolve("voice", Now(Coding(), Text())).Status);   // old aliases mean nothing now
+        // A setup's name works without an active profile too.
+        Assert.True(GatewayRouter.Resolve("best", Now(null, Text())).Ok);
         Assert.Contains("No Gufo servers are running", GatewayRouter.Resolve("x", Now(null, Text(running: false))).Error);
     }
 
     [Fact]
-    public void The_model_list_names_aliases_and_running_models()
+    public void The_model_list_names_running_setups_by_their_names()
     {
         var list = JsonNode.Parse(GatewayRouter.ModelList(Now(Coding(), Text(), Small(running: false))))!;
         var ids = list["data"]!.AsArray().Select(d => (string?)d!["id"]).ToList();
-        Assert.Equal(new[] { "best", "Qwen4-35B-A3B" }, ids);
+        Assert.Equal(new[] { "best" }, ids);
         Assert.Equal("Text model", (string?)list["data"]![0]!["gufo_server"]);
-        Assert.Equal(true, (bool?)list["data"]![0]!["gufo_alias"]);
+        Assert.Null(list["data"]![0]!["gufo_alias"]);
         Assert.Equal(true, (bool?)list["data"]![0]!["gufo_running"]);
     }
 
@@ -78,8 +74,8 @@ public class GatewayTests
     {
         var now = Now(Coding(), Text(), Small(running: false));
         var list = JsonNode.Parse(GatewayRouter.ModelList(now, startable: true))!["data"]!.AsArray();
-        Assert.Equal(new[] { "best", "fast", "Qwen4-35B-A3B", "qwen4-4b-q4" }, list.Select(d => (string?)d!["id"]));
-        Assert.Equal(new bool?[] { true, false, true, false }, list.Select(d => (bool?)d!["gufo_running"]));
+        Assert.Equal(new[] { "best", "fast" }, list.Select(d => (string?)d!["id"]));
+        Assert.Equal(new bool?[] { true, false }, list.Select(d => (bool?)d!["gufo_running"]));
         // Each listed stopped name is one a request may start.
         Assert.NotNull(GatewayRouter.Resolve("fast", now).Startable);
         Assert.NotNull(GatewayRouter.Resolve("qwen4-4b-q4", now).Startable);
@@ -92,15 +88,11 @@ public class GatewayTests
     }
 
     [Fact]
-    public void Alias_names_are_checked_and_removed_with_their_server()
+    public void A_removed_server_leaves_its_profiles()
     {
-        Assert.True(GatewayRouter.ValidAlias("code-1.5_b"));
-        Assert.True(GatewayRouter.ValidAlias("has space"));   // the same rules as setup names
-        Assert.False(GatewayRouter.ValidAlias("has/slash"));
-        Assert.False(GatewayRouter.ValidAlias(""));
         var p = Coding();
         ProfileSwitch.Forget(new[] { p }, "text-2");
-        Assert.Equal(new[] { "best" }, p.Aliases.Keys);
+        Assert.Equal(new[] { "text" }, p.Servers);
     }
 
     private static McpHttpHost.Head H(string type, string method = "POST", string target = "/v1/chat/completions", string? host = "127.0.0.1:41100", string? origin = null)
@@ -255,7 +247,7 @@ public class GatewayTests
         await Task.Delay(100);
         lock (records)
         {
-            Assert.Contains(records, r => r is { Status: 200, Alias: "best", ServedBy: "Text model", Model: "Qwen4-35B-A3B" } && r.FirstByteMilliseconds is not null);
+            Assert.Contains(records, r => r is { Status: 200, Asked: "best", ServedBy: "Text model", Model: "Qwen4-35B-A3B" } && r.FirstByteMilliseconds is not null);
             Assert.Contains(records, r => r is { Status: 503, Asked: "fast", ServedBy: null });
         }
     }

@@ -14,16 +14,12 @@ public sealed class TaskProfile
     /// <summary>Ids of the managed servers (<see cref="ServerProfile.Id"/>) that run in this profile.</summary>
     public List<string> Servers { get; set; } = new();
     /// <summary>
-    /// 0.45.0: names apps can send to the Gateway instead of a model ("code", "fast"), each the id of a server in this
-    /// profile. Used only while this profile is the active one.
+    /// The Gateway aliases of 0.45.0 to the redesign, read from older settings only so they can be dropped with a note
+    /// in Activity (setup names are the only names apps use now). Never written.
     /// </summary>
-    /// <summary>Case is ignored, also after loading (the JSON reader makes its own dictionary, so the setter copies it).</summary>
-    public Dictionary<string, string> Aliases
-    {
-        get => _aliases;
-        set => _aliases = new(value ?? new(), StringComparer.OrdinalIgnoreCase);
-    }
-    private Dictionary<string, string> _aliases = new(StringComparer.OrdinalIgnoreCase);
+    [System.Text.Json.Serialization.JsonPropertyName("Aliases")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? OldAliases { get; set; }
     /// <summary>Redesign: context tokens per setup id while this profile runs it (0 or missing: the setup's own).</summary>
     public Dictionary<string, int> Context { get; set; } = new();
     /// <summary>Redesign: how it was made ("builder" with these uses, "copy", "empty"), for the card's line.</summary>
@@ -160,7 +156,6 @@ public static class ProfileSwitch
         foreach (var p in profiles)
         {
             p.Servers.RemoveAll(id => id == serverId);
-            foreach (var alias in p.Aliases.Where(kv => kv.Value == serverId).Select(kv => kv.Key).ToList()) p.Aliases.Remove(alias);
         }
     }
 }

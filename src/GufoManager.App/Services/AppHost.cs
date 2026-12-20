@@ -93,7 +93,7 @@ public sealed class AppHost
 
     /// <summary>
     /// Redesign: one name per setup. Asks for the setup's name (empty: back to the model's own), checks that no other
-    /// setup, model, alias or reserved name has it, saves it and logs it to Activity. False when nothing changed.
+    /// setup, model or reserved name has it, saves it and logs it to Activity. False when nothing changed.
     /// </summary>
     public bool AskSetupName(Core.Servers.ServerProfile p, string? fullName = null)
     {

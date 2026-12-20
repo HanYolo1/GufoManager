@@ -106,6 +106,7 @@ public static class SettingsTransfer
         // An old-layout file: only its general settings (its servers and profiles were made the old way).
         if (imported.Layout < Setups.Layout) return;
         target.Profiles = imported.Profiles;
+        foreach (var t in target.Profiles) t.OldAliases = null;   // Gateway aliases are gone
         // 0.53.0: rules come over, but only suggest here until allowed again on this PC.
         target.ProfileRules = imported.ProfileRules.Select(r => { r.SwitchOnItsOwn = false; return r; }).ToList();
         foreach (var p in imported.Servers)

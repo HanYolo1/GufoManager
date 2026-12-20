@@ -44,20 +44,6 @@ public static class Setups
         return slug.Length == 0 ? "model" : slug;
     }
 
-    /// <summary>Why a Gateway alias can't be used, or null: the same rules as setup names, and no setup or model may have it.</summary>
-    public static string? AliasProblem(AppSettings s, string name, TaskProfile profile, IEnumerable<string>? modelNames = null)
-    {
-        var n = (name ?? "").Trim();
-        if (!ValidNickname(n)) return $"Use letters, digits, spaces, dots, dashes and underscores, at most {MaxNickname} characters (for example code, fast, best).";
-        if (Reserved.Contains(n)) return $"\"{n}\" means something else to apps. Pick another name.";
-        if (profile.Aliases.ContainsKey(n)) return $"\"{n}\" is already an alias here.";
-        if (s.Servers.FirstOrDefault(p => string.Equals(p.Nickname, n, StringComparison.OrdinalIgnoreCase)) is { } setup)
-            return $"\"{n}\" is the setup \"{setup.DisplayName}\"'s name. Pick another, so it's always clear which one an app gets.";
-        if (s.Servers.Any(p => string.Equals(p.Model, n, StringComparison.OrdinalIgnoreCase)) || modelNames?.Any(m => string.Equals(m, n, StringComparison.OrdinalIgnoreCase)) == true)
-            return $"\"{n}\" is a model's own name. Pick another, so it's always clear which one an app gets.";
-        return null;
-    }
-
     /// <summary>The longest nickname.</summary>
     public const int MaxNickname = 40;
 
@@ -71,10 +57,9 @@ public static class Setups
     private static bool Taken(AppSettings s, string name, ServerProfile? except, IEnumerable<string>? otherModels) =>
         Reserved.Contains(name)
         || s.Servers.Any(p => p != except && string.Equals(p.Nickname, name, StringComparison.OrdinalIgnoreCase))
-        || (otherModels?.Any(m => string.Equals(m, name, StringComparison.OrdinalIgnoreCase)) ?? false)
-        || s.Profiles.Any(t => t.Aliases.ContainsKey(name));
+        || (otherModels?.Any(m => string.Equals(m, name, StringComparison.OrdinalIgnoreCase)) ?? false);
 
-    /// <summary>A nickname no other setup, other model, alias or reserved name has: the wanted one, else with -2, -3...</summary>
+    /// <summary>A nickname no other setup, other model or reserved name has: the wanted one, else with -2, -3...</summary>
     public static string UniqueNickname(AppSettings s, string wanted, ServerProfile? except = null, IEnumerable<string>? otherModels = null)
     {
         var others = otherModels?.ToList();
@@ -84,13 +69,13 @@ public static class Setups
         return name;
     }
 
-    /// <summary>The allowed characters for setup names and Gateway aliases alike: letters, digits, spaces, ".", "-" and "_".</summary>
+    /// <summary>The allowed characters for setup names (the names apps send): letters, digits, spaces, ".", "-" and "_".</summary>
     public static bool ValidNickname(string? name) =>
         name is { Length: > 0 and <= MaxNickname } n && n == n.Trim() && n.All(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' or ' ');
 
     /// <summary>
     /// Why a nickname can't be used, or null. It's the setup's name in Gufo Manager and the name apps send, so it must not
-    /// be another setup's, another installed model's name or id, an alias of a profile, or a reserved name.
+    /// be another setup's, another installed model's name or id, or a reserved name.
     /// </summary>
     public static string? NicknameProblem(AppSettings s, string nickname, ServerProfile setup, IEnumerable<string>? otherModels = null)
     {
@@ -106,8 +91,6 @@ public static class Setups
             return $"\"{n}\" is the model's own name, which means its default setup. Pick another name, or make this setup the default.";
         if (otherModels?.Any(m => string.Equals(m, n, StringComparison.OrdinalIgnoreCase)) == true)
             return $"\"{n}\" is another model's name: apps asking for that model would get this one. Pick another name.";
-        if (s.Profiles.FirstOrDefault(t => t.Aliases.ContainsKey(n)) is { } withAlias)
-            return $"\"{n}\" is an alias in profile \"{withAlias.Name}\". Pick another name.";
         return null;
     }
 

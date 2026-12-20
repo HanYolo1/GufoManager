@@ -10,6 +10,17 @@ namespace GufoManager.App.ViewModels;
 /// </summary>
 public sealed partial class MainViewModel
 {
+    /// <summary>Gateway aliases are gone (setup names are the only names apps use): old ones are dropped once, with a note.</summary>
+    private void DropOldAliases()
+    {
+        var old = _host.Settings.Profiles.Where(t => t.OldAliases is { Count: > 0 })
+            .Select(t => $"{t.Name}: {string.Join(", ", t.OldAliases!.Keys)}").ToList();
+        foreach (var t in _host.Settings.Profiles) t.OldAliases = null;
+        if (old.Count == 0) return;
+        _host.Save();
+        _host.Activity.Record($"Gateway aliases are no longer used; apps use setup names (rename a setup with Name... on its page). Dropped: {string.Join("; ", old)}");
+    }
+
     private RunnableModel? ModelOf(ServerProfile p) => Runnable().FirstOrDefault(m => Setups.Runs(p, m));
 
     private void SetupsChanged(ServerViewModel? open = null)
@@ -81,8 +92,7 @@ public sealed partial class MainViewModel
         if (!UndoBar.Instance.Proceed($"Delete the setup \"{p.DisplayName}\"? Profiles that use it lose it. Undo brings it back.", "Delete setup")) return;
         var servers = _host.Settings.Servers;
         int at = servers.IndexOf(p);
-        var before = _host.Settings.Profiles.Select(t => (t, Servers: t.Servers.ToList(), Aliases: new Dictionary<string, string>(t.Aliases, StringComparer.OrdinalIgnoreCase),
-                                                       Context: new Dictionary<string, int>(t.Context))).ToList();
+        var before = _host.Settings.Profiles.Select(t => (t, Servers: t.Servers.ToList(), Context: new Dictionary<string, int>(t.Context))).ToList();
         ServerProfile? newDefault = null;
         bool wasMain = _host.Settings.MainSetupId == p.Id;
         servers.Remove(p);
@@ -114,10 +124,9 @@ public sealed partial class MainViewModel
             }
             if (wasMain) _host.Settings.MainSetupId = p.Id;
             if (p.IsDefaultSetup) Setups.MakeDefault(_host.Settings, p);
-            foreach (var (t, s, a, c) in before)
+            foreach (var (t, s, c) in before)
             {
                 t.Servers = s;
-                t.Aliases.Clear(); foreach (var kv in a) t.Aliases[kv.Key] = kv.Value;
                 t.Context.Clear(); foreach (var kv in c) t.Context[kv.Key] = kv.Value;
             }
             SetupsChanged();

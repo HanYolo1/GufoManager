@@ -2269,7 +2269,7 @@
                                 <WrapPanel Margin="0,0,0,8">
                                     <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Apps send every request to one address."/>
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="About the Gateway" Margin="2,-12,0,-12"
-                                            ToolTip="Apps send every request to one address and name a model (or an alias). Gufo Manager passes the request to the server running that model. Optional. Gufo Manager never picks a model on its own: only the model the app names, or your profiles' aliases. It listens on this PC only unless you let other devices in below, stores nothing that's asked or answered, and each answer says which server gave it (X-Gufo-Served-By). Servers' own addresses keep working."/>
+                                            ToolTip="Apps send every request to one address and name a model. Gufo Manager passes the request to the server running that model. Optional. Gufo Manager never picks a model on its own: only the model the app names, or your profiles' aliases. It listens on this PC only unless you let other devices in below, stores nothing that's asked or answered, and each answer says which server gave it (X-Gufo-Served-By). Servers' own addresses keep working."/>
                                 </WrapPanel>
                                 <Button Content="Turn on" Style="{StaticResource Primary}" Command="{Binding TurnOnCommand}" HorizontalAlignment="Left"
                                         Visibility="{Binding IsOn, Converter={StaticResource FalseToVisible}}"/>
@@ -2440,44 +2440,6 @@
                                     <TextBlock Text="Stop it again" VerticalAlignment="Center" Margin="0,0,8,8"/>
                                     <ComboBox ItemsSource="{Binding IdleChoices}" SelectedItem="{Binding IdleChoice}" MinWidth="170" Margin="0,0,0,8" AutomationProperties.Name="When to stop servers the Gateway started"/>
                                 </WrapPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
-                            <StackPanel>
-                                <TextBlock Text="Aliases" Style="{StaticResource Section}"/>
-                                <WrapPanel Margin="0,0,0,8">
-                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Short names for a profile's servers, such as code or fast."/>
-                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="More about this" Margin="2,-12,0,-12"
-                                            ToolTip="Short names for a task profile's servers, such as code or fast. Apps keep the same name; switching profile changes the server it goes to."/>
-                                </WrapPanel>
-                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="Make a task profile on the Server page first."
-                                           Visibility="{Binding HasProfiles, Converter={StaticResource FalseToVisible}}"/>
-                                <StackPanel Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}">
-                                    <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding AliasProfile}" MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,8"
-                                              AutomationProperties.Name="Task profile for aliases"/>
-                                    <ItemsControl ItemsSource="{Binding Aliases}" Focusable="False">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <WrapPanel Margin="0,2">
-                                                    <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Mono}" Width="140" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                    <ComboBox ItemsSource="{Binding Servers}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding ServerId}"
-                                                              MinWidth="200" Margin="0,0,8,0" AutomationProperties.Name="{Binding Name, StringFormat='Server for alias {0}'}"/>
-                                                    <Button Content="Remove" Command="{Binding DataContext.RemoveAliasCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                            CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name, StringFormat='Remove alias {0}'}"/>
-                                                </WrapPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <WrapPanel Margin="0,8,0,0">
-                                        <TextBox Text="{Binding NewAlias, UpdateSourceTrigger=PropertyChanged}" Width="140" Margin="0,0,8,0" AutomationProperties.Name="New alias name"/>
-                                        <ComboBox ItemsSource="{Binding ProfileServers}" DisplayMemberPath="Name" SelectedItem="{Binding NewAliasServer}" MinWidth="200" Margin="0,0,8,0"
-                                                  AutomationProperties.Name="Server for the new alias"/>
-                                        <Button Content="Add alias" Command="{Binding AddAliasCommand}"/>
-                                    </WrapPanel>
-                                    <TextBlock Text="{Binding AliasMessage}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Visibility="{Binding AliasMessage, Converter={StaticResource TextToVisible}}"/>
-                                </StackPanel>
                             </StackPanel>
                         </Border>
 
