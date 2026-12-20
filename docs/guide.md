@@ -53,8 +53,8 @@ Then:
   (they share its memory bandwidth, so the servers answer more slowly meanwhile). Point at a model under Ready to
   run and a light part of the bar shows what running it would add, with how much would stay free.
 - **Ready to run**: every installed model that isn't running, the ones you used most recently first, with "Show
-  all" for the rest, a search box and a type filter. Each row says its size, its latest speed and quality score on
-  this PC ("52 tok/s, scored 41/50"), whether it fits in free GPU memory ("Stop Voice first to fit") and how long it
+  all" for the rest, a search box and a type filter. Each row says its size, its latest speed on this PC ("52
+  tok/s"; the quality score is in its tooltip), whether it fits in free GPU memory ("Stop Voice first to fit") and how long it
   took to load last time ("Loads in about 40 s"; "roughly" when it never loaded here and the time is estimated from
   the models that did). Its tooltip says when it was last used. **Run** starts it; › opens its settings. A model
   with more than one setup shows a setup picker beside Run. Before any model is installed, tiles (Chat, Voice to
@@ -481,7 +481,7 @@ through the Gateway at its address ending in `/mcp`, once you allow it: see [Gat
 - **Activity** (Insights) is what Gufo Manager did, newest first: starts, stops, crashes, updates, profile
   switches, settings changes, restores and apps connecting. Show all or only problems, search, **Copy** what's
   shown, or **Clear...** (Undo brings it back). When something happened since you last looked, a card at the top
-  says how much, and lists the newest problems among it ("Since you were away").
+  says how much, and lists the newest problems among it ("Since you last looked").
 - The first time another device uses the Gateway, a notification says so once (with the network it came from); block
   it on Connect > Other devices if you don't know it.
 

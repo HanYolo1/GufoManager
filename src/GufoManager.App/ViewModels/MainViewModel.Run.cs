@@ -29,8 +29,10 @@ public sealed partial class ReadyRow : ObservableObject
     public string TypeText => KindText + (Model.IsOwn ? ", your model" : "");
     /// <summary>Line 2: size, then the fit note and the load time (both for the picked setup).</summary>
     public string Detail => string.Join("  ·  ", new[] { Name != Model.Display ? Model.Display : "", Model.Bytes > 0 ? Format.Size(Model.Bytes) : "", Measured, FitText, LoadText }.Where(x => x.Length > 0));
-    /// <summary>Ideas: its latest speed and quality score on this PC ("52 tok/s, scored 41/50"), or "".</summary>
+    /// <summary>Ideas: its latest speed on this PC ("52 tok/s"), or "". Review: the score is in the tooltip, to keep line 2 short.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail), nameof(DetailTip))] private string _measured = "";
+    /// <summary>"Quality check: scored 41/50", for the tooltip; "" when it was never checked.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(DetailTip))] private string _scoreText = "";
     /// <summary>"Fits", "Stop Voice first to fit", or empty when the memory isn't known.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail), nameof(DetailTip))] private string _fitText = "";
     [ObservableProperty] private bool _fits = true;
@@ -47,7 +49,7 @@ public sealed partial class ReadyRow : ObservableObject
     public string Key => Model.Key + "|" + string.Join(",", Setups.Select(p => p.Id));
     public string RunName => $"Run {Name}";
     /// <summary>Ideas: line 2's tooltip: the line, then when it was last used ("Last used 3 days ago").</summary>
-    public string DetailTip => Detail + Environment.NewLine + (SelectedSetup.LastUsed is not { } t ? "Not used here yet"
+    public string DetailTip => Detail + (ScoreText.Length > 0 ? Environment.NewLine + ScoreText : "") + Environment.NewLine + (SelectedSetup.LastUsed is not { } t ? "Not used here yet"
         : DateTime.Now - t < TimeSpan.FromHours(1) ? "Last used within the hour" : $"Last used {Format.Span(DateTime.Now - t)} ago");
     public override string ToString() => Name;
 }
@@ -179,7 +181,8 @@ public sealed partial class MainViewModel
         foreach (var r in _ready)
         {
             UpdateFit(r);
-            r.Measured = Benchmarks.RowText(runs, r.Model.Model);
+            r.Measured = Benchmarks.RowSpeed(runs, r.Model.Model);
+            r.ScoreText = Benchmarks.RowScore(runs, r.Model.Model) is { Length: > 0 } sc ? "Latest quality check: " + sc : "";
             var (secs, est) = LoadTimes.One(Models.FileBytes(r.SelectedSetup.Model) ?? 0, r.SelectedSetup.LoadSeconds, rate);
             r.LoadText = LoadTimes.Text(secs, est);
             // The text server's place stopped by itself: why, the guide and the file check move here from the old card
@@ -258,6 +261,8 @@ public sealed partial class MainViewModel
     /// </summary>
     public void PickFirstUse()
     {
+        // Review: a page opened meanwhile (from the tray or a notification) stays; only the start page moves on
+        if (SelectedTab != Pages.Server) return;
         // Ideas: with nothing installed, the Server page's tiles ask what to do first (each opens Get models for it)
         if (NoModels && Models.Rows.Count > 0) { SelectedTab = Pages.Server; return; }
         SelectedTab = Pages.Models;

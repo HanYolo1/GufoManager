@@ -98,5 +98,8 @@ public class ProfilePickerTests
         Assert.Equal("62 tok/s, scored 8/10", Benchmarks.RowText(runs, "b"));
         Assert.Equal("9 tok/s", Benchmarks.RowText(runs, "c"));
         Assert.Equal("", Benchmarks.RowText(runs, "d"));
+        Assert.Equal("52 tok/s", Benchmarks.RowSpeed(runs, "a"));
+        Assert.Equal("scored 41/50", Benchmarks.RowScore(runs, "a"));
+        Assert.Equal("", Benchmarks.RowScore(runs, "c"));
     }
 }

@@ -320,6 +320,31 @@ public static class VpnNames
     }
 }
 
+/// <summary>Ideas: the devices that already used the Gateway, the first time the list is needed (after an upgrade).</summary>
+public static class KnownDevices
+{
+    private static readonly System.Text.RegularExpressions.Regex Address = new(
+        @"(?<![\w.:])(?:\d{1,3}(?:\.\d{1,3}){3}(?![\w.])|[0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{0,4}){2,7}(?![\w.:]))", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The blocked devices, and every device address named in a Gateway line of Activity ("Gateway: device
+    /// 100.92.1.5 used ...", "Gateway refused 3 request(s) from other devices (…)"), as <see cref="NetworkAccess.BlockKey"/>
+    /// writes them. Programs on this PC (loopback) are left out.
+    /// </summary>
+    public static List<string> Seed(IEnumerable<string> blocked, IEnumerable<string> activityTexts)
+    {
+        var found = new List<string>();
+        void Add(string text)
+        {
+            if (NetworkAccess.BlockKey(text) is { } key && IPAddress.TryParse(key, out var a) && !IPAddress.IsLoopback(a) && !found.Contains(key)) found.Add(key);
+        }
+        foreach (var b in blocked) Add(b);
+        foreach (var t in activityTexts.Where(t => t.StartsWith("Gateway", StringComparison.Ordinal)))
+            foreach (System.Text.RegularExpressions.Match m in Address.Matches(t)) Add(m.Value);
+        return found;
+    }
+}
+
 /// <summary>Windows' Network List Manager (netlistmgr.h), only as much as reading each adapter's network category needs.</summary>
 internal static class Nlm
 {

@@ -16,7 +16,7 @@ public sealed record ActivityEntry(DateTime Time, string Text, bool Problem = fa
 /// the settings backups, so restoring one doesn't rewrite the history of what happened.
 /// </summary>
 /// <summary>
-/// Ideas: "Since you were away" at the top of the Activity page: how much happened since the page was last looked at,
+/// Ideas: "Since you last looked" at the top of the Activity page: how much happened since the page was last looked at,
 /// and the problems among it (the newest three), so nothing that went wrong is missed in a long list.
 /// </summary>
 public static class ActivitySince

@@ -100,6 +100,12 @@ public sealed partial class GatewayViewModel : ObservableObject
             if (key is not null && Devices.Any(d => d.Address == key)) continue;
             Devices.Add(new GatewayDeviceRow(key ?? b, invalid: key is null) { Blocked = true });
         }
+        // Ideas: the first time (after an upgrade), the devices already known count as seen: no notification for them
+        if (host.Settings.GatewayKnownDevices is null)
+        {
+            host.Settings.GatewayKnownDevices = KnownDevices.Seed(host.Settings.GatewayBlocked, host.Activity.Recent(ActivityLog.Keep).Select(e => e.Text));
+            host.Save();
+        }
     }
 
     // ---- 0.61.0: other devices (through the Gateway only; servers stay on this PC)
@@ -470,7 +476,7 @@ public sealed partial class GatewayViewModel : ObservableObject
     /// </summary>
     private void FirstVisit(string address, string network, string? servedBy)
     {
-        var known = _host.Settings.GatewayKnownDevices;
+        var known = _host.Settings.GatewayKnownDevices ??= new();
         if (known.Contains(address)) return;
         known.Add(address);
         while (known.Count > 200) known.RemoveAt(0);

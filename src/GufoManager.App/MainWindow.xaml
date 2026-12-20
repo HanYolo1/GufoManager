@@ -971,7 +971,20 @@
                                                 </ItemsControl.ItemsPanel>
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <Border Background="{Binding Fill}" Height="16" ToolTip="{Binding Label}" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                                                        <Border Background="{Binding Fill}" Height="16" ToolTip="{Binding Label}">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="BorderThickness" Value="0,0,1,0"/>
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+                                                                    <Style.Triggers>
+                                                                        <!-- Ideas: the preview of a model not running yet: outlined, so it reads as "would add" in every theme -->
+                                                                        <DataTrigger Binding="{Binding IsPreview}" Value="True">
+                                                                            <Setter Property="BorderThickness" Value="1"/>
+                                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
                                                             <Border.Width>
                                                                 <MultiBinding Converter="{StaticResource FractionWidth}">
                                                                     <Binding Path="Fraction"/>
@@ -998,7 +1011,18 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
-                                                        <Border Width="10" Height="10" CornerRadius="2" Background="{Binding Fill}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                        <Border Width="10" Height="10" CornerRadius="2" Background="{Binding Fill}" VerticalAlignment="Center" Margin="0,0,6,0">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsPreview}" Value="True">
+                                                                            <Setter Property="BorderThickness" Value="1"/>
+                                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                        </Border>
                                                         <TextBlock Text="{Binding Label}" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </DataTemplate>
@@ -2976,11 +3000,11 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,12"
                                    Text="What Gufo Manager did, newest first: starts, stops, crashes, updates, profile switches, restores and apps connecting."/>
-                        <!-- Ideas: since you were away -->
+                        <!-- Ideas: since you last looked -->
                         <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasAwayText, Converter={StaticResource BoolToVis}}"
-                                AutomationProperties.Name="Since you were away">
+                                AutomationProperties.Name="Since you last looked">
                             <StackPanel>
-                                <TextBlock Text="Since you were away" FontWeight="SemiBold"/>
+                                <TextBlock Text="Since you last looked" FontWeight="SemiBold"/>
                                 <TextBlock Text="{Binding AwayText}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                 <ItemsControl ItemsSource="{Binding AwayProblems}" Focusable="False" Margin="0,4,0,0">
                                     <ItemsControl.ItemTemplate>

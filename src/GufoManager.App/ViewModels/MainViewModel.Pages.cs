@@ -43,7 +43,7 @@ public sealed partial class MainViewModel
     public bool ActivityEmpty => ActivityRows.Count == 0;
     public string ActivityEmptyText => ActivitySearch.Length > 0 || ActivityProblemsOnly ? "Nothing matches." : "Nothing yet.";
 
-    /// <summary>Ideas: "Since you were away": what happened since the page was last looked at ("" the first time, or when nothing did).</summary>
+    /// <summary>Ideas: "Since you last looked": what happened since the page was last looked at ("" the first time, or when nothing did).</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasAwayText))] private string _awayText = "";
     public bool HasAwayText => AwayText.Length > 0;
     public ObservableCollection<string> AwayProblems { get; } = new();

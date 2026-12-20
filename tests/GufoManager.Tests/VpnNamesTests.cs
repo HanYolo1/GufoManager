@@ -35,4 +35,19 @@ public class VpnNamesTests
         Assert.Equal("NetBird", local[1].Name);
         Assert.Equal("Ethernet", local[0].Name);
     }
+
+    [Fact]
+    public void Devices_already_known_after_an_upgrade_come_from_blocks_and_activity()
+    {
+        var activity = new[]
+        {
+            "Gateway: device 100.92.14.7 used MCP start_model Coder",
+            "Gateway refused 3 request(s) from other devices (192.168.1.30, fd00:1:2:3::9): not on an allowed network",
+            "Gateway turned on at http://127.0.0.1:41180/v1",
+            "Run: Coder at 12:30:45",
+            "Connected: 10.0.0.9 is not a Gateway line",
+        };
+        var known = KnownDevices.Seed(new[] { "192.168.1.40", "not an address" }, activity);
+        Assert.Equal(new[] { "192.168.1.40", "100.92.14.7", "192.168.1.30", "fd00:1:2:3::9" }, known);
+    }
 }
