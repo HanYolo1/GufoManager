@@ -75,7 +75,7 @@ public static class PrivacyCheck
         remote = remote.Where(r => !viaGateway(r.LocalPort)).ToList();
         if (gatewayUsers.Count > 0)
             items.Add(new PrivacyItem(PrivacyTone.Note, gatewayUsers.Count == 1 ? "Another device is using the Gateway now" : $"{gatewayUsers.Count} other devices are using the Gateway now",
-                string.Join(", ", gatewayUsers) + ". You allow other devices on the Gateway page.", PrivacyAction.OpenGateway, "Gateway settings"));
+                string.Join(", ", gatewayUsers) + ". You allow other devices on Connect > Other devices.", PrivacyAction.OpenGateway, "Gateway settings"));
         if (remote.Count > 0)
             items.Add(new PrivacyItem(PrivacyTone.Problem, "Another device is connected now",
                 string.Join("; ", remote.Select(r => $"{r.Address} to port {r.LocalPort} ({NameOf(r.LocalPort, servers, s)})")) + "."));

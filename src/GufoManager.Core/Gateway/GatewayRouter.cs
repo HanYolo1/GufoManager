@@ -59,7 +59,7 @@ public static class GatewayRouter
         {
             var target = now.Servers.FirstOrDefault(s => s.Id == serverId);
             if (target is null)
-                return GatewayRoute.Fail($"\"{model}\" in task profile \"{active.Name}\" points at a server that no longer exists. Change it on the Gateway page.");
+                return GatewayRoute.Fail($"\"{model}\" in task profile \"{active.Name}\" points at a server that no longer exists. Change it on Connect > Other devices.");
             if (!target.Running && target.Missing)
                 return GatewayRoute.Fail(MissingText($"\"{model}\"", target), 503) with { Alias = model };
             if (!target.Running)

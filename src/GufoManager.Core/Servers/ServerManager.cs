@@ -324,7 +324,7 @@ public sealed class ServerManager
     {
         if (p.IsOtherEngine) return StartEngine(p);
         var s = _settings();
-        if (!File.Exists(s.GufoExe)) return $"gufo.exe isn't at {s.GufoExe}. Install Gufo on the Updates page, or pick its folder in Settings.";
+        if (!File.Exists(s.GufoExe)) return $"gufo.exe isn't at {s.GufoExe}. Install Gufo on Settings > Updates, or pick its folder in Settings.";
         if (s.HardwareProblem is { } hw) return hw;
         if (string.IsNullOrWhiteSpace(p.Model)) return "Choose a model first.";
         var running = FindProcess(p, GufoProcesses.List());

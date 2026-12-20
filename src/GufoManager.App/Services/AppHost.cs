@@ -21,7 +21,7 @@ public sealed class AppHost
     public ServerOrigins Origins { get; }
     /// <summary>"Used by": programs connected to each server's port, and who used it last.</summary>
     public ServerUsers Users { get; } = new();
-    /// <summary>Programs connected to each server now and earlier today, for the Connect apps page.</summary>
+    /// <summary>Programs connected to each server now and earlier today, for the Connect page.</summary>
     public AppConnections Apps { get; } = new();
     /// <summary>Hears about each new gufo.exe within a second, so its starter is read before it exits.</summary>
     public GufoStartWatcher StartWatcher { get; } = new();

@@ -24,6 +24,8 @@ public class CommandSearchCoverageTests
         ["MoveProfileUp"] = "a profile card's menu",
         ["MoveProfileDown"] = "a profile card's menu",
         ["ExportProfile"] = "a profile card's menu",
+        ["ClearActivity"] = "the Activity page's Clear button, which asks first",
+        ["OpenBenchmarks"] = "a server's Benchmarks tab (Go to Benchmarks is listed)",
         ["OpenProfiles"] = "the Profiles... button beside the Server page's picker; Go to Profiles is listed",
         ["OpenSetup"] = "a Ready to run row's settings arrow",
         ["RunReady"] = "a Ready to run row's Run button",

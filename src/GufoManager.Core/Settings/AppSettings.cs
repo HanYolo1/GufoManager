@@ -124,7 +124,7 @@ public sealed class AppSettings
     /// <summary>The Gufo version a model type this version doesn't know was first seen with (0.30.0).</summary>
     public Dictionary<string, string> NewKindsSeen { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The Gufo version whose "What changed" card on the Updates page was dismissed (0.31.0).</summary>
+    /// <summary>The Gufo version whose "What changed" card on Settings > Updates was dismissed (0.31.0).</summary>
     public string? DismissedGufoChanges { get; set; }
 
     /// <summary>The GPU's memory in bytes, as Gufo last reported it at load (0: not seen yet).</summary>
@@ -199,7 +199,7 @@ public sealed class AppSettings
     /// <summary>0.65.1: how the Models page sorts Installed and Get models (one of its sort choices).</summary>
     public string ModelsInstalledSort { get; set; } = "Suggested order";
     public string ModelsCatalogSort { get; set; } = "Suggested order";
-    /// <summary>0.65.0: other devices' addresses blocked on the Gateway page.</summary>
+    /// <summary>0.65.0: other devices' addresses blocked on Connect > Other devices.</summary>
     public List<string> GatewayBlocked { get; set; } = new();
     /// <summary>0.61.0: other devices must send <see cref="GatewayKey"/> as their API key (optional; on by default).</summary>
     public bool GatewayRequireKey { get; set; } = true;

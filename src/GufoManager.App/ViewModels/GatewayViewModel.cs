@@ -59,7 +59,7 @@ public sealed record GatewayWait(int Seconds, string Text) { public override str
 public sealed record GatewayIdle(int Minutes, string Text) { public override string ToString() => Text; }
 
 /// <summary>
-/// 0.45.0: the Gateway page. Off: one card that says what it is, with "Turn on". On: the address, the names apps can
+/// 0.45.0: Connect > Other devices. Off: one card that says what it is, with "Turn on". On: the address, the names apps can
 /// use now, the aliases of each task profile, and the last requests (in memory only, no content).
 /// </summary>
 public sealed partial class GatewayViewModel : ObservableObject

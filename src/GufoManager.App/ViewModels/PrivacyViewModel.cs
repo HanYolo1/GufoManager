@@ -42,7 +42,7 @@ public sealed partial class PrivacyViewModel : ObservableObject
 
     /// <summary>0.61.0: the Gateway's Other devices is a separate setting.</summary>
     private string GatewayNote => _host.Settings.GatewayEnabled && _host.Settings.GatewayNetwork
-        ? "Other devices can use your models through the Gateway (Gateway page, Other devices)."
+        ? "Other devices can use your models through the Gateway (Connect page, Other devices)."
         : "The Gateway's Other devices setting, if you turn it on, lets other devices use them through the Gateway.";
 
     partial void OnOnlyThisDeviceChanged(bool value)

@@ -182,11 +182,11 @@ public sealed class McpServer
 
     /// <summary>0.44.0: what a control tool says when the token is asked for and wasn't sent.</summary>
     public const string NeedsToken = "This needs Gufo Manager's MCP token: starting, stopping and profile switches are protected by one. " +
-        "Set this app up again from Gufo Manager's Connect apps page (Agent tools), which adds the token; reading tools work without it.";
+        "Set this app up again from Gufo Manager's Connect page (Agent tools), which adds the token; reading tools work without it.";
 
     /// <summary>0.62.0: what a control tool says when another device calls it.</summary>
     public const string NotFromOtherDevices = "Not from other devices: starting, stopping and profile switches through MCP are off for other devices. " +
-        "The user can turn them on on Gufo Manager's Gateway page (Other devices). Reading works.";
+        "The user can turn them on on Gufo Manager's Connect > Other devices (Other devices). Reading works.";
 
     private async Task<JsonNode?> HandleOneAsync(JsonNode? message, McpCaller caller, CancellationToken ct)
     {

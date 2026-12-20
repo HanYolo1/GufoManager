@@ -304,7 +304,7 @@ public sealed partial class ModelsViewModel : ObservableObject
             OnPropertyChanged(nameof(ModelsDir));
             if (cat is null)
             {
-                SelectionText = _host.Cli.Exists ? "Couldn't run gufo to list models." : $"gufo.exe isn't at {_host.Settings.GufoExe}. Install Gufo on the Updates page.";
+                SelectionText = _host.Cli.Exists ? "Couldn't run gufo to list models." : $"gufo.exe isn't at {_host.Settings.GufoExe}. Install Gufo on Settings > Updates.";
                 _emptyReason = SelectionText; OnPropertyChanged(nameof(EmptyText));
                 Split();
                 return;

@@ -84,7 +84,7 @@ public sealed class NetworkAccess
     public bool OwnNetwork { get; init; }
     public IReadOnlyList<IpRange> Ranges { get; init; } = Array.Empty<IpRange>();
     /// <summary>
-    /// 0.65.0: addresses blocked on the Gateway page, as <see cref="BlockKey"/> gives them: each one exact. Not by IPv6
+    /// 0.65.0: addresses blocked on Connect > Other devices, as <see cref="BlockKey"/> gives them: each one exact. Not by IPv6
     /// /64 (unlike the wrong-key throttle): on a home network every device, this PC included, shares one /64.
     /// </summary>
     public IReadOnlyCollection<string> Blocked { get; init; } = Array.Empty<string>();

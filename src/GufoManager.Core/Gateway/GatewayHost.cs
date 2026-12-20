@@ -467,9 +467,9 @@ public sealed class GatewayHost : IDisposable
     public static (int Status, string Text)? RemoteRefusal(McpHttpHost.Head h, int port, IPAddress address, NetworkAccess? network)
     {
         if (network is not null && network.IsBlocked(address))
-            return (403, "Forbidden: this device is blocked on Gufo Manager's Gateway page.");
+            return (403, "Forbidden: this device is blocked on Gufo Manager's Connect > Other devices.");
         if (network is null || !network.Allows(address))
-            return (403, $"Forbidden: {address} isn't on a network Gufo Manager's Gateway accepts. Add it on the Gateway page, under Other devices.");
+            return (403, $"Forbidden: {address} isn't on a network Gufo Manager's Gateway accepts. Add it on the Connect page, under Other devices.");
         if (!IsThisPcHost(h["host"], port)) return (403, "Forbidden: wrong Host");
         // Security review: refuses requests web pages send (fetch, forms: Origin and/or Sec-Fetch-*). An http:// address
         // typed into a browser arrives without either and gets the key check like any app; that's acceptable only
@@ -477,10 +477,10 @@ public sealed class GatewayHost : IDisposable
         if (h["origin"] is not null || h.Headers.Keys.Any(k => k.StartsWith("sec-fetch-", StringComparison.OrdinalIgnoreCase)))
             return (403, "Forbidden: requests from web pages aren't allowed");
         if (!network.KeyOk(h["authorization"], h["x-api-key"]))
-            return (401, "Unauthorized: send the Gateway's key as the API key (Gateway page, Other devices).");
+            return (401, "Unauthorized: send the Gateway's key as the API key (Connect page, Other devices).");
         var path = h.Target.Split('?')[0];
         if (path == "/mcp")
-            return !network.Mcp ? (404, "Not found: MCP for other devices is off. It can be turned on on the Gateway page, under Other devices.")
+            return !network.Mcp ? (404, "Not found: MCP for other devices is off. It can be turned on on the Connect page, under Other devices.")
                 : h.Method != "POST" ? (405, "Method not allowed: send MCP requests with POST")
                 : null;
         if (path != "/models" && !path.StartsWith("/v1/", StringComparison.Ordinal))

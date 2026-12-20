@@ -73,7 +73,7 @@ public static class SettingsTransfer
         if (imported.McpControl && !current.McpControl)
             lines.Add("On the other PC, agent control (start, stop, switch) was on. It stays off here: turning it on asks first, in Settings.");
         if (imported.GatewayEnabled && !current.GatewayEnabled)
-            lines.Add("On the other PC, the Gateway was on. It stays off here: turn it on from the Gateway page if you want it.");
+            lines.Add("On the other PC, the Gateway was on. It stays off here: turn it on from Connect > Other devices if you want it.");
         if (imported.ProfileRules.Any(r => r.SwitchOnItsOwn))
             lines.Add("Some profile rules switched on their own on the other PC. Here they only suggest: allow switching per rule in Server > Rules.");
         return lines;

@@ -15,7 +15,9 @@ public enum ServerPage { Overview, Settings, Log, Benchmarks, Chat }
 /// <summary>The sidebar pages, in their order in MainWindow.xaml.</summary>
 public static class Pages
 {
-    public const int Server = 0, Profiles = 1, Models = 2, Connect = 3, Gateway = 4, Privacy = 5, Usage = 6, Hardware = 7, Updates = 8, Settings = 9, Help = 10;
+    public const int Server = 0, Profiles = 1, Models = 2, Connect = 3, Privacy = 4, Usage = 5, Benchmarks = 6, Hardware = 7, Activity = 8, Settings = 9, Help = 10;
+    /// <summary>Redesign: places that are now part of a page: Connect's "Other devices", and Settings' "Updates".</summary>
+    public const int Gateway = 100, Updates = 101;
 }
 
 /// <summary>A coloured part of the GPU memory bar: who uses it, and its share of the total.</summary>
@@ -52,7 +54,7 @@ public sealed partial class MainViewModel : ObservableObject
     public UpdatesViewModel Updates { get; }
     public SettingsViewModel Settings { get; }
     public OtherServersViewModel OtherServers { get; }
-    /// <summary>Requests and tokens per program (Connect apps page).</summary>
+    /// <summary>Requests and tokens per program (Connect page).</summary>
     public UsageViewModel Usage { get; }
     /// <summary>0.43.0: the Hardware page (the GPU now, power modes).</summary>
     public HardwareViewModel Hardware { get; }
@@ -78,12 +80,23 @@ public sealed partial class MainViewModel : ObservableObject
         if (vm.RestartCommand.CanExecute(null)) vm.RestartCommand.Execute(null);
         else Shell.Info($"{p.Name} can't be restarted right now. Stop and start it on the Server page.");
     }
-    /// <summary>0.45.0: the Gateway page.</summary>
+    /// <summary>0.45.0: Connect > Other devices.</summary>
     public GatewayViewModel Gateway { get; }
     public ConnectedAppsViewModel Apps { get; }
     private DateTime _lastGpuLook;
 
-    [ObservableProperty] private int _selectedTab;
+    private int _selectedTab;
+    /// <summary>The sidebar page. <see cref="Pages.Gateway"/> and <see cref="Pages.Updates"/> open the page they're part of.</summary>
+    public int SelectedTab
+    {
+        get => _selectedTab;
+        set
+        {
+            if (value == Pages.Gateway) { ConnectOther = true; value = Pages.Connect; }
+            else if (value == Pages.Updates) { SettingsUpdates = true; value = Pages.Settings; }
+            if (SetProperty(ref _selectedTab, value)) TabChanged(value);
+        }
+    }
     /// <summary>0.41.1: the text server's status line shows above every page but the Server page, whose card says the same.</summary>
 
     // ---- Server page: sub-page, and the server picked on the Overview for Settings and Log
@@ -535,8 +548,9 @@ public sealed partial class MainViewModel : ObservableObject
         Models.AddOwnServerFor = AddOwnServer;
         // A server card's note (newer model files, Gufo's own build): the Models page shows it, and offers Update.
         host.ModelNoticeActed += n => { SelectedTab = Pages.Models; Models.ActOn(n); };
-        // Entries can come from the poll's threads; the Help page updates while it shows.
-        host.Activity.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { if (SelectedTab == Pages.Help) RefreshActivity(); });
+        // Entries can come from the poll's threads; the Activity page updates while it shows.
+        host.Activity.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { if (SelectedTab == Pages.Activity) RefreshActivity(); });
+        Updates.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(UpdatesViewModel.UpdateAvailable) or nameof(UpdatesViewModel.AppRelease)) NotifyUpdatesBadge(); };
         host.ConfirmStart = ConfirmStart;
         Models.GpuRoom = () => _memory is { } m ? (m.Total, m.Free) : _host.Settings.GpuTotalBytes > 0 ? (_host.Settings.GpuTotalBytes, Math.Max(0, _host.Settings.GpuTotalBytes - (GpuMemory.AdapterUsed() ?? 0))) : null;
 
@@ -563,24 +577,17 @@ public sealed partial class MainViewModel : ObservableObject
         _ = AppCheckLoopAsync();
     }
 
-    partial void OnSelectedTabChanged(int value)
+    private void TabChanged(int value)
     {
         if (value == Pages.Models && !Models.Jobs.IsBusy) _ = Models.RefreshAsync();
         if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); Main.RefreshInstalledApps(); _ = RunAppCheckAsync(notify: false); }
         if (value == Pages.Usage) Usage.Refresh();
         Hardware.Shown(value == Pages.Hardware);
         Privacy.Shown(value == Pages.Privacy);
-        Gateway.Shown(value == Pages.Gateway);
-        if (value == Pages.Help) { Settings.RefreshEnvironment(); RefreshActivity(); }
-    }
-
-    /// <summary>The Help page's activity timeline (the latest 200 entries, newest first).</summary>
-    [ObservableProperty] private string _activityText = "";
-
-    private void RefreshActivity()
-    {
-        var lines = _host.Activity.Recent(200).Select(e => e.Line).ToList();
-        ActivityText = lines.Count == 0 ? "Nothing yet." : string.Join("\n", lines);
+        Gateway.Shown(value == Pages.Connect && ConnectOther);
+        if (value == Pages.Help) Settings.RefreshEnvironment();
+        if (value == Pages.Activity) RefreshActivity();
+        if (value == Pages.Benchmarks) TextServer.LoadBenchmarks();
     }
 
     private readonly DateTime _startedAt = DateTime.Now;
