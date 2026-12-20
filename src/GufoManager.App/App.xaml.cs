@@ -242,7 +242,7 @@ public partial class App : Application
         _tray.QuitRequested += async () => await QuitAsync();
         _host.Notify += (title, text, page) => { _notifyPage = page; _tray.ShowNotification(title, text); };
         // The owl's dot follows the text server (as the header does); the tooltip counts all servers.
-        _vm.StatusUpdated += () => _tray.SetStatus($"Gufo Manager: {_vm.ServersSummary}", _vm.Main.StateTone);
+        _vm.StatusUpdated += () => _tray.SetStatus(_vm.TrayTip, _vm.Main.StateTone);
 
         if (!background) ShowWindow();
         if (notWritable is not null)

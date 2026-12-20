@@ -389,6 +389,8 @@ public sealed partial class MainViewModel : ObservableObject
     public string ServerNavBadge => StatusTone == StatusTone.Bad ? "!" : "";
     /// <summary>The servers part alone ("2 of 3 servers running"), for the tray icon's tooltip.</summary>
     public string ServersSummary { get; private set; } = "";
+    /// <summary>Ideas: the tray icon's tooltip: "Gufo Manager: 2 of 3 models running · GPU 37%".</summary>
+    public string TrayTip { get; private set; } = "Gufo Manager";
     /// <summary>0.41.1: any server runs (Gufo Manager's or another app's): "Stop all..." is greyed out otherwise.</summary>
     [ObservableProperty] private bool _anyRunning;
 
@@ -404,6 +406,10 @@ public sealed partial class MainViewModel : ObservableObject
             : $"{running} of {total} models running";
         if (elsewhere > 0) servers += $", {elsewhere} started elsewhere";
         ServersSummary = servers;
+        // Ideas: the tray tooltip also says how full the GPU's memory is, when it fits in Windows' 63 characters
+        var tray = $"Gufo Manager: {servers}";
+        var gpu = _memory is { Total: > 0 } tm ? $" · GPU {tm.Percent:0}%" : "";
+        TrayTip = tray.Length + gpu.Length <= 63 ? tray + gpu : tray;
         AnyRunning = running + elsewhere > 0 || TextServer.State != ServerState.Stopped;
         var gpuPart = _memory is { } m ? $"GPU {MemoryPlan.Gb(Math.Max(m.Used, m.ServersBytes))} / {MemoryPlan.Gb(m.Total)}" : TextServer.GpuText;
         StatusLine = string.Join("  ·  ", new[] { servers, gpuPart, KeepingAwake ? "keeping the PC awake" : "", Updates.StatusShort }.Where(x => x.Length > 0));
