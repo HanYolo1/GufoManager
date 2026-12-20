@@ -54,6 +54,7 @@ public sealed partial class MainViewModel
         var s = _host.Settings;
         var profiles = s.Profiles;
         var cards = new List<ProfileCard>();
+        var rate = LoadRate();
         for (int i = 0; i < profiles.Count; i++)
         {
             var p = profiles[i];
@@ -69,8 +70,9 @@ public sealed partial class MainViewModel
             }
             long total = _memory?.Total ?? 0;
             string mem = bytes == 0 ? "" : total > 0 ? $"{(known ? "" : "at least ")}{MemoryPlan.Gb(bytes)} of {MemoryPlan.Gb(total)} GPU memory" : $"about {MemoryPlan.Gb(bytes)}";
-            int secs = setups.Sum(x => x.LoadSeconds);
-            if (secs > 0) mem = string.Join("  ·  ", new[] { mem, new ServerProfile { LoadSeconds = secs }.LoadText }.Where(x => x.Length > 0));
+            // Ideas: setups that never ran here get an estimate from the ones that did ("roughly")
+            var (secs, estimated) = LoadTimes.Sum(setups.Select(x => (Models.FileBytes(x.Model) ?? 0, x.LoadSeconds)), rate);
+            if (secs > 0) mem = string.Join("  ·  ", new[] { mem, LoadTimes.Text(secs, estimated) }.Where(x => x.Length > 0));
             bool fits = total == 0 || bytes <= total * (_memory?.WarnFraction ?? 1);
             cards.Add(new ProfileCard(p, chip, p.Name, chip.IsActive, s.StartupProfileId == p.Id, models, mem, fits, i > 0, i < profiles.Count - 1));
         }

@@ -76,7 +76,7 @@ public sealed class ServerProfile
 
     /// <summary>"Loads in about 40 s", "Loads in about 2 min", or "" before a load was measured.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public string LoadText => LoadSeconds <= 0 ? "" : LoadSeconds < 90 ? $"Loads in about {Math.Max(5, (LoadSeconds + 4) / 5 * 5)} s" : $"Loads in about {(LoadSeconds + 30) / 60} min";
+    public string LoadText => LoadTimes.Text(LoadSeconds);
 
     /// <summary>Redesign: the context a profile asked for when a switch started this setup (0: the setup's own). Kept while
     /// it runs (so the page doesn't see a pending restart, and a later switch can compare); any start that isn't a
