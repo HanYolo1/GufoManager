@@ -18,6 +18,10 @@ public sealed class TaskProfile
     /// profile. Used only while this profile is the active one.
     /// </summary>
     public Dictionary<string, string> Aliases { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Redesign: context tokens per setup id while this profile runs it (0 or missing: the setup's own).</summary>
+    public Dictionary<string, int> Context { get; set; } = new();
+    /// <summary>Redesign: how it was made ("builder" with these uses, "copy", "empty"), for the card's line.</summary>
+    public List<string> Uses { get; set; } = new();
 }
 
 /// <summary>A managed server as it is now, for planning a switch.</summary>

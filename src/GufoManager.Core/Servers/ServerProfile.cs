@@ -50,6 +50,16 @@ public sealed class ServerProfile
     /// <summary>Stable id; also names the log file.</summary>
     public string Id { get; set; } = "text";
     public string Name { get; set; } = "Text model";
+
+    /// <summary>
+    /// Redesign: the name apps and the Gateway see for this setup ("qwen4-35b-a3b", "qwen4-35b-a3b-long"). Unique among
+    /// setups; empty on servers saved before the redesign. Its port is <see cref="Port"/>.
+    /// </summary>
+    public string Nickname { get; set; } = "";
+    /// <summary>Redesign: the setup used when an app asks for the model by its plain name.</summary>
+    public bool IsDefaultSetup { get; set; }
+    /// <summary>Redesign: the port was given automatically (Reset to automatic brings that back).</summary>
+    public bool AutoPort { get; set; } = true;
     public ServerKind Kind { get; set; } = ServerKind.Llm;
 
     /// <summary>An installed model id, a Hugging Face repository, or a path to a GGUF file.</summary>

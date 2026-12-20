@@ -212,6 +212,12 @@ public sealed class AppSettings
     public string? GatewayKey { get; set; }
     /// <summary>0.46.0: the task profile last switched to; the Gateway's profile when what runs matches none.</summary>
     public string? LastProfileId { get; set; }
+    /// <summary>Redesign: 2 once settings use setups and the new profiles (see <see cref="Servers.Setups.FreshStart"/>).</summary>
+    public int Layout { get; set; }
+    /// <summary>Redesign: the setup pinned as Main ("Set as default"); null = the active profile's chat model.</summary>
+    public string? MainSetupId { get; set; }
+    /// <summary>Redesign: the profile switched to when Gufo Manager starts; null = none.</summary>
+    public string? StartupProfileId { get; set; }
     /// <summary>0.44.0: the MCP token, made when first needed. Left out of saved settings files and diagnostics.</summary>
     public string? McpToken { get; set; }
 

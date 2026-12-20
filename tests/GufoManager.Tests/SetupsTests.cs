@@ -1,0 +1,94 @@
+using GufoManager.Core.Servers;
+using GufoManager.Core.Settings;
+using Xunit;
+
+namespace GufoManager.Tests;
+
+/// <summary>Redesign: setups made from installed models, their nicknames and ports, and the fresh start.</summary>
+public class SetupsTests
+{
+    private static readonly RunnableModel Qwen = new("qwen4-35b-a3b", "Qwen4 35B-A3B", ServerKind.Llm, "qwen4-35b-a3b", 37_000_000_000);
+    private static readonly RunnableModel Coder = new("qwen3.8-coder", "Qwen3.8 Coder", ServerKind.Llm, "qwen3.8-coder", 20_000_000_000);
+    private static readonly RunnableModel Voice = new("qwen3-tts", "Qwen3 TTS", ServerKind.Tts, "qwen3-tts", 2_000_000_000);
+    private static readonly RunnableModel Own = new("own-1", "My GGUF", ServerKind.Llm, @"C:\llm\my.gguf", 9_000_000_000, OwnModelId: "own-1");
+
+    private static AppSettings Fresh() { var s = new AppSettings(); Setups.FreshStart(s, null); s.Servers.Clear(); return s; }
+
+    [Fact]
+    public void Every_installed_model_gets_one_default_setup_with_a_stable_port()
+    {
+        var s = Fresh();
+        var added = Setups.Ensure(s, new[] { Qwen, Coder, Voice, Own });
+        Assert.Equal(4, added.Count);
+        Assert.All(added, p => Assert.True(p.IsDefaultSetup));
+        Assert.Equal(new[] { 8080, 8090, 8082, 8091 }, added.Select(p => p.Port));
+        Assert.Equal(new[] { "qwen4-35b-a3b", "qwen3.8-coder", "qwen3-tts", "own-1" }, added.Select(p => p.Nickname));
+        Assert.Equal("own-1", added[3].OwnModel);
+        Assert.Empty(Setups.Ensure(s, new[] { Qwen, Coder, Voice, Own }));   // stable: nothing new the second time
+        Assert.Equal(8080, Setups.For(s, Qwen).Single().Port);
+    }
+
+    [Fact]
+    public void Another_setup_is_a_named_copy_with_its_own_nickname_and_port()
+    {
+        var s = Fresh();
+        Setups.Ensure(s, new[] { Qwen });
+        var main = Setups.For(s, Qwen)[0];
+        main.Context = 65536;
+        var copy = Setups.AddCopy(s, main, Qwen, "Long context");
+        Assert.Equal("qwen4-35b-a3b-long-context", copy.Nickname);
+        Assert.Equal("Qwen4 35B-A3B · Long context", copy.Name);
+        Assert.Equal(65536, copy.Context);
+        Assert.NotEqual(main.Port, copy.Port);
+        Assert.False(copy.IsDefaultSetup);
+        Assert.Same(main, Setups.For(s, Qwen)[0]);
+        Setups.MakeDefault(s, copy);
+        Assert.Same(copy, Setups.For(s, Qwen)[0]);
+        Assert.Same(copy, Setups.Resolve(s, "qwen4-35b-a3b", new[] { Qwen }));          // plain model name: the default setup
+        Assert.Same(copy, Setups.Resolve(s, copy.Nickname, new[] { Qwen }));             // a nickname: that setup
+        main.Nickname = "qwen4-fast";
+        Assert.Same(main, Setups.Resolve(s, "qwen4-fast", new[] { Qwen }));
+        Assert.Null(Setups.Resolve(s, "nope", new[] { Qwen }));
+    }
+
+    [Fact]
+    public void Nicknames_are_plain_and_unique()
+    {
+        var s = Fresh();
+        Setups.Ensure(s, new[] { Qwen, Coder });
+        var a = Setups.For(s, Qwen)[0];
+        Assert.Equal("qwen4-35b-a3b", Setups.Slug("Qwen4 35B-A3B"));
+        Assert.Null(Setups.NicknameProblem(s, "fast-chat", a));
+        Assert.NotNull(Setups.NicknameProblem(s, "fast chat", a));
+        Assert.NotNull(Setups.NicknameProblem(s, "", a));
+        Assert.Contains("already", Setups.NicknameProblem(s, "qwen3.8-coder", a));
+        Assert.Equal("qwen3.8-coder-2", Setups.UniqueNickname(s, "qwen3.8-coder"));
+    }
+
+    [Fact]
+    public void Fresh_start_backs_up_once_and_forgets_servers_and_profiles_only()
+    {
+        var dir = Directory.CreateTempSubdirectory("gm-redesign").FullName;
+        try
+        {
+            var file = Path.Combine(dir, "settings.json");
+            File.WriteAllText(file, "{\"old\":true}");
+            var s = new AppSettings { GatewayEnabled = true, ModelsDir = @"C:\llm\gufo", LastProfileId = "p" };
+            s.Servers.Add(new ServerProfile { Id = "old", Port = 9000 });
+            s.Profiles.Add(new TaskProfile { Id = "p", Name = "Old" });
+            var backup = Setups.FreshStart(s, file);
+            Assert.Equal(Path.Combine(dir, "settings.before-redesign.json"), backup);
+            Assert.Equal("{\"old\":true}", File.ReadAllText(backup!));
+            Assert.Single(s.Servers);
+            Assert.Empty(s.Profiles);
+            Assert.Null(s.LastProfileId);
+            Assert.True(s.GatewayEnabled);
+            Assert.Equal(@"C:\llm\gufo", s.ModelsDir);
+            Assert.Null(Setups.FreshStart(s, file));   // once only
+            File.WriteAllText(file, "{\"new\":true}");
+            s.Layout = 0; Setups.FreshStart(s, file);
+            Assert.Equal("{\"old\":true}", File.ReadAllText(backup!));   // the first backup is never overwritten
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}
