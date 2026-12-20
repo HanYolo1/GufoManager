@@ -66,6 +66,17 @@ public class SetupsTests
     }
 
     [Fact]
+    public void A_text_server_given_a_model_first_takes_the_models_name()
+    {
+        var s = new AppSettings();
+        Setups.FreshStart(s, null);
+        s.Servers[0].Model = "qwen4-35b-a3b";   // the old text server picked a model before the setups were made
+        Setups.Ensure(s, new[] { Qwen });
+        Assert.Equal(Qwen.Display, s.Servers[0].Name);
+        Assert.True(s.Servers[0].IsDefaultSetup);
+    }
+
+    [Fact]
     public void Nicknames_are_plain_and_unique()
     {
         var s = Fresh();

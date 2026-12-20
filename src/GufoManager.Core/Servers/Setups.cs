@@ -129,6 +129,8 @@ public static class Setups
                 mine[0].IsDefaultSetup = true;
             }
             foreach (var p in mine.Where(p => p.Nickname.Length == 0)) p.Nickname = UniqueNickname(s, m.Key, p);
+            // The text server's place, filled with a model before the setups were made, keeps its generic name otherwise.
+            foreach (var p in mine.Where(p => p.Name.Length == 0 || p.Name == Settings.SettingsStore.DefaultTextServer().Name)) p.Name = m.Display;
         }
         return added;
     }
