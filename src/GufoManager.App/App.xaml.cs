@@ -496,7 +496,11 @@ public partial class App : Application
         if (_vm?.Models.Jobs.CancelCurrent() is { } ended)
         {
             try { await ended.WaitAsync(TimeSpan.FromSeconds(10)); }
-            catch (TimeoutException) { App.LogError("Quit", new TimeoutException("The cancelled task didn't end within 10 s; quitting anyway.")); }
+            catch (TimeoutException)
+            {
+                _host?.Activity.Record("Quit: the cancelled task didn't end within 10 s; quitting anyway (a stuck gufo download may keep running)", problem: true);
+                App.LogError("Quit", new TimeoutException("The cancelled task didn't end within 10 s; quitting anyway."));
+            }
         }
         _vm?.Settings.SaveNow();
         _vm?.StopPolling();
