@@ -587,6 +587,8 @@ public class GatewayTests
         Assert.True(ll.IsBlocked(IPAddress.Parse("fe80::1%7")));
         // Blocked addresses stay on this PC: not in a saved settings file.
         Assert.DoesNotContain("100.92.1.77", GufoManager.Core.Settings.SettingsTransfer.Export(new GufoManager.Core.Settings.AppSettings { GatewayBlocked = new() { "100.92.1.77" } }));
+        // Ideas: nor are the devices seen before (for the new-device notification)
+        Assert.DoesNotContain("100.92.1.78", GufoManager.Core.Settings.SettingsTransfer.Export(new GufoManager.Core.Settings.AppSettings { GatewayKnownDevices = new() { "100.92.1.78" } }));
         Assert.Equal(401, GatewayHost.RemoteRefusal(Req(auth: null), 41100, phone, both)?.Status);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(origin: "http://192.168.1.20:41100"), 41100, phone, both)?.Status);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(host: "evil.example:41100"), 41100, phone, both)?.Status);

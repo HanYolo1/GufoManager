@@ -23,6 +23,7 @@ public static class SettingsHistory
         nameof(AppSettings.McpToken), // a secret: never written to Activity
         nameof(AppSettings.GatewayKey), // 0.61.0: likewise
         nameof(AppSettings.LastProfileId), nameof(AppSettings.RetiredPorts),
+        nameof(AppSettings.GatewayKnownDevices), // ideas: kept by Gufo Manager; a new device has its own Activity line
     };
 
     /// <summary>A setup's fields Gufo Manager keeps by itself, or that have their own Activity entry (name, default).</summary>

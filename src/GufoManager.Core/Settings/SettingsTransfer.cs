@@ -19,6 +19,7 @@ public static class SettingsTransfer
         copy.McpToken = null; // 0.44.0: a secret; the PC that loads the file makes its own
         copy.GatewayKey = null; // 0.61.0: likewise
         copy.GatewayBlocked = new(); // 0.65.0: other devices' addresses on this PC's network stay here
+        copy.GatewayKnownDevices = new(); // ideas: likewise
         copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.MeasuredGpuShapes = new(); copy.WeeklySummaryShown = null; copy.ScheduledUpdate = null; copy.LastGpuDriver = null; // about this PC, not settings
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
@@ -95,7 +96,7 @@ public static class SettingsTransfer
             // 0.61.0: letting other devices in stays as this PC has it (turning it on asks first).
             nameof(AppSettings.GatewayNetwork), nameof(AppSettings.GatewayKey),
             // Security review (0.61.0): who may come in stays as this PC has it too, so a file can't widen it or drop the key.
-            nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges), nameof(AppSettings.GatewayBlocked),
+            nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges), nameof(AppSettings.GatewayBlocked), nameof(AppSettings.GatewayKnownDevices),
             nameof(AppSettings.GatewayMcp), nameof(AppSettings.GatewayMcpControl), nameof(AppSettings.GatewayRest), nameof(AppSettings.GatewayManage),
             nameof(AppSettings.GatewayStartOnDemand), nameof(AppSettings.GatewayStartAny),
             // Redesign review: the layout, the startup profile and the Main pin are this PC's (a file can't start

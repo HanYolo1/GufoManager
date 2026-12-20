@@ -464,6 +464,21 @@ public sealed partial class GatewayViewModel : ObservableObject
     private string DeviceWhere(string address) =>
         System.Net.IPAddress.TryParse(address, out var a) ? VpnNames.Where(a, LocalNetworks.Cached(), _host.Settings.GatewayRanges) : "";
 
+    /// <summary>
+    /// Ideas: the first time a device is let in, a notification (no buttons; Block is on Connect > Other devices) and a
+    /// line in Activity. Remembered by address on this PC only (not in exported settings), the newest 200.
+    /// </summary>
+    private void FirstVisit(string address, string network, string? servedBy)
+    {
+        var known = _host.Settings.GatewayKnownDevices;
+        if (known.Contains(address)) return;
+        known.Add(address);
+        while (known.Count > 200) known.RemoveAt(0);
+        _host.Save();
+        var from = network.Length > 0 ? $"{address} ({network})" : address;
+        _host.RaiseNotify("A new device used the Gateway", $"{from}, for the first time{(servedBy is { Length: > 0 } s ? $", with {s}" : "")}. You can block it on Connect.", page: Pages.Connect);
+    }
+
     /// <summary>Refused requests from other devices go to Activity as one line a minute, not one each.</summary>
     private void CountRefused(GatewayRecord r)
     {
@@ -661,6 +676,7 @@ public sealed partial class GatewayViewModel : ObservableObject
             }
             dev.Requests++;
             dev.LastSeen = r.Time;
+            if (r.Status is not (401 or 403)) FirstVisit(key, dev.Network, r.ServedBy);
         }
         if (r.From is not null && r.Status is 401 or 403) CountRefused(r);
         var answer = r.ServedBy is not null ? $"{r.ServedBy}{(r.Started ? ", started for it" : "")}{(r.Status == 200 ? "" : $" ({r.Status})")}" : $"refused ({r.Status})";

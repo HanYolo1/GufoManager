@@ -204,6 +204,8 @@ public sealed class AppSettings
     public string ModelsCatalogSort { get; set; } = "Suggested order";
     /// <summary>0.65.0: other devices' addresses blocked on Connect > Other devices.</summary>
     public List<string> GatewayBlocked { get; set; } = new();
+    /// <summary>Ideas: devices that have used the Gateway before (no notification for them again). This PC's only.</summary>
+    public List<string> GatewayKnownDevices { get; set; } = new();
     /// <summary>0.61.0: other devices must send <see cref="GatewayKey"/> as their API key (optional; on by default).</summary>
     public bool GatewayRequireKey { get; set; } = true;
     /// <summary>0.62.0: allowed devices may use Gufo Manager's MCP reading tools through the Gateway (/mcp). Off by default.</summary>
