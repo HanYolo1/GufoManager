@@ -23,7 +23,7 @@ public sealed record FirewallState(IReadOnlyList<string> OffFor, IReadOnlyList<s
 /// <summary>The settings the check reports on.</summary>
 public sealed record PrivacySettings(bool OnlyThisDevice, bool AppUpdates, bool GufoUpdates, bool GatewayOn, int GatewayPort,
     bool McpOn, int McpPort, bool McpControl, bool McpToken,
-    bool GatewayNetwork = false, string GatewayNetworks = "", bool GatewayKey = false, bool GatewayMcp = false, bool GatewayMcpControl = false);
+    bool GatewayNetwork = false, string GatewayNetworks = "", bool GatewayKey = false, bool GatewayMcp = false, bool GatewayMcpControl = false, bool GatewayRest = false);
 
 /// <summary>
 /// 0.57.0, the privacy check (Privacy page): whether servers can be reached from other devices, who is connected from
@@ -92,6 +92,7 @@ public static class PrivacyCheck
                 (s.GatewayMcpControl ? " They can also use Gufo Manager's MCP tools: start servers, switch profiles, and stop servers, even ones programs on this PC are using."
                     : s.GatewayMcp ? " They can also read Gufo Manager's MCP tools (servers, models, GPU memory, errors), never start or stop anything" +
                         (s.GatewayKey ? "." : "; with no key asked for, anyone on those networks can read them.") : "") +
+                (s.GatewayRest ? " The same tools answer as a REST API at /gufo/v1, with the key only." : "") +
                 " Your servers themselves still listen on this PC only.", PrivacyAction.OpenGateway, "Gateway settings"));
         else if (s.GatewayOn) own.Add($"the Gateway (port {s.GatewayPort})");
         if (s.McpOn) own.Add($"agent tools (port {s.McpPort})");

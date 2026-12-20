@@ -120,6 +120,10 @@ public sealed class NetworkAccess
     public bool McpControl { get; init; }
     /// <summary>Whether control through MCP is in effect for other devices: never without a key.</summary>
     public bool McpControlInEffect => Mcp && McpControl && RequireKey && !string.IsNullOrEmpty(Key);
+    /// <summary>Redesign: with <see cref="Mcp"/>, the same tools as a REST API at /gufo/v1 (control as <see cref="McpControlInEffect"/>).</summary>
+    public bool Rest { get; init; }
+    /// <summary>Whether the REST API is in effect: always with a key, also for reading.</summary>
+    public bool RestInEffect => Mcp && Rest && RequireKey && !string.IsNullOrEmpty(Key);
     /// <summary>The networks this PC is on now (read again at most every 30 seconds by default).</summary>
     public Func<IReadOnlyList<LocalNetwork>> Local { get; init; } = LocalNetworks.Cached;
 

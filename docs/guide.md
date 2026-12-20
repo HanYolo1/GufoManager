@@ -397,6 +397,13 @@ models running here through the Gateway. Your servers themselves stay on this PC
   a line under the checkbox says when it isn't in effect. The memory check and busy checks apply as on this PC, and
   each action is written to Activity with the device's address, refused ones too. At most 3 such actions go in
   one request.
+- **REST API** (other devices, optional): with **Let them read Gufo Manager's MCP tools** on, tick **Also answer
+  as a REST API**. It always needs the key, sent as `Authorization: Bearer <key>`. `GET /gufo/v1/models` lists the
+  models and their setups; `POST /gufo/v1/models/{name}/start` and `/stop` start or stop one (a setup's name, or a
+  model's name for its default setup); `POST /gufo/v1/profiles/{name}/switch` switches profile. Starting, stopping and
+  switching work only while **Also let them start, stop and switch profiles** is on, and each is written to Activity
+  with the device's address. A refusal answers 403 (not allowed) or 409 (refused, with the reason). Requests from web
+  pages are refused, as for the rest of the Gateway.
 - Requests from a device that isn't allowed, without the key, or sent by a web page are refused (a device that
   isn't allowed is cut off before anything is read). An address typed into a phone's browser gets the same key
   check as an app, so it answers "Unauthorized" without the key: a quick way to see the device can reach this PC. A device that sends a wrong key 5 times within a minute is

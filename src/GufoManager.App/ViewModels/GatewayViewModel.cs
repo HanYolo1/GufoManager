@@ -88,6 +88,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         NetworkOn = host.Settings.GatewayNetwork; OwnNetwork = host.Settings.GatewayOwnNetwork; RequireKey = host.Settings.GatewayRequireKey;
         _mcpForDevices = host.Settings.GatewayMcp;
         _mcpControlForDevices = host.Settings.GatewayMcpControl;
+        _restForDevices = host.Settings.GatewayRest;
         _setting = false;
         foreach (var r in host.Settings.GatewayRanges) Ranges.Add(new GatewayRangeRow(r));
         foreach (var b in host.Settings.GatewayBlocked.Distinct())
@@ -193,10 +194,33 @@ public sealed partial class GatewayViewModel : ObservableObject
         RequireKey = s.GatewayRequireKey,
         Mcp = s.GatewayMcp && s.McpEnabled,
         McpControl = s.GatewayMcpControl && s.McpControl,
+        Rest = s.GatewayRest,
     };
 
     /// <summary>0.62.0: answers MCP requests from other devices (set by the main view model).</summary>
-    public Func<string, string, bool, CancellationToken, Task<string?>>? McpForOthers { get; set; }
+    public Func<string, string, bool, string, CancellationToken, Task<string?>>? McpForOthers { get; set; }
+
+    /// <summary>Redesign: the same tools as a REST API at /gufo/v1 (always with the key).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(RestNote))] private bool _restForDevices;
+
+    /// <summary>Why the REST API isn't in effect though ticked; empty when it is.</summary>
+    public string RestNote => !McpForDevices || !RestForDevices || RequireKey ? "" : "Not in effect: it needs Require a key on.";
+
+    partial void OnRestForDevicesChanged(bool value)
+    {
+        if (_setting) return;
+        if (value && McpControlForDevices && !Shell.ConfirmRisky("Devices with the Gateway's key will also be able to start and stop your servers and switch profiles " +
+                "through the REST API, as they can through MCP. Each action is written to Activity. Allow it?", "Gateway: other devices"))
+        {
+            _setting = true; RestForDevices = false; _setting = false;
+            return;
+        }
+        _host.Settings.GatewayRest = value;
+        _host.Save();
+        AccessChanged();
+        _host.Activity.Record((value ? "Gateway: other devices with the key can use the REST API (/gufo/v1)" : "Gateway: other devices can no longer use the REST API") +
+            (NetworkOn ? "" : " (other devices aren't allowed right now)"));
+    }
 
     /// <summary>0.62.0: allowed devices may also start, stop and switch through MCP.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(McpControlNote))] private bool _mcpControlForDevices;
@@ -227,7 +251,7 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     partial void OnMcpForDevicesChanged(bool value)
     {
-        OnPropertyChanged(nameof(McpControlNote));
+        OnPropertyChanged(nameof(McpControlNote)); OnPropertyChanged(nameof(RestNote));
         if (_setting) return;
         _host.Settings.GatewayMcp = value;
         _host.Save();
@@ -279,7 +303,7 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     partial void OnRequireKeyChanged(bool value)
     {
-        OnPropertyChanged(nameof(ShowKey));
+        OnPropertyChanged(nameof(ShowKey)); OnPropertyChanged(nameof(RestNote));
         if (_setting) return;
         if (!value && NetworkOn && !Shell.ConfirmRisky("Without the key, any device on the allowed networks can use your models. Stop asking for it?", "Gateway: other devices"))
         {
@@ -338,6 +362,8 @@ public sealed partial class GatewayViewModel : ObservableObject
                 // 0.62.0: the MCP address, for an app on the other device that speaks MCP.
                 if (access.Mcp)
                     rows.Add(new GatewayAddressRow(access.McpControlInEffect ? "MCP" : "MCP (reading tools)", rows[0].Url[..^3] + "/mcp", rows[0].Dhcp));
+                if (access.RestInEffect)
+                    rows.Add(new GatewayAddressRow(access.McpControlInEffect ? "REST API" : "REST API (reading)", rows[0].Url[..^3] + "/gufo/v1", rows[0].Dhcp));
             }
         }
         if (!rows.SequenceEqual(DeviceUrls))

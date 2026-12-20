@@ -107,8 +107,9 @@ public sealed class GatewayHost : IDisposable
     public Func<GatewayServer, int, CancellationToken, Task<string?>>? StartOnDemand { get; set; }
 
     /// <summary>0.62.0: answers an MCP request from another device (null when there's nothing to send back): the body, the
-    /// device's address, and whether control tools are allowed (<see cref="NetworkAccess.McpControlInEffect"/>).</summary>
-    public Func<string, string, bool, CancellationToken, Task<string?>>? Mcp { get; set; }
+    /// device's address, whether control tools are allowed (<see cref="NetworkAccess.McpControlInEffect"/>), and how it
+    /// came ("MCP", or "REST" for a /gufo/v1 request turned into the same tool call).</summary>
+    public Func<string, string, bool, string, CancellationToken, Task<string?>>? Mcp { get; set; }
     /// <summary>While a server starts, streaming requests get a comment line this often (so apps don't time out).</summary>
     public TimeSpan KeepAliveEvery { get; set; } = TimeSpan.FromSeconds(5);
 
@@ -312,7 +313,7 @@ public sealed class GatewayHost : IDisposable
 
                 byte[] body;
                 // 0.62.0 review: MCP bodies are limited to 1 MB while reading, not after reading up to 100 MB.
-                bool mcpPath = head.Target.Split('?')[0] == "/mcp";
+                bool mcpPath = head.Target.Split('?')[0] is "/mcp" || head.Target.StartsWith("/gufo/", StringComparison.Ordinal);
                 try { body = await reader.ReadBodyAsync(head, idle.Token, mcpPath ? McpHttpHost.MaxBody : null); }
                 catch (InvalidDataException e)
                 {
@@ -335,10 +336,29 @@ public sealed class GatewayHost : IDisposable
                         return;
                     }
                     var text = Encoding.UTF8.GetString(body);
-                    var answer = await Mcp(text, from, Network?.McpControlInEffect == true, call.Token);
+                    var answer = await Mcp(text, from, Network?.McpControlInEffect == true, "MCP", call.Token);
                     if (answer is null) await WriteAsync(stream, 202, "application/json", Array.Empty<byte>(), null, call.Token);
                     else await WriteAsync(stream, 200, "application/json", Encoding.UTF8.GetBytes(answer), null, call.Token);
                     Record(from, clientPort, head, McpWhat(text), "Gufo Manager (MCP)", answer is null ? 202 : 200, clock, null, null);
+                    return;
+                }
+                if (path.StartsWith("/gufo/", StringComparison.Ordinal))
+                {
+                    // REST for other devices only (RemoteRefusal let it through): the same MCP tool call, gates and Activity.
+                    if (from is null || Mcp is null || RestTool(path) is not { } rest)
+                    {
+                        await WriteErrorAsync(stream, 404, "Not found: the REST API is for other devices; programs on this PC use Gufo Manager's MCP endpoint.", call.Token);
+                        Record(from, clientPort, head, "", null, 404, clock, null, "REST is for other devices here");
+                        return;
+                    }
+                    var rpc = new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call",
+                        ["params"] = new System.Text.Json.Nodes.JsonObject { ["name"] = rest.Tool, ["arguments"] = rest.Arguments },
+                    }.ToJsonString(McpJson.Compact);
+                    var (status, json, why) = RestAnswer(await Mcp(rpc, from, Network?.McpControlInEffect == true, "REST", call.Token));
+                    await WriteAsync(stream, status, "application/json", Encoding.UTF8.GetBytes(json), null, call.Token);
+                    Record(from, clientPort, head, $"REST {head.Method} {path}", "Gufo Manager (REST)", status, clock, null, why);
                     return;
                 }
                 if (head.Method == "GET" && path is "/v1/models" or "/models")
@@ -479,6 +499,13 @@ public sealed class GatewayHost : IDisposable
         if (!network.KeyOk(h["authorization"], h["x-api-key"]))
             return (401, "Unauthorized: send the Gateway's key as the API key (Connect page, Other devices).");
         var path = h.Target.Split('?')[0];
+        if (path.StartsWith("/gufo/", StringComparison.Ordinal))
+            return !network.RestInEffect
+                    ? (404, network.Mcp && network.Rest ? "Not found: the REST API needs Require a key on, with a key, on Gufo Manager's Connect > Other devices."
+                        : "Not found: the REST API for other devices is off. It can be turned on on the Connect page, under Other devices.")
+                : RestTool(path) is not { } rest ? (404, "Not found: the REST API answers GET /gufo/v1/models, POST /gufo/v1/models/{name}/start and /stop, and POST /gufo/v1/profiles/{name}/switch")
+                : h.Method != rest.Method ? (405, $"Method not allowed: send {rest.Method}")
+                : null;
         if (path == "/mcp")
             return !network.Mcp ? (404, "Not found: MCP for other devices is off. It can be turned on on the Connect page, under Other devices.")
                 : h.Method != "POST" ? (405, "Method not allowed: send MCP requests with POST")
@@ -486,6 +513,56 @@ public sealed class GatewayHost : IDisposable
         if (path != "/models" && !path.StartsWith("/v1/", StringComparison.Ordinal))
             return (404, "Not found: Gufo Manager's Gateway answers under /v1 (for example /v1/chat/completions)");
         return null;
+    }
+
+    /// <summary>
+    /// The REST API (for other devices): GET /gufo/v1/models, POST /gufo/v1/models/{name}/start and /stop, POST
+    /// /gufo/v1/profiles/{name}/switch, as the MCP tool each one is. Null for any other path. A name is one path segment,
+    /// percent-decoded (a setup's name, a model's name, or a profile's name or id: the same rule as MCP).
+    /// </summary>
+    public static (string Method, string Tool, System.Text.Json.Nodes.JsonObject Arguments)? RestTool(string path)
+    {
+        var parts = path.Split('/');
+        if (parts.Length < 4 || parts[0] != "" || parts[1] != "gufo" || parts[2] != "v1") return null;
+        if (parts.Length == 4 && parts[3] == "models") return ("GET", "list_models", new());
+        if (parts.Length != 6) return null;
+        var name = Uri.UnescapeDataString(parts[4]).Trim();
+        if (name.Length is 0 or > 200 || name.Any(char.IsControl)) return null;
+        return (parts[3], parts[5]) switch
+        {
+            ("models", "start") => ("POST", "start_model", new() { ["name"] = name }),
+            ("models", "stop") => ("POST", "stop_model", new() { ["name"] = name }),
+            ("profiles", "switch") => ("POST", "switch_profile", new() { ["profile"] = name }),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// A REST answer from the MCP one: the tool's JSON as it is (a sentence as {"message": ...}) with 200; a refusal as
+    /// {"error": {"message": ...}} with 403 (not allowed: control off, or not from other devices) or 409 (refused: not
+    /// found, busy, memory); anything else 500. Also the error text, for Recent requests.
+    /// </summary>
+    public static (int Status, string Json, string? Error) RestAnswer(string? mcpAnswer)
+    {
+        static string Err(string message, string type) =>
+            new System.Text.Json.Nodes.JsonObject { ["error"] = new System.Text.Json.Nodes.JsonObject { ["message"] = message, ["type"] = type } }.ToJsonString(McpJson.Compact);
+        System.Text.Json.Nodes.JsonNode? node = null;
+        try { node = mcpAnswer is null ? null : System.Text.Json.Nodes.JsonNode.Parse(mcpAnswer); }
+        catch (System.Text.Json.JsonException) { }
+        if (node?["error"]?["message"]?.GetValue<string>() is { } rpcError) return (403, Err(rpcError, "forbidden"), rpcError);
+        if (node?["result"] is not System.Text.Json.Nodes.JsonObject result || result["content"]?[0]?["text"]?.GetValue<string>() is not { } text)
+            return (500, Err("Gufo Manager gave no answer.", "server_error"), "no answer");
+        if (result["isError"]?.GetValue<bool>() == true)
+        {
+            bool notAllowed = text == McpServer.NotFromOtherDevices || text == McpServer.NeedsToken || text.StartsWith("Turned off", StringComparison.Ordinal);
+            return notAllowed ? (403, Err(text, "forbidden"), text) : (409, Err(text, "refused"), text);
+        }
+        try
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(text) is System.Text.Json.Nodes.JsonObject or System.Text.Json.Nodes.JsonArray) return (200, text, null);
+        }
+        catch (System.Text.Json.JsonException) { }
+        return (200, new System.Text.Json.Nodes.JsonObject { ["message"] = text }.ToJsonString(McpJson.Compact), null);
     }
 
     /// <summary>
