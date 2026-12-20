@@ -11,6 +11,8 @@
   written to Activity.
 - When Gufo Manager restarts itself (an update, Restore), a running download stops without asking and carries on
   next time.
+- Quit waits up to 10 seconds for a cancelled download to stop. A gufo download that is stuck may keep running
+  after that; it shows on the Models page as started elsewhere the next time, where Cancel stops it.
 
 ## 0.63.0
 
