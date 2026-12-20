@@ -68,8 +68,12 @@ public static class GatewayRouter
             return new GatewayRoute(target, SendAs(target), model, null);
         }
 
-        // Redesign: a setup's nickname means that setup.
-        if (now.Servers.FirstOrDefault(s => Same(s.Nickname, model)) is { } setup)
+        // Redesign: the same rule as MCP (Setups.Pick): a model's name means its default setup, else a setup's nickname.
+        var setups = now.Servers.Where(s => s.Id is not null).ToList();
+        // A model's default setup that is stopped and may not be started gives way to the rules below (another server of
+        // that model that runs, or one of the profile's), which also say why nothing could be used.
+        if (Setups.Pick(model, setups, s => s.Nickname, s => new[] { s.ConfiguredModel, s.ServedModel }, s => s.IsDefault, anyOfModel: false) is { } setup
+            && (setup.Running || now.MayStart(setup) || Same(setup.Nickname, model)))
         {
             if (setup.Running) return new GatewayRoute(setup, SendAs(setup), null, null);
             if (setup.Missing) return GatewayRoute.Fail(MissingText($"\"{model}\"", setup), 503);

@@ -93,7 +93,7 @@ public sealed partial class MainViewModel
         string LoadingFor(ServerProfile p) => _loadStarted.TryGetValue(p.Id, out var since) ? $" · {Format.Elapsed(now - since)}" + (p.LoadSeconds > 0 ? $" of about {Format.Elapsed(TimeSpan.FromSeconds(p.LoadSeconds))}" : "") : "";
     }
 
-    private static string Name(ServerProfile p) => p.Name.Length > 0 ? p.Name : p.Nickname;
+    private static string Name(ServerProfile p) => p.DisplayName;
 
     private static void Facts(RunningItem it, string? note, params string[] facts)
     {

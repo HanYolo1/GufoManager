@@ -56,6 +56,13 @@ public sealed class ServerProfile
     /// setups; empty on servers saved before the redesign. Its port is <see cref="Port"/>.
     /// </summary>
     public string Nickname { get; set; } = "";
+
+    /// <summary>Redesign: the user chose the nickname, so it is also the setup's name in Gufo Manager (one name for both).</summary>
+    public bool NicknameChosen { get; set; }
+
+    /// <summary>The setup's name everywhere in Gufo Manager: the nickname the user chose, else the model's name.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayName => NicknameChosen && Nickname.Length > 0 ? Nickname : Name.Length > 0 ? Name : Nickname;
     /// <summary>Redesign: the setup used when an app asks for the model by its plain name.</summary>
     public bool IsDefaultSetup { get; set; }
     /// <summary>Redesign: the port was given automatically (Reset to automatic brings that back).</summary>

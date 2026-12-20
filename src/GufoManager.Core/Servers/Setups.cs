@@ -44,22 +44,52 @@ public static class Setups
         return slug.Length == 0 ? "model" : slug;
     }
 
-    /// <summary>A nickname no other setup has: the wanted one, else with -2, -3...</summary>
-    public static string UniqueNickname(AppSettings s, string wanted, ServerProfile? except = null)
+    /// <summary>The longest nickname.</summary>
+    public const int MaxNickname = 40;
+
+    /// <summary>Names no setup may take: they mean something else to apps.</summary>
+    public static readonly IReadOnlySet<string> Reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "default", "auto", "gufo", "model", "models" };
+
+    /// <summary>The names of installed models other than <paramref name="own"/>: a nickname must not take one.</summary>
+    public static IEnumerable<string> OtherModelNames(IEnumerable<RunnableModel>? installed, RunnableModel? own) =>
+        (installed ?? Array.Empty<RunnableModel>()).Where(m => own is null || m.Key != own.Key || m.Model != own.Model).SelectMany(m => new[] { m.Key, m.Model });
+
+    private static bool Taken(AppSettings s, string name, ServerProfile? except, IEnumerable<string>? otherModels) =>
+        Reserved.Contains(name)
+        || s.Servers.Any(p => p != except && string.Equals(p.Nickname, name, StringComparison.OrdinalIgnoreCase))
+        || (otherModels?.Any(m => string.Equals(m, name, StringComparison.OrdinalIgnoreCase)) ?? false)
+        || s.Profiles.Any(t => t.Aliases.ContainsKey(name));
+
+    /// <summary>A nickname no other setup, other model, alias or reserved name has: the wanted one, else with -2, -3...</summary>
+    public static string UniqueNickname(AppSettings s, string wanted, ServerProfile? except = null, IEnumerable<string>? otherModels = null)
     {
+        var others = otherModels?.ToList();
         var baseName = Slug(wanted);
         var name = baseName;
-        for (int n = 2; s.Servers.Any(p => p != except && string.Equals(p.Nickname, name, StringComparison.OrdinalIgnoreCase)); n++) name = $"{baseName}-{n}";
+        for (int n = 2; Taken(s, name, except, others); n++) name = $"{baseName}-{n}";
         return name;
     }
 
-    /// <summary>Why a nickname can't be used, or null: empty, not a plain name, or another setup's.</summary>
-    public static string? NicknameProblem(AppSettings s, string nickname, ServerProfile setup)
+    /// <summary>A nickname's allowed characters (the same as the Gateway's aliases): letters, digits, spaces, ".", "-" and "_".</summary>
+    public static bool ValidNickname(string? name) =>
+        name is { Length: > 0 and <= MaxNickname } n && n == n.Trim() && n.All(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' or ' ');
+
+    /// <summary>
+    /// Why a nickname can't be used, or null. It's the setup's name in Gufo Manager and the name apps send, so it must not
+    /// be another setup's, another installed model's name or id, an alias of a profile, or a reserved name.
+    /// </summary>
+    public static string? NicknameProblem(AppSettings s, string nickname, ServerProfile setup, IEnumerable<string>? otherModels = null)
     {
-        if (string.IsNullOrWhiteSpace(nickname)) return "A setup needs a nickname: it's the name apps use.";
-        if (!string.Equals(Slug(nickname), nickname.Trim(), StringComparison.OrdinalIgnoreCase)) return "Use letters, digits, dots and dashes only (apps send it as the model name).";
-        if (s.Servers.FirstOrDefault(p => p != setup && string.Equals(p.Nickname, nickname.Trim(), StringComparison.OrdinalIgnoreCase)) is { } other)
-            return $"\"{other.Name}\" already uses that nickname.";
+        var n = (nickname ?? "").Trim();
+        if (n.Length == 0) return "A setup needs a name: apps send it as the model name.";
+        if (!ValidNickname(n)) return $"Use letters, digits, spaces, dots, dashes and underscores, at most {MaxNickname} characters.";
+        if (Reserved.Contains(n)) return $"\"{n}\" means something else to apps. Pick another name.";
+        if (s.Servers.FirstOrDefault(p => p != setup && string.Equals(p.Nickname, n, StringComparison.OrdinalIgnoreCase)) is { } other)
+            return $"\"{other.DisplayName}\" already has that name.";
+        if (otherModels?.Any(m => string.Equals(m, n, StringComparison.OrdinalIgnoreCase)) == true)
+            return $"\"{n}\" is another model's name: apps asking for that model would get this one. Pick another name.";
+        if (s.Profiles.FirstOrDefault(t => t.Aliases.ContainsKey(n)) is { } withAlias)
+            return $"\"{n}\" is an alias in profile \"{withAlias.Name}\". Pick another name.";
         return null;
     }
 
@@ -75,9 +105,10 @@ public static class Setups
     }
 
     /// <summary>A new setup for the model (not saved): its nickname, automatic port, Gufo's recommended options.</summary>
-    public static ServerProfile Create(AppSettings s, RunnableModel m, string? label = null, IEnumerable<int>? alsoTaken = null, Func<int, bool>? inUse = null)
+    public static ServerProfile Create(AppSettings s, RunnableModel m, string? label = null, IEnumerable<int>? alsoTaken = null, Func<int, bool>? inUse = null,
+                                       IEnumerable<RunnableModel>? installed = null)
     {
-        var nickname = UniqueNickname(s, label is null ? m.Key : $"{m.Key}-{label}");
+        var nickname = UniqueNickname(s, label is null ? m.Key : $"{m.Key}-{label}", null, OtherModelNames(installed, m));
         var engine = m.Engine is { } e ? s.Engines.FirstOrDefault(x => x.Id == e)?.Id : null;
         return new ServerProfile
         {
@@ -102,7 +133,8 @@ public static class Setups
     public static List<ServerProfile> Ensure(AppSettings s, IEnumerable<RunnableModel> installed, IEnumerable<int>? alsoTaken = null, Func<int, bool>? inUse = null)
     {
         var added = new List<ServerProfile>();
-        foreach (var m in installed)
+        var all = installed.ToList();
+        foreach (var m in all)
         {
             var mine = For(s, m);
             // The fresh start's place for the first chat model (empty, Gufo, text): it becomes that model's setup.
@@ -111,14 +143,14 @@ public static class Setups
             {
                 spot.Model = m.Model;
                 spot.Name = m.Display;
-                spot.Nickname = UniqueNickname(s, m.Key, spot);
+                spot.Nickname = UniqueNickname(s, m.Key, spot, OtherModelNames(all, m));
                 spot.IsDefaultSetup = true;
                 added.Add(spot);
                 continue;
             }
             if (mine.Count == 0)
             {
-                var p = Create(s, m, null, alsoTaken, inUse);
+                var p = Create(s, m, null, alsoTaken, inUse, all);
                 p.IsDefaultSetup = true;
                 s.Servers.Add(p);
                 added.Add(p);
@@ -128,7 +160,7 @@ public static class Setups
                 foreach (var p in mine) p.IsDefaultSetup = false;
                 mine[0].IsDefaultSetup = true;
             }
-            foreach (var p in mine.Where(p => p.Nickname.Length == 0)) p.Nickname = UniqueNickname(s, m.Key, p);
+            foreach (var p in mine.Where(p => p.Nickname.Length == 0)) p.Nickname = UniqueNickname(s, m.Key, p, OtherModelNames(all, m));
             // The text server's place, filled with a model before the setups were made, keeps its generic name otherwise.
             foreach (var p in mine.Where(p => p.Name.Length == 0 || p.Name == Settings.SettingsStore.DefaultTextServer().Name)) p.Name = m.Display;
         }
@@ -136,16 +168,19 @@ public static class Setups
     }
 
     /// <summary>"Add another setup": a copy of a setup with a label ("Long context"), its own nickname and port; not the default.</summary>
-    public static ServerProfile AddCopy(AppSettings s, ServerProfile from, RunnableModel m, string label, IEnumerable<int>? alsoTaken = null, Func<int, bool>? inUse = null)
+    public static ServerProfile AddCopy(AppSettings s, ServerProfile from, RunnableModel m, string label, IEnumerable<int>? alsoTaken = null, Func<int, bool>? inUse = null,
+                                        IEnumerable<RunnableModel>? installed = null)
     {
         var copy = from.Clone();
-        var fresh = Create(s, m, label, alsoTaken, inUse);
+        var fresh = Create(s, m, label, alsoTaken, inUse, installed);
         copy.Id = fresh.Id;
         copy.Name = fresh.Name;
         copy.Nickname = fresh.Nickname;
         copy.Port = fresh.Port;
         copy.AutoPort = true;
         copy.IsDefaultSetup = false;
+        copy.NicknameChosen = false;
+        copy.LastUsed = null; copy.LoadSeconds = 0;
         copy.StartAutomatically = false;
         copy.LastServedModel = ""; copy.LastServedFor = "";
         s.Servers.Add(copy);
@@ -158,10 +193,6 @@ public static class Setups
         foreach (var p in s.Servers.Where(p => p.Model == setup.Model && p.OwnModel == setup.OwnModel && p.Kind == setup.Kind)) p.IsDefaultSetup = p == setup;
     }
 
-    /// <summary>
-    /// The setup an app's model name means: a model's key or catalog id means its default setup (even when another of its
-    /// setups has that nickname, as the first one does); otherwise a setup's nickname.
-    /// </summary>
     /// <summary>Redesign: when any setup of a model last ran (null: not seen running since this was tracked).</summary>
     public static DateTime? LastUsed(AppSettings s, string model) =>
         s.Servers.Where(p => string.Equals(p.Model, model, StringComparison.OrdinalIgnoreCase)).Max(p => p.LastUsed);
@@ -177,12 +208,29 @@ public static class Setups
         return days < 60 ? $"Last used {days / 7} weeks ago" : days < 365 ? $"Last used {days / 30} months ago" : "Last used over a year ago";
     }
 
-    public static ServerProfile? Resolve(AppSettings s, string name, IEnumerable<RunnableModel> installed)
+    /// <summary>
+    /// The one rule for what a name means, for the Gateway, MCP and starting on demand: a model's name (its key or id)
+    /// means that model's default setup; otherwise a setup's nickname. Null when nothing has that name.
+    /// </summary>
+    /// <param name="anyOfModel">With no default setup for the model, any setup of it (the Gateway passes false and
+    /// then picks by profile and state itself).</param>
+    public static T? Pick<T>(string? name, IReadOnlyList<T> setups, Func<T, string> nickname, Func<T, IEnumerable<string>> modelNames, Func<T, bool> isDefault,
+                             bool anyOfModel = true)
+        where T : class
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
-        var m = installed.FirstOrDefault(x => string.Equals(x.Key, name, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Model, name, StringComparison.OrdinalIgnoreCase));
-        if (m is not null && For(s, m).FirstOrDefault() is { } byModel) return byModel;
-        return s.Servers.FirstOrDefault(p => string.Equals(p.Nickname, name, StringComparison.OrdinalIgnoreCase));
+        name = name.Trim();
+        bool same(string? a) => string.Equals(a, name, StringComparison.OrdinalIgnoreCase);
+        var ofModel = setups.Where(x => modelNames(x).Any(same)).ToList();
+        if (ofModel.FirstOrDefault(isDefault) is { } def) return def;
+        return setups.FirstOrDefault(x => same(nickname(x))) ?? (anyOfModel ? ofModel.FirstOrDefault() : null);
+    }
+
+    public static ServerProfile? Resolve(AppSettings s, string name, IEnumerable<RunnableModel> installed)
+    {
+        var models = installed.ToList();
+        IEnumerable<string> names(ServerProfile p) => models.Where(m => Runs(p, m)).SelectMany(m => new[] { m.Key, m.Model }).Append(p.Model);
+        return Pick(name, s.Servers, p => p.Nickname, names, p => p.IsDefaultSetup);
     }
 
     /// <summary>
@@ -190,14 +238,25 @@ public static class Setups
     /// then forgets the old servers, profiles and rules; everything else (folders, Gateway, MCP...) stays. Setups are made
     /// from the installed models afterwards (<see cref="Ensure"/>). Returns the backup's path when it did this, else null.
     /// </summary>
-    public static string? FreshStart(AppSettings s, string? settingsFile)
+    /// <summary>How many fresh-start copies are kept (the oldest go first).</summary>
+    public const int KeepBackups = 5;
+
+    /// <param name="corrupt">The settings file didn't parse (the store kept it aside): it isn't copied again here.</param>
+    public static string? FreshStart(AppSettings s, string? settingsFile, bool corrupt = false, DateTime? now = null)
     {
         if (s.Layout >= Layout) return null;
         string? backup = null;
-        if (settingsFile is not null && File.Exists(settingsFile))
+        if (!corrupt && settingsFile is not null && File.Exists(settingsFile))
         {
-            backup = Path.Combine(Path.GetDirectoryName(settingsFile)!, "settings.before-redesign.json");
-            if (!File.Exists(backup)) File.Copy(settingsFile, backup);
+            // A copy every time the settings are started fresh (a restored old backup, a save by an older version...),
+            // each with its own time, so no earlier copy is overwritten; the last few are kept.
+            var dir = Path.GetDirectoryName(settingsFile)!;
+            var stamp = (now ?? DateTime.Now).ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+            backup = Path.Combine(dir, $"settings.before-redesign-{stamp}.json");
+            for (int n = 2; File.Exists(backup); n++) backup = Path.Combine(dir, $"settings.before-redesign-{stamp}-{n}.json");
+            File.Copy(settingsFile, backup);
+            foreach (var old in Directory.GetFiles(dir, "settings.before-redesign-*.json").OrderByDescending(f => f, StringComparer.Ordinal).Skip(KeepBackups))
+                try { File.Delete(old); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
         s.Servers.Clear();
         s.Servers.Add(SettingsStore.DefaultTextServer());   // a place for the first chat model until setups are made

@@ -76,7 +76,7 @@ public sealed class AppUnderTest : IDisposable
                 Server("gguf", "Fine-tune", "Llm", @"C:\Models\Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-IQ4_XS-imatrix-v2.gguf", 39285, false),
             };
             // 0.59.2: a nickname, shown on the text card, in the sidebar and in Usage
-            settings["ModelNicknames"] = new Dictionary<string, string> { ["qwen27-q8"] = "Qwen 27 Main" };
+            settings["ModelNicknames"] = new Dictionary<string, string> { ["qwen27-q8"] = "Qwen 27 Main" };   // moved onto its setup at start
             // 0.61.0: the Gateway on, with other devices allowed (own network and a VPN range, a sample key)
             settings["GatewayEnabled"] = true;
             settings["GatewayNetwork"] = true;

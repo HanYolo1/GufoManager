@@ -220,7 +220,21 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>The model for people: its nickname (0.59.2) when it has one, else its name.</summary>
     public string ModelName => Core.Settings.ModelNicknames.For(_host.Settings, Profile.Model) ?? FullModelName;
     /// <summary>Redesign: the setup's own name ("Qwen4 35B", "Qwen4 35B · long"), for titles and the sidebar's foot.</summary>
-    public string SetupName => Profile.Name.Length > 0 && Profile.Name != Core.Settings.SettingsStore.DefaultTextServer().Name ? Profile.Name : ModelName;
+    public string SetupName => Profile.NicknameChosen && Profile.Nickname.Length > 0 ? Profile.Nickname
+                             : Profile.Name.Length > 0 && Profile.Name != Core.Settings.SettingsStore.DefaultTextServer().Name ? Profile.Name : ModelName;
+    /// <summary>Redesign: the name apps send for this setup (its nickname).</summary>
+    public string AppName => Profile.Nickname;
+    public bool IsDefaultSetup => Profile.IsDefaultSetup;
+    public bool AutoPort => Profile.AutoPort;
+    /// <summary>One line under the model: the setup's name for apps and whether the model's own name means it.</summary>
+    public string SetupLine => Profile.Nickname.Length == 0 ? ""
+        : Profile.IsDefaultSetup ? $"Apps send \"{Profile.Nickname}\" or the model's own name for this setup. It's the default for this model."
+        : $"Apps send \"{Profile.Nickname}\" for this setup. The model's own name means its default setup.";
+    /// <summary>The setup's name, default or port changed elsewhere: redo what shows them.</summary>
+    public void SetupChanged()
+    {
+        foreach (var n in new[] { nameof(SetupName), nameof(AppName), nameof(IsDefaultSetup), nameof(AutoPort), nameof(SetupLine), nameof(CardTitle) }) OnPropertyChanged(n);
+    }
     /// <summary>The model's own name, whatever its nickname.</summary>
     public string FullModelName => ModelChoices.FirstOrDefault(c => c.Value == Profile.Model)?.Name
                                ?? (ServerArgs.IsGgufPath(Profile.Model) ? Path.GetFileNameWithoutExtension(Profile.Model) : Profile.Model);
@@ -515,6 +529,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Profile.Model = Model.Trim();
         Profile.Context = ctx;
         Profile.Sessions = sessions;
+        if (port != Profile.Port) Profile.AutoPort = false;   // a port typed by hand stays as typed
         Profile.Port = port;
         Profile.Mtp = SpeedUpIndex switch { 1 => true, 2 => false, _ => null };
         Profile.UseSeparateMtpFile = UseSeparateMtpFile;
@@ -831,7 +846,7 @@ public sealed partial class ServerViewModel : ObservableObject
 
     /// <summary>0.59.2: the model's nickname, from beside Model in its Settings.</summary>
     [RelayCommand]
-    private void RenameModel() => _host.AskNickname(Profile.Model, FullModelName);
+    private void RenameModel() => _host.AskSetupName(Profile, FullModelName);   // NicknamesChanged redoes the names
 
     private bool _nickHooked;
     /// <summary>Shows a changed nickname (hooked once, from the constructor).</summary>
@@ -839,7 +854,7 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         if (_nickHooked) return;
         _nickHooked = true;
-        _host.NicknamesChanged += () => { OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(SetupName)); OnPropertyChanged(nameof(CardTitle)); };
+        _host.NicknamesChanged += () => { OnPropertyChanged(nameof(ModelName)); SetupChanged(); };
     }
 
     [RelayCommand]

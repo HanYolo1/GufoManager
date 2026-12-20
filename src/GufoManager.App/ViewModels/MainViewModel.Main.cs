@@ -62,7 +62,7 @@ public sealed partial class MainViewModel
         _settingMain = true;
         try { MainChoice = MainChoices.FirstOrDefault(c => c.Setup?.Id == s.MainSetupId && s.MainSetupId is not null) ?? MainChoices[0]; }
         finally { _settingMain = false; }
-        static string Name(ServerProfile p) => p.Nickname.Length > 0 ? p.Nickname : p.Name;
+        static string Name(ServerProfile p) => p.DisplayName;
     }
 
     private ServerProfile? MainSetupWithoutPin()

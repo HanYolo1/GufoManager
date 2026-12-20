@@ -84,7 +84,7 @@ public class SetupsTests
         var a = Setups.For(s, Qwen)[0];
         Assert.Equal("qwen4-35b-a3b", Setups.Slug("Qwen4 35B-A3B"));
         Assert.Null(Setups.NicknameProblem(s, "fast-chat", a));
-        Assert.NotNull(Setups.NicknameProblem(s, "fast chat", a));
+        Assert.NotNull(Setups.NicknameProblem(s, "fast/chat", a));
         Assert.NotNull(Setups.NicknameProblem(s, "", a));
         Assert.Contains("already", Setups.NicknameProblem(s, "qwen3.8-coder", a));
         Assert.Equal("qwen3.8-coder-2", Setups.UniqueNickname(s, "qwen3.8-coder"));
@@ -101,8 +101,8 @@ public class SetupsTests
             var s = new AppSettings { GatewayEnabled = true, ModelsDir = @"C:\llm\gufo", LastProfileId = "p" };
             s.Servers.Add(new ServerProfile { Id = "old", Port = 9000 });
             s.Profiles.Add(new TaskProfile { Id = "p", Name = "Old" });
-            var backup = Setups.FreshStart(s, file);
-            Assert.Equal(Path.Combine(dir, "settings.before-redesign.json"), backup);
+            var backup = Setups.FreshStart(s, file, now: new DateTime(2026, 12, 20, 9, 5, 0));
+            Assert.Equal(Path.Combine(dir, "settings.before-redesign-20261220-090500.json"), backup);
             Assert.Equal("{\"old\":true}", File.ReadAllText(backup!));
             Assert.Single(s.Servers);
             Assert.Empty(s.Profiles);
@@ -111,8 +111,15 @@ public class SetupsTests
             Assert.Equal(@"C:\llm\gufo", s.ModelsDir);
             Assert.Null(Setups.FreshStart(s, file));   // once only
             File.WriteAllText(file, "{\"new\":true}");
-            s.Layout = 0; Setups.FreshStart(s, file);
-            Assert.Equal("{\"old\":true}", File.ReadAllText(backup!));   // the first backup is never overwritten
+            s.Layout = 0;
+            var second = Setups.FreshStart(s, file, now: new DateTime(2026, 12, 20, 9, 5, 0));   // same second: its own name
+            Assert.NotEqual(backup, second);
+            Assert.Equal("{\"old\":true}", File.ReadAllText(backup!));   // no earlier copy is overwritten
+            Assert.Equal("{\"new\":true}", File.ReadAllText(second!));
+            for (int i = 0; i < 6; i++) { s.Layout = 0; Setups.FreshStart(s, file, now: new DateTime(2026, 12, 21, 10, i, 0)); }
+            Assert.Equal(Setups.KeepBackups, Directory.GetFiles(dir, "settings.before-redesign-*.json").Length);
+            s.Layout = 0;
+            Assert.Equal("", Setups.FreshStart(s, file, corrupt: true));   // a file that didn't parse isn't copied as the backup
         }
         finally { Directory.Delete(dir, true); }
     }
@@ -124,5 +131,38 @@ public class SetupsTests
         Assert.Equal("", Setups.UnusedText(now.AddDays(-20), now));
         Assert.Equal("Last used 5 weeks ago", Setups.UnusedText(now.AddDays(-36), now));
         Assert.Equal("Last used 3 months ago", Setups.UnusedText(now.AddDays(-95), now));
+    }
+    [Fact]
+    public void A_model_name_means_its_default_setup_even_when_the_first_setup_has_that_nickname()
+    {
+        var s = Fresh();
+        Setups.Ensure(s, new[] { Qwen });
+        var first = Setups.For(s, Qwen).Single();
+        var longer = Setups.AddCopy(s, first, Qwen, "long");
+        Setups.MakeDefault(s, longer);
+        Assert.Same(longer, Setups.Resolve(s, "qwen4-35b-a3b", new[] { Qwen }));       // MCP
+        Assert.Same(longer, Setups.Resolve(s, longer.Nickname, new[] { Qwen }));
+        // The Gateway, by the same rule
+        GufoManager.Core.Gateway.GatewayServer G(ServerProfile p) => new(p.Id, p.Name, "llm", "http://127.0.0.1/v1", "qwen4-35b-a3b", p.Model, true, false, p.Nickname, p.IsDefaultSetup);
+        var now = new GufoManager.Core.Gateway.GatewaySnapshot(new[] { G(first), G(longer) }, null, Array.Empty<TaskProfile>());
+        Assert.Equal(longer.Id, GufoManager.Core.Gateway.GatewayRouter.Resolve("qwen4-35b-a3b", now).Server!.Id);
+    }
+
+    [Fact]
+    public void A_nickname_may_not_take_another_models_name_an_alias_or_a_reserved_name()
+    {
+        var s = Fresh();
+        Setups.Ensure(s, new[] { Qwen, Coder });
+        var q = Setups.For(s, Qwen).Single();
+        var others = Setups.OtherModelNames(new[] { Qwen, Coder }, Qwen).ToList();
+        Setups.For(s, Coder).Single().Nickname = "coder-main";
+        Assert.Contains("another model", Setups.NicknameProblem(s, "QWEN3.8-coder", q, others));
+        Assert.NotNull(Setups.NicknameProblem(s, "default", q, others));
+        Assert.NotNull(Setups.NicknameProblem(s, "bad/name", q, others));
+        s.Profiles.Add(new TaskProfile { Id = "p", Name = "Code", Aliases = { ["coder"] = q.Id } });
+        Assert.Contains("alias", Setups.NicknameProblem(s, "coder", q, others));
+        Assert.Null(Setups.NicknameProblem(s, "Qwen 27 Main_2", q, others));          // spaces and _ as in aliases
+        Assert.Null(Setups.NicknameProblem(s, "qwen4-35b-a3b", q, others));           // its own model's name
+        Assert.Equal("qwen3.8-coder-2", Setups.UniqueNickname(s, "qwen3.8-coder", null, others));
     }
 }

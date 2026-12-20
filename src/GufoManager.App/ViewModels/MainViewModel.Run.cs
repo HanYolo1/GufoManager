@@ -93,6 +93,9 @@ public sealed partial class MainViewModel
     {
         if (Models.Rows.Count == 0) return;   // the model list isn't read yet
         var added = Setups.Ensure(_host.Settings, Runnable(), OtherServers.Ports, ServerManager.PortInUse);
+        // The old model nicknames become their default setups' names (one name per setup).
+        var moved = Core.Settings.ModelNicknames.Migrate(_host.Settings, Runnable());
+        if (moved.Count > 0) { _host.Save(); _host.Activity.Record($"Model nicknames are now setup names: {string.Join(", ", moved)}"); }
         if (added.Count == 0) return;
         _host.Save();
         OtherServers.Rebuild();

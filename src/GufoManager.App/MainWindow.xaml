@@ -121,8 +121,8 @@
                                 </ComboBox>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
                                     <Button Content="Browse..." Command="{Binding BrowseCommand}" ToolTip="Choose a GGUF file (for split files, the one ending 00001-of-...)"/>
-                                    <Button Content="Nickname..." Command="{Binding RenameModelCommand}" Margin="6,0,0,0"
-                                            ToolTip="A short name for this model on cards, in the sidebar, in Usage and in notifications; the file and the name apps use stay as they are"/>
+                                    <Button Content="Name..." Command="{Binding RenameModelCommand}" Margin="6,0,0,0"
+                                            ToolTip="This setup's name: shown everywhere in Gufo Manager and sent by apps as the model name. The file isn't renamed."/>
                                     <Button Command="{Binding RefreshModelsCommand}" Margin="6,0,0,0" MinWidth="40" ToolTip="Look for newly installed models" AutomationProperties.Name="Look for new models">
                                         <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}"/>
                                     </Button>
@@ -155,6 +155,23 @@
                                 <TextBlock Text="{Binding EngineModelHint}" Style="{StaticResource Hint}" Margin="0,4,0,0"/>
                                 <TextBlock Text="{Binding EngineCommandText}" FontFamily="{StaticResource Mono}" FontSize="12" Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
+                            <!-- Redesign: this setup: its name for apps, the default for the model, another setup, delete -->
+                            <DockPanel Margin="0,6,0,0" LastChildFill="True">
+                                <Button DockPanel.Dock="Right" Content="Setup..." Style="{StaticResource Quiet}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}" ui:MenuButton.IsEnabled="True"
+                                        AutomationProperties.Name="This setup's actions" ToolTip="Make it the default, add another setup of this model, or delete it">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Make this the default for the model" Command="{Binding PlacementTarget.Tag.MakeDefaultSetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                                                      Visibility="{Binding IsDefaultSetup, Converter={StaticResource FalseToVisible}}"/>
+                                            <MenuItem Header="Add another setup of this model" Command="{Binding PlacementTarget.Tag.CopySetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                            <Separator/>
+                                            <MenuItem Header="Delete this setup..." Command="{Binding PlacementTarget.Tag.DeleteSetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
+                                <TextBlock Text="{Binding SetupLine}" Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </DockPanel>
                             <WrapPanel Margin="0,4,0,0" Visibility="{Binding IsGufoServer, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="{Binding HandPickedText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,14,0" TextWrapping="Wrap" MaxWidth="900"
                                            Visibility="{Binding ModelIsHandPicked, Converter={StaticResource BoolToVis}}"
@@ -174,7 +191,15 @@
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About the port" Margin="2,-12,0,-8"
                                                 ToolTip="Where apps reach the server: http://127.0.0.1:port/v1 (Gufo's --port)."/>
                                     </StackPanel>
-                                    <TextBox Width="84" HorizontalAlignment="Left" Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged, Delay=600}" AutomationProperties.Name="Port"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBox Width="84" HorizontalAlignment="Left" Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged, Delay=600}" AutomationProperties.Name="Port"/>
+                                        <TextBlock Text="Automatic" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                   Visibility="{Binding AutoPort, Converter={StaticResource BoolToVis}}" ToolTip="Gufo Manager picked a free port for this setup"/>
+                                        <TextBlock VerticalAlignment="Center" Margin="10,0,0,0" FontSize="12" Visibility="{Binding AutoPort, Converter={StaticResource FalseToVisible}}">
+                                            <Hyperlink Command="{Binding DataContext.AutoPortSetupCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                       ToolTip="Give it a free port again, picked by Gufo Manager">Reset to automatic</Hyperlink>
+                                        </TextBlock>
+                                    </StackPanel>
                                 </StackPanel>
 
                                 <!-- Context (another engine: a number, or empty for the engine's default) -->
@@ -1378,8 +1403,8 @@
                                                                             </Style>
                                                                         </MenuItem.ItemContainerStyle>
                                                                     </MenuItem>
-                                                                    <MenuItem Header="Nickname..." Command="{Binding PlacementTarget.Tag.RenameModelCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
-                                                                              ToolTip="A short name for it on cards, in the sidebar, in Usage and in notifications; files and the name apps use stay as they are"/>
+                                                                    <MenuItem Header="Name..." Command="{Binding PlacementTarget.Tag.RenameModelCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                                                                              ToolTip="Its name everywhere in Gufo Manager, which apps also send as the model name (its default setup's name); the files aren't renamed"/>
                                                                     <MenuItem Header="Check its files" Command="{Binding PlacementTarget.Tag.CheckFilesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <MenuItem Header="Open its folder" Command="{Binding PlacementTarget.Tag.OpenModelFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <Separator/>
@@ -1571,8 +1596,8 @@
                                                                 Tag="{Binding DataContext.Models, RelativeSource={RelativeSource AncestorType=Window}}">
                                                             <Button.ContextMenu>
                                                                 <ContextMenu>
-                                                                    <MenuItem Header="Nickname..." Command="{Binding PlacementTarget.Tag.RenameOwnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
-                                                                              ToolTip="A short name for this file on cards, in the sidebar, in Usage and in notifications; the file isn't renamed"/>
+                                                                    <MenuItem Header="Name..." Command="{Binding PlacementTarget.Tag.RenameOwnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                                                                              ToolTip="Its name everywhere in Gufo Manager, which apps also send as the model name (its default setup's name); the file isn't renamed"/>
                                                                     <MenuItem Header="Open its folder" Command="{Binding PlacementTarget.Tag.OpenOwnFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <Separator/>
                                                                     <MenuItem Header="Take it off the list..." Command="{Binding PlacementTarget.Tag.RemoveOwnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>

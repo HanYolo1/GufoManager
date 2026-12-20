@@ -488,6 +488,7 @@ public sealed partial class MainViewModel : ObservableObject
         _host = host;
         TextServer = new ServerViewModel(host, host.Settings.Servers[0]);
         OtherServers = new OtherServersViewModel(host, () => TextServer.Profile);
+        host.Installed = Runnable;
         TextServer.OtherPorts = () => OtherServers.Ports;
         TextServer.CompareSources = RunningTextServers;
         TextServer.Connected = () => _ = RunAppCheckAsync(notify: false);
@@ -511,7 +512,7 @@ public sealed partial class MainViewModel : ObservableObject
         // A required MCP token that's missing (settings.json edited by hand) is made now; until then control is refused.
         if (host.Settings.EnsureMcpToken()) host.Save();
         Services.Backdrop.SetTheme(host.Settings.Theme);
-        host.NicknamesChanged += () => { OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); };
+        host.NicknamesChanged += () => { OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); UpdateRunLists(); _chipsKey = ""; RefreshProfileChips(); };
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();
         // 0.37.0: once Gufo's help says which servers can run on the NPU, the switch shows on their Settings pages.

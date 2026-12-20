@@ -18,6 +18,10 @@ public class CommandSearchCoverageTests
         ["BackToServers"] = "the back link on a server's own page; Go to Server opens the list",
         // Redesign: per row or per card; Ctrl+K lists the pages, the profiles (Switch to) and New profile.
         ["DuplicateProfile"] = "a profile card's menu",
+        ["MakeDefaultSetup"] = "a server page's Setup... menu (per setup)",
+        ["CopySetup"] = "a server page's Setup... menu (per setup)",
+        ["DeleteSetup"] = "a server page's Setup... menu (per setup)",
+        ["AutoPortSetup"] = "a server page's Reset to automatic link (per setup)",
         ["RenameProfile"] = "a profile card's menu",
         ["DeleteProfile"] = "a profile card's menu (with Undo)",
         ["EditProfile"] = "a profile card's Edit button",
