@@ -1108,7 +1108,7 @@
                                     <TextBlock Text="{Binding SwitchText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="4,0,0,4"
                                                Visibility="{Binding SwitchText, Converter={StaticResource TextToVisible}}"/>
                                     <!-- 0.65.0: stops the switch before its next step -->
-                                    <Button Content="Cancel" Command="{Binding CancelSwitchCommand}" Margin="8,0,0,4" VerticalAlignment="Center"
+                                    <Button Content="Cancel" Command="{Binding CancelSwitchCommand}" Margin="8,0,0,4" VerticalAlignment="Center" AutomationProperties.Name="Cancel the profile switch"
                                             ToolTip="Stops before the next step; servers already stopped or started stay so"
                                             Visibility="{Binding SwitchCancellable, Converter={StaticResource BoolToVis}}"/>
                                 </WrapPanel>
@@ -2510,8 +2510,8 @@
                                                     <DockPanel Margin="0,2">
                                                         <Button DockPanel.Dock="Right" Content="{Binding ActionText}" MinWidth="80" Margin="8,0,0,0"
                                                                 Command="{Binding DataContext.ToggleBlockCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
-                                                                AutomationProperties.Name="{Binding Address, StringFormat='Block or unblock {0}'}"
-                                                                ToolTip="A blocked device is refused whatever network it's on and whatever key it sends. Written to Activity."/>
+                                                                AutomationProperties.Name="{Binding ActionName}"
+                                                                ToolTip="Refuses this address (an IPv6 device's whole /64) whatever key it sends. A device can come back with another address; a new key cuts it off for sure. Written to Activity."/>
                                                         <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text}"/>
                                                     </DockPanel>
                                                 </DataTemplate>
@@ -2632,7 +2632,8 @@
                             <StackPanel>
                                 <DockPanel>
                                     <!-- 0.65.0 -->
-                                    <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearRecentCommand}" VerticalAlignment="Top" AutomationProperties.Name="Clear recent requests"/>
+                                    <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearRecentCommand}" VerticalAlignment="Top" AutomationProperties.Name="Clear recent requests"
+                                            ToolTip="Empties this list (kept in memory only); Devices stays"/>
                                     <TextBlock Text="Recent requests" Style="{StaticResource Section}"/>
                                 </DockPanel>
                                 <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"

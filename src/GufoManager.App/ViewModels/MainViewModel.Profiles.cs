@@ -81,7 +81,18 @@ public sealed partial class MainViewModel
 
         var errors = await RunSwitchAsync(profile, plan);
         await PollAsync();
-        if (errors.Count == 0 && !_switchCancelled) _host.NotifyIfAway("Switched profile", $"Now running \"{profile.Name}\".", Pages.Server);
+        if (errors.Cancelled)
+        {
+            if (errors.Count > 0) await OfferRetryAsync($"Switching to \"{profile.Name}\" was cancelled {errors.CancelledNote}, and some servers didn't start", errors);
+            else Shell.Info($"Switching to \"{profile.Name}\" was cancelled {errors.CancelledNote}. What already stopped or started stays so.", "Switch profile");
+            return;
+        }
+        // One note for the whole switch: now, or once the servers it started have loaded.
+        if (errors.Count == 0)
+        {
+            if (errors.StartedIds.Count == 0) _host.NotifyIfAway("Switched profile", $"Now running \"{profile.Name}\".", Pages.Server);
+            else OtherServers.WatchSwitch(profile.Name, errors.StartedIds);
+        }
         if (errors.Count > 0) await OfferRetryAsync($"Switched to \"{profile.Name}\", but some servers didn't start", errors);
     }
 
@@ -136,47 +147,64 @@ public sealed partial class MainViewModel
     /// <summary>0.65.0: stops a profile switch before its next step; what already stopped or started stays so.</summary>
     [RelayCommand] private void CancelSwitch() { _switchCancelled = true; SwitchText = "Cancelling after this step..."; }
 
-    /// <summary>0.64.0: the ids of the servers the last switch couldn't start, for Try again.</summary>
-    private List<string> _lastFailed = new();
+    /// <summary>0.64.0: a switch's error lines, with the ids of the servers that didn't start (for Try again; kept per switch, not shared).</summary>
+    private sealed class SwitchErrors : List<string>
+    {
+        public List<string> FailedIds { get; } = new();
+        /// <summary>0.65.0: Cancel stopped the switch; what is left says after how many steps.</summary>
+        public string? CancelledNote { get; set; }
+        public bool Cancelled => CancelledNote is not null;
+        /// <summary>Other servers this switch started (not the text server), for one "ready" note once they've loaded.</summary>
+        public List<string> StartedIds { get; } = new();
+    }
 
     /// <summary>
     /// 0.64.0: after servers didn't start: Try again (starts just those again), Open log (the first one's log) or Close.
     /// Each retry is written to Activity.
     /// </summary>
-    private async Task OfferRetryAsync(string heading, List<string> errors)
+    private async Task OfferRetryAsync(string heading, SwitchErrors errors)
     {
-        while (errors.Count > 0 && _lastFailed.Count > 0)
+        if (errors.Count == 0) return;
+        if (errors.FailedIds.Count == 0) { Shell.Error($"{heading}:\n\n{string.Join("\n", errors)}"); return; }   // nothing to try again
+        while (errors.Count > 0 && errors.FailedIds.Count > 0)
         {
-            var rows = _lastFailed.Select(id => OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id)).OfType<OtherServerRow>().ToList();
-            var log = rows.Select(r => r.Profile is { } p ? _host.Settings.LogFileFor(p) : null).FirstOrDefault(f => f is not null && File.Exists(f));
+            var ids = errors.FailedIds;
+            OtherServerRow[] Rows() => ids.Select(id => OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id)).OfType<OtherServerRow>().ToArray();
+            var log = Rows().Select(r => r.Profile is { } p ? _host.Settings.LogFileFor(p) : null).FirstOrDefault(f => f is not null && File.Exists(f));
             var buttons = log is null ? new[] { "Try again", "Close" } : new[] { "Try again", "Open log", "Close" };
             var pick = Shell.AskButtons("Gufo Manager", $"{heading}:\n\n{string.Join("\n", errors)}", buttons);
             if (buttons[pick] == "Open log") { Shell.OpenFile(log!); continue; }
             if (buttons[pick] != "Try again") return;
-            var failed = new List<string>();
-            errors = new List<string>();
-            foreach (var r in rows)
+            if (_switching) { Shell.Info("Another switch is running; try again when it's done."); return; }
+            var next = new SwitchErrors();
+            _switching = true;
+            try
             {
-                SwitchText = $"Starting {r.KindTitle} again...";
-                var err = await Task.Run(() => OtherServers.StartForSwitch(r));
-                _host.Activity.Record($"Tried again to start {r.KindTitle} on port {r.Port}" + (err is null ? "" : $": {err}"), problem: err is not null);
-                if (err is not null) { failed.Add(r.Profile!.Id); errors.Add($"{r.KindTitle}: {err}"); }
+                // The rows again, after the question: a poll may have rebuilt the list meanwhile.
+                foreach (var r in Rows())
+                {
+                    if (r.IsRunning) continue;
+                    SwitchText = $"Starting {r.KindTitle} again...";
+                    var err = await Task.Run(() => OtherServers.StartForSwitch(r));
+                    _host.Activity.Record($"Tried again to start {r.KindTitle} on port {r.Port}" + (err is null ? "" : $": {err}"), problem: err is not null);
+                    if (err is not null) { next.FailedIds.Add(r.Profile!.Id); next.Add($"{r.KindTitle}: {err}"); }
+                }
             }
-            SwitchText = "";
-            _lastFailed = failed;
+            finally { _switching = false; SwitchText = ""; }
+            errors = next;
             heading = "Still didn't start";
             await PollAsync();
         }
     }
 
     /// <summary>Stops and starts what a switch plan says (already agreed to); returns the servers that didn't start.</summary>
-    private async Task<List<string>> RunSwitchAsync(TaskProfile profile, SwitchPlan plan)
+    private async Task<SwitchErrors> RunSwitchAsync(TaskProfile profile, SwitchPlan plan)
     {
         _host.Activity.Record(profile.Id.Length > 0 ? $"Switched to the profile {profile.Name}" : "Switched back to what ran before");
+        var lastBefore = _host.Settings.LastProfileId;
         if (profile.Id.Length > 0) _host.Settings.LastProfileId = profile.Id; // 0.46.0: the Gateway's profile while what runs matches none
         _switching = true;
-        var errors = new List<string>();
-        _lastFailed = new List<string>();
+        var errors = new SwitchErrors();
         int total = plan.Stop.Count + plan.Start.Count, step = 0;
         _switchCancelled = false;
         SwitchCancellable = total > 1;
@@ -184,6 +212,8 @@ public sealed partial class MainViewModel
         {
             if (!_switchCancelled) return false;
             _host.Activity.Record($"Switching to {profile.Name} cancelled after {step} of {total} steps; what already stopped or started stays so");
+            errors.CancelledNote = $"after {step} of {total} steps";
+            _host.Settings.LastProfileId = lastBefore;   // that profile never fully ran
             return true;
         }
         try
@@ -204,8 +234,9 @@ public sealed partial class MainViewModel
                          await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err)
                 {
                     errors.Add($"{s.Name}: {err}");
-                    _lastFailed.Add(s.Id);
+                    errors.FailedIds.Add(s.Id);
                 }
+                else if (s.Id != TextServer.Profile.Id) errors.StartedIds.Add(s.Id);
             }
         }
         finally { _switching = false; SwitchCancellable = false; SwitchText = ""; _chipsKey = ""; }

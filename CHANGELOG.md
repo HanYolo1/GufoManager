@@ -12,12 +12,12 @@
 ## 0.65.0
 
 - **Gateway: devices and blocking.** Under Other devices, a Devices list shows each device that used the Gateway
-  since Gufo Manager started (address, requests, last time). **Block** refuses one, whatever network it's on and
-  whatever key it sends; Unblock undoes it. Saved, and written to Activity. A new key is no longer the only way to
-  cut one device off.
+  since Gufo Manager started (address, requests, last time; the 50 most recent). **Block** refuses its address (an
+  IPv6 device's whole /64) whatever key it sends; Unblock undoes it. Saved (not in a saved settings file), and
+  written to Activity. A device can come back with another address; a new key is the sure way to cut it off.
 - **Clear** for the Gateway's Recent requests and for Connect apps' "Seen earlier today". Chat already has New chat.
 - **Profile switches** show each step ("2 of 3: starting Voice") and have **Cancel**, which stops before the next
-  step.
+  step and says after how many. One notification for a switch, once the servers it started have loaded.
 - **Uninstall**: Keep my data (and Esc) continues without removing anything of yours.
 - **Notifications** when a speed measure, quality check, power mode measure, profile switch or a long model load
   (over 30 seconds) finishes, only while Gufo Manager isn't the window in front.
@@ -31,12 +31,16 @@
 - **Loading time** on a server's card while its model loads, also when the Gateway starts it; Stop works meanwhile.
 - **Try again** and **Open log** when servers don't start after a profile switch or Switch back; each retry is
   written to Activity.
+- When Gufo Manager restarts itself (an update, Restore), a running download stops without asking and carries on
+  next time.
 
 ## 0.63.0
 
 - **Cancel downloads.** On the Models page, Cancel beside the progress stops the running task. For a download
   you choose to keep what's downloaded, so downloading it again carries on from there, or delete it to free the
-  space (it says how much). It also stops a download started outside Gufo Manager.
+  space (it says how much). Only that download's files are deleted, before the next queued download starts;
+  parts other models kept stay. It also stops a download started outside Gufo Manager, after checking it is still
+  the same process. If the task finished while you were deciding, it says so and changes nothing.
 - **Remove** takes a queued download off the queue before it starts.
 - Each cancel and removal is written to Activity.
 

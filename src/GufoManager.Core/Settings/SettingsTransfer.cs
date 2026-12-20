@@ -18,6 +18,7 @@ public static class SettingsTransfer
         copy.Move = move;
         copy.McpToken = null; // 0.44.0: a secret; the PC that loads the file makes its own
         copy.GatewayKey = null; // 0.61.0: likewise
+        copy.GatewayBlocked = new(); // 0.65.0: other devices' addresses on this PC's network stay here
         copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.MeasuredGpuShapes = new(); copy.WeeklySummaryShown = null; copy.ScheduledUpdate = null; copy.LastGpuDriver = null; // about this PC, not settings
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }

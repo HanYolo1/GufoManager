@@ -82,7 +82,8 @@ public sealed partial class MainViewModel
         {
             var before = ServersNow(details: false).Where(x => x.Running).Select(x => x.Id).ToList();
             var errors = await RunSwitchAsync(due.Profile, plan);
-            _host.RaiseNotify("Switched profile", $"{when}: switched to \"{due.Profile.Name}\" on its own (a profile rule). \"Switch back\" by the profile buttons undoes it." +
+            _host.RaiseNotify("Switched profile", (errors.Cancelled ? $"{when}: switching to \"{due.Profile.Name}\" (a profile rule) was cancelled {errors.CancelledNote}." :
+                $"{when}: switched to \"{due.Profile.Name}\" on its own (a profile rule).") + " \"Switch back\" by the profile buttons undoes it." +
                 (errors.Count > 0 ? " Some servers didn't start: " + string.Join("; ", errors) : ""), problem: errors.Count > 0);
             // A lasting way back by the profile buttons, and the Undo bar unless the user is waiting on another Undo.
             _suggested = null;

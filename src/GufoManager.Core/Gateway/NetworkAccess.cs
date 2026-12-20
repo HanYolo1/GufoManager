@@ -83,10 +83,25 @@ public sealed class NetworkAccess
 {
     public bool OwnNetwork { get; init; }
     public IReadOnlyList<IpRange> Ranges { get; init; } = Array.Empty<IpRange>();
-    /// <summary>0.65.0: devices blocked on the Gateway page, refused whatever network they're on and whatever key they send.</summary>
-    public IReadOnlyList<IPAddress> Blocked { get; init; } = Array.Empty<IPAddress>();
+    /// <summary>
+    /// 0.65.0: addresses blocked on the Gateway page, as <see cref="BlockKey"/> gives them: an IPv4 address, or an IPv6
+    /// /64 (like the wrong-key throttle, since one device can pick any address in its /64). Refused whatever key they send.
+    /// </summary>
+    public IReadOnlyCollection<string> Blocked { get; init; } = Array.Empty<string>();
 
-    public bool IsBlocked(IPAddress? address) => address is not null && Blocked.Contains(address.Normalize());
+    public bool IsBlocked(IPAddress? address) => address is not null && Blocked.Count > 0 && Blocked.Contains(GatewayHost.ThrottleKey(address.ToString()));
+
+    /// <summary>
+    /// 0.65.0: what a saved block entry blocks: "192.168.1.7", "fd00:1:2:3::/64" (any IPv6 address, or its /64, gives the /64),
+    /// "::ffff:a.b.c.d" as the IPv4 address. Null for anything else (it blocks nothing; the page shows it as not valid).
+    /// </summary>
+    public static string? BlockKey(string entry)
+    {
+        var e = entry.Trim();
+        if (e.EndsWith("/64", StringComparison.Ordinal) && IPAddress.TryParse(e[..^3], out var net) && net.AddressFamily == AddressFamily.InterNetworkV6)
+            return GatewayHost.ThrottleKey(net.ToString());
+        return IPAddress.TryParse(e, out _) && !e.Contains('/', StringComparison.Ordinal) ? GatewayHost.ThrottleKey(e) : null;
+    }
     /// <summary>The key other devices must send (when <see cref="RequireKey"/>).</summary>
     public string? Key { get; init; }
     /// <summary>A key is asked for. Security review: with none stored, every other device is refused (fails closed).</summary>
