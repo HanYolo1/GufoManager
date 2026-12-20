@@ -16,6 +16,8 @@ public sealed partial class MainViewModel
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ConnectOnPc))] private bool _connectOther;
     public bool ConnectOnPc { get => !ConnectOther; set { if (value) ConnectOther = false; } }
     partial void OnConnectOtherChanged(bool value) => Gateway.Shown(SelectedTab == Pages.Connect && value);
+    /// <summary>The link from On this PC's manual setup to the other devices' addresses (shown on Other devices only).</summary>
+    [RelayCommand] private void ShowOtherDevices() => ConnectOther = true;
 
     // ---- Settings: "Options" and "Updates"
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(SettingsOptions))] private bool _settingsUpdates;

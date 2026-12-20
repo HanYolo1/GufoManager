@@ -16,6 +16,7 @@ public class CommandSearchCoverageTests
     private static readonly Dictionary<string, string> NotInSearch = new()
     {
         ["BackToServers"] = "the back link on a server's own page; Go to Server opens the list",
+        ["ShowOtherDevices"] = "a link on Connect > On this PC; Ctrl+K has Connect: other devices",
         // Redesign: per row or per card; Ctrl+K lists the pages, the profiles (Switch to) and New profile.
         ["DuplicateProfile"] = "a profile card's menu",
         ["MakeDefaultSetup"] = "a server page's Setup... menu (per setup)",

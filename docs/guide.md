@@ -380,9 +380,8 @@ models running here through the Gateway. Your servers themselves stay on this PC
 - **Address to use on the other device** lists each address of this PC that the networks above allow, by adapter
   (such as "Wi-Fi 192.168.1.20" and "NetBird 100.92.1.5"), with its full base URL and Copy, plus this PC's name,
   which keeps working when the router hands out another address (alone, with .local, or with this PC's DNS suffix,
-  which may include your VPN's). The list follows network changes. The same
-  addresses are under **Connect apps > Manual setup > From another device**. The model is a name from **Names apps
-  can use now**.
+  which may include your VPN's). The list follows network changes (Connect >
+  On this PC, Manual setup, links to it). The model is a name from **Names apps can use now**.
 - Windows asks whether Gufo Manager may use the network the first time: allow it for the network types you mean.
   If devices on a VPN can't connect, check which network type Windows gave the VPN's adapter, and that Gufo Manager
   is allowed on it.

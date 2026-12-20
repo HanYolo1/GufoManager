@@ -2135,38 +2135,13 @@
                                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
                                         </Button>
                                     </Grid>
-                                    <!-- 0.61.0: the Gateway's addresses for other devices, when they're allowed -->
-                                    <StackPanel Margin="0,10,0,0" DataContext="{Binding DataContext.Gateway, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                Visibility="{Binding HasDeviceUrls, Converter={StaticResource BoolToVis}}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="From another device" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            <Button Style="{StaticResource Info}" AutomationProperties.Name="About other devices" Margin="2,-12,0,-12"
-                                                    ToolTip="Through the Gateway, which you let other devices use on Connect > Other devices. The model name is one of the Gateway's names; with a key required, the API key is the Gateway's key."/>
-                                        </StackPanel>
-                                        <ItemsControl ItemsSource="{Binding DeviceUrls}" Focusable="False">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Grid Margin="0,2">
-                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/>
-                                                        <TextBox Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Url, Mode=OneWay}" AutomationProperties.Name="{Binding Label, StringFormat='Address through {0}'}"/>
-                                                        <Button Grid.Column="2" Style="{StaticResource Quiet}" Margin="6,0,0,0" CommandParameter="{Binding}"
-                                                                Command="{Binding DataContext.CopyDeviceUrlCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                AutomationProperties.Name="{Binding Url, StringFormat='Copy {0}'}">
-                                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy"/></StackPanel>
-                                                        </Button>
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                        <WrapPanel Margin="0,2,0,0" Visibility="{Binding ShowKey, Converter={StaticResource BoolToVis}}">
-                                            <TextBlock Text="API key: the Gateway's key" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                            <Button Style="{StaticResource Quiet}" Command="{Binding CopyKeyCommand}" AutomationProperties.Name="Copy the Gateway's key">
-                                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Copy key"/></StackPanel>
-                                            </Button>
-                                        </WrapPanel>
-                                        <TextBlock Text="{Binding CopiedText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="{Binding CopiedText, Converter={StaticResource TextToVisible}}"/>
-                                    </StackPanel>
+                                    <!-- Redesign UX 18: the addresses for other devices are on Other devices only; a link here -->
+                                    <TextBlock Margin="0,10,0,0" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                               Visibility="{Binding DataContext.Gateway.HasDeviceUrls, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
+                                        <Run Text="From another device: use the Gateway's addresses."/>
+                                        <Hyperlink Command="{Binding DataContext.ShowOtherDevicesCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   AutomationProperties.Name="Show the addresses for other devices">Show them</Hyperlink>
+                                    </TextBlock>
                                     <!-- 0.59.2: servers.json is a file, not an app: here with the other values to paste, not a tile -->
                                     <DockPanel Margin="0,10,0,0">
                                         <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
