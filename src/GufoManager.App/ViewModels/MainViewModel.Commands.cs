@@ -22,7 +22,7 @@ public sealed partial class MainViewModel
     {
         var list = new List<PaletteCommand>();
         void Go(string page, int tab, string hint = "Page") => list.Add(new($"Go to {page}", hint, () => SelectedTab = tab));
-        Go("Server", Pages.Server); Go("Models", Pages.Models); Go("Connect apps", Pages.Connect); Go("Gateway", Pages.Gateway); Go("Usage", Pages.Usage); Go("Hardware", Pages.Hardware); Go("Privacy", Pages.Privacy);
+        Go("Server", Pages.Server); Go("Profiles", Pages.Profiles); Go("Models", Pages.Models); Go("Connect apps", Pages.Connect); Go("Gateway", Pages.Gateway); Go("Usage", Pages.Usage); Go("Hardware", Pages.Hardware); Go("Privacy", Pages.Privacy);
         Go("Updates", Pages.Updates); Go("Settings", Pages.Settings); Go("Help", Pages.Help);
 
         foreach (var s in TrayServers(showWindow))
@@ -70,6 +70,9 @@ public sealed partial class MainViewModel
             list.Add(new(title, hint, () => { SelectedTab = page; if (command.CanExecute(null)) command.Execute(null); }));
         Cmd("New profile from servers and models you have...", "Server page", Pages.Server, NewProfileCommand);
         Cmd("Save what runs now as a profile...", "Server page", Pages.Server, SaveProfileCommand);
+        Cmd("New profile: help me pick...", "Profiles page", Pages.Profiles, HelpMePickCommand);
+        Cmd("New profile: copy what's running...", "Profiles page", Pages.Profiles, NewProfileFromRunningCommand);
+        Cmd("New profile: start empty...", "Profiles page", Pages.Profiles, NewEmptyProfileCommand);
         Cmd("Restart the text server", "Server page", Pages.Server, TextServer.RestartCommand);
         Cmd("Open the text server's log", "Server page", Pages.Server, TextServer.OpenLogCommand);
         Cmd("Open the log folder", "Server page", Pages.Server, TextServer.OpenLogFolderCommand);

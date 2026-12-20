@@ -52,6 +52,20 @@ public class SetupsTests
     }
 
     [Fact]
+    public void The_fresh_starts_place_becomes_the_first_chat_models_setup()
+    {
+        var s = new AppSettings();
+        Setups.FreshStart(s, null);
+        var spot = s.Servers[0];
+        Setups.Ensure(s, new[] { Voice, Qwen, Coder });
+        Assert.Same(spot, s.Servers[0]);
+        Assert.Equal("qwen4-35b-a3b", spot.Model);
+        Assert.Equal("qwen4-35b-a3b", spot.Nickname);
+        Assert.Equal(8080, spot.Port);
+        Assert.Equal(4 - 1, s.Servers.Count);
+    }
+
+    [Fact]
     public void Nicknames_are_plain_and_unique()
     {
         var s = Fresh();

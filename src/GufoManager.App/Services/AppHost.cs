@@ -61,6 +61,9 @@ public sealed class AppHost
     public Func<string, long?>? ModelFileBytes { get; set; }
     /// <summary>0.60.2: whether Gufo streams a catalog model from the SSD (set by the main view model).</summary>
     public Func<string, bool>? ModelStreams { get; set; }
+    /// <summary>Redesign: set when this start began the new layout; the copy of the old settings ("" for a new install).</summary>
+    public string? RedesignBackup { get; private set; }
+
     public bool OkToStart(ServerProfile p) => ConfirmStart?.Invoke(p) ?? true;
 
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>
@@ -135,6 +138,9 @@ public sealed class AppHost
             if (restoreFrom is not null) RestoreError = e.Message; else backupFailed = true;
         }
         Settings = Store.Load();
+        // Redesign: the first start of this layout forgets the old servers and profiles (a copy of the file is kept).
+        try { RedesignBackup = Core.Servers.Setups.FreshStart(Settings, Store.IsNew ? null : Store.FilePath); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { RedesignBackup = null; App.LogError("Keeping the settings before the redesign", e); }
         var previousVersion = Store.IsNew ? null : Settings.LastVersion;
         try { _historyBase = System.Text.Json.JsonSerializer.Serialize(Settings, SettingsStore.Json); } catch (NotSupportedException) { }
         if (!Store.IsNew && Store.CorruptCopy is null && !backupFailed && Settings.LastVersion != Version) Save();

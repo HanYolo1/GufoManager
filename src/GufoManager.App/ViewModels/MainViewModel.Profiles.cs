@@ -64,6 +64,7 @@ public sealed partial class MainViewModel
         ProfileChips.Clear();
         foreach (var c in chips) ProfileChips.Add(c);
         OnPropertyChanged(nameof(HasProfiles));
+        RefreshProfileCards(now);
     }
 
     [RelayCommand]
@@ -229,6 +230,8 @@ public sealed partial class MainViewModel
             {
                 if (Cancelled()) return errors;
                 SwitchText = $"Switching to {profile.Name}, {++step} of {total}: starting {s.Name}...";
+                // Redesign: the profile's own context for this setup, while it runs for the profile
+                if (_host.Settings.FindServer(s.Id) is { } sp) sp.RunContext = profile.Context.GetValueOrDefault(s.Id);
                 if (s.Id == TextServer.Profile.Id) await TextServer.StartForSwitchAsync();
                 else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row &&
                          await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err)
@@ -286,8 +289,9 @@ public sealed partial class MainViewModel
     }
 
     [RelayCommand]
-    private void RenameProfile(ProfileChip? chip)
+    private void RenameProfile(object? arg)
     {
+        if (ChipFor(arg) is not { } chip) return;
         if (chip is null || Shell.AskText("Rename profile", "New name:", chip.Name) is not { } name) return;
         if (_host.Settings.Profiles.Any(p => p != chip.Profile && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
         { Shell.Info($"There's already a profile called \"{name}\"."); return; }
@@ -296,18 +300,24 @@ public sealed partial class MainViewModel
     }
 
     [RelayCommand]
-    private void DeleteProfile(ProfileChip? chip)
+    private void DeleteProfile(object? arg)
     {
-        if (chip is null || !UndoBar.Instance.Proceed($"Delete the profile \"{chip.Name}\"? Its servers and their settings stay as they are.", "Delete profile")) return;
+        var chip = ChipFor(arg);
+        if (chip is null || !UndoBar.Instance.Proceed($"Delete the profile \"{chip.Name}\"? The models and their setups stay.", "Delete profile")) return;
         var profiles = _host.Settings.Profiles;
         var profile = chip.Profile;
         int at = profiles.IndexOf(profile);
+        bool wasStartup = _host.Settings.StartupProfileId == profile.Id;
         profiles.Remove(profile);
+        if (wasStartup) _host.Settings.StartupProfileId = null;
         _host.Save(); _chipsKey = ""; RefreshProfileChips();
-        UndoBar.Instance.Offer($"Deleted the profile \"{profile.Name}\". Its servers are unchanged.", () =>
+        _host.Activity.Record($"Deleted the profile {profile.Name}");
+        UndoBar.Instance.Offer($"Deleted the profile \"{profile.Name}\". Its models are unchanged.", () =>
         {
             if (!profiles.Contains(profile)) profiles.Insert(Math.Clamp(at, 0, profiles.Count), profile);
+            if (wasStartup) _host.Settings.StartupProfileId = profile.Id;
             _host.Save(); _chipsKey = ""; RefreshProfileChips();
+            _host.Activity.Record($"Undid deleting the profile {profile.Name}");
         });
     }
 

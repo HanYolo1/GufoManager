@@ -16,6 +16,16 @@ public class CommandSearchCoverageTests
     private static readonly Dictionary<string, string> NotInSearch = new()
     {
         ["BackToServers"] = "the back link on a server's own page; Go to Server opens the list",
+        // Redesign: per row or per card; Ctrl+K lists the pages, the profiles (Switch to) and New profile.
+        ["DuplicateProfile"] = "a profile card's menu",
+        ["EditProfile"] = "a profile card's Edit button",
+        ["MoveProfileUp"] = "a profile card's menu",
+        ["MoveProfileDown"] = "a profile card's menu",
+        ["ToggleStartupProfile"] = "a profile card's menu",
+        ["OpenProfiles"] = "the Profiles... button beside the Server page's picker; Go to Profiles is listed",
+        ["OpenSetup"] = "a Ready to run row's settings arrow",
+        ["RunReady"] = "a Ready to run row's Run button",
+        ["StopCard"] = "a Running card's Stop button",
         // Rows, cards and items.
         ["NewMcpToken"] = "replaces the MCP token, cutting off connected apps: kept to its own button beside Copy token on purpose",
         ["OpenServers"] = "the Gateway's empty state button; Ctrl+K already lists the Server page",

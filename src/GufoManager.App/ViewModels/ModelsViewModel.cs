@@ -218,6 +218,13 @@ public sealed partial class ModelsViewModel : ObservableObject
     };
     public ObservableCollection<string> Kinds { get; } = new() { ModelBrowse.AllKinds };
     [ObservableProperty] private string _kind = ModelBrowse.AllKinds;
+
+    /// <summary>Redesign: "Get one" from Help me pick: the list shows models of this kind (nothing is downloaded).</summary>
+    public void ShowKind(Core.Servers.ServerKind kind)
+    {
+        Search = "";
+        if (Rows.FirstOrDefault(r => r.Model.ServerKind == kind) is { } row && Kinds.Contains(row.Kind)) Kind = row.Kind;
+    }
     partial void OnKindChanged(string value) => FilterCatalog();
     /// <summary>0.41.1: models whose files are missing don't count as installed; the title says how many need files.</summary>
     /// <summary>0.59.2: just the count; the banner and each row's tag say which need files.</summary>

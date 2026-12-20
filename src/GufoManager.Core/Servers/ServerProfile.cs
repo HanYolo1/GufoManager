@@ -60,6 +60,14 @@ public sealed class ServerProfile
     public bool IsDefaultSetup { get; set; }
     /// <summary>Redesign: the port was given automatically (Reset to automatic brings that back).</summary>
     public bool AutoPort { get; set; } = true;
+
+    /// <summary>Redesign: the context a profile asked for when it started this setup (0: the setup's own). Not saved.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int RunContext { get; set; }
+
+    /// <summary>The context it starts with: the profile's, else its own.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int StartContext => RunContext > 0 ? RunContext : Context;
     public ServerKind Kind { get; set; } = ServerKind.Llm;
 
     /// <summary>An installed model id, a Hugging Face repository, or a path to a GGUF file.</summary>

@@ -105,6 +105,17 @@ public static class Setups
         foreach (var m in installed)
         {
             var mine = For(s, m);
+            // The fresh start's place for the first chat model (empty, Gufo, text): it becomes that model's setup.
+            if (mine.Count == 0 && m.Kind == ServerKind.Llm && !m.IsOwn &&
+                s.Servers.FirstOrDefault(p => p.Model.Length == 0 && p.OwnModel is null && !p.IsOtherEngine && p.Kind == ServerKind.Llm && p.Nickname.Length == 0) is { } spot)
+            {
+                spot.Model = m.Model;
+                spot.Name = m.Display;
+                spot.Nickname = UniqueNickname(s, m.Key, spot);
+                spot.IsDefaultSetup = true;
+                added.Add(spot);
+                continue;
+            }
             if (mine.Count == 0)
             {
                 var p = Create(s, m, null, alsoTaken, inUse);

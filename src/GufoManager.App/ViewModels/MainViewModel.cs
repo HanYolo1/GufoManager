@@ -15,7 +15,7 @@ public enum ServerPage { Overview, Settings, Log, Benchmarks, Chat }
 /// <summary>The sidebar pages, in their order in MainWindow.xaml.</summary>
 public static class Pages
 {
-    public const int Server = 0, Models = 1, Connect = 2, Gateway = 3, Privacy = 4, Usage = 5, Hardware = 6, Updates = 7, Settings = 8, Help = 9;
+    public const int Server = 0, Profiles = 1, Models = 2, Connect = 3, Gateway = 4, Privacy = 5, Usage = 6, Hardware = 7, Updates = 8, Settings = 9, Help = 10;
 }
 
 /// <summary>An entry of the "Add a server" menu.</summary>
@@ -610,7 +610,7 @@ public sealed partial class MainViewModel : ObservableObject
             OtherServers.EnginesChanged();
         };
 
-        Models.ModelsChanged += () => { TextServer.FillModelChoices(); RefreshAddChoices(); NotifySelectedStart(); };
+        Models.ModelsChanged += () => { EnsureSetups(); TextServer.FillModelChoices(); RefreshAddChoices(); NotifySelectedStart(); UpdateRunLists(); };
         TextServer.AddPartRequested += (id, role) => Models.AddPartById(id, role);
         TextServer.CheckModelRequested += id => Models.CheckModel(id);
         Models.CatalogChanged += () => TextServer.CatalogChanged();
@@ -648,6 +648,12 @@ public sealed partial class MainViewModel : ObservableObject
         Gateway.Apply();
         await Updates.LoadInstalledAsync();
         await Models.RefreshAsync();
+        if (_host.RedesignBackup is { } backup)
+            _host.Activity.Record(backup.Length > 0
+                ? $"New Server and Profiles layout: started fresh from the installed models; the old settings are kept in {backup}"
+                : "New Server and Profiles layout: one setup per installed model");
+        EnsureSetups();
+        await RunStartupProfileAsync();
         _ = Updates.CheckOptionsAsync(notify: false);
         _ = AppCheckLoopAsync();
     }
@@ -724,6 +730,7 @@ public sealed partial class MainViewModel : ObservableObject
             OtherServers.Update(procs, gpu);
             NotifySelectedStart();
             if (gpu is not null) ApplyMemory(adapterUsed, gpu);
+            UpdateRunLists();
             if (gpu is not null && gpuUse is not null) await ApplyOtherGpuUsersAsync(gpuUse, gpu);
             OtherServers.StopIdle(procs, DateTime.Now);
             var now = DateTime.Now;

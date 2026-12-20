@@ -100,7 +100,7 @@ public static partial class Engines
         {
             ["{model}"] = string.IsNullOrWhiteSpace(p.Model) ? null : p.Model.Trim(),
             ["{port}"] = p.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["{context}"] = p.Context > 0 ? p.Context.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
+            ["{context}"] = p.StartContext > 0 ? p.StartContext.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
             ["{host}"] = host,
             ["{name}"] = string.IsNullOrWhiteSpace(p.Model) ? null : ModelName(p.Model),
         };
