@@ -1088,7 +1088,7 @@
                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
                                                             <TextBlock Text="{Binding TypeText}" Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                                         </StackPanel>
-                                                        <TextBlock Text="{Binding Detail}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"
+                                                        <TextBlock Text="{Binding Detail}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding DetailTip}"
                                                                    Visibility="{Binding HasNote, Converter={StaticResource FalseToVisible}}">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">

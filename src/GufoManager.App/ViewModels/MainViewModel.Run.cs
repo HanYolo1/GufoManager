@@ -30,13 +30,13 @@ public sealed partial class ReadyRow : ObservableObject
     /// <summary>Line 2: size, then the fit note and the load time (both for the picked setup).</summary>
     public string Detail => string.Join("  ·  ", new[] { Name != Model.Display ? Model.Display : "", Model.Bytes > 0 ? Format.Size(Model.Bytes) : "", Measured, FitText, LoadText }.Where(x => x.Length > 0));
     /// <summary>Ideas: its latest speed and quality score on this PC ("52 tok/s, scored 41/50"), or "".</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail))] private string _measured = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail), nameof(DetailTip))] private string _measured = "";
     /// <summary>"Fits", "Stop Voice first to fit", or empty when the memory isn't known.</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail))] private string _fitText = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail), nameof(DetailTip))] private string _fitText = "";
     [ObservableProperty] private bool _fits = true;
     /// <summary>Ideas: the picked setup's load time, measured or estimated from the others ("roughly"); "" when unknown.</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail))] private string _loadText = "";
-    partial void OnSelectedSetupChanged(ServerProfile value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(Name)); OnPropertyChanged(nameof(RunName)); }
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail), nameof(DetailTip))] private string _loadText = "";
+    partial void OnSelectedSetupChanged(ServerProfile value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(DetailTip)); OnPropertyChanged(nameof(Name)); OnPropertyChanged(nameof(RunName)); }
     /// <summary>It stopped by itself: why, in plain words (replaces line 2, in the problem colour).</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasNote))] private string _note = "";
     public bool HasNote => Note.Length > 0;
@@ -46,6 +46,9 @@ public sealed partial class ReadyRow : ObservableObject
     public DateTime? LastUsed => Setups.Max(p => p.LastUsed);
     public string Key => Model.Key + "|" + string.Join(",", Setups.Select(p => p.Id));
     public string RunName => $"Run {Name}";
+    /// <summary>Ideas: line 2's tooltip: the line, then when it was last used ("Last used 3 days ago").</summary>
+    public string DetailTip => Detail + Environment.NewLine + (SelectedSetup.LastUsed is not { } t ? "Not used here yet"
+        : DateTime.Now - t < TimeSpan.FromHours(1) ? "Last used within the hour" : $"Last used {Format.Span(DateTime.Now - t)} ago");
     public override string ToString() => Name;
 }
 

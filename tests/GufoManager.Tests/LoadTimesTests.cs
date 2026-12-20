@@ -28,4 +28,15 @@ public class LoadTimesTests
         Assert.Equal("Loads in about 2 min", LoadTimes.Text(130));
         Assert.Equal("", LoadTimes.Text(0));
     }
+
+    [Fact]
+    public void Spans_read_as_words()
+    {
+        Assert.Equal("less than a minute", GufoManager.Core.Util.Format.Span(TimeSpan.FromSeconds(40)));
+        Assert.Equal("12 min", GufoManager.Core.Util.Format.Span(TimeSpan.FromMinutes(12.5)));
+        Assert.Equal("2 h 5 min", GufoManager.Core.Util.Format.Span(TimeSpan.FromMinutes(125)));
+        Assert.Equal("3 h", GufoManager.Core.Util.Format.Span(TimeSpan.FromHours(3)));
+        Assert.Equal("1 day", GufoManager.Core.Util.Format.Span(TimeSpan.FromHours(30)));
+        Assert.Equal("3 days", GufoManager.Core.Util.Format.Span(TimeSpan.FromDays(3.2)));
+    }
 }

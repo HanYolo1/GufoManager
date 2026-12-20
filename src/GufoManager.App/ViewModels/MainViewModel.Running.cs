@@ -38,6 +38,8 @@ public sealed partial class MainViewModel
     private readonly Dictionary<string, RunningItem> _runningItems = new();
     /// <summary>When each setup was first seen loading, to measure how long its load takes.</summary>
     private readonly Dictionary<string, DateTime> _loadStarted = new();
+    /// <summary>Ideas: when each Running row was first seen running (answering), for "Running for 2 h" in its tooltip.</summary>
+    private readonly Dictionary<string, DateTime> _runningSince = new();
 
     /// <summary>The Running list's rows, updated in place (no flicker, focus kept).</summary>
     private List<RunningItem> RunningRowsNow()
@@ -63,6 +65,7 @@ public sealed partial class MainViewModel
                 t.State == ServerState.Running ? "" : t.StateLabel + (loading ? LoadingFor(t.Profile) : ""),
                 outside ? "" : ModelFact(t.Profile, it.Title), Short(t.GpuText) is { Length: > 0 } tg ? tg : outside ? "" : SizeFact(t.Profile), outside ? "" : ContextFact(t.Profile, t.LoadedContext), t.UsedByText, t.ContextMeterText, t.ShowStatusDetail ? t.StatusDetail : "");
             if (t.HasModelNotice && t.ModelNoticeDetail.Length > 0) it.LineTip = t.ModelNoticeDetail;
+            Since(it, t.State is ServerState.Running or ServerState.External);
             if (!outside) saveNeeded |= Track(t.Profile, loading, t.State == ServerState.Running, now);
             list.Add(it);
         }
@@ -79,10 +82,11 @@ public sealed partial class MainViewModel
                 r.Profile is { } mp ? ModelFact(mp, it.Title) : "", r.OnNpu ? "on the NPU" : "",
                 Short(r.GpuText) is { Length: > 0 } g ? g : r.Profile is { } sp ? SizeFact(sp) : "", r.Profile is { } cp ? ContextFact(cp, _extraServers.GetValueOrDefault(cp)?.LoadedContext) : "", r.UsedBy,
                 r.Health.StartsWith("not answering", StringComparison.Ordinal) ? r.Health : "");
+            Since(it, !r.IsLoading);
             if (r.Profile is { } tp) saveNeeded |= Track(tp, r.IsLoading, !r.IsLoading, now);
             list.Add(it);
         }
-        foreach (var gone in _runningItems.Keys.Except(list.Select(i => i.Key)).ToList()) _runningItems.Remove(gone);
+        foreach (var gone in _runningItems.Keys.Except(list.Select(i => i.Key)).ToList()) { _runningItems.Remove(gone); _runningSince.Remove(gone); }
         if (saveNeeded) _host.Save();
         return list;
 
@@ -90,6 +94,13 @@ public sealed partial class MainViewModel
         {
             if (!_runningItems.TryGetValue(key, out var it) || it.Card != card) _runningItems[key] = it = new RunningItem(key, card);
             return it;
+        }
+        // The tooltip's second line: how long it has run (counted from when this Gufo Manager first saw it answer)
+        void Since(RunningItem it, bool running)
+        {
+            if (!running) { _runningSince.Remove(it.Key); return; }
+            var since = _runningSince.TryGetValue(it.Key, out var s) ? s : _runningSince[it.Key] = now;
+            if (now - since >= TimeSpan.FromMinutes(1)) it.LineTip += Environment.NewLine + "Running for " + Format.Span(now - since);
         }
         static string Short(string gpu) => gpu.Replace(" GPU memory", "", StringComparison.Ordinal);
         string LoadingFor(ServerProfile p) => _loadStarted.TryGetValue(p.Id, out var since) ? $" · {Format.Elapsed(now - since)}" + (p.LoadSeconds > 0 ? $" of about {Format.Elapsed(TimeSpan.FromSeconds(p.LoadSeconds))}" : "") : "";
