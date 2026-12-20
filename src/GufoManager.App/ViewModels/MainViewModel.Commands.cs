@@ -35,8 +35,6 @@ public sealed partial class MainViewModel
 
         void Act(string title, string hint, Action run) => list.Add(new(title, hint, run));
         Act("Stop all servers...", "Asks first", () => StopAllCommand.Execute(null));
-        foreach (var starter in Starters)
-            Act($"Starter profile: {starter.Name}...", "Shows what it adds first", () => { SelectedTab = Pages.Server; AddStarterCommand.Execute(starter); });
         Act("Suggest settings from usage", "Text server, from its log", () => { SelectedTab = Pages.Server; TextServer.SuggestSettingsCommand.Execute(null); });
         Act("Measure the text server's speed...", "Server page, Benchmarks", () => { SelectedTab = Pages.Server; SelectServer(TextServer); ServerPage = ServerPage.Benchmarks; if (TextServer.MeasureSpeedCommand.CanExecute(null)) TextServer.MeasureSpeedCommand.Execute(null); });
         void Quality(string title, string hint, System.Windows.Input.ICommand command) =>
@@ -68,8 +66,6 @@ public sealed partial class MainViewModel
         // every command of the view models is here or named there with the reason it isn't.
         void Cmd(string title, string hint, int page, System.Windows.Input.ICommand command) =>
             list.Add(new(title, hint, () => { SelectedTab = page; if (command.CanExecute(null)) command.Execute(null); }));
-        Cmd("New profile from servers and models you have...", "Server page", Pages.Server, NewProfileCommand);
-        Cmd("Save what runs now as a profile...", "Server page", Pages.Server, SaveProfileCommand);
         Cmd("New profile: help me pick...", "Profiles page", Pages.Profiles, HelpMePickCommand);
         Cmd("New profile: copy what's running...", "Profiles page", Pages.Profiles, NewProfileFromRunningCommand);
         Cmd("New profile: start empty...", "Profiles page", Pages.Profiles, NewEmptyProfileCommand);

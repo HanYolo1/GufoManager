@@ -63,14 +63,14 @@ public sealed partial class MainViewModel
 
     /// <summary>New profile > Start empty: a name and the checklist, nothing ticked.</summary>
     [RelayCommand]
-    private void NewEmptyProfile() => CreateWith("New profile", StarterProfiles.UniqueName("New profile", _host.Settings.Profiles), new HashSet<string>(), "empty");
+    private void NewEmptyProfile() => CreateWith("New profile", ProfileSwitch.UniqueName("New profile", _host.Settings.Profiles), new HashSet<string>(), "empty");
 
     /// <summary>New profile > Copy what's running: the checklist with what runs now ticked.</summary>
     [RelayCommand]
     private void NewProfileFromRunning()
     {
         var running = ServersNow(details: false).Where(x => x.Running).Select(x => x.Id).ToHashSet();
-        CreateWith("Copy what's running", StarterProfiles.UniqueName("My profile", _host.Settings.Profiles), running, "copy");
+        CreateWith("Copy what's running", ProfileSwitch.UniqueName("My profile", _host.Settings.Profiles), running, "copy");
     }
 
     private void CreateWith(string heading, string name, ISet<string> ticked, string how, IReadOnlyDictionary<string, int>? context = null)

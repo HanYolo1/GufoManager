@@ -114,6 +114,14 @@ public static class ProfileSwitch
         Servers = servers.Where(s => s.Running).Select(s => s.Id).ToList(),
     };
 
+    /// <summary>"Coding", else "Coding 2", "Coding 3"...: a name no other profile has.</summary>
+    public static string UniqueName(string name, IEnumerable<TaskProfile> profiles)
+    {
+        var names = profiles.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!names.Contains(name)) return name;
+        for (int i = 2; ; i++) if (!names.Contains($"{name} {i}")) return $"{name} {i}";
+    }
+
     /// <summary>"coding", "coding-2"...: lower-case letters and digits from the name.</summary>
     public static string NewId(string name, IEnumerable<TaskProfile> existing)
     {

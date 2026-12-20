@@ -90,7 +90,7 @@ public sealed partial class MainViewModel
         var profiles = _host.Settings.Profiles;
         var copy = new TaskProfile
         {
-            Name = StarterProfiles.UniqueName(p.Name + " copy", profiles),
+            Name = ProfileSwitch.UniqueName(p.Name + " copy", profiles),
             Servers = p.Servers.ToList(),
             Aliases = new(p.Aliases, StringComparer.OrdinalIgnoreCase),
             Context = new(p.Context),

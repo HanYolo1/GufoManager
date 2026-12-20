@@ -159,6 +159,18 @@ public sealed partial class MainViewModel
         row.FitText = free >= est.Bytes && stop.Count > 0 ? $"Stop {string.Join(" and ", stop)} first to fit" : $"Needs about {MemoryPlan.Gb(est.Bytes)}; {MemoryPlan.Gb(m.Free)} is free";
     }
 
+    /// <summary>
+    /// The first-run step after finding Gufo and checking the PC (redesign: the starter profiles are gone): the Models
+    /// page, where any model can be got; it then shows on the Server page under Ready to run. Nothing downloads by itself.
+    /// </summary>
+    public void PickFirstUse()
+    {
+        SelectedTab = Pages.Models;
+        Models.View = ModelsView.Catalog;
+        Shell.Info("Gufo Manager runs the models you install. Get one on this page (its size shows first). It then shows on the Server page " +
+                   "under Ready to run, and Profiles > New profile > Help me pick makes a set of them for chatting, coding, voice and more.", "Get started");
+    }
+
     /// <summary>Redesign: Run on a "Ready to run" row starts its chosen setup (made automatically; nothing to set up by hand).</summary>
     [RelayCommand]
     private async Task RunReady(ReadyRow? row)

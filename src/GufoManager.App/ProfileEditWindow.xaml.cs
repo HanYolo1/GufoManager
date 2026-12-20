@@ -6,6 +6,9 @@ using GufoManager.Core.Util;
 
 namespace GufoManager.App;
 
+/// <summary>A context size choice.</summary>
+public sealed record ContextChoice(int Tokens, string Label);
+
 /// <summary>Redesign: a setup on the Edit profile checklist, with the context the profile runs it at.</summary>
 public sealed partial class SetupRow : ObservableObject
 {

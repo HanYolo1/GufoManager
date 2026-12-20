@@ -18,10 +18,6 @@ public static class Pages
     public const int Server = 0, Profiles = 1, Models = 2, Connect = 3, Gateway = 4, Privacy = 5, Usage = 6, Hardware = 7, Updates = 8, Settings = 9, Help = 10;
 }
 
-/// <summary>An entry of the "Add a server" menu.</summary>
-/// <param name="Engine">0.36.0: another engine's id, for a server it runs; null for a Gufo server.</param>
-public sealed record AddServerChoice(ServerKind Kind, string Label, bool Enabled, string? Engine = null);
-
 /// <summary>A coloured part of the GPU memory bar: who uses it, and its share of the total.</summary>
 public sealed record MemorySegment(string Label, double Fraction, System.Windows.Media.Brush Fill);
 
@@ -191,58 +187,6 @@ public sealed partial class MainViewModel : ObservableObject
                                                      : r.Profile is not null && r.Profile == SelectedServer.Profile;
     }
 
-    /// <summary>The "Add a server" menu: one entry per kind, usable when a model of that kind is installed.</summary>
-    public System.Collections.ObjectModel.ObservableCollection<AddServerChoice> AddChoices { get; } = new();
-
-    public void RefreshAddChoices()
-    {
-        var man = InstalledManifest.Load(_host.Settings.ModelsDir);
-        AddChoices.Clear();
-        foreach (var kind in Enum.GetValues<ServerKind>())
-        {
-            int n = man?.ServableBy(kind).Count() ?? 0;
-            // 0.41.1: a model the Models page lists whose files are gone says so, rather than "no model installed".
-            bool missing = n == 0 && Models.InstalledRows.Any(r => r.Missing.Count > 0 && ModelKinds.ServerKindOf(r.Model.Extension) == kind);
-            AddChoices.Add(new AddServerChoice(kind, n == 0
-                ? $"{kind.DisplayName()}  ({(missing ? "files missing: see Models" : "no model installed")})"
-                : $"{kind.DisplayName()}  ({n} model{(n == 1 ? "" : "s")} installed)", n > 0));
-        }
-        // 0.36.0: a text server on each registered engine, and the way to register one.
-        foreach (var e in _host.Settings.Engines)
-            AddChoices.Add(new AddServerChoice(ServerKind.Llm, $"On {e.Name}  (other engine)", true, e.Id));
-        AddChoices.Add(new AddServerChoice(ServerKind.Llm, "Other engine...  (Settings)", true, ""));
-    }
-
-    /// <summary>
-    /// A new managed server of this kind: the first installed model it can serve, its kind's default port
-    /// (or a free one from 8090), stopped. Its Settings page opens so the model and port can be changed before Start.
-    /// </summary>
-    [RelayCommand]
-    private void AddServer(AddServerChoice choice)
-    {
-        if (choice.Engine is "") { SelectedTab = Pages.Settings; Settings.ShowEngines(); return; }
-        if (choice.Engine is { } engine) { AddEngineServer(engine); return; }
-        var kind = choice.Kind;
-        var s = _host.Settings;
-        var taken = s.Servers.Select(p => p.Port).Concat(OtherServers.Ports);
-        var p = new ServerProfile
-        {
-            Id = ServerProfile.NewId(kind, s.Servers),
-            Name = kind.DisplayName(),
-            Kind = kind,
-            Port = ServerPorts.Suggest(kind, taken, ServerManager.PortInUse),
-        };
-        s.Servers.Add(p);
-        _host.Save();
-        SelectedOutside = null;
-        SelectedServer = ExtraServer(p);   // picks the first installed model and saves it; GPU or NPU is the user's choice on its Settings page
-        ServerPage = ServerPage.Settings;
-        // The kind's usual port held by a program that isn't a Gufo server: say who, so it isn't a mystery.
-        var usual = ServerPorts.Default(kind);
-        if (p.Port != usual && !taken.Contains(usual) && PortHolder.Who(usual) is { } who)
-            Shell.Info($"Port {usual}, the usual one for {kind.DisplayName().ToLowerInvariant()}, is held by {who}, so the new server got port {p.Port}.");
-    }
-
     /// <summary>
     /// 0.40.1: the picked server is stopped, so its Settings page offers Start at the top (a new server opens on its
     /// Settings page; starting it shouldn't need a trip back to the Overview).
@@ -315,60 +259,16 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 0.36.0: a new text server run by another engine, on a spare port, stopped. Its Settings page opens to pick the
-    /// model (a GGUF file or folder, or the engine's own model name).
-    /// </summary>
-    private void AddEngineServer(string engineId)
-    {
-        var s = _host.Settings;
-        if (s.Engines.FirstOrDefault(e => e.Id == engineId) is not { } engine) return;
-        var taken = s.Servers.Select(p => p.Port).Concat(OtherServers.Ports).Append(ServerPorts.Default(ServerKind.Llm)).ToList();
-        var id = Core.Servers.Engines.NewId(engine.Name, Array.Empty<Core.Servers.EngineDef>());
-        for (int n = 2; s.Servers.Any(p => p.Id == id); n++) id = $"{Core.Servers.Engines.NewId(engine.Name, Array.Empty<Core.Servers.EngineDef>())}-{n}";
-        var p = new ServerProfile
-        {
-            Id = id,
-            Name = engine.Name,
-            Kind = ServerKind.Llm,
-            Engine = engine.Id,
-            Port = ServerPorts.Suggest(ServerKind.Llm, taken, ServerManager.PortInUse),
-        };
-        s.Servers.Add(p);
-        _host.Save();
-        _host.Activity.Record($"Added the server {p.Name} on port {p.Port}, run by {engine.Name} (another engine)");
-        SelectedTab = Pages.Server;
-        SelectedOutside = null;
-        SelectedServer = ExtraServer(p);
-        ServerPage = ServerPage.Settings;
-    }
-
-    /// <summary>
-    /// 0.41.0: a new text server for one of the user's own models (Bring your own model), on a spare port, stopped,
-    /// on the model's engine. Its Settings page opens, with Start at the top.
+    /// Redesign: "Run settings" for one of the user's own models (Bring your own model): its setup's own page
+    /// (made with the other setups when the model was added), with Start at the top.
     /// </summary>
     public void AddOwnServer(Core.Models.OwnModel m)
     {
-        var s = _host.Settings;
-        var taken = s.Servers.Select(p => p.Port).Concat(OtherServers.Ports).Append(ServerPorts.Default(ServerKind.Llm)).ToList();
-        var engine = m.Engine is { } id ? s.Engines.FirstOrDefault(e => e.Id == id) : null;
-        var p = new ServerProfile
-        {
-            Id = ServerProfile.NewId(ServerKind.Llm, s.Servers),
-            Name = m.Name,
-            Kind = ServerKind.Llm,
-            Model = m.Path,
-            Engine = engine?.Id,
-            OwnModel = m.Id,
-            Port = ServerPorts.Suggest(ServerKind.Llm, taken, ServerManager.PortInUse),
-            // Another engine would otherwise take the model's whole trained context (a million tokens for Qwen4).
-            Context = engine is not null ? 131072 : 0,
-        };
-        s.Servers.Add(p);
-        _host.Save();
-        _host.Activity.Record($"Added the server {p.Name} on port {p.Port} for your own model {m.Name}" + (engine is null ? "" : $", run by {engine.Name}"));
+        EnsureSetups();
+        if ((_host.Settings.Servers.FirstOrDefault(x => x.OwnModel == m.Id && x.IsDefaultSetup) ?? _host.Settings.Servers.FirstOrDefault(x => x.OwnModel == m.Id)) is not { } p) return;
         SelectedTab = Pages.Server;
         SelectedOutside = null;
-        SelectedServer = ExtraServer(p);
+        SelectedServer = p == TextServer.Profile ? TextServer : ExtraServer(p);
         ServerPage = ServerPage.Settings;
     }
 
@@ -612,12 +512,11 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.EnginesChanged += () =>
         {
             _ = LearnGpuSizeFromEnginesAsync();
-            RefreshAddChoices();
             foreach (var vm in _extraServers.Values) vm.EnginesChanged();
             OtherServers.EnginesChanged();
         };
 
-        Models.ModelsChanged += () => { EnsureSetups(); TextServer.FillModelChoices(); RefreshAddChoices(); NotifySelectedStart(); UpdateRunLists(); };
+        Models.ModelsChanged += () => { EnsureSetups(); TextServer.FillModelChoices(); NotifySelectedStart(); UpdateRunLists(); };
         TextServer.AddPartRequested += (id, role) => Models.AddPartById(id, role);
         TextServer.CheckModelRequested += id => Models.CheckModel(id);
         Models.CatalogChanged += () => TextServer.CatalogChanged();
@@ -648,7 +547,6 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task StartAsync()
     {
         TextServer.FillModelChoices();
-        RefreshAddChoices();
         await PollAsync();
         _timer.Start();
         StartMcp();

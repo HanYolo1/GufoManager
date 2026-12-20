@@ -1008,32 +1008,6 @@
                                         <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,4,0" VerticalAlignment="Center"
                                                 Visibility="{Binding AnyRunning, Converter={StaticResource BoolToVis}}"
                                                 ToolTip="Stop every server Gufo Manager runs, after one question that lists them; servers other apps started are asked about separately"/>
-                                        <!-- 0.59.0: the profile tools in one menu (they were three buttons) -->
-                                        <Button x:Name="StarterButton" Style="{StaticResource More}" Margin="0" VerticalAlignment="Center"
-                                                ui:MenuButton.IsEnabled="True" AutomationProperties.Name="Profile tools" ToolTip="Save, add or set rules for profiles">
-                                            <Button.ContextMenu>
-                                                <ContextMenu>
-                                                    <MenuItem Header="New profile..." Command="{Binding NewProfileCommand}"
-                                                              ToolTip="Make a profile from servers you have, or add servers for models you have. Nothing is downloaded unless you choose a model to download."/>
-                                                    <MenuItem Header="Save as a profile..." Command="{Binding SaveProfileCommand}"
-                                                              ToolTip="Remember which servers run now as a profile (Coding, Voice...), to switch back in one click. Right-click a profile to update, rename or delete it."/>
-                                                    <MenuItem Header="Starter profiles" ItemsSource="{Binding Starters}"
-                                                              ToolTip="Ready-made profiles (Chat, Coding, Voice, Search/RAG, Art) with Gufo Manager's suggested models: shows the servers, downloads and disk space before adding anything">
-                                                        <MenuItem.ItemContainerStyle>
-                                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                                                <Setter Property="Header" Value="{Binding Name}"/>
-                                                                <Setter Property="ToolTip" Value="{Binding Use}"/>
-                                                                <Setter Property="Command" Value="{Binding DataContext.AddStarterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
-                                                                <Setter Property="CommandParameter" Value="{Binding}"/>
-                                                            </Style>
-                                                        </MenuItem.ItemContainerStyle>
-                                                    </MenuItem>
-                                                    <MenuItem Header="Profile rules..." Command="{Binding EditProfileRulesCommand}"
-                                                              Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}"
-                                                              ToolTip="Suggest a profile at certain times, on battery or when plugged in; each rule can be allowed to switch on its own"/>
-                                                </ContextMenu>
-                                            </Button.ContextMenu>
-                                        </Button>
                                     </StackPanel>
                                     <!-- 0.48.0: is everything OK? One line; a short list only when something needs the user -->
                                     <StackPanel VerticalAlignment="Center" Visibility="{Binding StatusLineText, Converter={StaticResource TextToVisible}}">
@@ -1309,21 +1283,6 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <Button Content="Add a server by hand..." HorizontalAlignment="Left" Margin="0,4,0,0" Style="{StaticResource Quiet}" ui:MenuButton.IsEnabled="True"
-                                        ToolTip="Another server Gufo Manager starts and stops: speech, voice, embeddings, images or a second text model">
-                                    <Button.ContextMenu>
-                                        <ContextMenu ItemsSource="{Binding AddChoices}">
-                                            <ContextMenu.ItemContainerStyle>
-                                                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                                    <Setter Property="Header" Value="{Binding Label}"/>
-                                                    <Setter Property="IsEnabled" Value="{Binding Enabled}"/>
-                                                    <Setter Property="Command" Value="{Binding PlacementTarget.DataContext.AddServerCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
-                                                    <Setter Property="CommandParameter" Value="{Binding}"/>
-                                                </Style>
-                                            </ContextMenu.ItemContainerStyle>
-                                        </ContextMenu>
-                                    </Button.ContextMenu>
-                                </Button>
                             </StackPanel>
                         </ScrollViewer>
 
@@ -1816,10 +1775,10 @@
                                             <StackPanel>
                                                 <DockPanel>
                                                     <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top">
-                                                        <Button Content="Add a server" Style="{StaticResource Primary}" Margin="0,0,6,0"
+                                                        <Button Content="Settings" Style="{StaticResource Primary}" Margin="0,0,6,0"
                                                                 Command="{Binding DataContext.Models.AddOwnServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                                AutomationProperties.Name="{Binding SpokenName, StringFormat='Add a server for {0}'}"
-                                                                ToolTip="A new text server of its own on a spare port; your other servers stay as they are"/>
+                                                                AutomationProperties.Name="{Binding SpokenName, StringFormat='Settings for {0}'}"
+                                                                ToolTip="How it runs: context, speed-up, nickname. Run it from the Server page."/>
                                                         <Button Style="{StaticResource More}" ui:MenuButton.IsEnabled="True" Padding="12,0" AutomationProperties.Name="{Binding SpokenName, StringFormat='More for {0}'}"
                                                                 Tag="{Binding DataContext.Models, RelativeSource={RelativeSource AncestorType=Window}}">
                                                             <Button.ContextMenu>

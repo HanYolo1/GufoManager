@@ -253,42 +253,6 @@ public sealed partial class MainViewModel
     }
 
     [RelayCommand]
-    private void SaveProfile()
-    {
-        var now = ServersNow();
-        var running = now.Where(x => x.Running).ToList();
-        var what = running.Count == 0 ? "no servers (switching to it stops them all)" : string.Join(", ", running.Select(x => x.Name));
-        var name = Shell.AskText("Save as a profile", $"A name for a profile that runs what runs now: {what}.\n\nFor example Coding, Writing, Voice or Art.");
-        if (name is null) return;
-        var profiles = _host.Settings.Profiles;
-        if (profiles.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } same)
-        {
-            if (!UndoBar.Instance.Proceed($"There's already a profile called \"{same.Name}\". Change it to run what runs now ({what})?", "Save profile")) return;
-            var before = same.Servers.ToList();
-            same.Servers = running.Select(x => x.Id).ToList();
-            UndoBar.Instance.Offer($"Profile \"{same.Name}\" now runs {what}.", () => { same.Servers = before; _host.Save(); _chipsKey = ""; RefreshProfileChips(); });
-        }
-        else profiles.Add(ProfileSwitch.FromRunning(name, now, profiles));
-        _host.Save();
-        _chipsKey = "";
-        RefreshProfileChips();
-    }
-
-    [RelayCommand]
-    private void UpdateProfile(ProfileChip? chip)
-    {
-        if (chip is null) return;
-        var running = ServersNow().Where(x => x.Running).ToList();
-        var what = running.Count == 0 ? "no servers" : string.Join(", ", running.Select(x => x.Name));
-        if (!UndoBar.Instance.Proceed($"Change \"{chip.Name}\" to run what runs now: {what}?", "Update profile")) return;
-        var profile = chip.Profile;
-        var before = profile.Servers.ToList();
-        profile.Servers = running.Select(x => x.Id).ToList();
-        _host.Save(); _chipsKey = ""; RefreshProfileChips();
-        UndoBar.Instance.Offer($"Profile \"{profile.Name}\" now runs {what}.", () => { profile.Servers = before; _host.Save(); _chipsKey = ""; RefreshProfileChips(); });
-    }
-
-    [RelayCommand]
     private void RenameProfile(object? arg)
     {
         if (ChipFor(arg) is not { } chip) return;
