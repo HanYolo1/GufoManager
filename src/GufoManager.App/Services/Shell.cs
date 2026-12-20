@@ -76,6 +76,17 @@ public static class Shell
             ? MessageBox.Show(w, text, title, buttons, image)
             : MessageBox.Show(text, title, buttons, image);
 
+    /// <summary>
+    /// 0.64.0: owned by the main window when it shows; otherwise (Gufo Manager in the tray) on top and activated,
+    /// so the question can't open hidden behind other windows with no taskbar button.
+    /// </summary>
+    private static void OwnOrFront(Window win)
+    {
+        if (Application.Current?.MainWindow is { IsVisible: true } owner && owner != win) { win.Owner = owner; return; }
+        win.Topmost = true;
+        win.Loaded += (_, _) => win.Activate();
+    }
+
     /// <summary>0.64.0: a message with a few buttons (the first is the default; the last closes it, Esc too); the index pressed.</summary>
     public static int AskButtons(string title, string text, IReadOnlyList<string> buttons)
     {
@@ -89,7 +100,7 @@ public static class Shell
             WindowStartupLocation = Application.Current?.MainWindow is { IsVisible: true } ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
             ShowInTaskbar = false,
         };
-        if (Application.Current?.MainWindow is { IsVisible: true } owner && owner != win) win.Owner = owner;
+        OwnOrFront(win);
         int pressed = buttons.Count - 1;
         for (int i = 0; i < buttons.Count; i++)
         {
@@ -130,7 +141,7 @@ public static class Shell
             WindowStartupLocation = Application.Current?.MainWindow is { IsVisible: true } ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
             ShowInTaskbar = false,
         };
-        if (Application.Current?.MainWindow is { IsVisible: true } owner && owner != win) win.Owner = owner;
+        OwnOrFront(win);
         ok.Click += (_, _) => win.DialogResult = true;
         if (win.ShowDialog() != true) return null;
         var picked = radios.FindIndex(r => r.IsChecked == true);
@@ -153,7 +164,7 @@ public static class Shell
             WindowStartupLocation = Application.Current?.MainWindow is { IsVisible: true } ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
             ShowInTaskbar = false,
         };
-        if (Application.Current?.MainWindow is { IsVisible: true } owner && owner != win) win.Owner = owner;
+        OwnOrFront(win);
         ok.Click += (_, _) => win.DialogResult = true;
         win.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
         return win.ShowDialog() == true && box.Text.Trim() is { Length: > 0 } t ? t : null;

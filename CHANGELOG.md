@@ -9,6 +9,8 @@
 - **Loading time** on a server's card while its model loads, also when the Gateway starts it; Stop works meanwhile.
 - **Try again** and **Open log** when servers don't start after a profile switch or Switch back; each retry is
   written to Activity.
+- When Gufo Manager restarts itself (an update, Restore), a running download stops without asking and carries on
+  next time.
 
 ## 0.63.0
 
