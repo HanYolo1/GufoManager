@@ -85,4 +85,18 @@ public class ProfilePickerTests
         Assert.Null(Benchmarks.QualityScore(runs, "b"));
         Assert.Null(Benchmarks.QualityScore(runs, "c"));
     }
+
+    [Fact]
+    public void Ready_rows_show_the_latest_speed_and_score()
+    {
+        static BenchmarkRun Q(string model, int passed, int asked, int day, double? tps = null) => new(BenchmarkKind.Quality, model + day, new DateTime(2026, 12, day), model, null, null, "",
+            tps, null, null, null, passed, asked, 0, null, null, null, null, null, null, false);
+        static BenchmarkRun S(string model, double tps, int day) => new(BenchmarkKind.Speed, model + "s" + day, new DateTime(2026, 12, day), model, null, null, "",
+            tps, null, null, null, null, null, null, null, null, null, null, null, null, false);
+        var runs = new[] { S("a", 40.4, 1), S("a", 52.2, 4), Q("a", 41, 50, 3, 30), Q("b", 8, 10, 2, 61.6), S("c", 9, 1) };
+        Assert.Equal("52 tok/s, scored 41/50", Benchmarks.RowText(runs, "A"));
+        Assert.Equal("62 tok/s, scored 8/10", Benchmarks.RowText(runs, "b"));
+        Assert.Equal("9 tok/s", Benchmarks.RowText(runs, "c"));
+        Assert.Equal("", Benchmarks.RowText(runs, "d"));
+    }
 }

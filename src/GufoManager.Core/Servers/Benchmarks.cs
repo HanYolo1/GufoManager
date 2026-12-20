@@ -181,6 +181,20 @@ public static class Benchmarks
         return string.Join(", ", parts);
     }
 
+    /// <summary>
+    /// Ideas: the short form for a "Ready to run" row: "52 tok/s, scored 41/50", from the model's latest speed and
+    /// quality results on this PC; "" when it was never measured.
+    /// </summary>
+    public static string RowText(IEnumerable<BenchmarkRun> runs, string model)
+    {
+        var mine = runs.Where(r => string.Equals(r.Model, model, StringComparison.OrdinalIgnoreCase)).OrderByDescending(r => r.Time).ToList();
+        var parts = new List<string>();
+        if ((mine.FirstOrDefault(r => r.Kind == BenchmarkKind.Speed && r.TokensPerSecond is not null)?.TokensPerSecond
+            ?? mine.FirstOrDefault(r => r.TokensPerSecond is not null)?.TokensPerSecond) is { } t) parts.Add($"{t:N0} tok/s");
+        if (mine.FirstOrDefault(r => r.Kind == BenchmarkKind.Quality && r.Passed is not null && r.Asked is > 0) is { } q) parts.Add($"scored {q.Passed}/{q.Asked}");
+        return string.Join(", ", parts);
+    }
+
     /// <summary>Builder ranking: the share of questions passed in the model's latest quality check, or null.</summary>
     public static double? QualityScore(IEnumerable<BenchmarkRun> runs, string model) =>
         runs.Where(r => r.Kind == BenchmarkKind.Quality && r.Passed is not null && r.Asked is > 0 && string.Equals(r.Model, model, StringComparison.OrdinalIgnoreCase))

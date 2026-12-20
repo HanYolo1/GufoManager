@@ -28,7 +28,9 @@ public sealed partial class ReadyRow : ObservableObject
     /// <summary>Line 1's type: "Text (LLM)", "Embeddings"...; "your model" for one of the user's own.</summary>
     public string TypeText => KindText + (Model.IsOwn ? ", your model" : "");
     /// <summary>Line 2: size, then the fit note and the load time (both for the picked setup).</summary>
-    public string Detail => string.Join("  ·  ", new[] { Name != Model.Display ? Model.Display : "", Model.Bytes > 0 ? Format.Size(Model.Bytes) : "", FitText, SelectedSetup.LoadText }.Where(x => x.Length > 0));
+    public string Detail => string.Join("  ·  ", new[] { Name != Model.Display ? Model.Display : "", Model.Bytes > 0 ? Format.Size(Model.Bytes) : "", Measured, FitText, SelectedSetup.LoadText }.Where(x => x.Length > 0));
+    /// <summary>Ideas: its latest speed and quality score on this PC ("52 tok/s, scored 41/50"), or "".</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail))] private string _measured = "";
     /// <summary>"Fits", "Stop Voice first to fit", or empty when the memory isn't known.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail))] private string _fitText = "";
     [ObservableProperty] private bool _fits = true;
@@ -142,15 +144,26 @@ public sealed partial class MainViewModel
             }
             FilterReady();
         }
+        var runs = BenchmarkRunsCached();
         foreach (var r in _ready)
         {
             UpdateFit(r);
+            r.Measured = Benchmarks.RowText(runs, r.Model.Model);
             // The text server's place stopped by itself: why, the guide and the file check move here from the old card
             bool crashed = r.Setups.Contains(TextServer.Profile) && TextServer.State == ServerState.Stopped && TextServer.StateTone == StatusTone.Bad;
             r.Crash = crashed ? TextServer : null;
             r.Note = crashed ? TextServer.StatusDetail : "";
         }
     }
+
+    /// <summary>The speed and quality history, read from disk at most once a minute (the lists update on each poll).</summary>
+    private List<BenchmarkRun> BenchmarkRunsCached()
+    {
+        if (_runs is null || DateTime.UtcNow - _runsAt > TimeSpan.FromMinutes(1)) { _runs = TextServer.AllBenchmarkRuns(); _runsAt = DateTime.UtcNow; }
+        return _runs;
+    }
+    private List<BenchmarkRun>? _runs;
+    private DateTime _runsAt;
 
     private void FilterReady()
     {
