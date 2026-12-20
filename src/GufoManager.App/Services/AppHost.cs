@@ -273,6 +273,19 @@ public sealed class AppHost
     private System.Threading.Timer? _historyTimer;
     private string? _historyBase, _historyLatest;
 
+    /// <summary>
+    /// A save for a change Gufo Manager made itself and already wrote its own Activity line for (setups for newly
+    /// installed models, the old nicknames moved): any changes the user made before are written first, then this save
+    /// becomes the new starting point, so it isn't repeated as a "Settings changed" line.
+    /// </summary>
+    public void SaveRecorded()
+    {
+        RecordSettingsChanges();
+        Settings.LastVersion = Version;
+        var json = Store.Save(Settings);
+        lock (_historyLock) { _historyBase = json; _historyLatest = null; }
+    }
+
     /// <summary>Writes the Activity line for saves not recorded yet (also called when the app quits).</summary>
     public void RecordSettingsChanges()
     {

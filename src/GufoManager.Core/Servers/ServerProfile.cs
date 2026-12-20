@@ -198,6 +198,7 @@ public sealed class ServerProfile
     public string LastServedFor { get; set; } = "";
 
     /// <summary>The remembered served name, when it is for the model this server runs now; else null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]   // worked out, not saved: else it showed in Activity's settings changes
     public string? KnownServedName => LastServedModel.Length > 0 && string.Equals(LastServedFor, Model, StringComparison.OrdinalIgnoreCase) ? LastServedModel : null;
 
     public ServerProfile Clone() => (ServerProfile)MemberwiseClone();

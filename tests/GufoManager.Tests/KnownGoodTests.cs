@@ -58,6 +58,16 @@ public class SettingsHistoryTests
     }
 
     [Fact]
+    public void The_remembered_served_name_is_neither_saved_nor_a_settings_change()
+    {
+        var a = Make(); var b = Copy(a);
+        b.Servers[0].LastServedModel = "qwen27-q8"; b.Servers[0].LastServedFor = "qwen4";
+        Assert.Equal("qwen27-q8", b.Servers[0].KnownServedName);
+        Assert.DoesNotContain("KnownServedName", System.Text.Json.JsonSerializer.Serialize(b, SettingsStore.Json));
+        Assert.Empty(SettingsHistory.Changes(a, b));
+    }
+
+    [Fact]
     public void Summary_shows_the_first_few_and_counts_the_rest()
     {
         var line = SettingsHistory.Summary(new[] { "a", "b", "c", "d", "e", "f" });
