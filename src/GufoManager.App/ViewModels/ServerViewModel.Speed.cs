@@ -94,8 +94,15 @@ public sealed partial class ServerViewModel
     public Task<SpeedResult?> MeasureForPowerModeAsync(Action<string> report) =>
         CanMeasure() ? MeasureAsync("Measuring: ", report) : Task.FromResult<SpeedResult?>(null);
 
+    /// <summary>0.64.0: Cancel for a speed measurement (Benchmarks and the Hardware page's power modes); nothing is saved.</summary>
+    private CancellationTokenSource? _measureCts;
+
+    [RelayCommand] private void MeasureCancel() => _measureCts?.Cancel();
+
     private async Task<SpeedResult?> MeasureAsync(string label, Action<string>? report = null)
     {
+        using var cts = new CancellationTokenSource();
+        _measureCts = cts;
         Measuring = true;
         MeasureSpeedCommand.NotifyCanExecuteChanged();
         QualityRunCommand.NotifyCanExecuteChanged();
@@ -110,7 +117,7 @@ public sealed partial class ServerViewModel
             try
             {
                 result = await _speedTest.RunAsync(BaseUrl, ServedModel, RunningDraftName(), version, ServedContext ?? Profile.Context, Profile.Sessions, progress, quant, gpu,
-                    gpu: () => _host.Gpu.Value.Read());
+                    gpu: () => _host.Gpu.Value.Read(), ct: cts.Token);
             }
             finally { _host.Usage.OwnDone(Profile.Port); }
             // 0.43.0, heat watch: the GPU's temperature and power next to the speed, and why it's slower when they explain it.
@@ -121,12 +128,18 @@ public sealed partial class ServerViewModel
             PickOnly(Benchmarks.SpeedId(result));
             return result;
         }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            SpeedText = "Cancelled; nothing was saved.";
+            report?.Invoke(SpeedText);
+            return null;
+        }
         catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
         {
             SpeedText = "Couldn't measure: " + e.Message;
             return null;
         }
-        finally { Measuring = false; MeasureSpeedCommand.NotifyCanExecuteChanged(); QualityRunCommand.NotifyCanExecuteChanged(); }
+        finally { _measureCts = null; Measuring = false; MeasureSpeedCommand.NotifyCanExecuteChanged(); QualityRunCommand.NotifyCanExecuteChanged(); }
     }
 
     [RelayCommand] private void OpenSpeedHistory() { if (File.Exists(_speedTest.HistoryPath)) Shell.OpenFile(_speedTest.HistoryPath); else Shell.Info("No measurements yet."); }

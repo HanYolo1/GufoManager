@@ -46,7 +46,26 @@ public sealed partial class OtherServerRow : ObservableObject
     public bool IsManaged => Profile is not null;
     public bool IsRunning => Pid is not null;
     public bool CanStart => IsManaged && !IsRunning;
-    public StatusTone Tone => IsRunning ? StatusTone.Good : StatusTone.Off;
+    public StatusTone Tone => IsLoading ? StatusTone.Busy : IsRunning ? StatusTone.Good : StatusTone.Off;
+
+    /// <summary>0.64.0: when Gufo Manager saw it start, until it answers with its model list (Stop works meanwhile).</summary>
+    public DateTime? LoadingSince { get; private set; }
+    private bool _seen;
+
+    /// <summary>0.64.0: keeps the clock of the row this one replaces when the list is rebuilt.</summary>
+    public void CarryLoading(DateTime? since) => LoadingSince = since;
+    public bool IsLoading => IsManaged && IsRunning && LoadingSince is not null && ServedModel.Length == 0;
+
+    /// <summary>0.64.0: called on each poll: starts or ends the loading clock and refreshes the card.</summary>
+    public void TickLoading(int? pidBefore, DateTime now)
+    {
+        if (!IsRunning || ServedModel.Length > 0) LoadingSince = null;
+        // Only a start seen here: a row new this poll (app start, a rebuild) has no "before", so it doesn't start a clock at 0:00.
+        else if (IsManaged && _seen && pidBefore is null && LoadingSince is null) LoadingSince = now;
+        _seen = true;
+        OnPropertyChanged(nameof(Tone));
+        OnPropertyChanged(nameof(CardLine2));
+    }
     public string Title => $"{Kind.DisplayName()}  ·  port {Port}";
     public string BaseUrl => $"http://127.0.0.1:{Port}{Profile?.ApiPath ?? "/v1"}";
     public string KindTitle => Profile?.IsOtherEngine == true
@@ -88,7 +107,8 @@ public sealed partial class OtherServerRow : ObservableObject
     {
         get
         {
-            var state = UsedBy.Length > 0 ? UsedBy
+            var state = IsLoading ? $"loading the model  ·  {Format.Elapsed(DateTime.Now - LoadingSince!.Value)}"
+                : UsedBy.Length > 0 ? UsedBy
                 : IsManaged ? (IsRunning ? "running" : IdleNote ?? "stopped")
                 : StartedBy;
             // 0.59.2: "Running", as on the text server's card; the status check shows only when it isn't answering
@@ -191,9 +211,14 @@ public sealed partial class OtherServersViewModel : ObservableObject
         if (key != _key)
         {
             _key = key;
+            var clocks = Rows.Where(r => r.Profile is not null && r.LoadingSince is not null).ToDictionary(r => r.Profile!.Id, r => r.LoadingSince);
             Rows.Clear();
             foreach (var w in wanted.OrderBy(w => w.Port))
-                Rows.Add(new OtherServerRow { Port = w.Port, Kind = w.Kind, Profile = w.Profile, Outside = w.Outside, SaveSettings = _host.Save, NoticeFor = _host.ModelNoticeFor, NicknameFor = m => Core.Settings.ModelNicknames.For(_host.Settings, m) });
+            {
+                var row = new OtherServerRow { Port = w.Port, Kind = w.Kind, Profile = w.Profile, Outside = w.Outside, SaveSettings = _host.Save, NoticeFor = _host.ModelNoticeFor, NicknameFor = m => Core.Settings.ModelNicknames.For(_host.Settings, m) };
+                if (w.Profile is not null && clocks.TryGetValue(w.Profile.Id, out var since)) row.CarryLoading(since);
+                Rows.Add(row);
+            }
         }
         foreach (var r in Rows)
         {
@@ -211,6 +236,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
             if (!r.IsRunning) r.ServedModel = "";
             else if (r.Profile is not null && r.ServedModel.Length == 0) _ = ProbeServedAsync(r);
             r.UsedBy = r.IsRunning ? _host.Users.Text(r.Port, DateTime.Now) : "";
+            r.TickLoading(before, DateTime.Now);
             if (r.IsRunning) r.IdleNote = null;
             if (r.CanUndo && DateTime.Now > r.UndoUntil) r.CanUndo = false;
             if (gpu is not null) r.GpuText = w.Pid is { } pid && gpu.TryGetValue(pid, out var b) && b > 0 ? $"{Format.Size(b)} GPU memory" : "";

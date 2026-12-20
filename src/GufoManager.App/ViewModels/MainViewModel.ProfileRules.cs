@@ -117,7 +117,7 @@ public sealed partial class MainViewModel
         var errors = await RunSwitchAsync(back, plan);
         await PollAsync();
         if (errors.Count == 0) return true;
-        Shell.Error("Switched back, but some servers didn't start:\n\n" + string.Join("\n", errors));
+        await OfferRetryAsync("Switched back, but some servers didn't start", errors);
         return false;
     }
 }

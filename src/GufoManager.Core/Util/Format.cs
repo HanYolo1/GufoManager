@@ -2,6 +2,10 @@ namespace GufoManager.Core.Util;
 
 public static class Format
 {
+    /// <summary>0.64.0: time since something started, as a clock: "0:42", "12:05", "1:02:05".</summary>
+    public static string Elapsed(TimeSpan t) => t < TimeSpan.Zero ? "0:00"
+        : t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
+
     public static string Size(double bytes) => bytes <= 0 ? "" : bytes >= 1e9 ? $"{bytes / 1e9:N1} GB" : $"{bytes / 1e6:N0} MB";
 
     public static string Duration(TimeSpan t) =>

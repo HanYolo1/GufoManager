@@ -80,8 +80,8 @@ public sealed partial class MainViewModel
         if (!(risky ? Shell.ConfirmRisky(question, "Switch profile") : Shell.Confirm(question, "Switch profile"))) return;
 
         var errors = await RunSwitchAsync(profile, plan);
-        if (errors.Count > 0) Shell.Error($"Switched to \"{profile.Name}\", but some servers didn't start:\n\n{string.Join("\n", errors)}");
         await PollAsync();
+        if (errors.Count > 0) await OfferRetryAsync($"Switched to \"{profile.Name}\", but some servers didn't start", errors);
     }
 
     /// <summary>
@@ -128,13 +128,58 @@ public sealed partial class MainViewModel
         await PollAsync();
     }
 
+    /// <summary>0.64.0: a switch's error lines, with the ids of the servers that didn't start (for Try again; kept per switch, not shared).</summary>
+    private sealed class SwitchErrors : List<string>
+    {
+        public List<string> FailedIds { get; } = new();
+    }
+
+    /// <summary>
+    /// 0.64.0: after servers didn't start: Try again (starts just those again), Open log (the first one's log) or Close.
+    /// Each retry is written to Activity.
+    /// </summary>
+    private async Task OfferRetryAsync(string heading, SwitchErrors errors)
+    {
+        if (errors.Count == 0) return;
+        if (errors.FailedIds.Count == 0) { Shell.Error($"{heading}:\n\n{string.Join("\n", errors)}"); return; }   // nothing to try again
+        while (errors.Count > 0 && errors.FailedIds.Count > 0)
+        {
+            var ids = errors.FailedIds;
+            OtherServerRow[] Rows() => ids.Select(id => OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id)).OfType<OtherServerRow>().ToArray();
+            var log = Rows().Select(r => r.Profile is { } p ? _host.Settings.LogFileFor(p) : null).FirstOrDefault(f => f is not null && File.Exists(f));
+            var buttons = log is null ? new[] { "Try again", "Close" } : new[] { "Try again", "Open log", "Close" };
+            var pick = Shell.AskButtons("Gufo Manager", $"{heading}:\n\n{string.Join("\n", errors)}", buttons);
+            if (buttons[pick] == "Open log") { Shell.OpenFile(log!); continue; }
+            if (buttons[pick] != "Try again") return;
+            if (_switching) { Shell.Info("Another switch is running; try again when it's done."); return; }
+            var next = new SwitchErrors();
+            _switching = true;
+            try
+            {
+                // The rows again, after the question: a poll may have rebuilt the list meanwhile.
+                foreach (var r in Rows())
+                {
+                    if (r.IsRunning) continue;
+                    SwitchText = $"Starting {r.KindTitle} again...";
+                    var err = await Task.Run(() => OtherServers.StartForSwitch(r));
+                    _host.Activity.Record($"Tried again to start {r.KindTitle} on port {r.Port}" + (err is null ? "" : $": {err}"), problem: err is not null);
+                    if (err is not null) { next.FailedIds.Add(r.Profile!.Id); next.Add($"{r.KindTitle}: {err}"); }
+                }
+            }
+            finally { _switching = false; SwitchText = ""; }
+            errors = next;
+            heading = "Still didn't start";
+            await PollAsync();
+        }
+    }
+
     /// <summary>Stops and starts what a switch plan says (already agreed to); returns the servers that didn't start.</summary>
-    private async Task<List<string>> RunSwitchAsync(TaskProfile profile, SwitchPlan plan)
+    private async Task<SwitchErrors> RunSwitchAsync(TaskProfile profile, SwitchPlan plan)
     {
         _host.Activity.Record(profile.Id.Length > 0 ? $"Switched to the profile {profile.Name}" : "Switched back to what ran before");
         if (profile.Id.Length > 0) _host.Settings.LastProfileId = profile.Id; // 0.46.0: the Gateway's profile while what runs matches none
         _switching = true;
-        var errors = new List<string>();
+        var errors = new SwitchErrors();
         try
         {
             foreach (var s in plan.Stop)
@@ -149,7 +194,10 @@ public sealed partial class MainViewModel
                 if (s.Id == TextServer.Profile.Id) await TextServer.StartForSwitchAsync();
                 else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row &&
                          await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err)
+                {
                     errors.Add($"{s.Name}: {err}");
+                    errors.FailedIds.Add(s.Id);
+                }
             }
         }
         finally { _switching = false; SwitchText = ""; _chipsKey = ""; }

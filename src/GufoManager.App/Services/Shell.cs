@@ -76,6 +76,43 @@ public static class Shell
             ? MessageBox.Show(w, text, title, buttons, image)
             : MessageBox.Show(text, title, buttons, image);
 
+    /// <summary>
+    /// 0.64.0: owned by the main window when it shows; otherwise (Gufo Manager in the tray) on top and activated,
+    /// so the question can't open hidden behind other windows with no taskbar button.
+    /// </summary>
+    private static void OwnOrFront(Window win)
+    {
+        if (Application.Current?.MainWindow is { IsVisible: true } owner && owner != win) { win.Owner = owner; return; }
+        win.Topmost = true;
+        win.Loaded += (_, _) => win.Activate();
+    }
+
+    /// <summary>0.64.0: a message with a few buttons (the first is the default; the last closes it, Esc too); the index pressed.</summary>
+    public static int AskButtons(string title, string text, IReadOnlyList<string> buttons)
+    {
+        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new System.Windows.Controls.TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, Margin = new Thickness(0, 0, 0, 12) });
+        var row = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        panel.Children.Add(row);
+        var win = new Window
+        {
+            Title = title, Content = panel, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = Application.Current?.MainWindow is { IsVisible: true } ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
+            ShowInTaskbar = false,
+        };
+        OwnOrFront(win);
+        int pressed = buttons.Count - 1;
+        for (int i = 0; i < buttons.Count; i++)
+        {
+            int index = i;
+            var b = new System.Windows.Controls.Button { Content = buttons[i], MinWidth = 90, Margin = new Thickness(i == 0 ? 0 : 8, 0, 0, 0), IsDefault = i == 0, IsCancel = i == buttons.Count - 1 };
+            b.Click += (_, _) => { pressed = index; win.DialogResult = true; };
+            row.Children.Add(b);
+        }
+        win.ShowDialog();
+        return pressed;
+    }
+
     /// <summary>Asks for one line of text (a name); null when cancelled or left empty.</summary>
     /// <summary>One choice out of a few (radio buttons, the first one picked); the index, or null when cancelled.</summary>
     public static int? AskChoice(string title, string prompt, IReadOnlyList<(string Label, string Detail)> choices, string okText = "OK", string cancelText = "Cancel")
@@ -104,7 +141,7 @@ public static class Shell
             WindowStartupLocation = Application.Current?.MainWindow is { IsVisible: true } ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
             ShowInTaskbar = false,
         };
-        if (Application.Current?.MainWindow is { IsVisible: true } owner && owner != win) win.Owner = owner;
+        OwnOrFront(win);
         ok.Click += (_, _) => win.DialogResult = true;
         if (win.ShowDialog() != true) return null;
         var picked = radios.FindIndex(r => r.IsChecked == true);
@@ -127,7 +164,7 @@ public static class Shell
             WindowStartupLocation = Application.Current?.MainWindow is { IsVisible: true } ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
             ShowInTaskbar = false,
         };
-        if (Application.Current?.MainWindow is { IsVisible: true } owner && owner != win) win.Owner = owner;
+        OwnOrFront(win);
         ok.Click += (_, _) => win.DialogResult = true;
         win.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
         return win.ShowDialog() == true && box.Text.Trim() is { Length: > 0 } t ? t : null;

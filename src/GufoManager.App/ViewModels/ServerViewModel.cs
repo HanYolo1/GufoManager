@@ -1000,7 +1000,8 @@ public sealed partial class ServerViewModel : ObservableObject
                 break;
             case ServerState.Starting:
                 StateLabel = "Loading"; StateTone = StatusTone.Busy;
-                StatusDetail = "Loading the model." + LoadingHint;
+                // 0.64.0: how long it has been loading (Stop works meanwhile).
+                StatusDetail = (_loadingSince == default ? "Loading the model." : $"Loading the model  ·  {Format.Elapsed(DateTime.UtcNow - _loadingSince)}.") + LoadingHint;
                 if (st.CommandLine != _runningCommandLine) { _runningCommandLine = st.CommandLine; UpdatePendingRestart(); }
                 break;
             case ServerState.External:
