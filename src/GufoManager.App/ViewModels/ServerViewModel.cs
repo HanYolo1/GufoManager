@@ -117,7 +117,7 @@ public sealed partial class ServerViewModel : ObservableObject
 
     /// <summary>Picked on the Overview, for the Settings and Log sub-pages.</summary>
     /// <summary>0.59.0: the chosen server's card also shows its address, GPU memory and the apps using it.</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowUsedByLine))] private bool _isSelected;
+    [ObservableProperty] private bool _isSelected;
 
     private static readonly IReadOnlyList<KeyValuePair<int, string>> AllIdleChoices =
         IdleStop.Choices.Select(m => new KeyValuePair<int, string>(m, IdleStop.Describe(m))).ToList();
@@ -148,9 +148,8 @@ public sealed partial class ServerViewModel : ObservableObject
     public string ToggleText => IsManagedRunning ? "Stop" : "Start";
 
     /// <summary>"Used by Hermes (2)", "Last used by Hermes, 5 min ago", or "" (set by the poll).</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUsedBy), nameof(ShowStatusDetail), nameof(ShowUsedByLine))] private string _usedByText = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUsedBy), nameof(ShowStatusDetail))] private string _usedByText = "";
     public bool HasUsedBy => UsedByText.Length > 0;
-    public bool ShowUsedByLine => HasUsedBy && IsSelected;
 
     /// <summary>True while a restart waits for requests in progress to finish.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowStatusDetail))] private bool _waitingForRequests;
@@ -223,11 +222,6 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>The model's own name, whatever its nickname.</summary>
     public string FullModelName => ModelChoices.FirstOrDefault(c => c.Value == Profile.Model)?.Name
                                ?? (ServerArgs.IsGgufPath(Profile.Model) ? Path.GetFileNameWithoutExtension(Profile.Model) : Profile.Model);
-
-    /// <summary>"http://127.0.0.1:8080/v1 · 128k context": what apps need, for the header.</summary>
-    public string ConnectLine => IsText
-        ? (ServedContext ?? Profile.Context) is > 0 and var ctx ? $"{BaseUrl}  ·  {Display.ContextShort(ctx)} context" : $"{BaseUrl}  ·  context: model default"
-        : BaseUrl;
 
     // ---- Gufo's defaults and the user's changes from them
     /// <summary>What the running server settled on, read from Gufo's load_completed log line.</summary>
@@ -439,7 +433,6 @@ public sealed partial class ServerViewModel : ObservableObject
         RefreshCommands();
     }
 
-    partial void OnServedContextChanged(int? value) => OnPropertyChanged(nameof(ConnectLine));
     partial void OnLogFilterChanged(LogFilter value) => ApplyLogFilter(reset: true);
     partial void OnHideStatusChecksChanged(bool value) => ApplyLogFilter(reset: true);
 
@@ -536,7 +529,6 @@ public sealed partial class ServerViewModel : ObservableObject
         NpuChanged();
         RefreshChanges();
         OnPropertyChanged(nameof(BaseUrl));
-        OnPropertyChanged(nameof(ConnectLine));
         OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle));
         if (IsOtherEngine) OnPropertyChanged(nameof(EngineCommandText));
         UpdatePendingRestart();

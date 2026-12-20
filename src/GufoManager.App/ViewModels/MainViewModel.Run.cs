@@ -32,6 +32,11 @@ public sealed partial class ReadyRow : ObservableObject
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail))] private string _fitText = "";
     [ObservableProperty] private bool _fits = true;
     partial void OnSelectedSetupChanged(ServerProfile value) => OnPropertyChanged(nameof(Detail));
+    /// <summary>It stopped by itself: why, in plain words (replaces line 2, in the problem colour).</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasNote))] private string _note = "";
+    public bool HasNote => Note.Length > 0;
+    /// <summary>The server that stopped by itself, for "What this means" and "Check the model's files".</summary>
+    [ObservableProperty] private ServerViewModel? _crash;
     /// <summary>When any of its setups last ran (for the recently used order).</summary>
     public DateTime? LastUsed => Setups.Max(p => p.LastUsed);
     public string Key => Model.Key + "|" + string.Join(",", Setups.Select(p => p.Id));
@@ -112,11 +117,12 @@ public sealed partial class MainViewModel
             var row = new ReadyRow(m, stopped);
             rows.Add(old is not null && old.Key == row.Key ? old : row);
         }
-        if (!rows.Select(r => r.Key).SequenceEqual(_ready.Select(r => r.Key)) || rows.Where((r, i) => !ReferenceEquals(r, _ready[i])).Any())
+        // Recently used first, then by type and name
+        var sorted = rows.OrderByDescending(r => r.LastUsed ?? DateTime.MinValue).ThenBy(r => r.Model.Kind).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (!sorted.SequenceEqual(_ready))
         {
             _ready.Clear();
-            // Recently used first, then by type and name
-            _ready.AddRange(rows.OrderByDescending(r => r.LastUsed ?? DateTime.MinValue).ThenBy(r => r.Model.Kind).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase));
+            _ready.AddRange(sorted);
             var kinds = _ready.Select(r => r.KindText).Distinct().ToList();
             if (!kinds.SequenceEqual(ReadyKinds.Skip(1)))
             {
@@ -127,7 +133,14 @@ public sealed partial class MainViewModel
             }
             FilterReady();
         }
-        foreach (var r in _ready) UpdateFit(r);
+        foreach (var r in _ready)
+        {
+            UpdateFit(r);
+            // The text server's place stopped by itself: why, the guide and the file check move here from the old card
+            bool crashed = r.Setups.Contains(TextServer.Profile) && TextServer.State == ServerState.Stopped && TextServer.StateTone == StatusTone.Bad;
+            r.Crash = crashed ? TextServer : null;
+            r.Note = crashed ? TextServer.StatusDetail : "";
+        }
     }
 
     private void FilterReady()

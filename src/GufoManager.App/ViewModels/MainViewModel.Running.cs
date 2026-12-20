@@ -25,6 +25,8 @@ public sealed partial class RunningItem : ObservableObject
     [ObservableProperty] private bool _hasNotice;
     [ObservableProperty] private string _noticeAction = "";
     [ObservableProperty] private bool _isText;
+    /// <summary>More about the note (the model notice's detail); the line itself otherwise.</summary>
+    [ObservableProperty] private string _lineTip = "";
     public string StopName => $"Stop {Title}";
     public string MoreName => $"More for {Title}";
     partial void OnTitleChanged(string value) { OnPropertyChanged(nameof(StopName)); OnPropertyChanged(nameof(MoreName)); }
@@ -59,7 +61,8 @@ public sealed partial class MainViewModel
             it.NoticeAction = t.ModelNoticeAction;
             Facts(it, t.HasModelNotice ? t.ModelNoticeText : null,
                 t.State == ServerState.Running ? "Running" : t.StateLabel + (loading ? LoadingFor(t.Profile) : ""),
-                Short(t.GpuText), t.UsedByText, t.ShowStatusDetail ? t.StatusDetail : "");
+                Short(t.GpuText), t.UsedByText, t.ContextMeterText, t.ShowStatusDetail ? t.StatusDetail : "");
+            if (t.HasModelNotice && t.ModelNoticeDetail.Length > 0) it.LineTip = t.ModelNoticeDetail;
             if (!outside) saveNeeded |= Track(t.Profile, loading, t.State == ServerState.Running, now);
             list.Add(it);
         }
@@ -72,7 +75,7 @@ public sealed partial class MainViewModel
             it.TypeText = r.IsManaged ? (r.IsOtherEngine ? r.KindTitle : r.Kind.DisplayName()) : $"{r.Kind.DisplayName()}, started by another app";
             it.Tone = r.Tone;
             it.CanRestart = false;
-            Facts(it, null, r.IsLoading ? "Loading" + (r.Profile is { } lp ? LoadingFor(lp) : "") : "Running", Short(r.GpuText), r.UsedBy,
+            Facts(it, null, r.IsLoading ? "Loading" + (r.Profile is { } lp ? LoadingFor(lp) : "") : "Running", r.OnNpu ? "on the NPU" : "", Short(r.GpuText), r.UsedBy,
                 r.Health.StartsWith("not answering", StringComparison.Ordinal) ? r.Health : "");
             if (r.Profile is { } tp) saveNeeded |= Track(tp, r.IsLoading, !r.IsLoading, now);
             list.Add(it);
@@ -96,6 +99,7 @@ public sealed partial class MainViewModel
     {
         it.LineIsNote = note is not null;
         it.Line = note ?? string.Join("  ·  ", facts.Where(f => f.Length > 0));
+        it.LineTip = it.Line;
     }
 
     /// <summary>Measures a load (first seen loading → answering) and marks when it was last used; true when settings changed.</summary>

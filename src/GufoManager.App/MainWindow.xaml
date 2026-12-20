@@ -901,7 +901,7 @@
                                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
                                                             <TextBlock Text="{Binding TypeText}" Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                         </StackPanel>
-                                                        <TextBlock Text="{Binding Line}" Margin="18,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Line}">
+                                                        <TextBlock Text="{Binding Line}" Margin="18,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding LineTip}">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
                                                                     <Style.Triggers>
@@ -1014,7 +1014,8 @@
                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
                                                             <TextBlock Text="{Binding TypeText}" Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                                         </StackPanel>
-                                                        <TextBlock Text="{Binding Detail}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}">
+                                                        <TextBlock Text="{Binding Detail}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"
+                                                                   Visibility="{Binding HasNote, Converter={StaticResource FalseToVisible}}">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
                                                                     <Style.Triggers>
@@ -1023,6 +1024,16 @@
                                                                 </Style>
                                                             </TextBlock.Style>
                                                         </TextBlock>
+                                                        <!-- It stopped by itself: why, and what to do (from the old text card) -->
+                                                        <TextBlock Margin="0,3,0,0" TextWrapping="Wrap" Visibility="{Binding HasNote, Converter={StaticResource BoolToVis}}"
+                                                                   Foreground="{DynamicResource SystemFillColorCriticalBrush}" ToolTip="{Binding Crash.StatusDetailTip}" Text="{Binding Note}"/>
+                                                        <TextBlock Margin="0,2,0,0" FontSize="12" Visibility="{Binding Crash.HasStopGuide, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                                            <Hyperlink Command="{Binding Crash.OpenStopGuideCommand}" ToolTip="{Binding Crash.StopGuideTip}"
+                                                                       AutomationProperties.Name="What this means, in the guide (opens in the browser)">What this means</Hyperlink>
+                                                        </TextBlock>
+                                                        <Button Content="Check the model's files" Command="{Binding Crash.CheckModelFilesCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                                                Visibility="{Binding Crash.CrashCheckOffered, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"
+                                                                ToolTip="Damaged files can make a model crash: gufo model verify checks them against Gufo's SHA-256 sums"/>
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Border>
