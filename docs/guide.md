@@ -192,7 +192,9 @@ Duplicate, Move up or down, Export... and Delete (with Undo).
   again** starts just those again and **Open log** shows why.
 - **New profile**: **Help me pick** asks what it's for (Chatting, Coding, Voice, Documents, Images) and suggests
   one of your installed models for each need, with the memory that takes and, where you measured them, their speed
-  and quality on this PC. **Start empty** opens the editor; **From what's running** saves what runs now. Nothing
+  and quality on this PC. Of the models that fit, it suggests the one with the best score in your latest quality
+  checks (Benchmarks); with none checked, the largest that fits. Checked models come first in each list, best first,
+  and the list's tooltip says why a model was suggested. **Start empty** opens the editor; **From what's running** saves what runs now. Nothing
   downloads or starts; creating one is written to Activity, with an Undo.
 - **Edit** ticks the setups in the profile and, for text, the context it runs with; a bar shows whether it fits.
 - **All profiles** (below the cards): the profile that **starts with Gufo Manager** (it's skipped when it would

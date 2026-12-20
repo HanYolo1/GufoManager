@@ -51,4 +51,38 @@ public class ProfilePickerTests
         Assert.Equal("52 tok/s, 41/50 questions", Benchmarks.MeasuredText(runs, "qwen"));
         Assert.Equal("", Benchmarks.MeasuredText(runs, "other"));
     }
+
+    [Fact]
+    public void Quality_scores_rank_the_models_that_fit()
+    {
+        var mid = new RunnableModel("qwen4-14b", "Qwen4 14B", ServerKind.Llm, "qwen4-14b", 10L << 30);
+        var scores = new Dictionary<RunnableModel, double> { [Small] = 0.8, [mid] = 0.6 };
+        double? Score(RunnableModel m) => scores.TryGetValue(m, out var s) ? s : null;
+        // Big fits but isn't checked: the best checked one that fits wins.
+        var chat = ProfilePicker.Needs(new[] { ProfileUse.Chatting }, new[] { Big, mid, Small }, 24L << 30, score: Score)[0];
+        Assert.Same(Small, chat.Suggested);
+        Assert.Contains("Best score", chat.Why);
+        Assert.Equal(new[] { Small, mid, Big }, chat.Choices);   // checked first, best first
+        // The best checked one doesn't fit: the next checked one that does.
+        scores[Big] = 0.9;
+        Assert.Same(Big, ProfilePicker.Needs(new[] { ProfileUse.Chatting }, new[] { Big, mid, Small }, 24L << 30, score: Score)[0].Suggested);
+        Assert.Same(Small, ProfilePicker.Needs(new[] { ProfileUse.Chatting }, new[] { Big, mid, Small }, 8L << 30, score: Score)[0].Suggested);
+        // None checked: the largest that fits, and it says so.
+        var plain = ProfilePicker.Needs(new[] { ProfileUse.Chatting }, new[] { Big, mid, Small }, 12L << 30)[0];
+        Assert.Same(mid, plain.Suggested);
+        Assert.Contains("largest that fits", plain.Why);
+        // None fits: the smallest.
+        Assert.Contains("smallest", ProfilePicker.Needs(new[] { ProfileUse.Chatting }, new[] { Big, mid }, 4L << 30)[0].Why);
+    }
+
+    [Fact]
+    public void A_models_score_is_its_latest_quality_check()
+    {
+        static BenchmarkRun Q(string model, int passed, int asked, int day) => new(BenchmarkKind.Quality, model + day, new DateTime(2026, 12, day), model, null, null, "",
+            null, null, null, null, passed, asked, 0, null, null, null, null, null, null, false);
+        var runs = new[] { Q("a", 10, 20, 1), Q("a", 15, 20, 5), Q("b", 0, 0, 3) };
+        Assert.Equal(0.75, Benchmarks.QualityScore(runs, "A"));
+        Assert.Null(Benchmarks.QualityScore(runs, "b"));
+        Assert.Null(Benchmarks.QualityScore(runs, "c"));
+    }
 }

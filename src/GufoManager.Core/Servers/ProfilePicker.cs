@@ -5,11 +5,13 @@ public enum ProfileUse { Chatting, Coding, Voice, Documents, Images }
 
 /// <summary>One thing a profile needs ("Chat model", "Speech to text"), with the installed models that can do it.</summary>
 /// <param name="Shares">For coding: the chat model can be shared instead.</param>
-public sealed record BuilderNeed(string Id, string Label, ServerKind Kind, IReadOnlyList<RunnableModel> Choices, RunnableModel? Suggested, bool Shares = false);
+/// <param name="Why">Why the suggestion: the best score in the user's quality checks, or the largest that fits.</param>
+public sealed record BuilderNeed(string Id, string Label, ServerKind Kind, IReadOnlyList<RunnableModel> Choices, RunnableModel? Suggested, bool Shares = false, string Why = "");
 
 /// <summary>
-/// Redesign: "Help me pick" suggests one installed model per need: the largest that fits the GPU memory still free
-/// (with what's already picked), else the smallest. Coding prefers a coding model; Documents also needs the chat model.
+/// Redesign: "Help me pick" suggests one installed model per need: of those that fit the GPU memory still free (with
+/// what's already picked), the one with the best score in the user's own quality checks; with none checked, the largest
+/// that fits; with none fitting, the smallest. Choices list the checked ones first, best first. Coding prefers a coding model; Documents also needs the chat model.
 /// It never downloads anything: a need with no installed model has no choices ("Get one" opens Models).
 /// </summary>
 public static class ProfilePicker
@@ -45,26 +47,37 @@ public static class ProfilePicker
     /// <summary>The needs for these uses, in a fixed order, each with a suggestion.</summary>
     /// <param name="free">GPU memory free for the profile (0: unknown, then the largest model is suggested).</param>
     /// <param name="bytesOf">Expected GPU memory of a model (its file size when not measured).</param>
-    public static List<BuilderNeed> Needs(IReadOnlyCollection<ProfileUse> uses, IReadOnlyList<RunnableModel> installed, long free, Func<RunnableModel, long>? bytesOf = null)
+    /// <param name="score">Builder ranking: the share of questions a model passed in the user's latest quality check
+    /// (0 to 1), or null when it hasn't been checked.</param>
+    public static List<BuilderNeed> Needs(IReadOnlyCollection<ProfileUse> uses, IReadOnlyList<RunnableModel> installed, long free, Func<RunnableModel, long>? bytesOf = null,
+                                          Func<RunnableModel, double?>? score = null)
     {
         bytesOf ??= m => m.Bytes;
+        score ??= _ => null;
         long left = free;
         var needs = new List<BuilderNeed>();
-        RunnableModel? Pick(IEnumerable<RunnableModel> choices)
+        (RunnableModel? Pick, string Why) Pick(IEnumerable<RunnableModel> choices)
         {
             var list = choices.ToList();
-            if (list.Count == 0) return null;
-            var pick = free <= 0 ? list.MaxBy(bytesOf)
-                : list.Where(m => bytesOf(m) <= left).MaxBy(bytesOf) ?? list.MinBy(bytesOf);
+            if (list.Count == 0) return (null, "");
+            var fitting = free <= 0 ? list : list.Where(m => bytesOf(m) <= left).ToList();
+            RunnableModel? pick; string why;
+            if (fitting.Where(m => score(m) is not null).OrderByDescending(m => score(m)).ThenByDescending(bytesOf).FirstOrDefault() is { } best)
+                (pick, why) = (best, free <= 0 ? "Best score in your quality checks." : "Best score in your quality checks of the models that fit.");
+            else if (fitting.MaxBy(bytesOf) is { } largest)
+                (pick, why) = (largest, free <= 0 ? "The largest: none of these has a quality check yet." : "The largest that fits: none of these has a quality check yet.");
+            else
+                (pick, why) = (list.MinBy(bytesOf), "The smallest: none of these fits the GPU memory left.");
             if (pick is not null) left -= bytesOf(pick);
-            return pick;
+            return (pick, why);
         }
         void Add(string id, string label, ServerKind kind, Func<RunnableModel, bool>? prefer = null, bool shares = false)
         {
-            var all = installed.Where(m => m.Kind == kind).OrderBy(m => m.Display, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var all = installed.Where(m => m.Kind == kind)
+                .OrderByDescending(m => score(m) ?? -1).ThenBy(m => m.Display, StringComparer.CurrentCultureIgnoreCase).ToList();
             var preferred = prefer is null ? all : all.Where(prefer).ToList();
-            var suggested = Pick(preferred.Count > 0 ? preferred : shares ? Array.Empty<RunnableModel>() : all);
-            needs.Add(new BuilderNeed(id, label, kind, all, suggested, shares));
+            var (suggested, why) = Pick(preferred.Count > 0 ? preferred : shares ? Array.Empty<RunnableModel>() : all);
+            needs.Add(new BuilderNeed(id, label, kind, all, suggested, shares, why));
         }
         bool chat = uses.Contains(ProfileUse.Chatting) || uses.Contains(ProfileUse.Documents);
         if (chat) Add("chat", "Chat model", ServerKind.Llm, m => !IsCoder(m));

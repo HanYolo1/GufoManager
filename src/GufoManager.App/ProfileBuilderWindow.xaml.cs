@@ -43,6 +43,8 @@ public sealed partial class NeedRow : ObservableObject
         _picked = list.FirstOrDefault(c => c.Model == need.Suggested) ?? list.FirstOrDefault();
     }
     public BuilderNeed Need { get; }
+    /// <summary>Why this was suggested (the ranking), for the list's tooltip.</summary>
+    public string Why => Need.Why.Length > 0 ? "Suggested: " + Need.Why : "";
     public string Label { get; }
     public IReadOnlyList<PickChoice> Choices { get; }
     public bool HasChoices => Choices.Any(c => c.Model is not null);
@@ -60,6 +62,7 @@ public partial class ProfileBuilderWindow : Window
     private readonly IReadOnlyList<RunnableModel> _installed;
     private readonly Func<RunnableModel, long> _bytesOf;
     private readonly Func<RunnableModel, string> _measured;
+    private readonly Func<RunnableModel, double?>? _score;
     private readonly long _total, _free;
     private readonly IReadOnlyCollection<string> _names;
     private readonly ObservableCollection<NeedRow> _needs = new();
@@ -67,10 +70,10 @@ public partial class ProfileBuilderWindow : Window
     private bool _nameEdited, _settingName;
 
     public ProfileBuilderWindow(IReadOnlyList<RunnableModel> installed, Func<RunnableModel, long> bytesOf, long totalGpu, long freeGpu, IReadOnlyCollection<string> names,
-                                Func<RunnableModel, string>? measured = null)
+                                Func<RunnableModel, string>? measured = null, Func<RunnableModel, double?>? score = null)
     {
         InitializeComponent();
-        _installed = installed; _bytesOf = bytesOf; _measured = measured ?? (_ => ""); _total = totalGpu; _free = freeGpu; _names = names;
+        _installed = installed; _bytesOf = bytesOf; _measured = measured ?? (_ => ""); _score = score; _total = totalGpu; _free = freeGpu; _names = names;
         _uses = Enum.GetValues<ProfileUse>().Select(u => new UseBox(u)).ToList();
         foreach (var u in _uses) u.PropertyChanged += (_, _) => Rebuild();
         UseBoxes.ItemsSource = _uses;
@@ -92,7 +95,7 @@ public partial class ProfileBuilderWindow : Window
         var kept = _needs.ToDictionary(n => n.Need.Id, n => n.Picked?.Model);
         foreach (var n in _needs) n.PropertyChanged -= NeedChanged;
         _needs.Clear();
-        foreach (var need in ProfilePicker.Needs(uses, _installed, _free, _bytesOf))
+        foreach (var need in ProfilePicker.Needs(uses, _installed, _free, _bytesOf, _score))
         {
             var row = new NeedRow(need, _bytesOf, _measured);
             if (kept.TryGetValue(need.Id, out var m) && row.Choices.FirstOrDefault(c => c.Model == m) is { } c) row.Picked = c;

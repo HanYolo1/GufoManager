@@ -46,7 +46,8 @@
                                         AutomationProperties.Name="{Binding Label, StringFormat='Get a model for {0} on the Models page'}"
                                         ToolTip="Opens the Models page showing models of this kind. Nothing downloads unless you choose to."/>
                                 <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked}" DisplayMemberPath="Label" MinWidth="280"
-                                          Visibility="{Binding PickVisibility}" AutomationProperties.Name="{Binding Label}"/>
+                                          Visibility="{Binding PickVisibility}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Why}"
+                                          ToolTip="{Binding Why}" ToolTipService.ShowOnDisabled="True"/>
                                 <TextBlock Text="None installed" Opacity="0.7" VerticalAlignment="Center" Visibility="{Binding GetVisibility}"/>
                             </DockPanel>
                         </DataTemplate>

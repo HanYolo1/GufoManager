@@ -181,6 +181,11 @@ public static class Benchmarks
         return string.Join(", ", parts);
     }
 
+    /// <summary>Builder ranking: the share of questions passed in the model's latest quality check, or null.</summary>
+    public static double? QualityScore(IEnumerable<BenchmarkRun> runs, string model) =>
+        runs.Where(r => r.Kind == BenchmarkKind.Quality && r.Passed is not null && r.Asked is > 0 && string.Equals(r.Model, model, StringComparison.OrdinalIgnoreCase))
+            .MaxBy(r => r.Time) is { } q ? (double)q.Passed!.Value / q.Asked!.Value : null;
+
     /// <summary>The models that have runs, most recent first.</summary>
     public static List<string> Models(IEnumerable<BenchmarkRun> runs) =>
         runs.GroupBy(r => r.Model, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Max(r => r.Time)).Select(g => g.Key).ToList();
