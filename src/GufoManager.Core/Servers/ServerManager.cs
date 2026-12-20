@@ -401,13 +401,21 @@ public sealed class ServerManager
     }
 
     /// <summary>Stops the server on this profile's port and waits until it has released the GPU and its log.</summary>
+    /// <summary>The processes <see cref="StopAsync"/> stops for a profile: whatever serves its port (gufo, or its registered engine).</summary>
+    public static List<GufoProcess> ProcessesFor(ServerProfile p, IReadOnlyList<GufoProcess> all) =>
+        p.IsOtherEngine
+            ? all.Where(x => FindProcess(p, new[] { x }) is not null).ToList()
+            : all.Where(x => x.Serve?.Port == p.Port).ToList();
+
+    /// <summary>0.64.0: the profiles StopAsync would actually stop something for (the text server included), e.g. to count them before Quit.</summary>
+    public static List<ServerProfile> WouldStop(IEnumerable<ServerProfile> profiles, IReadOnlyList<GufoProcess> all) =>
+        profiles.Where(p => ProcessesFor(p, all).Count > 0).ToList();
+
     public async Task StopAsync(ServerProfile p)
     {
         // WMI off the caller's thread: a UI thread must never block.
         var all = await Task.Run(GufoProcesses.List).ConfigureAwait(false);
-        var procs = p.IsOtherEngine
-            ? all.Where(x => FindProcess(p, new[] { x }) is not null).ToList()
-            : all.Where(x => x.Serve?.Port == p.Port).ToList();
+        var procs = ProcessesFor(p, all);
         if (procs.Count == 0) return;
         await GufoProcesses.KillAndWaitAsync(procs.Select(x => x.Pid), procs.Select(x => x.ParentPid)).ConfigureAwait(false);
     }

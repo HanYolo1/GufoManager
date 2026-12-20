@@ -89,6 +89,7 @@ public partial class App : Application
     /// <summary>The page the last notification is about (opened when it's clicked).</summary>
     private int? _notifyPage;
     private bool _quitting;
+    private bool _quitAsking;
     private bool _toldAboutTray;
     private RunMarker? _marker;
 
@@ -480,32 +481,19 @@ public partial class App : Application
 
     private async Task QuitAsync(bool stopServers = true)
     {
-        if (_quitting) return;
-        // 0.45.0: apps waiting on the Gateway lose their answers when it closes; ask first (not when Windows or an update closes the app).
-        if (stopServers && _vm?.Gateway.InFlight is > 0 and var n &&
-            !Shell.ConfirmRisky($"{n} request(s) through the Gateway are still being answered. Quit anyway? Those apps lose their answers; " +
-                                "apps using a server's own address keep working.", "Quit Gufo Manager"))
-            return;
-        // 0.64.0: a running download or model task stops on Quit; say so first.
-        if (stopServers && _vm?.Models.Jobs.Current is { } job &&
-            !Shell.ConfirmRisky($"\"{job.Label}\" is still running. Quit anyway? It stops" +
-                                (job.Args is ["model", "install" or "update", ..] ? "; downloading it again carries on from where it stopped." : "."),
-                                "Quit Gufo Manager"))
-            return;
-        // 0.64.0: with "Stop the servers when I quit" on, ask with the count, and offer to keep them running this time.
-        bool stopThem = stopServers && _host?.Settings.StopServersOnExit == true;
-        if (stopThem && _vm?.OtherServers.Rows.Count(r => r.Profile is not null && r.IsRunning) is > 0 and var running)
+        if (_quitting || _quitAsking) return;   // a second Quit (tray, window) while a question is open
+        _quitAsking = true;
+        bool stopThem;
+        try
         {
-            var pick = Shell.AskChoice("Quit Gufo Manager", $"{running} server{(running == 1 ? " is" : "s are")} running.", new[]
-            {
-                ($"Quit and stop {(running == 1 ? "it" : $"all {running}")}", "Settings has \"Stop the servers when I quit\" on."),
-                ("Quit, keep servers running", "Apps keep using them; the next Gufo Manager finds them again."),
-            }, "Quit", "Don't quit");
-            if (pick is null) return;
-            stopThem = pick == 0;
+            var asked = await AskBeforeQuitAsync(stopServers);
+            if (asked is null) return;
+            stopThem = asked.Value;
         }
+        finally { _quitAsking = false; }
         _quitting = true;
-        if (_vm?.Models.Jobs.CancelCurrent() is { } ended) await ended;
+        // A stuck gufo process mustn't keep Quit waiting for ever.
+        if (_vm?.Models.Jobs.CancelCurrent() is { } ended) await Task.WhenAny(ended, Task.Delay(TimeSpan.FromSeconds(10)));
         _vm?.Settings.SaveNow();
         _vm?.StopPolling();
         _vm?.StopMcp();
@@ -516,6 +504,42 @@ public partial class App : Application
         _tray?.Dispose();
         _window?.Close();
         Shutdown();
+    }
+
+    /// <summary>The questions before Quit; null = don't quit, else whether to stop the servers.</summary>
+    private async Task<bool?> AskBeforeQuitAsync(bool stopServers)
+    {
+        // 0.45.0: apps waiting on the Gateway lose their answers when it closes; ask first (not when Windows or an update closes the app).
+        if (stopServers && _vm?.Gateway.InFlight is > 0 and var n &&
+            !Shell.ConfirmRisky($"{n} request(s) through the Gateway are still being answered. Quit anyway? Those apps lose their answers; " +
+                                "apps using a server's own address keep working.", "Quit Gufo Manager"))
+            return null;
+        // 0.64.0: a running download or model task stops on Quit; say so first.
+        if (stopServers && _vm?.Models.Jobs.Current is { } job &&
+            !Shell.ConfirmRisky($"\"{job.Label}\" is still running. Quit anyway? It stops" +
+                                (job.Args is ["model", "install" or "update", ..] ? "; downloading it again carries on from where it stopped." : "."),
+                                "Quit Gufo Manager"))
+            return null;
+        // 0.64.0: with "Stop the servers when I quit" on, ask with the count, and offer to keep them running this time.
+        // The count is what the stop below will actually stop: every saved server, the text server included.
+        bool stopThem = stopServers && _host?.Settings.StopServersOnExit == true;
+        int running = 0;
+        if (stopThem && _host is not null)
+        {
+            var procs = await Task.Run(GufoManager.Core.Gufo.GufoProcesses.List);
+            running = GufoManager.Core.Servers.ServerManager.WouldStop(_host.Settings.Servers, procs).Count;
+        }
+        if (running > 0)
+        {
+            var pick = Shell.AskChoice("Quit Gufo Manager", $"{running} server{(running == 1 ? " is" : "s are")} running.", new[]
+            {
+                ($"Quit and stop {(running == 1 ? "it" : $"all {running}")}", "Settings has \"Stop the servers when I quit\" on."),
+                ("Quit, keep servers running", "Apps keep using them; the next Gufo Manager finds them again."),
+            }, "Quit", "Don't quit");
+            if (pick is null) return null;
+            stopThem = pick == 0;
+        }
+        return stopThem;
     }
 
     protected override void OnExit(ExitEventArgs e)
