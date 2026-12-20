@@ -44,20 +44,20 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
    user only, with no admin prompt.
 2. **First run.** Gufo Manager finds Gufo (or offers to install it into a folder you pick) and runs
    `gufo diagnose` once to check the PC.
-3. **Get started.** Pick what you'll use Gufo for first (Chat, Coding, Voice, Search/RAG or Art). Gufo Manager
-   shows the servers, profile and downloads it would add, with their size, and adds nothing until you say Yes.
-   A starter downloads about 20 to 50 GB, so the first download can take a while.
-4. **Connect your app.** On Connect apps, pick your app's tile: Connect sets it up for you, or Copy gives you its
+3. **Get a model.** The Models page opens: pick a model (its size shows first; most are 20 to 50 GB, so the
+   first download can take a while). Nothing downloads until you choose.
+4. **Run it.** On the Server page, press Run beside it under Ready to run.
+5. **Connect your app.** On Connect, pick your app's tile: Connect sets it up for you, or Copy gives you its
    settings to paste.
 
 ## Features
 
 **Run**
-- [Servers](docs/guide.md#servers): a card and a page for each server, with a status line that turns amber only
-  when something needs you.
+- [Servers](docs/guide.md#servers): every installed model ready to run, in two-line rows with one button, recently
+  used first; a status line that turns amber only when something needs you.
 - [Context calculator](docs/guide.md#servers): the GPU memory a context and sessions need, before you start.
-- [Task profiles](docs/guide.md#task-profiles): switch sets of servers in one click, after a preview; make one
-  from the servers and models you have with New profile..., or start from a starter that uses your models.
+- [Task profiles](docs/guide.md#task-profiles): switch sets of models in one click, after a one-line preview; Help
+  me pick suggests your models for each use; export and import without keys or addresses.
 - [Profile rules](docs/guide.md#profile-rules): suggest a profile by time of day or power source.
 - [Benchmarks](docs/guide.md#benchmarks): speed and Gufo's quality check in one table, with run-to-run comparison.
 - [Blind A/B test](docs/guide.md#blind-ab-test): two servers answer the same message; pick the better one unseen.
