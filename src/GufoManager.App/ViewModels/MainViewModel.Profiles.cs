@@ -81,7 +81,18 @@ public sealed partial class MainViewModel
 
         var errors = await RunSwitchAsync(profile, plan);
         await PollAsync();
-        if (errors.Count == 0 && !_switchCancelled) _host.NotifyIfAway("Switched profile", $"Now running \"{profile.Name}\".", Pages.Server);
+        if (errors.Cancelled)
+        {
+            if (errors.Count > 0) await OfferRetryAsync($"Switching to \"{profile.Name}\" was cancelled {errors.CancelledNote}, and some servers didn't start", errors);
+            else Shell.Info($"Switching to \"{profile.Name}\" was cancelled {errors.CancelledNote}. What already stopped or started stays so.", "Switch profile");
+            return;
+        }
+        // One note for the whole switch: now, or once the servers it started have loaded.
+        if (errors.Count == 0)
+        {
+            if (errors.StartedIds.Count == 0) _host.NotifyIfAway("Switched profile", $"Now running \"{profile.Name}\".", Pages.Server);
+            else OtherServers.WatchSwitch(profile.Name, errors.StartedIds);
+        }
         if (errors.Count > 0) await OfferRetryAsync($"Switched to \"{profile.Name}\", but some servers didn't start", errors);
     }
 
@@ -140,6 +151,11 @@ public sealed partial class MainViewModel
     private sealed class SwitchErrors : List<string>
     {
         public List<string> FailedIds { get; } = new();
+        /// <summary>0.65.0: Cancel stopped the switch; what is left says after how many steps.</summary>
+        public string? CancelledNote { get; set; }
+        public bool Cancelled => CancelledNote is not null;
+        /// <summary>Other servers this switch started (not the text server), for one "ready" note once they've loaded.</summary>
+        public List<string> StartedIds { get; } = new();
     }
 
     /// <summary>
@@ -185,6 +201,7 @@ public sealed partial class MainViewModel
     private async Task<SwitchErrors> RunSwitchAsync(TaskProfile profile, SwitchPlan plan)
     {
         _host.Activity.Record(profile.Id.Length > 0 ? $"Switched to the profile {profile.Name}" : "Switched back to what ran before");
+        var lastBefore = _host.Settings.LastProfileId;
         if (profile.Id.Length > 0) _host.Settings.LastProfileId = profile.Id; // 0.46.0: the Gateway's profile while what runs matches none
         _switching = true;
         var errors = new SwitchErrors();
@@ -195,6 +212,8 @@ public sealed partial class MainViewModel
         {
             if (!_switchCancelled) return false;
             _host.Activity.Record($"Switching to {profile.Name} cancelled after {step} of {total} steps; what already stopped or started stays so");
+            errors.CancelledNote = $"after {step} of {total} steps";
+            _host.Settings.LastProfileId = lastBefore;   // that profile never fully ran
             return true;
         }
         try
@@ -217,6 +236,7 @@ public sealed partial class MainViewModel
                     errors.Add($"{s.Name}: {err}");
                     errors.FailedIds.Add(s.Id);
                 }
+                else if (s.Id != TextServer.Profile.Id) errors.StartedIds.Add(s.Id);
             }
         }
         finally { _switching = false; SwitchCancellable = false; SwitchText = ""; _chipsKey = ""; }

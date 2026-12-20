@@ -175,6 +175,13 @@ public sealed partial class OtherServerRow : ObservableObject
 public sealed partial class OtherServersViewModel : ObservableObject
 {
     private readonly AppHost _host;
+    private (string Name, HashSet<string> Ids, DateTime Since)? _switchWatch;
+
+    /// <summary>
+    /// 0.65.0: a profile switch started these servers: their "ready" notes become one for the profile, once all have loaded
+    /// (a later switch replaces it; one that stops on its way simply never sends it).
+    /// </summary>
+    public void WatchSwitch(string profileName, IEnumerable<string> ids) => _switchWatch = (profileName, ids.ToHashSet(), DateTime.Now);
     private readonly Func<ServerProfile> _textServer;
 
     public ObservableCollection<OtherServerRow> Rows { get; } = new();
@@ -240,7 +247,16 @@ public sealed partial class OtherServersViewModel : ObservableObject
             var loadingSince = r.LoadingSince;
             r.TickLoading(before, DateTime.Now);
             // 0.65.0: a model that took a while to load: say so when Gufo Manager isn't in front (the text server does it itself).
-            if (wasLoading && !r.IsLoading && r.IsRunning && loadingSince is { } since && DateTime.Now - since > TimeSpan.FromSeconds(30))
+            if (wasLoading && !r.IsLoading && r.IsRunning && r.Profile is { } started && _switchWatch is { } sw && sw.Ids.Remove(started.Id))
+            {
+                // Part of a profile switch: one note once all it started have loaded, not one per server.
+                if (sw.Ids.Count == 0)
+                {
+                    _switchWatch = null;
+                    _host.NotifyIfAway("Switched profile", $"\"{sw.Name}\" is ready: its servers loaded in {Format.Elapsed(DateTime.Now - sw.Since)}.", Pages.Server);
+                }
+            }
+            else if (wasLoading && !r.IsLoading && r.IsRunning && loadingSince is { } since && DateTime.Now - since > TimeSpan.FromSeconds(30))
                 _host.NotifyIfAway($"{r.KindTitle} ready", $"{r.ModelDisplay} loaded in {Format.Elapsed(DateTime.Now - since)} and is answering on port {r.Port}.", Pages.Server);
             if (r.IsRunning) r.IdleNote = null;
             if (r.CanUndo && DateTime.Now > r.UndoUntil) r.CanUndo = false;

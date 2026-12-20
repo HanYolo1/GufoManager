@@ -3,12 +3,12 @@
 ## 0.65.0
 
 - **Gateway: devices and blocking.** Under Other devices, a Devices list shows each device that used the Gateway
-  since Gufo Manager started (address, requests, last time). **Block** refuses one, whatever network it's on and
-  whatever key it sends; Unblock undoes it. Saved, and written to Activity. A new key is no longer the only way to
-  cut one device off.
+  since Gufo Manager started (address, requests, last time; the 50 most recent). **Block** refuses its address (an
+  IPv6 device's whole /64) whatever key it sends; Unblock undoes it. Saved (not in a saved settings file), and
+  written to Activity. A device can come back with another address; a new key is the sure way to cut it off.
 - **Clear** for the Gateway's Recent requests and for Connect apps' "Seen earlier today". Chat already has New chat.
 - **Profile switches** show each step ("2 of 3: starting Voice") and have **Cancel**, which stops before the next
-  step.
+  step and says after how many. One notification for a switch, once the servers it started have loaded.
 - **Uninstall**: Keep my data (and Esc) continues without removing anything of yours.
 - **Notifications** when a speed measure, quality check, power mode measure, profile switch or a long model load
   (over 30 seconds) finishes, only while Gufo Manager isn't the window in front.

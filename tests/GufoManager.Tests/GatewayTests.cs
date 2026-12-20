@@ -574,11 +574,22 @@ public class GatewayTests
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(), 41100, IPAddress.Parse("8.8.8.8"), both)?.Status);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(), 41100, phone, null)?.Status);
         // 0.65.0: a blocked device is refused with the right key on an allowed network, also as IPv6 sees it.
-        var blocked = new NetworkAccess { Ranges = both.Ranges, OwnNetwork = both.OwnNetwork, Local = both.Local, RequireKey = true, Key = "gm-secret", Blocked = new[] { phone } };
+        var blocked = new NetworkAccess { Ranges = both.Ranges, OwnNetwork = both.OwnNetwork, Local = both.Local, RequireKey = true, Key = "gm-secret", Blocked = new[] { NetworkAccess.BlockKey(phone.ToString())! } };
         Assert.Contains("blocked", GatewayHost.RemoteRefusal(Req(), 41100, phone, blocked)?.Text);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(), 41100, IPAddress.Parse("::ffff:100.92.1.1"), blocked)?.Status);
         Assert.False(blocked.Allows(phone));
         Assert.Null(GatewayHost.RemoteRefusal(Req(), 41100, IPAddress.Parse("100.92.1.2"), blocked));
+        // Review of 0.65.0: IPv6 is blocked by its /64, so a device's next temporary address is refused too.
+        Assert.Equal("fd00:1:2:3::/64", NetworkAccess.BlockKey("fd00:1:2:3:aaaa:bbbb:cccc:dddd"));
+        Assert.Equal("fd00:1:2:3::/64", NetworkAccess.BlockKey("fd00:1:2:3::/64"));
+        Assert.Equal("100.92.1.1", NetworkAccess.BlockKey("::ffff:100.92.1.1"));
+        Assert.Null(NetworkAccess.BlockKey("not an address"));
+        Assert.Null(NetworkAccess.BlockKey("10.0.0.0/8"));
+        var v6 = new NetworkAccess { Blocked = new[] { NetworkAccess.BlockKey("fd00:1:2:3::1")! } };
+        Assert.True(v6.IsBlocked(IPAddress.Parse("fd00:1:2:3:9999::42")));
+        Assert.False(v6.IsBlocked(IPAddress.Parse("fd00:1:2:4::1")));
+        // Blocked addresses stay on this PC: not in a saved settings file.
+        Assert.DoesNotContain("100.92.1.77", GufoManager.Core.Settings.SettingsTransfer.Export(new GufoManager.Core.Settings.AppSettings { GatewayBlocked = new() { "100.92.1.77" } }));
         Assert.Equal(401, GatewayHost.RemoteRefusal(Req(auth: null), 41100, phone, both)?.Status);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(origin: "http://192.168.1.20:41100"), 41100, phone, both)?.Status);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req(host: "evil.example:41100"), 41100, phone, both)?.Status);

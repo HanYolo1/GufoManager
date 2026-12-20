@@ -375,7 +375,8 @@ public sealed partial class MainViewModel
         var parts = new List<string>();
         if (plan.Stop.Count > 0) parts.Add("stopped " + string.Join(", ", plan.Stop.Select(x => x.Name)));
         if (plan.Start.Count > 0) parts.Add("started " + string.Join(", ", plan.Start.Select(x => x.Name)));
-        var text = $"Switched to \"{profile.Name}\": {string.Join("; ", parts)}.";
+        var text = errors.Cancelled ? $"The user cancelled switching to \"{profile.Name}\" in Gufo Manager {errors.CancelledNote}; what already stopped or started stays so."
+            : $"Switched to \"{profile.Name}\": {string.Join("; ", parts)}.";
         return errors.Count == 0 ? new McpToolResult(text + " Servers that are starting are ready when list_servers shows them running.")
                                  : McpToolResult.Error(text + " These didn't start: " + string.Join("; ", errors));
     }
