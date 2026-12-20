@@ -220,7 +220,6 @@ public sealed partial class MainViewModel
     {
         if (row?.SelectedSetup is not { } p) return;
         _host.Activity.Record($"Run: {p.DisplayName}");
-        p.RunContext = 0;   // run by hand: its own settings
         if (p == TextServer.Profile) { if (TextServer.State == ServerState.Stopped) await TextServer.ToggleAsync(); }
         else OtherServers.StartSaved(p);
         await PollAsync();

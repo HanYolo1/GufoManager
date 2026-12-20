@@ -322,6 +322,9 @@ public sealed class ServerManager
     /// </summary>
     public string? Start(ServerProfile p)
     {
+        // Redesign review: a profile's context only for a profile's start; by hand, an app, MCP or a crash restart: its own.
+        if (!p.ProfileStart) p.RunContext = 0;
+        p.ProfileStart = false;
         if (p.IsOtherEngine) return StartEngine(p);
         var s = _settings();
         if (!File.Exists(s.GufoExe)) return $"gufo.exe isn't at {s.GufoExe}. Install Gufo on Settings > Updates, or pick its folder in Settings.";

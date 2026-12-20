@@ -31,7 +31,10 @@ public sealed class TaskProfile
 /// <param name="GpuBytes">GPU memory it uses now (0 when stopped or unknown).</param>
 /// <param name="Estimate">What it's expected to take when started (null: unknown).</param>
 /// <param name="LoadSeconds">Redesign: how long its last load took (0: not measured).</param>
-public sealed record ServerNow(string Id, string Name, bool Running, string? Busy = null, long GpuBytes = 0, MemoryEstimate? Estimate = null, int LoadSeconds = 0);
+/// <param name="Context">Redesign: a text setup's context now (while running, what it started with); 0: not compared.</param>
+/// <param name="OwnContext">Its own context setting, used when a profile asks for none.</param>
+public sealed record ServerNow(string Id, string Name, bool Running, string? Busy = null, long GpuBytes = 0, MemoryEstimate? Estimate = null, int LoadSeconds = 0,
+    int Context = 0, int OwnContext = 0);
 
 /// <summary>What a switch does: servers to stop, to start, and ones that keep running.</summary>
 public sealed record SwitchPlan(IReadOnlyList<ServerNow> Stop, IReadOnlyList<ServerNow> Start, IReadOnlyList<ServerNow> Keep)
@@ -46,10 +49,12 @@ public static class ProfileSwitch
     {
         var wanted = profile.Servers.ToHashSet(StringComparer.Ordinal);
         var list = servers.ToList();
+        // Redesign review: a running setup with another context than the profile asks for restarts (stops, then starts).
+        bool otherContext(ServerNow s) => s.Context > 0 && (profile.Context.GetValueOrDefault(s.Id) is > 0 and var c ? c : s.OwnContext) is > 0 and var want && want != s.Context;
         return new SwitchPlan(
-            list.Where(s => s.Running && !wanted.Contains(s.Id)).ToList(),
-            list.Where(s => !s.Running && wanted.Contains(s.Id)).ToList(),
-            list.Where(s => s.Running && wanted.Contains(s.Id)).ToList());
+            list.Where(s => s.Running && (!wanted.Contains(s.Id) || otherContext(s))).ToList(),
+            list.Where(s => wanted.Contains(s.Id) && (!s.Running || otherContext(s))).ToList(),
+            list.Where(s => s.Running && wanted.Contains(s.Id) && !otherContext(s)).ToList());
     }
 
     /// <summary>Whether what runs now is exactly this profile (servers it names that no longer exist don't count).</summary>
@@ -81,8 +86,10 @@ public static class ProfileSwitch
     {
         var lines = new List<string>();
         var what = new List<string>();
-        if (plan.Stop.Count > 0) what.Add("stops " + Join(plan.Stop.Select(s => s.Name).ToList()));
-        if (plan.Start.Count > 0) what.Add("starts " + Join(plan.Start.Select(s => s.Name).ToList()));
+        var again = plan.Stop.Select(s => s.Id).Intersect(plan.Start.Select(s => s.Id)).ToHashSet();
+        if (plan.Stop.Any(s => !again.Contains(s.Id))) what.Add("stops " + Join(plan.Stop.Where(s => !again.Contains(s.Id)).Select(s => s.Name).ToList()));
+        if (again.Count > 0) what.Add("restarts " + Join(plan.Start.Where(s => again.Contains(s.Id)).Select(s => s.Name).ToList()) + " with the profile's context");
+        if (plan.Start.Any(s => !again.Contains(s.Id))) what.Add("starts " + Join(plan.Start.Where(s => !again.Contains(s.Id)).Select(s => s.Name).ToList()));
         if (TimeText(plan) is { Length: > 0 } time) what.Add(time);
         if (what.Count > 0) lines.Add(char.ToUpperInvariant(what[0][0]) + string.Join(", ", what)[1..] + ".");
         foreach (var busy in plan.Stop.Where(s => s.Busy is not null)) lines.Add($"{busy.Name}: {busy.Busy}.");

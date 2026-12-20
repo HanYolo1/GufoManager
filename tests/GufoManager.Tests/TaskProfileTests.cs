@@ -1,3 +1,4 @@
+using GufoManager.Core.Gufo;
 using GufoManager.Core.Servers;
 using GufoManager.Core.Settings;
 using GufoManager.Core.Util;
@@ -108,5 +109,41 @@ public class TaskProfileTests
         Assert.Equal("Art", Assert.Single(back.Profiles).Name);
         var empty = new AppSettings { GufoDir = @"C:\Gufo", ModelsDir = @"C:\m" };
         Assert.Contains("Task profiles: (none) → Art [image embedding]", SettingsTransfer.Differences(empty, back));
+    }
+
+    [Fact]
+    public void A_kept_setup_with_another_context_restarts_and_the_preview_says_so()
+    {
+        var profile = new TaskProfile { Name = "Long", Servers = { "a", "b" }, Context = { ["a"] = 131072 } };
+        var now = new[]
+        {
+            new ServerNow("a", "Qwen4 35B", true, Context: 32768, OwnContext: 32768),    // runs with its own: restarts
+            new ServerNow("b", "Qwen4 4B", true, Context: 16384, OwnContext: 16384),     // the profile asks for its own: kept
+        };
+        var plan = ProfileSwitch.Plan(profile, now);
+        Assert.Equal(new[] { "a" }, plan.Stop.Select(s => s.Id));
+        Assert.Equal(new[] { "a" }, plan.Start.Select(s => s.Id));
+        Assert.Equal(new[] { "b" }, plan.Keep.Select(s => s.Id));
+        Assert.False(ProfileSwitch.Matches(profile, now));
+        Assert.Contains("Restarts Qwen4 35B with the profile's context", ProfileSwitch.Preview("Long", plan, null));
+        Assert.DoesNotContain("stops", ProfileSwitch.Preview("Long", plan, null));
+        // Already running with the profile's context: nothing to do. Unknown context (0): never restarted for it.
+        Assert.True(ProfileSwitch.Matches(profile, new[] { now[0] with { Context = 131072 }, now[1] }));
+        Assert.True(ProfileSwitch.Matches(profile, new[] { now[0] with { Context = 0 }, now[1] }));
+    }
+
+    [Fact]
+    public void Only_a_profile_start_keeps_the_profile_context()
+    {
+        var p = new ServerProfile { Context = 32768, RunContext = 131072 };
+        Assert.Equal(131072, p.StartContext);
+        var s = new AppSettings { GufoDir = @"C:\nowhere-gufo-test" };
+        var m = new ServerManager(() => s, new GufoCli(() => s));
+        m.Start(p);   // by hand (fails here: no gufo), so its own context
+        Assert.Equal(32768, p.StartContext);
+        p.RunContext = 131072; p.ProfileStart = true;
+        m.Start(p);
+        Assert.Equal(131072, p.StartContext);
+        Assert.False(p.ProfileStart);
     }
 }

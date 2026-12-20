@@ -37,17 +37,19 @@ public sealed partial class MainViewModel
             return parts.Count == 0 ? null : string.Join("; ", parts);
         }
         MemoryEstimate? Estimate(ServerProfile p) => !details ? null : MemoryPlan.Estimate(p.Model, s.MeasuredGpuBytes, Models.FileBytes(p.Model), Models.Streams(p.Model));
+        // The context a running text setup uses now (0: not text, or the model's own).
+        static int Ctx(ServerProfile p) => p.Kind == ServerKind.Llm && !p.IsOtherEngine ? p.StartContext : 0;
         var list = new List<ServerNow>();
         var t = TextServer;
         bool textRunning = t.IsManagedRunning;
         // Redesign: each setup by its own name (the model's, or "Qwen4 35B · long" for a second setup)
         list.Add(new ServerNow(t.Profile.Id, Name(t.Profile), textRunning,
             textRunning ? Busy(t.LogFile, t.Profile.Port) : null,
-            t.Pid is { } tp ? _lastGpu.GetValueOrDefault(tp) : 0, Estimate(t.Profile), t.Profile.LoadSeconds));
+            t.Pid is { } tp ? _lastGpu.GetValueOrDefault(tp) : 0, Estimate(t.Profile), t.Profile.LoadSeconds, Ctx(t.Profile), t.Profile.Context));
         foreach (var r in OtherServers.Rows.Where(r => r.Profile is not null).ToList())
             list.Add(new ServerNow(r.Profile!.Id, Name(r.Profile), r.IsRunning,
                 r.IsRunning ? Busy(s.LogFileFor(r.Profile), r.Port) : null,
-                r.Pid is { } pid ? _lastGpu.GetValueOrDefault(pid) : 0, Estimate(r.Profile), r.Profile.LoadSeconds));
+                r.Pid is { } pid ? _lastGpu.GetValueOrDefault(pid) : 0, Estimate(r.Profile), r.Profile.LoadSeconds, Ctx(r.Profile), r.Profile.Context));
         return list;
     }
 
@@ -233,10 +235,10 @@ public sealed partial class MainViewModel
             {
                 if (Cancelled()) return errors;
                 SwitchText = $"Switching to {profile.Name}, {++step} of {total}: starting {s.Name}...";
-                // Redesign: the profile's own context for this setup, while it runs for the profile
-                // (used for this one start only: any later start, by hand, by an app or after a crash, uses the setup's own)
+                // Redesign: the profile's own context for this setup, kept while it runs for the profile
+                // (any later start, by hand, by an app or after a crash, uses the setup's own: ServerManager.Start)
                 var sp = _host.Settings.FindServer(s.Id);
-                if (sp is not null) sp.RunContext = profile.Context.GetValueOrDefault(s.Id);
+                if (sp is not null) { sp.RunContext = profile.Context.GetValueOrDefault(s.Id); sp.ProfileStart = true; }
                 try
                 {
                     if (s.Id == TextServer.Profile.Id) await TextServer.StartForSwitchAsync();
@@ -248,7 +250,7 @@ public sealed partial class MainViewModel
                     }
                     else if (s.Id != TextServer.Profile.Id) errors.StartedIds.Add(s.Id);
                 }
-                finally { if (sp is not null) sp.RunContext = 0; }
+                finally { if (sp is not null) sp.ProfileStart = false; }
             }
             completed = true;
         }
