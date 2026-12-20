@@ -36,6 +36,7 @@ public class CommandSearchCoverageTests
         ["StopCard"] = "a Running card's Stop button",
         ["OpenRunning"] = "a Running row's \"...\" menu (test chat, settings, log, copy...)",
         ["ShowAllReady"] = "the \"Show all N\" link under Ready to run",
+        ["StartWith"] = "the first-run tiles on the Server page (only before any model is installed)",
         ["GetModels"] = "the Server page's empty state; Go to Models is listed",
         // Rows, cards and items.
         ["NewMcpToken"] = "replaces the MCP token, cutting off connected apps: kept to its own button beside Copy token on purpose",

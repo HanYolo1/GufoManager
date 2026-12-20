@@ -49,8 +49,33 @@ public sealed partial class ReadyRow : ObservableObject
     public override string ToString() => Name;
 }
 
+/// <summary>Ideas: a first-run tile: something to do, and the kind of model it needs (null: every model).</summary>
+public sealed record FirstTile(string Title, string Detail, string Glyph, ServerKind? Kind)
+{
+    public string Name => $"{Title}: {Detail}";
+}
+
 public sealed partial class MainViewModel
 {
+    /// <summary>Ideas: the tiles on the Server page before any model is installed. Each opens Get models for that kind; nothing downloads.</summary>
+    public IReadOnlyList<FirstTile> FirstTiles { get; } = new FirstTile[]
+    {
+        new("Chat", "Ask questions, write and code", "\uE8BD", ServerKind.Llm),
+        new("Voice to text", "Dictate, or transcribe recordings", "\uE720", ServerKind.Asr),
+        new("Read aloud", "Turn text into speech", "\uE767", ServerKind.Tts),
+        new("Pictures", "Make images from a description", "\uEB9F", ServerKind.Image),
+        new("Search documents", "Embeddings for your own files", "\uE721", ServerKind.Embedding),
+        new("See every model", "Browse them all", "\uE71D", null),
+    };
+
+    [RelayCommand]
+    private void StartWith(FirstTile? tile)
+    {
+        SelectedTab = Pages.Models;
+        Models.View = ModelsView.Catalog;
+        if (tile?.Kind is { } k) Models.ShowKind(k);
+    }
+
     /// <summary>Redesign: what runs now (Gufo Manager's servers and ones started elsewhere), two lines each.</summary>
     public ObservableCollection<RunningItem> RunningCards { get; } = new();
     public bool HasRunning => RunningCards.Count > 0;
@@ -230,6 +255,8 @@ public sealed partial class MainViewModel
     /// </summary>
     public void PickFirstUse()
     {
+        // Ideas: with nothing installed, the Server page's tiles ask what to do first (each opens Get models for it)
+        if (NoModels && Models.Rows.Count > 0) { SelectedTab = Pages.Server; return; }
         SelectedTab = Pages.Models;
         Models.View = ModelsView.Catalog;
         Shell.Info("Gufo Manager runs the models you install. Get one on this page (its size shows first). It then shows on the Server page " +

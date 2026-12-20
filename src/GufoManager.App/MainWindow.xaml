@@ -1027,6 +1027,31 @@
                                     <TextBlock Text="{Binding ReadyEmptyText}" Style="{StaticResource Hint}"/>
                                     <Button Content="Get a model" Command="{Binding GetModelsCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" Style="{StaticResource Primary}"
                                             Visibility="{Binding NoModels, Converter={StaticResource BoolToVis}}" ToolTip="Opens the Models page. Nothing downloads until you choose a model."/>
+                                    <!-- Ideas: first-run tiles: what to do first; each opens Get models for it, nothing downloads -->
+                                    <StackPanel Visibility="{Binding NoModels, Converter={StaticResource BoolToVis}}" Margin="0,16,0,0">
+                                        <TextBlock Text="Or start from what you'd like to do:" Style="{StaticResource Hint}" Margin="0,0,0,8"/>
+                                        <ItemsControl ItemsSource="{Binding FirstTiles}" Focusable="False" AutomationProperties.Name="What would you like to do first">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Width="220" Margin="0,0,8,8" Padding="14,12" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                                                            Command="{Binding DataContext.StartWithCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                            AutomationProperties.Name="{Binding Name}" ToolTip="Shows the models for this. Nothing downloads until you choose one.">
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="20" Margin="0,2,12,0" VerticalAlignment="Top"
+                                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
                                 </StackPanel>
                                 <ItemsControl ItemsSource="{Binding ReadyRows}" Focusable="False" AutomationProperties.Name="Ready to run">
                                     <ItemsControl.ItemTemplate>
