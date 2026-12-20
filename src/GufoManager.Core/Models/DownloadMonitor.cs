@@ -62,28 +62,55 @@ public sealed partial class DownloadMonitor
         : new DirectoryInfo(downloadsDir).EnumerateFiles("*.part").Concat(new DirectoryInfo(downloadsDir).EnumerateFiles("*.progress")).ToList();
 
     /// <summary>
-    /// 0.63.0: deletes the partly downloaded files after a cancelled download, trying again for a few seconds
-    /// while the stopped process lets go of them. Only .part and .progress files; finished models are elsewhere.
+    /// 0.63.0: the partial files one download wrote: those created or written since it started (a couple of seconds'
+    /// slack for the file system's clock). Partial files other models kept from earlier aren't touched by gufo while
+    /// it fetches this one, so they stay. A .part and its .progress go together.
     /// </summary>
-    public static (int Deleted, long Bytes, List<string> Failed) DeletePartial(string downloadsDir, int tries = 10, int waitMs = 500)
+    public static IReadOnlyList<FileInfo> PartialFilesSince(string downloadsDir, DateTime sinceUtc)
     {
-        int deleted = 0; long bytes = 0; var failed = new List<string>();
-        foreach (var f in PartialFiles(downloadsDir))
-        {
-            long size = 0;
-            try { size = f.Length; } catch (IOException) { }
-            for (int i = 1; ; i++)
-            {
-                try { f.Delete(); deleted++; bytes += size; break; }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    if (i >= tries) { failed.Add(f.Name); break; }
-                    Thread.Sleep(waitMs);
-                }
-            }
-        }
-        return (deleted, bytes, failed);
+        var all = PartialFiles(downloadsDir);
+        var from = sinceUtc - TimeSpan.FromSeconds(2);
+        bool Recent(FileInfo f) { try { f.Refresh(); return f.LastWriteTimeUtc >= from || f.CreationTimeUtc >= from; } catch (IOException) { return false; } }
+        var stems = all.Where(Recent).Select(f => Path.GetFileNameWithoutExtension(f.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return all.Where(f => stems.Contains(Path.GetFileNameWithoutExtension(f.Name))).ToList();
     }
+
+    /// <summary>Total size of the files; ones that can't be read count as 0.</summary>
+    public static long SizeOf(IEnumerable<FileInfo> files) => files.Sum(f => { try { f.Refresh(); return f.Exists ? f.Length : 0L; } catch (IOException) { return 0L; } });
+
+    /// <summary>
+    /// 0.63.0: deletes the given partial files after a cancelled download, trying the ones still locked again each
+    /// round while the stopped process lets go of them (all of them together, so the wait is at most tries x waitMs).
+    /// Only .part and .progress files; anything else in the list is left alone.
+    /// </summary>
+    public static (int Deleted, long Bytes, List<string> Failed) DeletePartial(IEnumerable<FileInfo> files, int tries = 10, int waitMs = 500)
+    {
+        int deleted = 0; long bytes = 0;
+        var left = files.Where(f => f.Extension.Equals(".part", StringComparison.OrdinalIgnoreCase) || f.Extension.Equals(".progress", StringComparison.OrdinalIgnoreCase)).ToList();
+        for (int round = 1; left.Count > 0; round++)
+        {
+            var still = new List<FileInfo>();
+            foreach (var f in left)
+            {
+                long size = 0;
+                try { f.Refresh(); if (!f.Exists) continue; size = f.Length; } catch (IOException) { }
+                try { f.Delete(); deleted++; bytes += size; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { still.Add(f); }
+            }
+            left = still;
+            if (left.Count == 0 || round >= tries) break;
+            Thread.Sleep(waitMs);
+        }
+        return (deleted, bytes, left.Select(f => f.Name).ToList());
+    }
+
+    /// <summary>
+    /// 0.63.0: whether the process seen now is still the download Cancel was asked to stop: same pid and start time,
+    /// gufo, and installing the same model. Pids are reused, so any difference means that download already ended.
+    /// </summary>
+    public static bool SameDownload(GufoProcess? now, int pid, DateTime? startedAt, string what) =>
+        now is { IsGufo: true } && now.Pid == pid && startedAt is not null && now.StartedAt == startedAt
+        && ParseInstallTarget(now.CommandLine) == what;
 
     /// <summary>Which model a `gufo model install|update` command line works on; null if it isn't one.</summary>
     public static string? ParseInstallTarget(string commandLine)
