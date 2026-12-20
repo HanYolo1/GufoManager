@@ -41,4 +41,14 @@ public class ProfilePickerTests
         Assert.Equal("Chatting, Coding and Images", ProfilePicker.NameFor(new[] { ProfileUse.Images, ProfileUse.Chatting, ProfileUse.Coding }));
         Assert.Equal("Voice", ProfilePicker.NameFor(new[] { ProfileUse.Voice }));
     }
+    [Fact]
+    public void Measured_text_uses_the_latest_speed_and_quality_runs()
+    {
+        BenchmarkRun Run(BenchmarkKind k, int day, string model, double? tps = null, int? passed = null) =>
+            new(k, $"{k}{day}", new DateTime(2026, 12, day), model, null, null, "", tps, null, null, null, passed, passed is null ? null : 50,
+                null, null, null, null, null, null, null, false);
+        var runs = new[] { Run(BenchmarkKind.Speed, 1, "qwen", 40), Run(BenchmarkKind.Speed, 5, "qwen", 52.4), Run(BenchmarkKind.Quality, 3, "QWEN", passed: 41) };
+        Assert.Equal("52 tok/s, 41/50 questions", Benchmarks.MeasuredText(runs, "qwen"));
+        Assert.Equal("", Benchmarks.MeasuredText(runs, "other"));
+    }
 }

@@ -103,8 +103,9 @@ public sealed class McpServer
             "won't start a server through MCP if that would go past it).",
             NoArgs(), false),
         new McpTool("list_profiles", "List task profiles",
-            "The user's task profiles (named sets of servers, such as Coding or Voice), the servers in each, and which one " +
-            "matches what runs now.",
+            "The user's task profiles (named sets of setups, such as Coding or Voice): the setups in each with their nickname, " +
+            "whether they run, memory and load time; which profile matches what runs now and which starts with Gufo Manager; " +
+            "and what switch_profile would stop and start now, and about how long it takes.",
             NoArgs(), false),
         new McpTool("recent_errors", "Why a server stopped, and recent errors",
             "For each of Gufo Manager's servers (or one, by id): whether it runs; if it stopped by itself, why, in plain " +

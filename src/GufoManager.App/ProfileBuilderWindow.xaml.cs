@@ -26,7 +26,7 @@ public sealed record PickChoice(RunnableModel? Model, string Label)
 /// <summary>A need with the model picked for it.</summary>
 public sealed partial class NeedRow : ObservableObject
 {
-    public NeedRow(BuilderNeed need, Func<RunnableModel, long> bytesOf)
+    public NeedRow(BuilderNeed need, Func<RunnableModel, long> bytesOf, Func<RunnableModel, string> measured)
     {
         Need = need;
         Label = need.Label;
@@ -35,7 +35,9 @@ public sealed partial class NeedRow : ObservableObject
         foreach (var m in need.Choices)
         {
             var size = bytesOf(m) is > 0 and var b ? $"  ·  {MemoryPlan.Gb(b)}" : "";
-            list.Add(new PickChoice(m, m.Display + (need.Kind == ServerKind.Llm && ProfilePicker.IsCoder(m) ? "  ·  coding model" : "") + size));
+            // Measured on this PC, where it was (speed and quality checks are for text models)
+            var score = need.Kind == ServerKind.Llm && measured(m) is { Length: > 0 } t ? $"  ·  {t}" : "";
+            list.Add(new PickChoice(m, m.Display + (need.Kind == ServerKind.Llm && ProfilePicker.IsCoder(m) ? "  ·  coding model" : "") + size + score));
         }
         Choices = list;
         _picked = list.FirstOrDefault(c => c.Model == need.Suggested) ?? list.FirstOrDefault();
@@ -57,16 +59,18 @@ public partial class ProfileBuilderWindow : Window
 {
     private readonly IReadOnlyList<RunnableModel> _installed;
     private readonly Func<RunnableModel, long> _bytesOf;
+    private readonly Func<RunnableModel, string> _measured;
     private readonly long _total, _free;
     private readonly IReadOnlyCollection<string> _names;
     private readonly ObservableCollection<NeedRow> _needs = new();
     private readonly List<UseBox> _uses;
     private bool _nameEdited, _settingName;
 
-    public ProfileBuilderWindow(IReadOnlyList<RunnableModel> installed, Func<RunnableModel, long> bytesOf, long totalGpu, long freeGpu, IReadOnlyCollection<string> names)
+    public ProfileBuilderWindow(IReadOnlyList<RunnableModel> installed, Func<RunnableModel, long> bytesOf, long totalGpu, long freeGpu, IReadOnlyCollection<string> names,
+                                Func<RunnableModel, string>? measured = null)
     {
         InitializeComponent();
-        _installed = installed; _bytesOf = bytesOf; _total = totalGpu; _free = freeGpu; _names = names;
+        _installed = installed; _bytesOf = bytesOf; _measured = measured ?? (_ => ""); _total = totalGpu; _free = freeGpu; _names = names;
         _uses = Enum.GetValues<ProfileUse>().Select(u => new UseBox(u)).ToList();
         foreach (var u in _uses) u.PropertyChanged += (_, _) => Rebuild();
         UseBoxes.ItemsSource = _uses;
@@ -90,7 +94,7 @@ public partial class ProfileBuilderWindow : Window
         _needs.Clear();
         foreach (var need in ProfilePicker.Needs(uses, _installed, _free, _bytesOf))
         {
-            var row = new NeedRow(need, _bytesOf);
+            var row = new NeedRow(need, _bytesOf, _measured);
             if (kept.TryGetValue(need.Id, out var m) && row.Choices.FirstOrDefault(c => c.Model == m) is { } c) row.Picked = c;
             row.PropertyChanged += NeedChanged;
             _needs.Add(row);

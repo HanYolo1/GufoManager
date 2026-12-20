@@ -51,7 +51,9 @@ public sealed partial class MainViewModel
         long total = _memory?.Total ?? s.GpuTotalBytes;
         long Bytes(RunnableModel m) => Setups.For(s, m).FirstOrDefault() is { } p && EstimateBytes(p) is { } b ? b : m.Bytes;
         long room = _memory is { Total: > 0 } m ? Math.Max(0, m.Total - m.Other) : total;   // what other programs use stays used
-        var w = new ProfileBuilderWindow(Runnable(), Bytes, total, room, s.Profiles.Select(p => p.Name).ToList()) { Owner = Application.Current?.MainWindow };
+        var runs = TextServer.AllBenchmarkRuns();
+        var w = new ProfileBuilderWindow(Runnable(), Bytes, total, room, s.Profiles.Select(p => p.Name).ToList(), m => Benchmarks.MeasuredText(runs, m.Model))
+        { Owner = Application.Current?.MainWindow };
         if (w.ShowDialog() != true)
         {
             if (w.GetKind is { } kind) { SelectedTab = Pages.Models; Models.ShowKind(kind); }

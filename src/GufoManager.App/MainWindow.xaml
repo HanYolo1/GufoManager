@@ -1284,6 +1284,9 @@
                                                                     Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}">
                                                                 <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource UsedByText}"/>
                                                             </Border>
+                                                            <TextBlock Text="{Binding Unused}" Style="{StaticResource Hint}" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                                       Visibility="{Binding UnusedVisible, Converter={StaticResource BoolToVis}}"
+                                                                       ToolTip="No setup of this model ran for a while. Delete it in the … menu if you don't need it (it can be downloaded again)."/>
                                                             <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" VerticalAlignment="Center" Background="{DynamicResource AccentFillColorDefaultBrush}"
                                                                     Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}" ToolTip="{Binding UpdateText}">
                                                                 <TextBlock Text="Update available" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>

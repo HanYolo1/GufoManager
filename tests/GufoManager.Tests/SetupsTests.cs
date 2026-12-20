@@ -116,4 +116,13 @@ public class SetupsTests
         }
         finally { Directory.Delete(dir, true); }
     }
+    [Fact]
+    public void Unused_text_after_four_weeks_only()
+    {
+        var now = new DateTime(2026, 12, 20);
+        Assert.Equal("", Setups.UnusedText(null, now));
+        Assert.Equal("", Setups.UnusedText(now.AddDays(-20), now));
+        Assert.Equal("Last used 5 weeks ago", Setups.UnusedText(now.AddDays(-36), now));
+        Assert.Equal("Last used 3 months ago", Setups.UnusedText(now.AddDays(-95), now));
+    }
 }

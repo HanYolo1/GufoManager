@@ -162,6 +162,21 @@ public static class Setups
     /// The setup an app's model name means: a model's key or catalog id means its default setup (even when another of its
     /// setups has that nickname, as the first one does); otherwise a setup's nickname.
     /// </summary>
+    /// <summary>Redesign: when any setup of a model last ran (null: not seen running since this was tracked).</summary>
+    public static DateTime? LastUsed(AppSettings s, string model) =>
+        s.Servers.Where(p => string.Equals(p.Model, model, StringComparison.OrdinalIgnoreCase)).Max(p => p.LastUsed);
+
+    /// <summary>Unused models after this long get a note on the Models page (deleting stays the user's choice).</summary>
+    public static readonly TimeSpan UnusedAfter = TimeSpan.FromDays(28);
+
+    /// <summary>"Last used 5 weeks ago", "Last used 3 months ago"; "" when used recently or not known.</summary>
+    public static string UnusedText(DateTime? last, DateTime now)
+    {
+        if (last is not { } t || now - t < UnusedAfter) return "";
+        int days = (int)(now - t).TotalDays;
+        return days < 60 ? $"Last used {days / 7} weeks ago" : days < 365 ? $"Last used {days / 30} months ago" : "Last used over a year ago";
+    }
+
     public static ServerProfile? Resolve(AppSettings s, string name, IEnumerable<RunnableModel> installed)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;

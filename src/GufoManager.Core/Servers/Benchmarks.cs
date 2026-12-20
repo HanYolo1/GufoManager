@@ -168,6 +168,19 @@ public static class Benchmarks
         speed.Select(BenchmarkRun.From).Concat(quality.Select(BenchmarkRun.From))
             .OrderByDescending(r => r.Time).ThenBy(r => r.Kind).ToList();
 
+    /// <summary>
+    /// Redesign: a model's latest measured speed and quality, for the profile builder: "52 tok/s, 41/50 questions",
+    /// "52 tok/s", or "" when it was never measured on this PC.
+    /// </summary>
+    public static string MeasuredText(IEnumerable<BenchmarkRun> runs, string model)
+    {
+        var mine = runs.Where(r => string.Equals(r.Model, model, StringComparison.OrdinalIgnoreCase)).OrderByDescending(r => r.Time).ToList();
+        var parts = new List<string>();
+        if (mine.FirstOrDefault(r => r.Kind == BenchmarkKind.Speed && r.TokensPerSecond is not null) is { } s) parts.Add($"{s.TokensPerSecond:N0} tok/s");
+        if (mine.FirstOrDefault(r => r.Kind == BenchmarkKind.Quality && r.Passed is not null && r.Asked is > 0) is { } q) parts.Add($"{q.Passed}/{q.Asked} questions");
+        return string.Join(", ", parts);
+    }
+
     /// <summary>The models that have runs, most recent first.</summary>
     public static List<string> Models(IEnumerable<BenchmarkRun> runs) =>
         runs.GroupBy(r => r.Model, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Max(r => r.Time)).Select(g => g.Key).ToList();

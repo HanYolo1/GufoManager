@@ -280,8 +280,26 @@ public sealed partial class MainViewModel
         {
             var servers = new JsonArray();
             foreach (var id in p.Servers)
-                if (now.FirstOrDefault(x => x.Id == id) is { } x) servers.Add(new JsonObject { ["id"] = x.Id, ["name"] = x.Name });
-            list.Add(new JsonObject { ["id"] = p.Id, ["name"] = p.Name, ["servers"] = servers, ["active"] = p == active });
+                if (now.FirstOrDefault(x => x.Id == id) is { } x)
+                {
+                    var setup = _host.Settings.FindServer(id);
+                    servers.Add(new JsonObject
+                    {
+                        ["id"] = x.Id, ["name"] = x.Name, ["nickname"] = setup?.Nickname, ["running"] = x.Running,
+                        ["memoryGb"] = x.Estimate is { } e ? Math.Round(e.Bytes / 1e9, 1) : null,
+                        ["loadSeconds"] = x.LoadSeconds > 0 ? x.LoadSeconds : null,
+                    });
+                }
+            var plan = ProfileSwitch.Plan(p, now);
+            list.Add(new JsonObject
+            {
+                ["id"] = p.Id, ["name"] = p.Name, ["servers"] = servers, ["active"] = p == active,
+                ["startsWithGufoManager"] = p.Id == _host.Settings.StartupProfileId,
+                // Redesign: what a switch now would do, as the switch preview says it
+                ["switchWouldStop"] = new JsonArray(plan.Stop.Select(s => (JsonNode)s.Name).ToArray()),
+                ["switchWouldStart"] = new JsonArray(plan.Start.Select(s => (JsonNode)s.Name).ToArray()),
+                ["switchTime"] = ProfileSwitch.TimeText(plan) is { Length: > 0 } t ? t : null,
+            });
         }
         return Json(new JsonObject
         {

@@ -115,7 +115,10 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public string TaskText => IsTask ? char.ToUpperInvariant(Status[0]) + Status[1..] : "";
 
     /// <summary>"Used by Text model": the servers set up to run it.</summary>
-    [ObservableProperty] private string _usedBy = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(UnusedVisible))] private string _usedBy = "";
+    /// <summary>Redesign: "Last used 5 weeks ago" for an installed model no setup ran for a while; "" otherwise.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(UnusedVisible))] private string _unused = "";
+    public bool UnusedVisible => Unused.Length > 0 && UsedBy.Length == 0;
     /// <summary>A warning when the model is bigger than the GPU's memory.</summary>
     [ObservableProperty] private string? _tooBig;
     /// <summary>0.60.3: the explanation behind "Streams from the SSD", for a model Gufo streams that's bigger than the GPU.</summary>
@@ -326,6 +329,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                 foreach (var part in row.Parts) part.IsChosen = chosen.Contains(m.Id + "+" + part.Role);
                 row.Check = _host.Checks.Get(m.Id);
                 row.UsedBy = ModelBrowse.UsedBy(servers, m.Id);
+                if (m.IsInstalled) row.Unused = Core.Servers.Setups.UnusedText(Core.Servers.Setups.LastUsed(_host.Settings, m.Id), DateTime.Now);
                 if (row.IsNewKind) row.NewKindSeenIn = _host.Settings.NewKindsSeen.GetValueOrDefault(m.Extension) ?? "";
                 row.KindPicked = PickKind;
                 if (!m.IsInstalled) row.TooBig = ModelBrowse.TooBig(m.DefaultBytes, gpuTotal, m.StreamsExperts);
@@ -382,8 +386,11 @@ public sealed partial class ModelsViewModel : ObservableObject
         var updates = InstalledRows.Count(r => r.HasUpdate);
         var broken = InstalledRows.Count(r => r.NeedsRepair);
         var last = _host.Checks.LastFullCheck;
+        var unused = InstalledRows.Where(r => r.UnusedVisible).ToList();
+        long unusedBytes = unused.Sum(r => r.OnDiskBytes ?? r.Model.DefaultBytes);
         InstalledSummary = string.Join(" · ", new[]
         {
+            unused.Count == 0 ? "" : $"{unused.Count} not used for a month or more ({Format.Size(unusedBytes)})",
             updates == 1 ? "1 update" : updates > 1 ? $"{updates} updates" : "",
             broken > 0 && !HasRepairs ? $"{broken} to download again" : "",   // 0.59.2: not when the banner says it
             InstalledRows.Count == 0 ? "" : last is { } t ? $"checked {Format.When(t)}" : "not all checked yet",
