@@ -50,6 +50,7 @@ public class CommandSearchCoverageTests
         ["CopyKey"] = "beside the key it copies (Connect > Other devices, Other devices)",
         ["NewKey"] = "beside the key it replaces (Connect > Other devices, Other devices)",
         ["CopyDeviceUrl"] = "a button on each address's own row (Connect > Other devices, Other devices)",
+        ["ShowDeviceQr"] = "the QR button on each address's own row (Connect > Other devices)",
         ["CopyMcpToken"] = "a secret: copied only from beside its setting (Settings, Agent tools), never from search",
         ["GetSelectedModel"] = "the Download beside that Start when the model isn't downloaded; Models has the download",
         ["SelectServer"] = Row, ["OpenSettingsFor"] = Row, ["OpenLogFor"] = Row, ["CopyUrl"] = Row,

@@ -170,6 +170,47 @@ public static class Shell
         return win.ShowDialog() == true && box.Text.Trim() is { Length: > 0 } t ? t : null;
     }
 
+    /// <summary>
+    /// Ideas: an address as a QR code, for a phone's camera: black on white whatever the theme (scanners need the
+    /// contrast), the address under it to read or copy, and a line of what to do with it. Holds no key.
+    /// </summary>
+    public static void ShowQr(string title, string text, string note)
+    {
+        var qr = Core.Util.QrCode.Encode(text);
+        var geometry = new System.Windows.Media.GeometryGroup();
+        for (int y = 0; y < qr.Size; y++)
+            for (int x = 0; x < qr.Size; x++)
+                if (qr[x, y]) geometry.Children.Add(new System.Windows.Media.RectangleGeometry(new Rect(x + 4, y + 4, 1, 1)));
+        var drawing = new System.Windows.Media.DrawingGroup();
+        drawing.Children.Add(new System.Windows.Media.GeometryDrawing(System.Windows.Media.Brushes.White, null, new System.Windows.Media.RectangleGeometry(new Rect(0, 0, qr.Size + 8, qr.Size + 8))));
+        drawing.Children.Add(new System.Windows.Media.GeometryDrawing(System.Windows.Media.Brushes.Black, null, geometry));
+        drawing.Freeze();
+        var image = new System.Windows.Controls.Image
+        {
+            Source = new System.Windows.Media.DrawingImage(drawing), Width = 264, Height = 264, Stretch = System.Windows.Media.Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center, SnapsToDevicePixels = true,
+        };
+        System.Windows.Media.RenderOptions.SetEdgeMode(image, System.Windows.Media.EdgeMode.Aliased);
+        System.Windows.Automation.AutomationProperties.SetName(image, $"QR code for {text}");
+        var address = new System.Windows.Controls.TextBox { Text = text, IsReadOnly = true, Margin = new Thickness(0, 12, 0, 0), HorizontalContentAlignment = HorizontalAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetName(address, "Address");
+        var close = new System.Windows.Controls.Button { Content = "Close", IsDefault = true, IsCancel = true, MinWidth = 96, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
+        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(24), Width = 312 };
+        panel.Children.Add(image);
+        panel.Children.Add(address);
+        panel.Children.Add(new System.Windows.Controls.TextBlock { Text = note, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Opacity = 0.85 });
+        panel.Children.Add(close);
+        var win = new Window
+        {
+            Title = title, Content = panel, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = Application.Current?.MainWindow is { IsVisible: true } ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
+            ShowInTaskbar = false,
+        };
+        OwnOrFront(win);
+        close.Click += (_, _) => win.Close();
+        win.ShowDialog();
+    }
+
     public static string? PickFolder(string title, string? start)
     {
         var dlg = new Microsoft.Win32.OpenFolderDialog { Title = title };

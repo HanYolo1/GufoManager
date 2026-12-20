@@ -2367,9 +2367,14 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <Grid Margin="0,2">
-                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                         <TextBlock Text="{Binding Label}" Style="{StaticResource Hint}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/>
                                                         <TextBox Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Url, Mode=OneWay}" AutomationProperties.Name="{Binding Label, StringFormat='Address through {0}'}"/>
+                                                        <Button Grid.Column="3" Style="{StaticResource Quiet}" Margin="2,0,0,0" CommandParameter="{Binding}" ToolTip="Show it as a QR code, for a phone's camera"
+                                                                Command="{Binding DataContext.ShowDeviceQrCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                AutomationProperties.Name="{Binding Url, StringFormat='QR code for {0}'}">
+                                                            <TextBlock Text="&#xED14;" Style="{StaticResource Icon}" FontSize="14"/>
+                                                        </Button>
                                                         <Button Grid.Column="2" Style="{StaticResource Quiet}" Margin="6,0,0,0" CommandParameter="{Binding}"
                                                                 Command="{Binding DataContext.CopyDeviceUrlCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                                 AutomationProperties.Name="{Binding Url, StringFormat='Copy {0}'}">

@@ -420,6 +420,15 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (NetworkOn) _host.Activity.Record($"Gateway: devices in {text}{(label.Length > 0 ? $" ({label})" : "")} allowed");
     }
 
+    /// <summary>Ideas: Connect an app with a QR code: the address for the phone's camera (never the key).</summary>
+    [RelayCommand] private void ShowDeviceQr(GatewayAddressRow? row)
+    {
+        if (row is null) return;
+        var what = row.Url.EndsWith("/mcp", StringComparison.Ordinal) ? "the MCP server address" : row.Url.EndsWith("/gufo/v1", StringComparison.Ordinal) ? "the REST address" : "the base URL";
+        Shell.ShowQr("Connect an app", row.Url,
+            $"Scan it with the other device's camera and use it as {what} in the app" + (RequireKey ? ". Type the key there yourself: it isn't in the code." : "."));
+    }
+
     [RelayCommand] private void CopyDeviceUrl(GatewayAddressRow? row)
     {
         if (row is null) return;
