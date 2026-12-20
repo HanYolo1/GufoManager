@@ -147,6 +147,8 @@ public sealed class AppSettings
 
     /// <summary>0.58.0: the Monday ("2026-12-14") whose week's summary was last announced.</summary>
     public string? WeeklySummaryShown { get; set; }
+    /// <summary>Ideas: when the Activity page was last looked at, for its "Since you were away" line.</summary>
+    public DateTime? ActivitySeenAt { get; set; }
 
     /// <summary>0.56.0: the context and sessions each of those runs had ("131072x2"), for the context calculator.</summary>
     public Dictionary<string, string> MeasuredGpuShapes { get; set; } = new();

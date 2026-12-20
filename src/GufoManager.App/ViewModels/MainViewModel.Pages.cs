@@ -43,6 +43,24 @@ public sealed partial class MainViewModel
     public bool ActivityEmpty => ActivityRows.Count == 0;
     public string ActivityEmptyText => ActivitySearch.Length > 0 || ActivityProblemsOnly ? "Nothing matches." : "Nothing yet.";
 
+    /// <summary>Ideas: "Since you were away": what happened since the page was last looked at ("" the first time, or when nothing did).</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasAwayText))] private string _awayText = "";
+    public bool HasAwayText => AwayText.Length > 0;
+    public ObservableCollection<string> AwayProblems { get; } = new();
+
+    /// <summary>Opening the page: the summary is worked out once from the last look, which then moves to now.</summary>
+    private void ActivityOpened()
+    {
+        var s = _host.Settings;
+        var (line, problems) = ActivitySince.Summary(_host.Activity.Recent(ActivityLog.Keep), s.ActivitySeenAt);
+        AwayText = line;
+        AwayProblems.Clear();
+        foreach (var p in problems) AwayProblems.Add(p);
+        s.ActivitySeenAt = DateTime.Now;
+        _host.Save();
+        RefreshActivity();
+    }
+
     private void RefreshActivity()
     {
         var q = ActivitySearch.Trim();

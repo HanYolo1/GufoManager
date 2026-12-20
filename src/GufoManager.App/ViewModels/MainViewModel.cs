@@ -590,7 +590,7 @@ public sealed partial class MainViewModel : ObservableObject
         Privacy.Shown(value == Pages.Privacy);
         Gateway.Shown(value == Pages.Connect && ConnectOther);
         if (value == Pages.Help) Settings.RefreshEnvironment();
-        if (value == Pages.Activity) RefreshActivity();
+        if (value == Pages.Activity) ActivityOpened();
         if (value == Pages.Benchmarks) TextServer.LoadBenchmarks();
     }
 

@@ -2948,8 +2948,29 @@
             <TabItem Header="Activity" Tag="&#xE81C;">
                 <Grid Margin="{StaticResource PageMargin}">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
-                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,12"
-                               Text="What Gufo Manager did, newest first: starts, stops, crashes, updates, profile switches, restores and apps connecting."/>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,12"
+                                   Text="What Gufo Manager did, newest first: starts, stops, crashes, updates, profile switches, restores and apps connecting."/>
+                        <!-- Ideas: since you were away -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasAwayText, Converter={StaticResource BoolToVis}}"
+                                AutomationProperties.Name="Since you were away">
+                            <StackPanel>
+                                <TextBlock Text="Since you were away" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding AwayText}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                <ItemsControl ItemsSource="{Binding AwayProblems}" Focusable="False" Margin="0,4,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,2,0,0">
+                                                <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="12" Margin="0,2,6,0" VerticalAlignment="Top"
+                                                           Foreground="{DynamicResource SystemFillColorCautionBrush}"/>
+                                                <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                     <DockPanel Grid.Row="1" Margin="0,0,0,8">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button Margin="8,0,0,0" Command="{Binding CopyActivityCommand}" AutomationProperties.Name="Copy activity" ToolTip="Copies what's shown">
