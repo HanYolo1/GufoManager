@@ -331,7 +331,7 @@ against the week before, unexpected stops, updates, disk space, and models with 
 
 ## Gateway
 
-![The Gateway page while it's on: its address http://127.0.0.1:41100/v1 with Copy and Turn off, the port, and Other devices: "Let other devices use your models" ticked, This PC's network (none trusted right now), a NetBird range 100.64.0.0/10, and Require a key with the key partly hidden (sample data)](screenshots/gateway.png)
+![Connect > Other devices while it's on: its address http://127.0.0.1:41100/v1 with Copy and Turn off, the port, and Other devices: "Let other devices use your models" ticked, This PC's network (none trusted right now), a NetBird range 100.64.0.0/10, and Require a key with the key partly hidden (sample data)](screenshots/gateway.png)
 
 Optional, off until you press **Turn on** on the **Connect** page, **Other devices**. Apps then use one base URL,
 `http://127.0.0.1:41100/v1`, and name a model. Gufo Manager passes each request to the Gufo server running that

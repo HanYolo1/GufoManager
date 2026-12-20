@@ -95,7 +95,8 @@ public class GatewayTests
     public void Alias_names_are_checked_and_removed_with_their_server()
     {
         Assert.True(GatewayRouter.ValidAlias("code-1.5_b"));
-        Assert.False(GatewayRouter.ValidAlias("has space"));
+        Assert.True(GatewayRouter.ValidAlias("has space"));   // the same rules as setup names
+        Assert.False(GatewayRouter.ValidAlias("has/slash"));
         Assert.False(GatewayRouter.ValidAlias(""));
         var p = Coding();
         ProfileSwitch.Forget(new[] { p }, "text-2");

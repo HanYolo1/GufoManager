@@ -75,7 +75,11 @@ public static class SettingsTransfer
         if (imported.GatewayEnabled && !current.GatewayEnabled)
             lines.Add("On the other PC, the Gateway was on. It stays off here: turn it on from Connect > Other devices if you want it.");
         if (imported.ProfileRules.Any(r => r.SwitchOnItsOwn))
-            lines.Add("Some profile rules switched on their own on the other PC. Here they only suggest: allow switching per rule in Server > Rules.");
+            lines.Add("Some profile rules switched on their own on the other PC. Here they only suggest: allow switching per rule in Profiles > Rules.");
+        if (imported.Layout < Setups.Layout && (imported.Servers.Count > 0 || imported.Profiles.Count > 0))
+            lines.Add("This file is from before the new Server and Profiles layout, so its servers, profiles and rules aren't loaded. The setups and profiles here stay.");
+        else if (imported.StartupProfileId is { Length: > 0 })
+            lines.Add("On the other PC, a profile started with Gufo Manager. Here none does until you pick one on the Profiles page.");
         return lines;
     }
 
@@ -93,8 +97,15 @@ public static class SettingsTransfer
             // Security review (0.61.0): who may come in stays as this PC has it too, so a file can't widen it or drop the key.
             nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges), nameof(AppSettings.GatewayBlocked),
             nameof(AppSettings.GatewayMcp), nameof(AppSettings.GatewayMcpControl),
-            nameof(AppSettings.GatewayStartOnDemand), nameof(AppSettings.GatewayStartAny));
+            nameof(AppSettings.GatewayStartOnDemand), nameof(AppSettings.GatewayStartAny),
+            // Redesign review: the layout, the startup profile and the Main pin are this PC's (a file can't start
+            // models at every launch, or bring back the old layout and with it a fresh start that drops the import).
+            nameof(AppSettings.Layout), nameof(AppSettings.StartupProfileId), nameof(AppSettings.MainSetupId),
+            nameof(AppSettings.Profiles), nameof(AppSettings.ProfileRules));
         target.EnsureMcpToken();
+        // An old-layout file: only its general settings (its servers and profiles were made the old way).
+        if (imported.Layout < Setups.Layout) return;
+        target.Profiles = imported.Profiles;
         // 0.53.0: rules come over, but only suggest here until allowed again on this PC.
         target.ProfileRules = imported.ProfileRules.Select(r => { r.SwitchOnItsOwn = false; return r; }).ToList();
         foreach (var p in imported.Servers)
@@ -102,6 +113,7 @@ public static class SettingsTransfer
             if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);
             else target.Servers.Add(p);
         }
+        Setups.Tidy(target);
     }
 
     private static void CopyProperties<T>(T from, T to, params string[] skip)

@@ -187,7 +187,7 @@ public sealed class McpServer
 
     /// <summary>0.62.0: what a control tool says when another device calls it.</summary>
     public const string NotFromOtherDevices = "Not from other devices: starting, stopping and profile switches through MCP are off for other devices. " +
-        "The user can turn them on on Gufo Manager's Connect > Other devices (Other devices). Reading works.";
+        "The user can turn them on on Gufo Manager's Connect > Other devices. Reading works.";
 
     private async Task<JsonNode?> HandleOneAsync(JsonNode? message, McpCaller caller, CancellationToken ct)
     {

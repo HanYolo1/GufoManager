@@ -44,6 +44,20 @@ public static class Setups
         return slug.Length == 0 ? "model" : slug;
     }
 
+    /// <summary>Why a Gateway alias can't be used, or null: the same rules as setup names, and no setup or model may have it.</summary>
+    public static string? AliasProblem(AppSettings s, string name, TaskProfile profile, IEnumerable<string>? modelNames = null)
+    {
+        var n = (name ?? "").Trim();
+        if (!ValidNickname(n)) return $"Use letters, digits, spaces, dots, dashes and underscores, at most {MaxNickname} characters (for example code, fast, best).";
+        if (Reserved.Contains(n)) return $"\"{n}\" means something else to apps. Pick another name.";
+        if (profile.Aliases.ContainsKey(n)) return $"\"{n}\" is already an alias here.";
+        if (s.Servers.FirstOrDefault(p => string.Equals(p.Nickname, n, StringComparison.OrdinalIgnoreCase)) is { } setup)
+            return $"\"{n}\" is the setup \"{setup.DisplayName}\"'s name. Pick another, so it's always clear which one an app gets.";
+        if (s.Servers.Any(p => string.Equals(p.Model, n, StringComparison.OrdinalIgnoreCase)) || modelNames?.Any(m => string.Equals(m, n, StringComparison.OrdinalIgnoreCase)) == true)
+            return $"\"{n}\" is a model's own name. Pick another, so it's always clear which one an app gets.";
+        return null;
+    }
+
     /// <summary>The longest nickname.</summary>
     public const int MaxNickname = 40;
 
@@ -70,7 +84,7 @@ public static class Setups
         return name;
     }
 
-    /// <summary>A nickname's allowed characters (the same as the Gateway's aliases): letters, digits, spaces, ".", "-" and "_".</summary>
+    /// <summary>The allowed characters for setup names and Gateway aliases alike: letters, digits, spaces, ".", "-" and "_".</summary>
     public static bool ValidNickname(string? name) =>
         name is { Length: > 0 and <= MaxNickname } n && n == n.Trim() && n.All(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' or ' ');
 
@@ -86,6 +100,10 @@ public static class Setups
         if (Reserved.Contains(n)) return $"\"{n}\" means something else to apps. Pick another name.";
         if (s.Servers.FirstOrDefault(p => p != setup && string.Equals(p.Nickname, n, StringComparison.OrdinalIgnoreCase)) is { } other)
             return $"\"{other.DisplayName}\" already has that name.";
+        // A second setup can't be reached by its model's own name (that name means the default setup).
+        if (!setup.IsDefaultSetup && string.Equals(n, setup.Model, StringComparison.OrdinalIgnoreCase)
+            && s.Servers.Any(p => p != setup && p.IsDefaultSetup && p.Kind == setup.Kind && p.OwnModel == setup.OwnModel && string.Equals(p.Model, setup.Model, StringComparison.OrdinalIgnoreCase)))
+            return $"\"{n}\" is the model's own name, which means its default setup. Pick another name, or make this setup the default.";
         if (otherModels?.Any(m => string.Equals(m, n, StringComparison.OrdinalIgnoreCase)) == true)
             return $"\"{n}\" is another model's name: apps asking for that model would get this one. Pick another name.";
         if (s.Profiles.FirstOrDefault(t => t.Aliases.ContainsKey(n)) is { } withAlias)
@@ -96,6 +114,38 @@ public static class Setups
     /// <summary>The automatic port for a new setup: the kind's usual one if no setup has it, else the first free from 8090.</summary>
     public static int AutoPort(AppSettings s, ServerKind kind, IEnumerable<int>? alsoTaken = null, Func<int, bool>? inUse = null, ServerProfile? except = null) =>
         ServerPorts.Suggest(kind, s.Servers.Where(p => p != except).Select(p => p.Port).Concat(alsoTaken ?? Array.Empty<int>()), inUse);
+
+    /// <summary>
+    /// After setups came in from elsewhere (a loaded settings file): no two share a name or a port, names follow the
+    /// rules, and each model has one default.
+    /// </summary>
+    public static void Tidy(AppSettings s)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ports = new HashSet<int>();
+        foreach (var p in s.Servers)
+        {
+            if (p.Nickname.Length > 0 && (!ValidNickname(p.Nickname) || Reserved.Contains(p.Nickname) || !names.Add(p.Nickname)))
+            {
+                p.Nickname = UniqueNickname(s, p.Nickname.Length > 0 ? p.Nickname : p.Model, p);
+                p.NicknameChosen = false;
+                names.Add(p.Nickname);
+            }
+            if (!ports.Add(p.Port))
+            {
+                p.Port = AutoPort(s, p.Kind, ports, null, p);
+                p.AutoPort = true;
+                ports.Add(p.Port);
+            }
+        }
+        foreach (var g in s.Servers.Where(p => p.Model.Length > 0).GroupBy(p => (p.Model.ToLowerInvariant(), p.OwnModel, p.Kind)))
+        {
+            var defaults = g.Where(p => p.IsDefaultSetup).ToList();
+            if (defaults.Count == 1) continue;
+            var keep = defaults.FirstOrDefault() ?? g.First();
+            foreach (var p in g) p.IsDefaultSetup = p == keep;
+        }
+    }
 
     private static string NewId(AppSettings s, string nickname)
     {
@@ -229,18 +279,28 @@ public static class Setups
     public static ServerProfile? Resolve(AppSettings s, string name, IEnumerable<RunnableModel> installed)
     {
         var models = installed.ToList();
-        IEnumerable<string> names(ServerProfile p) => models.Where(m => Runs(p, m)).SelectMany(m => new[] { m.Key, m.Model }).Append(p.Model);
+        IEnumerable<string> names(ServerProfile p) => models.Where(m => Runs(p, m)).SelectMany(m => new[] { m.Key, m.Model }).Append(p.OwnModel is null ? p.Model : "");
         return Pick(name, s.Servers, p => p.Nickname, names, p => p.IsDefaultSetup);
     }
 
-    /// <summary>
-    /// Redesign, first start: no migration (one user). Copies the settings file to settings.before-redesign.json (once),
-    /// then forgets the old servers, profiles and rules; everything else (folders, Gateway, MCP...) stays. Setups are made
-    /// from the installed models afterwards (<see cref="Ensure"/>). Returns the backup's path when it did this, else null.
-    /// </summary>
-    /// <summary>How many fresh-start copies are kept (the oldest go first).</summary>
+    /// <summary>"20261220-090500-02" for "settings.before-redesign-20261220-090500-2.json" (the first of a second sorts as "-01").</summary>
+    private static string Order(string file)
+    {
+        var stem = Path.GetFileNameWithoutExtension(file)["settings.before-redesign-".Length..];
+        var parts = stem.Split('-');
+        int n = parts.Length > 2 && int.TryParse(parts[2], out var k) ? k : 1;
+        return $"{parts[0]}-{(parts.Length > 1 ? parts[1] : "")}-{n:D3}";
+    }
+
+    /// <summary>How many later fresh-start copies are kept besides the first (the oldest go first).</summary>
     public const int KeepBackups = 5;
 
+    /// <summary>
+    /// Redesign, first start: no migration (one user). Copies the settings file to settings.before-redesign-(time).json,
+    /// then forgets the old servers, profiles and rules; everything else (folders, Gateway, MCP...) stays. Setups are made
+    /// from the installed models afterwards (<see cref="Ensure"/>). Returns the backup's path ("" with no copy) when it
+    /// did this, else null. The caller saves at once, so it runs only once.
+    /// </summary>
     /// <param name="corrupt">The settings file didn't parse (the store kept it aside): it isn't copied again here.</param>
     public static string? FreshStart(AppSettings s, string? settingsFile, bool corrupt = false, DateTime? now = null)
     {
@@ -255,7 +315,9 @@ public static class Setups
             backup = Path.Combine(dir, $"settings.before-redesign-{stamp}.json");
             for (int n = 2; File.Exists(backup); n++) backup = Path.Combine(dir, $"settings.before-redesign-{stamp}-{n}.json");
             File.Copy(settingsFile, backup);
-            foreach (var old in Directory.GetFiles(dir, "settings.before-redesign-*.json").OrderByDescending(f => f, StringComparer.Ordinal).Skip(KeepBackups))
+            // The first copy (the real one from before the redesign) is kept for good; of the later ones, the last few.
+            var copies = Directory.GetFiles(dir, "settings.before-redesign-*.json").OrderBy(Order, StringComparer.Ordinal).ToList();
+            foreach (var old in copies.Skip(1).Reverse().Skip(KeepBackups))
                 try { File.Delete(old); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
         s.Servers.Clear();

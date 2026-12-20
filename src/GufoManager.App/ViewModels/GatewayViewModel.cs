@@ -674,11 +674,9 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         if (EditedProfile is not { } p) return;
         var name = NewAlias.Trim();
-        if (!GatewayRouter.ValidAlias(name)) { AliasMessage = "Use 1 to 40 letters, digits, \"-\", \"_\" or \".\" (for example code, fast, best)."; return; }
-        if (NewAliasServer is null) { AliasMessage = "This profile runs no servers yet. Add servers to it on the Server page first."; return; }
-        if (p.Aliases.ContainsKey(name)) { AliasMessage = $"\"{name}\" is already an alias here."; return; }
-        if (_host.Settings.Servers.Any(s => string.Equals(s.Model, name, StringComparison.OrdinalIgnoreCase)))
-        { AliasMessage = $"\"{name}\" is a model's own name; pick another, so it's always clear which one an app gets."; return; }
+        if (NewAliasServer is null) { AliasMessage = "This profile runs no models yet. Add some to it on the Profiles page first."; return; }
+        var models = _host.Installed().SelectMany(m => new[] { m.Key, m.Model });
+        if (Core.Servers.Setups.AliasProblem(_host.Settings, name, p, models) is { } problem) { AliasMessage = problem; return; }
         p.Aliases[name] = NewAliasServer.Id;
         _host.Save();
         NewAlias = "";

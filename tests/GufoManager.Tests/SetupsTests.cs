@@ -117,7 +117,9 @@ public class SetupsTests
             Assert.Equal("{\"old\":true}", File.ReadAllText(backup!));   // no earlier copy is overwritten
             Assert.Equal("{\"new\":true}", File.ReadAllText(second!));
             for (int i = 0; i < 6; i++) { s.Layout = 0; Setups.FreshStart(s, file, now: new DateTime(2026, 12, 21, 10, i, 0)); }
-            Assert.Equal(Setups.KeepBackups, Directory.GetFiles(dir, "settings.before-redesign-*.json").Length);
+            Assert.Equal(Setups.KeepBackups + 1, Directory.GetFiles(dir, "settings.before-redesign-*.json").Length);
+            Assert.True(File.Exists(backup));                    // the first copy is kept for good
+            Assert.False(File.Exists(second));                   // later ones rotate, oldest first
             s.Layout = 0;
             Assert.Equal("", Setups.FreshStart(s, file, corrupt: true));   // a file that didn't parse isn't copied as the backup
         }
@@ -164,5 +166,36 @@ public class SetupsTests
         Assert.Null(Setups.NicknameProblem(s, "Qwen 27 Main_2", q, others));          // spaces and _ as in aliases
         Assert.Null(Setups.NicknameProblem(s, "qwen4-35b-a3b", q, others));           // its own model's name
         Assert.Equal("qwen3.8-coder-2", Setups.UniqueNickname(s, "qwen3.8-coder", null, others));
+    }
+    [Fact]
+    public void A_loaded_settings_file_keeps_this_pcs_layout_and_startup_and_tidies_setups()
+    {
+        var here = Fresh();
+        Setups.Ensure(here, new[] { Qwen });
+        var old = new AppSettings { GufoDir = @"D:\Gufo", StartupProfileId = "p", Layout = 0 };
+        old.Servers.Add(new ServerProfile { Id = "x", Model = "m", Port = 9000 });
+        old.Profiles.Add(new TaskProfile { Id = "p", Name = "Old" });
+        Assert.Contains(SettingsTransfer.KeptHere(here, old), l => l.Contains("before the new Server", StringComparison.Ordinal));
+        SettingsTransfer.ApplyInto(here, old);
+        Assert.Equal(Setups.Layout, here.Layout);
+        Assert.Null(here.StartupProfileId);
+        Assert.Empty(here.Profiles);
+        Assert.Single(here.Servers);                                   // an old file's servers aren't loaded
+        Assert.Equal(@"D:\Gufo", here.GufoDir);
+
+        var now = new AppSettings { Layout = Setups.Layout, StartupProfileId = "p" };
+        var mine = Setups.For(here, Qwen).Single();
+        now.Servers.Add(new ServerProfile { Id = "dup", Model = "qwen3.8-coder", Nickname = mine.Nickname, Port = mine.Port });
+        SettingsTransfer.ApplyInto(here, now);
+        Assert.Null(here.StartupProfileId);
+        Assert.Equal(2, here.Servers.Select(p => p.Nickname.ToLowerInvariant()).Distinct().Count());
+        Assert.Equal(2, here.Servers.Select(p => p.Port).Distinct().Count());
+    }
+
+    [Fact]
+    public void Aliases_ignore_case_after_loading()
+    {
+        var t = System.Text.Json.JsonSerializer.Deserialize<TaskProfile>("{\"Aliases\":{\"Code\":\"a\"}}", SettingsStore.Json)!;
+        Assert.True(t.Aliases.ContainsKey("code"));
     }
 }

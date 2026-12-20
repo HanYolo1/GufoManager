@@ -133,7 +133,7 @@ public sealed partial class MainViewModel
         if (Shell.PickFile("Import a profile", $"Gufo Manager profile|*{ProfileFiles.Extension}|All files|*.*", null) is not { } file) return;
         var s = _host.Settings;
         ProfileImport r;
-        try { r = ProfileFiles.Import(File.ReadAllText(file), s, Runnable(), OtherServers.Ports, ServerManager.PortInUse); }
+        try { r = ProfileFiles.Import(ProfileFiles.ReadFile(file), s, Runnable(), OtherServers.Ports, ServerManager.PortInUse); }
         catch (FormatException e) { Shell.Info(e.Message, "Import a profile"); return; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error($"Couldn't read the file: {e.Message}"); return; }
         _host.Save(); OtherServers.Rebuild(); _chipsKey = ""; RefreshProfileChips();

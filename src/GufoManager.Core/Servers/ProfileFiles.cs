@@ -47,33 +47,63 @@ public static class ProfileFiles
     /// <summary>"long" from "Qwen4 35B · long": the label a second setup was made with.</summary>
     private static string Label(ServerProfile p) => p.Name.LastIndexOf(" · ", StringComparison.Ordinal) is var i and >= 0 ? p.Name[(i + 3)..] : p.Nickname;
 
-    /// <summary>Reads a profile file and adds it (setups for installed models only); throws <see cref="FormatException"/> with a plain reason.</summary>
+    /// <summary>Reads a profile file, refusing one larger than a profile can be before reading it.</summary>
+    public static string ReadFile(string path)
+    {
+        if (new FileInfo(path).Length > MaxBytes) throw new FormatException("That file is too large to be a profile.");
+        return File.ReadAllText(path);
+    }
+
+    /// <summary>
+    /// Reads a profile file and adds it (setups for installed models only); throws <see cref="FormatException"/> with a
+    /// plain reason. All or nothing: on any problem the settings are as they were.
+    /// </summary>
     public static ProfileImport Import(string json, AppSettings s, IReadOnlyList<RunnableModel> installed, IEnumerable<int>? alsoTaken = null, Func<int, bool>? inUse = null)
     {
-        if (json.Length > MaxBytes) throw new FormatException("That file is too large to be a profile.");
+        if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxBytes) throw new FormatException("That file is too large to be a profile.");
+        var servers = s.Servers.ToList();
+        var profiles = s.Profiles.ToList();
+        try { return Read(json, s, installed, alsoTaken, inUse); }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            s.Servers.Clear(); s.Servers.AddRange(servers);
+            s.Profiles.Clear(); s.Profiles.AddRange(profiles);
+            throw e as FormatException ?? new FormatException("That file isn't a Gufo Manager profile.");
+        }
+    }
+
+    private static ProfileImport Read(string json, AppSettings s, IReadOnlyList<RunnableModel> installed, IEnumerable<int>? alsoTaken, Func<int, bool>? inUse)
+    {
         JsonObject doc;
         try { doc = JsonNode.Parse(json) as JsonObject ?? throw new FormatException("That file isn't a Gufo Manager profile."); }
         catch (JsonException) { throw new FormatException("That file isn't a Gufo Manager profile."); }
-        if ((string?)doc["kind"] != Kind) throw new FormatException("That file isn't a Gufo Manager profile.");
-        if (doc["format"]?.GetValue<int>() is not { } f || f > Format) throw new FormatException("That profile was made by a newer Gufo Manager.");
-        var name = ((string?)doc["name"])?.Trim() is { Length: > 0 and <= 60 } n ? n : "Imported profile";
+        if (Str(doc["kind"]) != Kind) throw new FormatException("That file isn't a Gufo Manager profile.");
+        if (Int(doc["format"], 0, int.MaxValue) is not { } f || f > Format) throw new FormatException("That profile was made by a newer Gufo Manager.");
+        var name = Str(doc["name"])?.Trim() is { Length: > 0 and <= 60 } n ? n : "Imported profile";
         var profile = new TaskProfile { Name = ProfileSwitch.UniqueName(name, s.Profiles), Uses = { "import" } };
         profile.Id = ProfileSwitch.NewId(profile.Name, s.Profiles);
         var added = new List<ServerProfile>();
         var skipped = new List<string>();
         foreach (var node in (doc["setups"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().Take(32))
         {
-            var model = (string?)node["model"] ?? "";
+            var model = Str(node["model"]) ?? "";
             var m = installed.FirstOrDefault(x => x.OwnModelId is null && string.Equals(x.Model, model, StringComparison.OrdinalIgnoreCase));
             if (m is null) { if (model.Length > 0) skipped.Add(model.Length > 80 ? model[..80] : model); continue; }
-            var main = Setups.For(s, m).FirstOrDefault() ?? Setups.Create(s, m, null, alsoTaken, inUse).Also(s.Servers.Add);
+            var main = Setups.For(s, m).FirstOrDefault();
+            if (main is null)
+            {
+                main = Setups.Create(s, m, null, alsoTaken, inUse, installed);
+                main.IsDefaultSetup = true;
+                s.Servers.Add(main);
+                added.Add(main);
+            }
             var wanted = Settings(node, main);
             // The same settings as a setup it already has: use that one; otherwise a new setup with these settings.
             var same = Setups.For(s, m).FirstOrDefault(p => SameRun(p, wanted));
             if (same is null)
             {
-                var label = ((string?)node["label"])?.Trim() is { Length: > 0 and <= 30 } l ? l : "imported";
-                same = Setups.AddCopy(s, main, m, label, alsoTaken, inUse);
+                var label = Str(node["label"])?.Trim() is { Length: > 0 and <= 30 } l && Setups.ValidNickname(l) ? l : "imported";
+                same = Setups.AddCopy(s, main, m, label, alsoTaken, inUse, installed);
                 Apply(wanted, same);
                 added.Add(same);
             }
@@ -86,8 +116,8 @@ public static class ProfileFiles
     private static ServerProfile Settings(JsonObject n, ServerProfile basis)
     {
         var p = basis.Clone();
-        p.Context = Int(n["context"], 0, 4 * 1024 * 1024) ?? basis.Context;
-        p.Sessions = Int(n["sessions"], 0, 64) ?? basis.Sessions;
+        p.Context = Int(n["context"], 0, 1024 * 1024) ?? basis.Context;
+        p.Sessions = Int(n["sessions"], 0, 16) ?? basis.Sessions;
         p.Mtp = n["mtp"] is JsonValue v && v.TryGetValue<bool>(out var mtp) ? mtp : null;
         p.UseSeparateMtpFile = Bool(n["useSeparateMtpFile"]) ?? basis.UseSeparateMtpFile;
         p.Npu = Bool(n["npu"]) ?? basis.Npu;
@@ -107,6 +137,5 @@ public static class ProfileFiles
 
     private static int? Int(JsonNode? n, int min, int max) => n is JsonValue v && v.TryGetValue<int>(out var i) ? Math.Clamp(i, min, max) : null;
     private static bool? Bool(JsonNode? n) => n is JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
-
-    private static T Also<T>(this T value, Action<T> act) { act(value); return value; }
+    private static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var t) ? t : null;
 }

@@ -162,7 +162,12 @@ public sealed class AppHost
         Settings = Store.Load();
         // Redesign: the first start of this layout forgets the old servers and profiles (a copy of the file is kept).
         // A file that didn't parse was kept aside by the store (CorruptCopy) and isn't copied again as this backup.
-        try { RedesignBackup = Core.Servers.Setups.FreshStart(Settings, Store.IsNew ? null : Store.FilePath, corrupt: Store.CorruptCopy is not null); }
+        try
+        {
+            RedesignBackup = Core.Servers.Setups.FreshStart(Settings, Store.IsNew ? null : Store.FilePath, corrupt: Store.CorruptCopy is not null);
+            // Saved at once, so the fresh start never runs again (each run would copy and clear once more).
+            if (RedesignBackup is not null && Store.CorruptCopy is null) Store.Save(Settings);
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { RedesignBackup = null; App.LogError("Keeping the settings before the redesign", e); }
         var previousVersion = Store.IsNew ? null : Settings.LastVersion;
         try { _historyBase = System.Text.Json.JsonSerializer.Serialize(Settings, SettingsStore.Json); } catch (NotSupportedException) { }

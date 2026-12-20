@@ -45,5 +45,23 @@ public class ProfileFilesTests
         Assert.Equal(new[] { "not-here" }, r.Skipped);
         Assert.Throws<FormatException>(() => ProfileFiles.Import("{\"kind\":\"other\"}", s, new[] { Qwen }));
         Assert.Throws<FormatException>(() => ProfileFiles.Import("not json", s, new[] { Qwen }));
+        // Wrong types anywhere: a plain refusal, never a crash
+        foreach (var bad in new[] { "{\"kind\":1}", "{\"kind\":\"gufo-manager-profile\",\"format\":\"1\"}", "{\"kind\":\"gufo-manager-profile\",\"format\":1.5}" })
+            Assert.Throws<FormatException>(() => ProfileFiles.Import(bad, s, new[] { Qwen }));
+    }
+
+    [Fact]
+    public void Wrong_typed_setups_are_skipped_and_nothing_is_left_behind_on_failure()
+    {
+        var s = new AppSettings(); Setups.FreshStart(s, null); s.Servers.Clear();
+        var r = ProfileFiles.Import("{\"kind\":\"gufo-manager-profile\",\"format\":1,\"name\":7,\"setups\":[{\"model\":5},{\"model\":\"qwen4-35b\",\"label\":[1],\"context\":\"x\"}]}",
+                                    s, new[] { Qwen });
+        Assert.Equal("Imported profile", r.Profile.Name);
+        Assert.Single(r.Profile.Servers);
+        Assert.Contains(r.Added, a => a.IsDefaultSetup);   // the default setup it made is part of the import (Undo removes it)
+        int servers = s.Servers.Count, profiles = s.Profiles.Count;
+        Assert.Throws<FormatException>(() => ProfileFiles.Import(new string(' ', 300 * 1024), s, new[] { Qwen }));
+        Assert.Equal(servers, s.Servers.Count);
+        Assert.Equal(profiles, s.Profiles.Count);
     }
 }

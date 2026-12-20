@@ -44,9 +44,8 @@ public sealed record GatewayRoute(GatewayServer? Server, string? Model, string? 
 /// </summary>
 public static class GatewayRouter
 {
-    /// <summary>Alias names: letters, digits, "-", "_" and ".", 1 to 40 characters.</summary>
-    public static bool ValidAlias(string? name) =>
-        name is { Length: > 0 and <= 40 } && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
+    /// <summary>Alias names follow the same rules as setup names (<see cref="Setups.ValidNickname"/>).</summary>
+    public static bool ValidAlias(string? name) => Setups.ValidNickname(name);
 
     public static GatewayRoute Resolve(string? model, GatewaySnapshot now)
     {

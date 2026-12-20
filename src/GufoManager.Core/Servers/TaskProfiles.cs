@@ -17,7 +17,13 @@ public sealed class TaskProfile
     /// 0.45.0: names apps can send to the Gateway instead of a model ("code", "fast"), each the id of a server in this
     /// profile. Used only while this profile is the active one.
     /// </summary>
-    public Dictionary<string, string> Aliases { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Case is ignored, also after loading (the JSON reader makes its own dictionary, so the setter copies it).</summary>
+    public Dictionary<string, string> Aliases
+    {
+        get => _aliases;
+        set => _aliases = new(value ?? new(), StringComparer.OrdinalIgnoreCase);
+    }
+    private Dictionary<string, string> _aliases = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Redesign: context tokens per setup id while this profile runs it (0 or missing: the setup's own).</summary>
     public Dictionary<string, int> Context { get; set; } = new();
     /// <summary>Redesign: how it was made ("builder" with these uses, "copy", "empty"), for the card's line.</summary>
