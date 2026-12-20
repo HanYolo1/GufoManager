@@ -198,4 +198,16 @@ public class SetupsTests
         var t = System.Text.Json.JsonSerializer.Deserialize<TaskProfile>("{\"Aliases\":{\"Code\":\"a\"}}", SettingsStore.Json)!;
         Assert.True(t.Aliases.ContainsKey("code"));
     }
+    [Fact]
+    public void A_deleted_setups_port_isnt_handed_out_again_soon()
+    {
+        var s = Fresh();
+        Setups.Ensure(s, new[] { Qwen });
+        var p = Setups.For(s, Qwen).Single();
+        s.Servers.Remove(p);
+        Setups.Retire(s, p.Port);
+        Assert.NotEqual(p.Port, Setups.AutoPort(s, ServerKind.Llm));
+        for (int i = 0; i < 25; i++) Setups.Retire(s, 20000 + i);
+        Assert.Equal(20, s.RetiredPorts.Count);
+    }
 }

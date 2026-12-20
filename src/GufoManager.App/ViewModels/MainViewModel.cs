@@ -564,8 +564,9 @@ public sealed partial class MainViewModel : ObservableObject
         TextServer.FillModelChoices();
         await PollAsync();
         _timer.Start();
-        StartMcp();
-        Gateway.Apply();
+        // The first start of the new layout makes the setups before agents and apps can ask for them.
+        bool fresh = _host.RedesignBackup is not null;
+        if (!fresh) { StartMcp(); Gateway.Apply(); }
         await Updates.LoadInstalledAsync();
         await Models.RefreshAsync();
         if (_host.RedesignBackup is { } backup)
@@ -573,6 +574,7 @@ public sealed partial class MainViewModel : ObservableObject
                 ? $"New Server and Profiles layout: started fresh from the installed models; the old settings are kept in {backup}"
                 : "New Server and Profiles layout: one setup per installed model");
         EnsureSetups();
+        if (fresh) { StartMcp(); Gateway.Apply(); }
         await RunStartupProfileAsync();
         _ = Updates.CheckOptionsAsync(notify: false);
         _ = AppCheckLoopAsync();

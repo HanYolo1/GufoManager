@@ -92,7 +92,7 @@ public sealed partial class MainViewModel
                 var directory = BuildServerDirectory(managerRunning: true);
                 return new McpToolResult(remote ? McpRedact.Json(JsonNode.Parse(directory))!.ToJsonString(McpJson.Indented) : directory);
             case "memory_use": return McpMemory();
-            case "list_profiles": return McpProfiles();
+            case "list_profiles": return McpProfiles(remote);
             case "recent_errors": return await McpRecentErrorsAsync(McpServer.Arg(args, "name") is { } en ? SetupIdFor(en) ?? en : null, remote);
             case "benchmark_results": return await McpBenchmarksAsync(McpServer.Arg(args, "model"));
             case "model_updates": return McpModelUpdates();
@@ -270,7 +270,8 @@ public sealed partial class MainViewModel
         });
     }
 
-    private McpToolResult McpProfiles()
+    /// <param name="remote">For another device: names and text with paths taken out, as for list_models.</param>
+    private McpToolResult McpProfiles(bool remote = false)
     {
         var now = ServersNow(details: false);
         var profiles = _host.Settings.Profiles;
@@ -301,12 +302,13 @@ public sealed partial class MainViewModel
                 ["switchTime"] = ProfileSwitch.TimeText(plan) is { Length: > 0 } t ? t : null,
             });
         }
-        return Json(new JsonObject
+        var result = new JsonObject
         {
             ["activeProfile"] = active?.Name,
             ["profiles"] = list,
             ["controlToolsOn"] = _host.Settings.McpControl,
-        });
+        };
+        return Json(remote ? McpRedact.Json(result)! : result);
     }
 
     /// <summary>Why a start would go past the GPU memory warning, or null when it wouldn't (or nothing is known).</summary>
@@ -326,13 +328,11 @@ public sealed partial class MainViewModel
         $"No setup or installed model is called \"{name}\". list_models gives the names; servers started outside Gufo Manager " +
         "have none, and Gufo Manager can't start or stop them.";
 
-    /// <summary>Redesign: a setup's id from a name an agent used: its nickname, a model's name (its default setup), or its id.</summary>
-    private string? SetupIdFor(string name)
-    {
-        var s = _host.Settings;
-        if (Setups.Resolve(s, name, Runnable()) is { } p) return p.Id;
-        return s.Servers.FirstOrDefault(x => x.Id.Equals(name, StringComparison.OrdinalIgnoreCase))?.Id;
-    }
+    /// <summary>
+    /// Redesign: a setup's id from a name an agent used: its name (nickname) or a model's name (its default setup). Not
+    /// its internal id: that stays the first name after a rename, and would reach a setup by a name it no longer has.
+    /// </summary>
+    private string? SetupIdFor(string name) => Setups.Resolve(_host.Settings, name, Runnable())?.Id;
 
     /// <summary>stop_model: the named setup, or, for a model's name, its setup that runs (the default first).</summary>
     private async Task<McpToolResult> McpStopNamedAsync(string name)

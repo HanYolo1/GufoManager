@@ -234,15 +234,21 @@ public sealed partial class MainViewModel
                 if (Cancelled()) return errors;
                 SwitchText = $"Switching to {profile.Name}, {++step} of {total}: starting {s.Name}...";
                 // Redesign: the profile's own context for this setup, while it runs for the profile
-                if (_host.Settings.FindServer(s.Id) is { } sp) sp.RunContext = profile.Context.GetValueOrDefault(s.Id);
-                if (s.Id == TextServer.Profile.Id) await TextServer.StartForSwitchAsync();
-                else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row &&
-                         await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err)
+                // (used for this one start only: any later start, by hand, by an app or after a crash, uses the setup's own)
+                var sp = _host.Settings.FindServer(s.Id);
+                if (sp is not null) sp.RunContext = profile.Context.GetValueOrDefault(s.Id);
+                try
                 {
-                    errors.Add($"{s.Name}: {err}");
-                    errors.FailedIds.Add(s.Id);
+                    if (s.Id == TextServer.Profile.Id) await TextServer.StartForSwitchAsync();
+                    else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row &&
+                             await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err)
+                    {
+                        errors.Add($"{s.Name}: {err}");
+                        errors.FailedIds.Add(s.Id);
+                    }
+                    else if (s.Id != TextServer.Profile.Id) errors.StartedIds.Add(s.Id);
                 }
-                else if (s.Id != TextServer.Profile.Id) errors.StartedIds.Add(s.Id);
+                finally { if (sp is not null) sp.RunContext = 0; }
             }
             completed = true;
         }
@@ -275,14 +281,20 @@ public sealed partial class MainViewModel
         var profile = chip.Profile;
         int at = profiles.IndexOf(profile);
         bool wasStartup = _host.Settings.StartupProfileId == profile.Id;
+        bool wasLast = _host.Settings.LastProfileId == profile.Id;
+        var rules = _host.Settings.ProfileRules.Where(r => r.ProfileId == profile.Id).ToList();
         profiles.Remove(profile);
         if (wasStartup) _host.Settings.StartupProfileId = null;
+        if (wasLast) _host.Settings.LastProfileId = null;
+        _host.Settings.ProfileRules.RemoveAll(rules.Contains);   // its rules go with it (Undo brings them back)
         _host.Save(); _chipsKey = ""; RefreshProfileChips();
-        _host.Activity.Record($"Deleted the profile {profile.Name}");
+        _host.Activity.Record($"Deleted the profile {profile.Name}" + (rules.Count > 0 ? $" and its {(rules.Count == 1 ? "rule" : rules.Count + " rules")}" : ""));
         UndoBar.Instance.Offer($"Deleted the profile \"{profile.Name}\". Its models are unchanged.", () =>
         {
             if (!profiles.Contains(profile)) profiles.Insert(Math.Clamp(at, 0, profiles.Count), profile);
             if (wasStartup) _host.Settings.StartupProfileId = profile.Id;
+            if (wasLast) _host.Settings.LastProfileId = profile.Id;
+            foreach (var r in rules) if (!_host.Settings.ProfileRules.Contains(r)) _host.Settings.ProfileRules.Add(r);
             _host.Save(); _chipsKey = ""; RefreshProfileChips();
             _host.Activity.Record($"Undid deleting the profile {profile.Name}");
         });

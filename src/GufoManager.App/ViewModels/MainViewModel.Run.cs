@@ -75,15 +75,18 @@ public sealed partial class MainViewModel
     [RelayCommand] private void ShowAllReady() => ReadyShowAll = true;
     [RelayCommand] private void GetModels() { SelectedTab = Pages.Models; Models.View = ModelsView.Catalog; }
 
-    /// <summary>The installed models Gufo Manager can run: Gufo's (with a kind it serves) and the user's own GGUF files.</summary>
+    /// <summary>
+    /// The installed models Gufo Manager can run: Gufo's (with a kind it serves and the extension it needs) and the
+    /// user's own GGUF files that are still there.
+    /// </summary>
     public IReadOnlyList<RunnableModel> Runnable()
     {
         var list = new List<RunnableModel>();
-        foreach (var r in Models.Rows.Where(r => r.Installed))
+        foreach (var r in Models.Rows.Where(r => r.Installed && !r.Model.NeedsExtension))
             if (r.Model.ServerKind is { } k)
                 list.Add(new RunnableModel(r.Id, r.Name, k, r.Id, r.OnDiskBytes is > 0 ? r.OnDiskBytes.Value : r.Model.DefaultBytes));
         foreach (var m in _host.Settings.OwnModels)
-            list.Add(new RunnableModel(m.Id, m.Name, ServerKind.Llm, m.Path, SafeLength(m.Path), m.Id, m.Engine));
+            if (SafeLength(m.Path) is > 0 and var bytes) list.Add(new RunnableModel(m.Id, m.Name, ServerKind.Llm, m.Path, bytes, m.Id, m.Engine));
         return list;
         static long SafeLength(string f) { try { return File.Exists(f) ? new FileInfo(f).Length : 0; } catch (IOException) { return 0; } }
     }
@@ -94,8 +97,10 @@ public sealed partial class MainViewModel
         if (Models.Rows.Count == 0) return;   // the model list isn't read yet
         var added = Setups.Ensure(_host.Settings, Runnable(), OtherServers.Ports, ServerManager.PortInUse);
         // The old model nicknames become their default setups' names (one name per setup).
-        var moved = Core.Settings.ModelNicknames.Migrate(_host.Settings, Runnable());
-        if (moved.Count > 0) { _host.Save(); _host.Activity.Record($"Model nicknames are now setup names: {string.Join(", ", moved)}"); }
+        var moved = Core.Settings.ModelNicknames.Migrate(_host.Settings, Runnable(), out var dropped);
+        if (moved.Count > 0) _host.Activity.Record($"Model nicknames are now setup names: {string.Join(", ", moved)}");
+        if (dropped.Count > 0) _host.Activity.Record($"Old model nicknames not kept (taken by another name, or not allowed in a name apps send): {string.Join(", ", dropped)}. Give the setup a name with Name... on its page.");
+        if (moved.Count + dropped.Count > 0) _host.Save();
         if (added.Count == 0) return;
         _host.Save();
         OtherServers.Rebuild();

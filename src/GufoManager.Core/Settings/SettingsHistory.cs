@@ -22,7 +22,7 @@ public static class SettingsHistory
         nameof(AppSettings.ScheduledUpdate), nameof(AppSettings.LastGpuDriver),
         nameof(AppSettings.McpToken), // a secret: never written to Activity
         nameof(AppSettings.GatewayKey), // 0.61.0: likewise
-        nameof(AppSettings.LastProfileId),
+        nameof(AppSettings.LastProfileId), nameof(AppSettings.RetiredPorts),
     };
 
     /// <summary>A setup's fields Gufo Manager keeps by itself, or that have their own Activity entry (name, default).</summary>

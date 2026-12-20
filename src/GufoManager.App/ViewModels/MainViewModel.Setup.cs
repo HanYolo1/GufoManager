@@ -84,7 +84,10 @@ public sealed partial class MainViewModel
         var before = _host.Settings.Profiles.Select(t => (t, Servers: t.Servers.ToList(), Aliases: new Dictionary<string, string>(t.Aliases, StringComparer.OrdinalIgnoreCase),
                                                        Context: new Dictionary<string, int>(t.Context))).ToList();
         ServerProfile? newDefault = null;
+        bool wasMain = _host.Settings.MainSetupId == p.Id;
         servers.Remove(p);
+        Setups.Retire(_host.Settings, p.Port);
+        if (wasMain) _host.Settings.MainSetupId = null;
         ProfileSwitch.Forget(_host.Settings.Profiles, p.Id);
         foreach (var t in _host.Settings.Profiles) t.Context.Remove(p.Id);
         if (p.IsDefaultSetup && servers.FirstOrDefault(x => x.Model == p.Model && x.OwnModel == p.OwnModel && x.Kind == p.Kind) is { } next)
@@ -100,6 +103,16 @@ public sealed partial class MainViewModel
         UndoBar.Instance.Offer($"Deleted the setup \"{p.DisplayName}\".", () =>
         {
             if (!servers.Contains(p)) servers.Insert(Math.Clamp(at, 0, servers.Count), p);
+            _host.Settings.RetiredPorts.Remove(p.Port);
+            // Its port was handed to another setup meanwhile: a free one, said in Activity.
+            if (servers.Any(x => x != p && x.Port == p.Port))
+            {
+                int old = p.Port;
+                p.Port = Setups.AutoPort(_host.Settings, p.Kind, OtherServers.Ports, ServerManager.PortInUse, p);
+                p.AutoPort = true;
+                _host.Activity.Record($"{p.DisplayName}: port {old} is taken now, so it uses {p.Port}");
+            }
+            if (wasMain) _host.Settings.MainSetupId = p.Id;
             if (p.IsDefaultSetup) Setups.MakeDefault(_host.Settings, p);
             foreach (var (t, s, a, c) in before)
             {

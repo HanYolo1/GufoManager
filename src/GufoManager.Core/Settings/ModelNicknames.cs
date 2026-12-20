@@ -25,12 +25,15 @@ public static class ModelNicknames
     public static string? For(AppSettings s, string? model) => SetupFor(s, model) is { NicknameChosen: true, Nickname.Length: > 0 } p ? p.Nickname : null;
 
     /// <summary>
-    /// Moves the old model nicknames onto the models' default setups, where the name is free and allowed; the others
-    /// stay in the old list until their model has a setup. Returns what moved, as "model: name".
+    /// Moves the old model nicknames onto the models' default setups, where the name is free and allowed; one whose
+    /// model has no setup yet waits. Returns what moved ("model: name") and what couldn't ("name", taken or not allowed).
     /// </summary>
-    public static List<string> Migrate(AppSettings s, IReadOnlyList<RunnableModel> installed)
+    public static List<string> Migrate(AppSettings s, IReadOnlyList<RunnableModel> installed) => Migrate(s, installed, out _);
+
+    public static List<string> Migrate(AppSettings s, IReadOnlyList<RunnableModel> installed, out List<string> dropped)
     {
         var moved = new List<string>();
+        dropped = new List<string>();
         foreach (var (key, name) in s.ModelNicknames.ToList())
         {
             if (SetupFor(s, key) is not { } p) continue;
@@ -43,6 +46,7 @@ public static class ModelNicknames
                 p.NicknameChosen = true;
                 moved.Add($"{p.Name}: {wanted}");
             }
+            else dropped.Add($"{name} (for {p.Name})");
             s.ModelNicknames.Remove(key);
         }
         return moved;

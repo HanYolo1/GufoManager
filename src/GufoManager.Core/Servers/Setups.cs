@@ -113,7 +113,15 @@ public static class Setups
 
     /// <summary>The automatic port for a new setup: the kind's usual one if no setup has it, else the first free from 8090.</summary>
     public static int AutoPort(AppSettings s, ServerKind kind, IEnumerable<int>? alsoTaken = null, Func<int, bool>? inUse = null, ServerProfile? except = null) =>
-        ServerPorts.Suggest(kind, s.Servers.Where(p => p != except).Select(p => p.Port).Concat(alsoTaken ?? Array.Empty<int>()), inUse);
+        ServerPorts.Suggest(kind, s.Servers.Where(p => p != except).Select(p => p.Port).Concat(s.RetiredPorts).Concat(alsoTaken ?? Array.Empty<int>()), inUse);
+
+    /// <summary>A deleted setup's port: kept out of new setups for a while.</summary>
+    public static void Retire(AppSettings s, int port)
+    {
+        s.RetiredPorts.Remove(port);
+        s.RetiredPorts.Add(port);
+        if (s.RetiredPorts.Count > 20) s.RetiredPorts.RemoveRange(0, s.RetiredPorts.Count - 20);
+    }
 
     /// <summary>
     /// After setups came in from elsewhere (a loaded settings file): no two share a name or a port, names follow the

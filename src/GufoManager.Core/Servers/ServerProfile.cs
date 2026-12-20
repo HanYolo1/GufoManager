@@ -78,7 +78,8 @@ public sealed class ServerProfile
     [System.Text.Json.Serialization.JsonIgnore]
     public string LoadText => LoadSeconds <= 0 ? "" : LoadSeconds < 90 ? $"Loads in about {Math.Max(5, (LoadSeconds + 4) / 5 * 5)} s" : $"Loads in about {(LoadSeconds + 30) / 60} min";
 
-    /// <summary>Redesign: the context a profile asked for when it started this setup (0: the setup's own). Not saved.</summary>
+    /// <summary>Redesign: the context a profile asks for while a switch starts this setup (0: the setup's own); set for that
+    /// one start only, so any other start uses the setup's own. Not saved.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public int RunContext { get; set; }
 
