@@ -61,17 +61,30 @@ public sealed partial class DownloadMonitor
         !Directory.Exists(downloadsDir) ? Array.Empty<FileInfo>()
         : new DirectoryInfo(downloadsDir).EnumerateFiles("*.part").Concat(new DirectoryInfo(downloadsDir).EnumerateFiles("*.progress")).ToList();
 
+    /// <summary>0.65.0: the partial files there now and when each was last written, taken when a download starts.</summary>
+    public static IReadOnlyDictionary<string, DateTime> Snapshot(string downloadsDir)
+    {
+        var d = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in PartialFiles(downloadsDir))
+            try { d[f.Name] = f.LastWriteTimeUtc; } catch (IOException) { }
+        return d;
+    }
+
     /// <summary>
-    /// 0.63.0: the partial files one download wrote: those created or written since it started (a couple of seconds'
-    /// slack for the file system's clock). Partial files other models kept from earlier aren't touched by gufo while
-    /// it fetches this one, so they stay. A .part and its .progress go together.
+    /// 0.65.0: the partial files one download wrote: those not in the snapshot taken when it started, or written since
+    /// (their write time changed). Partial files other models kept from earlier aren't touched by gufo while it fetches
+    /// this one, so they stay, however recently they were written. No clock is compared, so a network drive's clock
+    /// doesn't matter. A .part and its .progress go together.
     /// </summary>
-    public static IReadOnlyList<FileInfo> PartialFilesSince(string downloadsDir, DateTime sinceUtc)
+    public static IReadOnlyList<FileInfo> PartialFilesChanged(string downloadsDir, IReadOnlyDictionary<string, DateTime> before)
     {
         var all = PartialFiles(downloadsDir);
-        var from = sinceUtc - TimeSpan.FromSeconds(2);
-        bool Recent(FileInfo f) { try { f.Refresh(); return f.LastWriteTimeUtc >= from || f.CreationTimeUtc >= from; } catch (IOException) { return false; } }
-        var stems = all.Where(Recent).Select(f => Path.GetFileNameWithoutExtension(f.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool Changed(FileInfo f)
+        {
+            try { f.Refresh(); return !before.TryGetValue(f.Name, out var t) || f.LastWriteTimeUtc != t; }
+            catch (IOException) { return false; }
+        }
+        var stems = all.Where(Changed).Select(f => Path.GetFileNameWithoutExtension(f.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return all.Where(f => stems.Contains(Path.GetFileNameWithoutExtension(f.Name))).ToList();
     }
 

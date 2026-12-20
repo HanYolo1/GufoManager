@@ -2511,7 +2511,7 @@
                                                         <Button DockPanel.Dock="Right" Content="{Binding ActionText}" MinWidth="80" Margin="8,0,0,0"
                                                                 Command="{Binding DataContext.ToggleBlockCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
                                                                 AutomationProperties.Name="{Binding ActionName}"
-                                                                ToolTip="Refuses this address (an IPv6 device's whole /64) whatever key it sends. A device can come back with another address; a new key cuts it off for sure. Written to Activity."/>
+                                                                ToolTip="Refuses this address whatever key it sends. A device can come back with another address; a new key cuts it off for sure. Written to Activity."/>
                                                         <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text}"/>
                                                     </DockPanel>
                                                 </DataTemplate>

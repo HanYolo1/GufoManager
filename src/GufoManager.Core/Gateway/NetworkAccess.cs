@@ -84,23 +84,31 @@ public sealed class NetworkAccess
     public bool OwnNetwork { get; init; }
     public IReadOnlyList<IpRange> Ranges { get; init; } = Array.Empty<IpRange>();
     /// <summary>
-    /// 0.65.0: addresses blocked on the Gateway page, as <see cref="BlockKey"/> gives them: an IPv4 address, or an IPv6
-    /// /64 (like the wrong-key throttle, since one device can pick any address in its /64). Refused whatever key they send.
+    /// 0.65.0: addresses blocked on the Gateway page, as <see cref="BlockKey"/> gives them: each one exact. Not by IPv6
+    /// /64 (unlike the wrong-key throttle): on a home network every device, this PC included, shares one /64.
     /// </summary>
     public IReadOnlyCollection<string> Blocked { get; init; } = Array.Empty<string>();
 
-    public bool IsBlocked(IPAddress? address) => address is not null && Blocked.Count > 0 && Blocked.Contains(GatewayHost.ThrottleKey(address.ToString()));
+    public bool IsBlocked(IPAddress? address) => address is not null && Blocked.Count > 0 && Blocked.Contains(AddressKey(address));
 
     /// <summary>
-    /// 0.65.0: what a saved block entry blocks: "192.168.1.7", "fd00:1:2:3::/64" (any IPv6 address, or its /64, gives the /64),
-    /// "::ffff:a.b.c.d" as the IPv4 address. Null for anything else (it blocks nothing; the page shows it as not valid).
+    /// 0.65.0: what a saved block entry blocks: exactly one address, written the same way every time ("::ffff:a.b.c.d" as
+    /// the IPv4 address, an IPv6 address without its %zone). Null for anything else, including "123" and ranges: it
+    /// blocks nothing, and the page shows it as not valid.
     /// </summary>
     public static string? BlockKey(string entry)
     {
         var e = entry.Trim();
-        if (e.EndsWith("/64", StringComparison.Ordinal) && IPAddress.TryParse(e[..^3], out var net) && net.AddressFamily == AddressFamily.InterNetworkV6)
-            return GatewayHost.ThrottleKey(net.ToString());
-        return IPAddress.TryParse(e, out _) && !e.Contains('/', StringComparison.Ordinal) ? GatewayHost.ThrottleKey(e) : null;
+        int zone = e.IndexOf('%', StringComparison.Ordinal);
+        if (zone > 0) e = e[..zone];
+        return e.Contains('/', StringComparison.Ordinal) || !Util.Ip.TryParseStrict(e, out var a) ? null : AddressKey(a);
+    }
+
+    private static string AddressKey(IPAddress a)
+    {
+        a = a.Normalize();
+        if (a.AddressFamily == AddressFamily.InterNetworkV6 && a.ScopeId != 0) a = new IPAddress(a.GetAddressBytes());
+        return a.ToString();
     }
     /// <summary>The key other devices must send (when <see cref="RequireKey"/>).</summary>
     public string? Key { get; init; }

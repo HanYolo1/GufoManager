@@ -202,6 +202,7 @@ public sealed partial class MainViewModel
     {
         _host.Activity.Record(profile.Id.Length > 0 ? $"Switched to the profile {profile.Name}" : "Switched back to what ran before");
         var lastBefore = _host.Settings.LastProfileId;
+        bool completed = false;
         if (profile.Id.Length > 0) _host.Settings.LastProfileId = profile.Id; // 0.46.0: the Gateway's profile while what runs matches none
         _switching = true;
         var errors = new SwitchErrors();
@@ -213,7 +214,6 @@ public sealed partial class MainViewModel
             if (!_switchCancelled) return false;
             _host.Activity.Record($"Switching to {profile.Name} cancelled after {step} of {total} steps; what already stopped or started stays so");
             errors.CancelledNote = $"after {step} of {total} steps";
-            _host.Settings.LastProfileId = lastBefore;   // that profile never fully ran
             return true;
         }
         try
@@ -238,8 +238,14 @@ public sealed partial class MainViewModel
                 }
                 else if (s.Id != TextServer.Profile.Id) errors.StartedIds.Add(s.Id);
             }
+            completed = true;
         }
-        finally { _switching = false; SwitchCancellable = false; SwitchText = ""; _chipsKey = ""; }
+        finally
+        {
+            // Cancelled, or a step threw: that profile never fully ran, so the Gateway doesn't take it as the current one.
+            if (!completed) _host.Settings.LastProfileId = lastBefore;
+            _switching = false; SwitchCancellable = false; SwitchText = ""; _chipsKey = "";
+        }
         return errors;
     }
 
