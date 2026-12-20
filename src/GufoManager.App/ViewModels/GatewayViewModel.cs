@@ -32,9 +32,11 @@ public sealed partial class GatewayDeviceRow(string address, bool invalid = fals
     public string Address { get; } = address;
     public bool Invalid { get; } = invalid;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Text))] private int _requests;
+    /// <summary>Ideas: the network it comes from ("NetBird"), shown after its address.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Text))] private string _network = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Text))] private DateTime? _lastSeen;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Text), nameof(ActionText), nameof(ActionName))] private bool _blocked;
-    public string Text => Address + (Invalid ? "  ·  not a valid address (blocks nothing; Unblock removes it)" : Blocked ? "  ·  blocked" : "") +
+    public string Text => Address + (Network.Length > 0 ? $" ({Network})" : "") + (Invalid ? "  ·  not a valid address (blocks nothing; Unblock removes it)" : Blocked ? "  ·  blocked" : "") +
         (Requests > 0 ? $"  ·  {Requests} request{(Requests == 1 ? "" : "s")}" : "") +
         (LastSeen is { } t ? $", last at {t.ToString("HH:mm", CultureInfo.CurrentCulture)}" : "");
     public string ActionText => Blocked ? "Unblock" : "Block";
@@ -371,8 +373,8 @@ public sealed partial class GatewayViewModel : ObservableObject
         var ranges = v4.Where(n => n.Trusted).Select(n => n.Range.ToString()).Distinct().ToList();
         OwnNetworkLabel = ranges.Count == 0 ? "This PC's network (none trusted right now)"
             : ranges.Count == 1 ? $"This PC's network ({ranges[0]})" : $"This PC's networks ({string.Join(", ", ranges)})";
-        OwnNetworksText = v4.Count == 0 ? "" : string.Join(", ", v4.Where(n => n.Trusted).Select(n => $"{n.Adapter} {n.Range}").Distinct());
-        var untrusted = v4.Where(n => !n.Trusted).Select(n => $"{n.Adapter} {n.Range} ({n.WhyNot})").Distinct().ToList();
+        OwnNetworksText = v4.Count == 0 ? "" : string.Join(", ", v4.Where(n => n.Trusted).Select(n => $"{n.Name} {n.Range}").Distinct());
+        var untrusted = v4.Where(n => !n.Trusted).Select(n => $"{n.Name} {n.Range} ({n.WhyNot})").Distinct().ToList();
         UntrustedText = untrusted.Count == 0 ? ""
             : $"Not trusted on {(untrusted.Count == 1 ? "its" : "their")} own: {string.Join(", ", untrusted)}. Add it below if you mean it.";
 
@@ -383,7 +385,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (NetworkOn)
         {
             foreach (var n in v4.Where(n => access.Allows(n.Address)))
-                rows.Add(new GatewayAddressRow($"{n.Adapter} {n.Address}", $"http://{n.Address}:{port}/v1", n.Dhcp));
+                rows.Add(new GatewayAddressRow($"{n.Name} {n.Address}", $"http://{n.Address}:{port}/v1", n.Dhcp));
             if (rows.Count > 0)
             {
                 rows.Add(new GatewayAddressRow("This PC's name", $"http://{Environment.MachineName}:{port}/v1", false));
@@ -457,6 +459,10 @@ public sealed partial class GatewayViewModel : ObservableObject
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         NetworkStatus = "Listening on your network · " + (n == 0 ? "no other device connected now" : n == 1 ? "1 device connected now" : $"{n} devices connected now");
     }
+
+    /// <summary>Ideas: the network a device comes from ("NetBird", "Ethernet", a range's label), or "".</summary>
+    private string DeviceWhere(string address) =>
+        System.Net.IPAddress.TryParse(address, out var a) ? VpnNames.Where(a, LocalNetworks.Cached(), _host.Settings.GatewayRanges) : "";
 
     /// <summary>Refused requests from other devices go to Activity as one line a minute, not one each.</summary>
     private void CountRefused(GatewayRecord r)
@@ -647,7 +653,7 @@ public sealed partial class GatewayViewModel : ObservableObject
             var dev = Devices.FirstOrDefault(d => d.Address == key);
             if (dev is null)
             {
-                dev = new GatewayDeviceRow(key);
+                dev = new GatewayDeviceRow(key) { Network = DeviceWhere(key) };
                 Devices.Add(dev);
                 // At most 50: the oldest not blocked go first (blocked ones always stay, so they can be unblocked).
                 while (Devices.Count > MaxDevices && Devices.Where(d => !d.Blocked && d != dev).MinBy(d => d.LastSeen ?? DateTime.MinValue) is { } old) Devices.Remove(old);

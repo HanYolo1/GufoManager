@@ -64,8 +64,10 @@ public sealed record IpRange(IPAddress Network, int Prefix)
 /// <summary>A network this PC is on now: its range, the adapter's name, and this PC's address in it.</summary>
 /// <param name="Dhcp">The address came from DHCP, so the router may give this PC another one later.</param>
 /// <param name="Public">Windows calls the network Public (a café's Wi-Fi, a hotspot, an unidentified network).</param>
-public sealed record LocalNetwork(IpRange Range, string Adapter, IPAddress Address, bool Dhcp = false, bool Public = false)
+public sealed record LocalNetwork(IpRange Range, string Adapter, IPAddress Address, bool Dhcp = false, bool Public = false, string? Vpn = null)
 {
+    /// <summary>Ideas: what the page calls it: the VPN's name when the adapter is one ("NetBird"), else the adapter's.</summary>
+    public string Name => Vpn ?? Adapter;
     /// <summary>Security review (0.61.0): wider than /16 (IPv4) or /64 (IPv6), such as a company VPN's 10.0.0.0/8.</summary>
     public bool TooWide => Range.Prefix < (Range.Network.AddressFamily == AddressFamily.InterNetwork ? 16 : 64);
     /// <summary>Trusted by "This PC's network": not Public in Windows, and not too wide. Others need adding by hand.</summary>
@@ -153,7 +155,7 @@ public sealed class NetworkAccess
     public string Describe()
     {
         var parts = new List<string>();
-        if (OwnNetwork) parts.AddRange(Local().Where(n => n.Trusted).Select(n => $"{n.Range} ({n.Adapter})"));
+        if (OwnNetwork) parts.AddRange(Local().Where(n => n.Trusted).Select(n => $"{n.Range} ({n.Name})"));
         parts.AddRange(Ranges.Select(r => r.ToString()));
         return parts.Count == 0 ? "no networks" : string.Join(", ", parts.Distinct());
     }
@@ -233,7 +235,7 @@ public static class LocalNetworks
                     int prefix = u.PrefixLength;
                     if (prefix <= 0) continue;
                     if (IpRange.TryParse($"{a}/{Math.Max(prefix, a.AddressFamily == AddressFamily.InterNetwork ? 8 : 16)}", out var r, out _))
-                        list.Add(new LocalNetwork(r!, nic.Name, a, dhcp && a.AddressFamily == AddressFamily.InterNetwork, isPublic));
+                        list.Add(new LocalNetwork(r!, nic.Name, a, dhcp && a.AddressFamily == AddressFamily.InterNetwork, isPublic, VpnNames.Of(nic.Name, nic.Description)));
                 }
             }
         }
@@ -277,6 +279,45 @@ public static class LocalNetworks
     /// <summary>Hyper-V's virtual switches ("vEthernet (WSL)", "vEthernet (Default Switch)").</summary>
     public static bool IsVirtualSwitch(string name, string description) =>
         name.StartsWith("vEthernet", StringComparison.OrdinalIgnoreCase) || description.Contains("Hyper-V Virtual Ethernet", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// Ideas: VPN names. A VPN's adapter often has a name only its maker would know ("wt0"); its description or name tells
+/// which VPN it is, so the page and Activity can say "NetBird" instead.
+/// </summary>
+public static class VpnNames
+{
+    // Checked in order: NetBird and Tailscale before WireGuard, whose driver they use.
+    private static readonly (string Match, string Name)[] Known =
+    {
+        ("netbird", "NetBird"), ("tailscale", "Tailscale"), ("zerotier", "ZeroTier"), ("twingate", "Twingate"),
+        ("cloudflare warp", "Cloudflare WARP"), ("hamachi", "Hamachi"), ("nebula", "Nebula"), ("mullvad", "Mullvad"),
+        ("protonvpn", "Proton VPN"), ("nordlynx", "NordVPN"), ("nordvpn", "NordVPN"), ("expressvpn", "ExpressVPN"),
+        ("openvpn", "OpenVPN"), ("tap-windows", "OpenVPN"), ("wireguard", "WireGuard"),
+    };
+
+    /// <summary>The VPN an adapter belongs to, or null for an ordinary one.</summary>
+    public static string? Of(string name, string description)
+    {
+        if (string.Equals(name.Trim(), "wt0", StringComparison.OrdinalIgnoreCase)) return "NetBird";   // NetBird's own adapter name
+        var text = name + " " + description;
+        foreach (var (match, vpn) in Known)
+            if (text.Contains(match, StringComparison.OrdinalIgnoreCase)) return vpn;
+        return null;
+    }
+
+    /// <summary>
+    /// Where another device's address comes from, for the page and notifications: the network this PC shares with it
+    /// ("NetBird", "Ethernet"), else the label of the allowed range it's in, else "".
+    /// </summary>
+    public static string Where(IPAddress? address, IEnumerable<LocalNetwork> local, IEnumerable<string> rangeEntries)
+    {
+        if (address is null) return "";
+        if (local.Where(n => n.Range.Contains(address)).OrderByDescending(n => n.Range.Prefix).FirstOrDefault() is { } net) return net.Name;
+        foreach (var e in rangeEntries)
+            if (IpRange.FromEntry(e) is ({ } r, { Length: > 0 } label) && r.Contains(address)) return label;
+        return "";
+    }
 }
 
 /// <summary>Windows' Network List Manager (netlistmgr.h), only as much as reading each adapter's network category needs.</summary>
