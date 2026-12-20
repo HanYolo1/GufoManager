@@ -196,6 +196,9 @@ public sealed class AppSettings
     public bool GatewayOwnNetwork { get; set; } = true;
     /// <summary>0.61.0: more ranges allowed, such as a VPN's ("100.64.0.0/10").</summary>
     public List<string> GatewayRanges { get; set; } = new();
+    /// <summary>0.65.1: how the Models page sorts Installed and Get models (one of its sort choices).</summary>
+    public string ModelsInstalledSort { get; set; } = "Suggested order";
+    public string ModelsCatalogSort { get; set; } = "Suggested order";
     /// <summary>0.65.0: other devices' addresses blocked on the Gateway page.</summary>
     public List<string> GatewayBlocked { get; set; } = new();
     /// <summary>0.61.0: other devices must send <see cref="GatewayKey"/> as their API key (optional; on by default).</summary>

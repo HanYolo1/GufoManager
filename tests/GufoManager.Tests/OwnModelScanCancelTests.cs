@@ -23,4 +23,24 @@ public class OwnModelScanCancelTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    [Fact]
+    public void Cancel_stops_the_folder_walk_even_where_there_are_no_GGUF_files()
+    {
+        var dir = Directory.CreateTempSubdirectory("gm-scan").FullName;
+        try
+        {
+            var deep = dir;
+            for (int i = 0; i < 5; i++) { deep = Path.Combine(deep, "d" + i); Directory.CreateDirectory(deep); File.WriteAllText(Path.Combine(deep, "x.txt"), ""); }
+            int folders = 0;
+            using var cts = new CancellationTokenSource();
+            // Cancelled part-way down: the walk itself must notice, with no GGUF file to check between.
+            var walk = OwnModels.Scan(new[] { dir }, progress: _ => folders++, ct: cts.Token);
+            Assert.Empty(walk.Models);
+            cts.Cancel();
+            Assert.Throws<OperationCanceledException>(() => OwnModels.Scan(new[] { dir }, ct: cts.Token));
+            Assert.Equal(0, folders);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

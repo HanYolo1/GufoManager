@@ -161,6 +161,7 @@ public sealed partial class ServerViewModel
         var path = _speedTest.HistoryPath;
         int n = _speedTest.History().Count;
         if (n == 0) { Shell.Info("No speed measurements yet."); return; }
+        if (Measuring) { Shell.Info("A measurement is running; clear the history once it's done."); return; }
         if (!Shell.ConfirmRisky($"Clear all {n} speed measurement(s), of every server? Quality checks stay. Undo at the bottom of the window puts them back for a few seconds; " +
                                 $"after that the old file stays as {Path.GetFileName(path)}.bak until the next clear.", "Clear speed history")) return;
         var bak = path + ".bak";
@@ -170,8 +171,19 @@ public sealed partial class ServerViewModel
         LoadBenchmarks();
         UndoBar.Instance.Offer($"Cleared {n} speed measurement(s).", () =>
         {
-            if (File.Exists(path) || !File.Exists(bak)) return false;
-            File.Move(bak, path);
+            // A measurement saved since (this server or another) started a new file: don't overwrite it, and say why.
+            if (File.Exists(path))
+            {
+                Shell.Info($"A new measurement was saved since, so the old ones weren't put back. They're in {bak}.", "Clear speed history");
+                return false;
+            }
+            if (!File.Exists(bak)) { Shell.Info($"{Path.GetFileName(bak)} is gone, so there's nothing to put back.", "Clear speed history"); return false; }
+            try { File.Move(bak, path); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Shell.Error("Couldn't put the speed history back: " + ErrorHints.Explain(e) + $" The old measurements are in {bak}.");
+                return false;
+            }
             _host.Activity.Record("Speed history put back");
             LoadBenchmarks();
             return true;

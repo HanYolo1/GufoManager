@@ -196,8 +196,17 @@ public sealed partial class ModelsViewModel : ObservableObject
     public static IReadOnlyList<string> SortChoices { get; } = new[] { "Suggested order", "Name", "Size, largest first", "Type" };
     [ObservableProperty] private string _installedSort = "Suggested order";
     [ObservableProperty] private string _catalogSort = "Suggested order";
-    partial void OnInstalledSortChanged(string value) => Split();
-    partial void OnCatalogSortChanged(string value) => FilterCatalog();
+    partial void OnInstalledSortChanged(string value) { Split(); SaveSort(); }
+    partial void OnCatalogSortChanged(string value) { FilterCatalog(); SaveSort(); }
+
+    /// <summary>0.65.1: the sort choices are kept for next time.</summary>
+    private void SaveSort()
+    {
+        if (_host is null || (_host.Settings.ModelsInstalledSort == InstalledSort && _host.Settings.ModelsCatalogSort == CatalogSort)) return;
+        _host.Settings.ModelsInstalledSort = InstalledSort;
+        _host.Settings.ModelsCatalogSort = CatalogSort;
+        _host.Save();
+    }
 
     private static IEnumerable<ModelRowViewModel> Sorted(IEnumerable<ModelRowViewModel> rows, string sort, Func<IEnumerable<ModelRowViewModel>, IEnumerable<ModelRowViewModel>> suggested) => sort switch
     {
@@ -249,6 +258,8 @@ public sealed partial class ModelsViewModel : ObservableObject
     public ModelsViewModel(AppHost host)
     {
         _host = host;
+        _installedSort = SortChoices.Contains(host.Settings.ModelsInstalledSort) ? host.Settings.ModelsInstalledSort : SortChoices[0];
+        _catalogSort = SortChoices.Contains(host.Settings.ModelsCatalogSort) ? host.Settings.ModelsCatalogSort : SortChoices[0];
         host.NicknamesChanged += ShowNicknames;
         Jobs = new JobQueue(host.Cli);
         Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(EmptyText));

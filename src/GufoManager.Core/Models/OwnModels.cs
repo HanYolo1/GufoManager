@@ -102,7 +102,7 @@ public static class OwnModels
     {
         var models = new List<FoundGguf>(); var drafters = new List<FoundGguf>(); var mmprojs = new List<string>(); var bad = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in folders.SelectMany(f => Files(f, depth)))
+        foreach (var file in folders.SelectMany(f => Files(f, depth, ct)))
         {
             ct.ThrowIfCancellationRequested();
             if (!seen.Add(file)) continue;
@@ -120,8 +120,9 @@ public static class OwnModels
         return new GgufScan(models, drafters, mmprojs, bad);
     }
 
-    private static IEnumerable<string> Files(string folder, int depth)
+    private static IEnumerable<string> Files(string folder, int depth, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();   // also in folders with no GGUF files, which can be most of a deep tree
         IEnumerable<string> here;
         try { here = Directory.EnumerateFiles(folder, "*.gguf").ToList(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { yield break; }
@@ -131,7 +132,7 @@ public static class OwnModels
         try { subs = Directory.EnumerateDirectories(folder).ToList(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { yield break; }
         foreach (var d in subs)
-            foreach (var f in Files(d, depth - 1)) yield return f;
+            foreach (var f in Files(d, depth - 1, ct)) yield return f;
     }
 
     private static long SafeLength(string f) { try { return new FileInfo(f).Length; } catch (IOException) { return 0; } }

@@ -2,7 +2,8 @@
 
 ## 0.65.1
 
-- **Sort** the Installed and Get models lists by name, size or type (the suggested order stays the default).
+- **Sort** the Installed and Get models lists by name, size or type (the suggested order stays the default); the
+  choice is kept.
 - **Benchmarks**: Copy the results (the table as shown, tab-separated) and Clear the speed history... (asks, with
   Undo; the old file is kept as .bak), in the "..." menu.
 - **Ctrl+F** goes to the page's search box (Models, a server's log); **Ctrl+,** opens Settings.

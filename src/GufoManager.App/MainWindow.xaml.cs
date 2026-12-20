@@ -51,7 +51,8 @@ public partial class MainWindow : Window
         PreviewKeyDown += (_, e) =>
         {
             if (System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control) return;
-            if (e.Key == System.Windows.Input.Key.F && FocusPageSearch()) e.Handled = true;
+            // Ctrl+F in a text box already (a search box, the chat) is left to it.
+            if (e.Key == System.Windows.Input.Key.F && System.Windows.Input.Keyboard.FocusedElement is not System.Windows.Controls.TextBox && FocusPageSearch()) e.Handled = true;
             else if (e.Key == System.Windows.Input.Key.OemComma && Vm is { } vm) { vm.SelectedTab = Pages.Settings; e.Handled = true; }
         };
         // 0.49.0: Ctrl+Z undoes the change the Undo bar offers. A text box handles its own Ctrl+Z first (KeyDown, not Preview).
