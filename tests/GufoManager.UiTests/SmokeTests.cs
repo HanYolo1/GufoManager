@@ -56,6 +56,8 @@ public sealed class AppUnderTest : IDisposable
             ["ShowNotifications"] = false,
             ["HideProblemNotices"] = true,
             ["McpEnabled"] = false,
+            // Redesign: settings already in the setups layout, so the first start keeps these servers and profiles
+            ["Layout"] = 2,
             ["Servers"] = new[] { new Dictionary<string, object?> { ["Id"] = "text", ["Name"] = "Test text", ["Kind"] = "Llm", ["Model"] = "qwen27-q8", ["Port"] = 39281 } },
         };
         // 0.59.1: GUFOMANAGER_BUSY=1 (with FAKE_GUFO_SERVE=1, so the fake gufo answers) is the busy case for the pictures:

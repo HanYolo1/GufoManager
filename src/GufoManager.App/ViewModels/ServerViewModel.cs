@@ -219,6 +219,8 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>The model's friendly name, for the header.</summary>
     /// <summary>The model for people: its nickname (0.59.2) when it has one, else its name.</summary>
     public string ModelName => Core.Settings.ModelNicknames.For(_host.Settings, Profile.Model) ?? FullModelName;
+    /// <summary>Redesign: the setup's own name ("Qwen4 35B", "Qwen4 35B · long"), for titles and the sidebar's foot.</summary>
+    public string SetupName => Profile.Name.Length > 0 && Profile.Name != Core.Settings.SettingsStore.DefaultTextServer().Name ? Profile.Name : ModelName;
     /// <summary>The model's own name, whatever its nickname.</summary>
     public string FullModelName => ModelChoices.FirstOrDefault(c => c.Value == Profile.Model)?.Name
                                ?? (ServerArgs.IsGgufPath(Profile.Model) ? Path.GetFileNameWithoutExtension(Profile.Model) : Profile.Model);
@@ -529,7 +531,7 @@ public sealed partial class ServerViewModel : ObservableObject
         NpuChanged();
         RefreshChanges();
         OnPropertyChanged(nameof(BaseUrl));
-        OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle));
+        OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(SetupName)); OnPropertyChanged(nameof(CardTitle));
         if (IsOtherEngine) OnPropertyChanged(nameof(EngineCommandText));
         UpdatePendingRestart();
         RefreshMemoryCalc();
@@ -658,7 +660,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Model = current;
         _loading = false;
         if (autoPick is not null) Model = autoPick;   // saved like a choice the user made
-        OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle));        UpdatePendingRestart();   // installed parts may have changed (e.g. a separate MTP file)
+        OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(SetupName)); OnPropertyChanged(nameof(CardTitle));        UpdatePendingRestart();   // installed parts may have changed (e.g. a separate MTP file)
 
     }
 
@@ -837,7 +839,7 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         if (_nickHooked) return;
         _nickHooked = true;
-        _host.NicknamesChanged += () => { OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle)); };
+        _host.NicknamesChanged += () => { OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(SetupName)); OnPropertyChanged(nameof(CardTitle)); };
     }
 
     [RelayCommand]

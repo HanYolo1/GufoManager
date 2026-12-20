@@ -741,7 +741,7 @@
                             </Grid.ColumnDefinitions>
                             <Ellipse Width="8" Height="8" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding ModelName}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding FullModelName}"/>
+                                <TextBlock Text="{Binding SetupName}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding FullModelName}"/>
                                 <TextBlock Text="{Binding StateLabel}" FontSize="12" Margin="0,1,0,0">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
@@ -982,8 +982,12 @@
                                 <DockPanel Margin="0,16,0,8">
                                     <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding ReadyKinds}" SelectedItem="{Binding ReadyKind}" MinWidth="150" Margin="8,0,0,0"
                                               AutomationProperties.Name="Show models of this type"/>
-                                    <TextBox DockPanel.Dock="Right" Text="{Binding ReadySearch, UpdateSourceTrigger=PropertyChanged}" Width="200" Margin="12,0,0,0"
-                                             AutomationProperties.Name="Search installed models" ToolTip="Search by name or nickname"/>
+                                    <Grid DockPanel.Dock="Right" Width="200" Margin="12,0,0,0">
+                                        <TextBox Text="{Binding ReadySearch, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="Search installed models" ToolTip="Search by name or nickname"/>
+                                        <TextBlock Text="Search" Style="{StaticResource Hint}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                                   Visibility="{Binding ReadySearch, Converter={StaticResource TextToVisible}, ConverterParameter=invert}"/>
+                                    </Grid>
                                     <TextBlock Text="Ready to run" Style="{StaticResource Section}" VerticalAlignment="Center"/>
                                 </DockPanel>
                                 <StackPanel Visibility="{Binding ReadyEmpty, Converter={StaticResource BoolToVis}}" Margin="0,0,0,4">
@@ -2959,8 +2963,11 @@
                         <RadioButton Content="All" Style="{StaticResource Segment}" GroupName="ActivityFilter" IsChecked="{Binding ActivityAll}"/>
                         <RadioButton Content="Problems" Style="{StaticResource Segment}" GroupName="ActivityFilter" IsChecked="{Binding ActivityProblemsOnly}"
                                      ToolTip="Crashes, failed starts and updates, and other problems"/>
-                        <TextBox Text="{Binding ActivitySearch, UpdateSourceTrigger=PropertyChanged}" Width="220" Margin="12,0,0,0" HorizontalAlignment="Left"
-                                 AutomationProperties.Name="Search activity" ToolTip="Search the activity"/>
+                        <Grid Width="220" Margin="12,0,0,0" HorizontalAlignment="Left">
+                            <TextBox Text="{Binding ActivitySearch, UpdateSourceTrigger=PropertyChanged, Delay=200}" AutomationProperties.Name="Search activity" ToolTip="Search the activity"/>
+                            <TextBlock Text="Search" Style="{StaticResource Hint}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                       Visibility="{Binding ActivitySearch, Converter={StaticResource TextToVisible}, ConverterParameter=invert}"/>
+                        </Grid>
                     </DockPanel>
                     <Grid Grid.Row="2">
                         <TextBlock Text="{Binding ActivityEmptyText}" Style="{StaticResource Hint}" Visibility="{Binding ActivityEmpty, Converter={StaticResource BoolToVis}}"/>
@@ -2973,7 +2980,7 @@
                                         <TextBlock DockPanel.Dock="Left" Text="{Binding When}" Width="110" Style="{StaticResource Hint}" VerticalAlignment="Top"/>
                                         <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="12" Margin="0,2,6,0" VerticalAlignment="Top"
                                                    Foreground="{DynamicResource SystemFillColorCautionBrush}" Visibility="{Binding Problem, Converter={StaticResource BoolToVis}}"/>
-                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontWeight="Normal"/>
                                     </DockPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>

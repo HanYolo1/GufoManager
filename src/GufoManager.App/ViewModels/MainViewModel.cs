@@ -115,7 +115,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>"Text  ·  Qwen4 35B-A3B" or "Speech to text  ·  port 8081", above Settings and Log.</summary>
     public string SelectedTitle => SelectedOutside?.Title
-        ?? (SelectedServer.ModelName.Length > 0 ? $"{SelectedServer.CardTitle}  ·  {SelectedServer.ModelName}" : SelectedServer.CardTitle);
+        ?? (SelectedServer.SetupName.Length > 0 ? SelectedServer.SetupName : SelectedServer.CardTitle);
     /// <summary>0.59.2: the Server page's large title: "Server" on the list, the server's name on its own page.</summary>
     public string? ServerPageTitle => ServerPage == ServerPage.Overview ? null : SelectedTitle;
     public bool ManagedSelected => SelectedOutside is null;
