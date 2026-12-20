@@ -135,9 +135,9 @@ public sealed partial class MainViewModel
         var moved = Core.Settings.ModelNicknames.Migrate(_host.Settings, Runnable(), out var dropped);
         if (moved.Count > 0) _host.Activity.Record($"Model nicknames are now setup names: {string.Join(", ", moved)}");
         if (dropped.Count > 0) _host.Activity.Record($"Old model nicknames not kept (taken by another name, or not allowed in a name apps send): {string.Join(", ", dropped)}. Give the setup a name with Name... on its page.");
-        if (moved.Count + dropped.Count > 0) _host.Save();
+        if (moved.Count + dropped.Count > 0) _host.SaveRecorded();
         if (added.Count == 0) return;
-        _host.Save();
+        _host.SaveRecorded();
         OtherServers.Rebuild();
         _host.Activity.Record(added.Count <= 4 ? $"Ready to run: {string.Join(", ", added.Select(p => p.DisplayName))}" : $"{added.Count} models ready to run");
     }

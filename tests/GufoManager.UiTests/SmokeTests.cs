@@ -106,7 +106,7 @@ public sealed class AppUnderTest : IDisposable
                 new { Time = now.AddHours(-5), Text = "Pictures stopped unexpectedly (out of GPU memory)", Problem = true },
                 new { Time = now.AddHours(-4), Text = "Gufo updated from 0.9.1 to 0.9.2", Problem = false },
                 new { Time = now.AddMinutes(-40), Text = "Connected: Hermes uses Qwen 27 Main", Problem = false },
-                new { Time = now.AddMinutes(-3), Text = "Run: Speech (qwen3-asr, port 39282)", Problem = false },
+                new { Time = now.AddMinutes(-3), Text = "Run: Speech", Problem = false },
             };
             File.WriteAllText(Path.Combine(local, "activity.jsonl"), string.Join("\n", activity.Select(a => JsonSerializer.Serialize(a))) + "\n");
             // Ideas: the Activity page was last looked at 6 hours ago (its "Since you last looked" card), and speed
