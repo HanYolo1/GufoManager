@@ -39,16 +39,21 @@ public sealed partial class MainViewModel
     private void MakeDefaultSetup(ServerViewModel? vm)
     {
         if (vm is null || vm.Profile.IsDefaultSetup) return;
-        var p = vm.Profile;
+        MakeDefaultCore(vm.Profile, vm.FullModelName, "");
+    }
+
+    /// <summary>The change itself, with Activity (<paramref name="how"/> says who, for MCP) and Undo.</summary>
+    private void MakeDefaultCore(ServerProfile p, string modelName, string how)
+    {
         var before = _host.Settings.Servers.FirstOrDefault(x => x != p && x.IsDefaultSetup && x.Model == p.Model && x.OwnModel == p.OwnModel && x.Kind == p.Kind);
         Setups.MakeDefault(_host.Settings, p);
         SetupsChanged();
-        _host.Activity.Record($"Default setup for {vm.FullModelName}: {p.DisplayName}");
-        UndoBar.Instance.Offer($"Apps asking for {vm.FullModelName} now get \"{p.DisplayName}\".", () =>
+        _host.Activity.Record($"Default setup for {modelName}: {p.DisplayName}{how}");
+        UndoBar.Instance.Offer($"Apps asking for {modelName} now get \"{p.DisplayName}\".", () =>
         {
             if (before is not null && _host.Settings.Servers.Contains(before)) Setups.MakeDefault(_host.Settings, before);
             SetupsChanged();
-            _host.Activity.Record($"Undid the default setup for {vm.FullModelName}");
+            _host.Activity.Record($"Undid the default setup for {modelName}");
         });
     }
 
@@ -75,8 +80,9 @@ public sealed partial class MainViewModel
         });
     }
 
-    public bool CanDeleteSetup(ServerViewModel vm) => vm != TextServer && !vm.IsRunning &&
-        _host.Settings.Servers.Count(x => x.Model == vm.Profile.Model && x.OwnModel == vm.Profile.OwnModel && x.Kind == vm.Profile.Kind) > 1;
+    public bool CanDeleteSetup(ServerViewModel vm) => vm != TextServer && !vm.IsRunning && NotOnlySetup(vm.Profile);
+
+    private bool NotOnlySetup(ServerProfile p) => _host.Settings.Servers.Count(x => x.Model == p.Model && x.OwnModel == p.OwnModel && x.Kind == p.Kind) > 1;
 
     /// <summary>Deletes a stopped setup that isn't the model's only one (every installed model keeps one). Undo puts it back.</summary>
     [RelayCommand]
@@ -90,6 +96,12 @@ public sealed partial class MainViewModel
             return;
         }
         if (!UndoBar.Instance.Proceed($"Delete the setup \"{p.DisplayName}\"? Profiles that use it lose it. Undo brings it back.", "Delete setup")) return;
+        DeleteSetupCore(p, "", navigate: true);
+    }
+
+    /// <summary>The delete itself (the caller has checked it may go), with Activity and Undo.</summary>
+    private void DeleteSetupCore(ServerProfile p, string how, bool navigate)
+    {
         var servers = _host.Settings.Servers;
         int at = servers.IndexOf(p);
         var before = _host.Settings.Profiles.Select(t => (t, Servers: t.Servers.ToList(), Context: new Dictionary<string, int>(t.Context))).ToList();
@@ -105,11 +117,12 @@ public sealed partial class MainViewModel
             Setups.MakeDefault(_host.Settings, next);
             newDefault = next;
         }
+        bool wasOpen = _extraServers.TryGetValue(p, out var page) && SelectedServer == page;
         _extraServers.Remove(p);
-        SelectedServer = TextServer;
-        SelectedTab = Pages.Server;
+        if (navigate) { SelectedServer = TextServer; SelectedTab = Pages.Server; }
+        else if (wasOpen) SelectedServer = TextServer;
         SetupsChanged();
-        _host.Activity.Record($"Deleted the setup {p.DisplayName}" + (newDefault is null ? "" : $"; {newDefault.DisplayName} is now the default"));
+        _host.Activity.Record($"Deleted the setup {p.DisplayName}{how}" + (newDefault is null ? "" : $"; {newDefault.DisplayName} is now the default"));
         UndoBar.Instance.Offer($"Deleted the setup \"{p.DisplayName}\".", () =>
         {
             if (!servers.Contains(p)) servers.Insert(Math.Clamp(at, 0, servers.Count), p);

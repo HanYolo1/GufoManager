@@ -90,13 +90,13 @@ public static class SettingsTransfer
             nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.MeasuredGpuShapes), nameof(AppSettings.WeeklySummaryShown), nameof(AppSettings.ScheduledUpdate),
             nameof(AppSettings.Move), nameof(AppSettings.McpToken),
             // Agent tools stay as this PC has them: turning them on (control above all) asks first, in Settings.
-            nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpTokenRequired),
+            nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpManage), nameof(AppSettings.McpTokenRequired),
             nameof(AppSettings.GatewayEnabled), nameof(AppSettings.GatewayPort),
             // 0.61.0: letting other devices in stays as this PC has it (turning it on asks first).
             nameof(AppSettings.GatewayNetwork), nameof(AppSettings.GatewayKey),
             // Security review (0.61.0): who may come in stays as this PC has it too, so a file can't widen it or drop the key.
             nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges), nameof(AppSettings.GatewayBlocked),
-            nameof(AppSettings.GatewayMcp), nameof(AppSettings.GatewayMcpControl), nameof(AppSettings.GatewayRest),
+            nameof(AppSettings.GatewayMcp), nameof(AppSettings.GatewayMcpControl), nameof(AppSettings.GatewayRest), nameof(AppSettings.GatewayManage),
             nameof(AppSettings.GatewayStartOnDemand), nameof(AppSettings.GatewayStartAny),
             // Redesign review: the layout, the startup profile and the Main pin are this PC's (a file can't start
             // models at every launch, or bring back the old layout and with it a fresh start that drops the import).

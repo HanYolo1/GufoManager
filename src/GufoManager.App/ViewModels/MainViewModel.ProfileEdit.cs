@@ -29,12 +29,18 @@ public sealed partial class MainViewModel
         if (ChipFor(arg)?.Profile is not { } p) return;
         var w = EditWindow($"Edit {p.Name}", "Save", p.Name, p.Servers.ToHashSet(), p.Context, p);
         if (w.ShowDialog() != true) return;
+        EditProfileCore(p, w.ProfileName, w.Included.ToList(), w.Contexts, "");
+    }
+
+    /// <summary>The edit itself, with Activity (<paramref name="how"/>: who, for MCP) and Undo.</summary>
+    private void EditProfileCore(TaskProfile p, string name, List<string> servers, Dictionary<string, int> context, string how)
+    {
         var before = (p.Name, Servers: p.Servers.ToList(), Context: new Dictionary<string, int>(p.Context));
-        p.Name = w.ProfileName;
-        p.Servers = w.Included.ToList();
-        p.Context = w.Contexts;
+        p.Name = name;
+        p.Servers = servers;
+        p.Context = context;
         _host.Save(); _chipsKey = ""; RefreshProfileChips();
-        _host.Activity.Record($"Edited the profile {p.Name}: {Describe(p)}");
+        _host.Activity.Record($"Edited the profile {p.Name}{how}: {Describe(p)}");
         UndoBar.Instance.Offer($"Saved \"{p.Name}\".", () =>
         {
             p.Name = before.Name; p.Servers = before.Servers; p.Context = before.Context;
@@ -83,13 +89,13 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Adds a made profile (never starts anything), with Activity and an Undo.</summary>
-    private void AddProfile(string name, IEnumerable<string> setups, Dictionary<string, int> context, IEnumerable<string> uses)
+    private TaskProfile AddProfile(string name, IEnumerable<string> setups, Dictionary<string, int> context, IEnumerable<string> uses, string how = "")
     {
         var profiles = _host.Settings.Profiles;
         var p = new TaskProfile { Id = ProfileSwitch.NewId(name, profiles), Name = name, Servers = setups.ToList(), Context = context, Uses = uses.ToList() };
         profiles.Add(p);
         _host.Save(); _chipsKey = ""; RefreshProfileChips();
-        _host.Activity.Record($"Created the profile {p.Name}: {Describe(p)}");
+        _host.Activity.Record($"Created the profile {p.Name}{how}: {Describe(p)}");
         UndoBar.Instance.Offer($"Created \"{p.Name}\". Switch to it on the Server page or here.", () =>
         {
             profiles.Remove(p);
@@ -97,6 +103,7 @@ public sealed partial class MainViewModel
             _host.Save(); _chipsKey = ""; RefreshProfileChips();
             _host.Activity.Record($"Undid creating the profile {p.Name}");
         });
+        return p;
     }
 
     private string Describe(TaskProfile p)

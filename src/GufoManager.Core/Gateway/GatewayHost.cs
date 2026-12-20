@@ -345,16 +345,22 @@ public sealed class GatewayHost : IDisposable
                 if (path.StartsWith("/gufo/", StringComparison.Ordinal))
                 {
                     // REST for other devices only (RemoteRefusal let it through): the same MCP tool call, gates and Activity.
-                    if (from is null || Mcp is null || RestTool(path) is not { } rest)
+                    if (from is null || Mcp is null || RestTool(head.Method, path) is not { } rest)
                     {
                         await WriteErrorAsync(stream, 404, "Not found: the REST API is for other devices; programs on this PC use Gufo Manager's MCP endpoint.", call.Token);
                         Record(from, clientPort, head, "", null, 404, clock, null, "REST is for other devices here");
                         return;
                     }
+                    if (RestArguments(rest.Arguments, rest.Body, body, out var bodyError) is not { } restArgs)
+                    {
+                        await WriteErrorAsync(stream, 400, bodyError!, call.Token);
+                        Record(from, clientPort, head, $"REST {head.Method} {path}", null, 400, clock, null, bodyError);
+                        return;
+                    }
                     var rpc = new System.Text.Json.Nodes.JsonObject
                     {
                         ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call",
-                        ["params"] = new System.Text.Json.Nodes.JsonObject { ["name"] = rest.Tool, ["arguments"] = rest.Arguments },
+                        ["params"] = new System.Text.Json.Nodes.JsonObject { ["name"] = rest.Tool, ["arguments"] = restArgs },
                     }.ToJsonString(McpJson.Compact);
                     var (status, json, why) = RestAnswer(await Mcp(rpc, from, Network?.McpControlInEffect == true, "REST", call.Token));
                     await WriteAsync(stream, status, "application/json", Encoding.UTF8.GetBytes(json), null, call.Token);
@@ -501,10 +507,9 @@ public sealed class GatewayHost : IDisposable
         var path = h.Target.Split('?')[0];
         if (path.StartsWith("/gufo/", StringComparison.Ordinal))
             return !network.RestInEffect
-                    ? (404, network.Mcp && network.Rest ? "Not found: the REST API needs Require a key on, with a key, on Gufo Manager's Connect > Other devices."
-                        : "Not found: the REST API for other devices is off. It can be turned on on the Connect page, under Other devices.")
-                : RestTool(path) is not { } rest ? (404, "Not found: the REST API answers GET /gufo/v1/models, POST /gufo/v1/models/{name}/start and /stop, and POST /gufo/v1/profiles/{name}/switch")
-                : h.Method != rest.Method ? (405, $"Method not allowed: send {rest.Method}")
+                    ? (404, "Not found: the REST API for other devices is off. It can be turned on on the Connect page, under Other devices.")
+                : RestMethods(path) is not { Count: > 0 } methods ? (404, "Not found: see Gufo Manager's guide (Gateway, Other devices) for the REST API's paths.")
+                : !methods.Contains(h.Method) ? (405, $"Method not allowed: send {string.Join(" or ", methods)}")
                 : null;
         if (path == "/mcp")
             return !network.Mcp ? (404, "Not found: MCP for other devices is off. It can be turned on on the Connect page, under Other devices.")
@@ -516,25 +521,70 @@ public sealed class GatewayHost : IDisposable
     }
 
     /// <summary>
-    /// The REST API (for other devices): GET /gufo/v1/models, POST /gufo/v1/models/{name}/start and /stop, POST
-    /// /gufo/v1/profiles/{name}/switch, as the MCP tool each one is. Null for any other path. A name is one path segment,
-    /// percent-decoded (a setup's name, a model's name, or a profile's name or id: the same rule as MCP).
+    /// The REST API (for other devices), each route an MCP tool: GET /gufo/v1/models and /gufo/v1/profiles; POST
+    /// /gufo/v1/models/{name}/start and /stop; POST /gufo/v1/profiles/{name}/switch; and, behind their own switch, POST
+    /// /gufo/v1/profiles, PATCH and DELETE /gufo/v1/profiles/{name}, POST /gufo/v1/setups, PATCH and DELETE
+    /// /gufo/v1/setups/{name}, POST /gufo/v1/setups/{name}/default. A name is one path segment, percent-decoded (a setup's
+    /// name, a model's name, or a profile's name or id: the same rule as MCP). Body: the tool's other arguments (JSON).
     /// </summary>
-    public static (string Method, string Tool, System.Text.Json.Nodes.JsonObject Arguments)? RestTool(string path)
+    private static List<(string Method, string Tool, JsonObject Arguments, bool Body)> RestRoutes(string path)
     {
+        var routes = new List<(string, string, JsonObject, bool)>();
         var parts = path.Split('/');
-        if (parts.Length < 4 || parts[0] != "" || parts[1] != "gufo" || parts[2] != "v1") return null;
-        if (parts.Length == 4 && parts[3] == "models") return ("GET", "list_models", new());
-        if (parts.Length != 6) return null;
-        var name = Uri.UnescapeDataString(parts[4]).Trim();
-        if (name.Length is 0 or > 200 || name.Any(char.IsControl)) return null;
-        return (parts[3], parts[5]) switch
+        if (parts.Length < 4 || parts[0] != "" || parts[1] != "gufo" || parts[2] != "v1") return routes;
+        if (parts.Length == 4)
         {
-            ("models", "start") => ("POST", "start_model", new() { ["name"] = name }),
-            ("models", "stop") => ("POST", "stop_model", new() { ["name"] = name }),
-            ("profiles", "switch") => ("POST", "switch_profile", new() { ["profile"] = name }),
-            _ => null,
-        };
+            if (parts[3] == "models") routes.Add(("GET", "list_models", new(), false));
+            if (parts[3] == "profiles") { routes.Add(("GET", "list_profiles", new(), false)); routes.Add(("POST", "create_profile", new(), true)); }
+            if (parts[3] == "setups") routes.Add(("POST", "add_setup", new(), true));
+            return routes;
+        }
+        if (parts.Length is not (5 or 6)) return routes;
+        var name = Uri.UnescapeDataString(parts[4]).Trim();
+        // Review L2: no control characters, bidi overrides or other format characters, or line and paragraph separators.
+        if (name.Length is 0 or > 200 || name.Any(ch => char.IsControl(ch) || char.GetUnicodeCategory(ch) is System.Globalization.UnicodeCategory.Format
+                or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator))
+            return routes;
+        JsonObject One(string key) => new() { [key] = name };
+        if (parts.Length == 5)
+        {
+            if (parts[3] == "profiles") { routes.Add(("PATCH", "edit_profile", One("profile"), true)); routes.Add(("DELETE", "delete_profile", One("profile"), false)); }
+            if (parts[3] == "setups") { routes.Add(("PATCH", "edit_setup", One("setup"), true)); routes.Add(("DELETE", "delete_setup", One("setup"), false)); }
+            return routes;
+        }
+        switch (parts[3], parts[5])
+        {
+            case ("models", "start"): routes.Add(("POST", "start_model", One("name"), false)); break;
+            case ("models", "stop"): routes.Add(("POST", "stop_model", One("name"), false)); break;
+            case ("profiles", "switch"): routes.Add(("POST", "switch_profile", One("profile"), false)); break;
+            case ("setups", "default"): routes.Add(("POST", "set_default_setup", One("setup"), false)); break;
+        }
+        return routes;
+    }
+
+    /// <summary>The methods a REST path takes (empty: no such path).</summary>
+    public static IReadOnlyList<string> RestMethods(string path) => RestRoutes(path).Select(r => r.Method).ToList();
+
+    /// <summary>The MCP tool a REST request is, with the arguments from its path, and whether it takes a JSON body. Null: no such route.</summary>
+    public static (string Method, string Tool, JsonObject Arguments, bool Body)? RestTool(string method, string path) =>
+        RestRoutes(path).Where(r => r.Method == method).Select(r => ((string, string, JsonObject, bool)?)r).FirstOrDefault();
+
+    /// <summary>
+    /// The arguments of a REST request: its path's, plus a JSON object body's other keys (the path's can't be replaced).
+    /// Null with an error when the body isn't a JSON object.
+    /// </summary>
+    public static JsonObject? RestArguments(JsonObject fromPath, bool takesBody, byte[] body, out string? error)
+    {
+        error = null;
+        var args = (JsonObject)fromPath.DeepClone();
+        if (!takesBody || body.Length == 0 || Encoding.UTF8.GetString(body).Trim().Length == 0) return args;
+        JsonNode? node;
+        try { node = JsonNode.Parse(body); }
+        catch (System.Text.Json.JsonException) { error = "The body must be a JSON object."; return null; }
+        if (node is not JsonObject o) { error = "The body must be a JSON object."; return null; }
+        foreach (var (k, v) in o)
+            if (!args.ContainsKey(k)) args[k] = v?.DeepClone();
+        return args;
     }
 
     /// <summary>
@@ -554,7 +604,7 @@ public sealed class GatewayHost : IDisposable
             return (500, Err("Gufo Manager gave no answer.", "server_error"), "no answer");
         if (result["isError"]?.GetValue<bool>() == true)
         {
-            bool notAllowed = text == McpServer.NotFromOtherDevices || text == McpServer.NeedsToken || text.StartsWith("Turned off", StringComparison.Ordinal);
+            bool notAllowed = text == McpServer.NotFromOtherDevices || text == McpServer.NeedsToken || text == McpServer.ManageOff || text.StartsWith("Turned off", StringComparison.Ordinal);
             return notAllowed ? (403, Err(text, "forbidden"), text) : (409, Err(text, "refused"), text);
         }
         try

@@ -279,8 +279,13 @@ public sealed partial class MainViewModel
     {
         var chip = ChipFor(arg);
         if (chip is null || !UndoBar.Instance.Proceed($"Delete the profile \"{chip.Name}\"? The models and their setups stay.", "Delete profile")) return;
+        DeleteProfileCore(chip.Profile, "");
+    }
+
+    /// <summary>The delete itself, with Activity (<paramref name="how"/>: who, for MCP) and Undo.</summary>
+    private void DeleteProfileCore(TaskProfile profile, string how)
+    {
         var profiles = _host.Settings.Profiles;
-        var profile = chip.Profile;
         int at = profiles.IndexOf(profile);
         bool wasStartup = _host.Settings.StartupProfileId == profile.Id;
         bool wasLast = _host.Settings.LastProfileId == profile.Id;
@@ -290,7 +295,7 @@ public sealed partial class MainViewModel
         if (wasLast) _host.Settings.LastProfileId = null;
         _host.Settings.ProfileRules.RemoveAll(rules.Contains);   // its rules go with it (Undo brings them back)
         _host.Save(); _chipsKey = ""; RefreshProfileChips();
-        _host.Activity.Record($"Deleted the profile {profile.Name}" + (rules.Count > 0 ? $" and its {(rules.Count == 1 ? "rule" : rules.Count + " rules")}" : ""));
+        _host.Activity.Record($"Deleted the profile {profile.Name}{how}" + (rules.Count > 0 ? $" and its {(rules.Count == 1 ? "rule" : rules.Count + " rules")}" : ""));
         UndoBar.Instance.Offer($"Deleted the profile \"{profile.Name}\". Its models are unchanged.", () =>
         {
             if (!profiles.Contains(profile)) profiles.Insert(Math.Clamp(at, 0, profiles.Count), profile);

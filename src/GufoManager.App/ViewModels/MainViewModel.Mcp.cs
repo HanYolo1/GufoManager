@@ -49,7 +49,18 @@ public sealed partial class MainViewModel
             return;
         }
         var server = _mcp;
-        var host = new McpHttpHost(s.McpPort, (text, authorized, ct) => server.HandleTextAsync(text, authorized, ct), () => _host.Settings.McpTokenToCheck);
+        var ui = Dispatcher.CurrentDispatcher;
+        // Redesign: every create, edit or delete from this PC is in Activity, refused ones too (done ones say what changed).
+        var host = new McpHttpHost(s.McpPort, (text, authorized, ct) => server.HandleTextAsync(text, new McpCaller
+        {
+            Authorized = authorized,
+            OnControl = (tool, arg, r, outcome) =>
+            {
+                if (outcome == McpOutcome.Done || McpServer.Tools.FirstOrDefault(t => t.Name == tool) is not { Manage: true }) return;
+                _ = ui.BeginInvoke(() => _host.Activity.Record($"MCP: {tool} {arg}".TrimEnd() + $" ({(outcome == McpOutcome.Cancelled ? "cancelled" : "refused")}: " +
+                    (r.Text.Length > 120 ? r.Text[..120] + "…" : r.Text) + ")", true));
+            },
+        }, ct), () => _host.Settings.McpTokenToCheck);
         try
         {
             host.Start();
@@ -100,6 +111,7 @@ public sealed partial class MainViewModel
         }
         if (!_host.Settings.McpControl) return McpToolResult.Error(McpServer.ControlOff);
         if (_switching) return McpToolResult.Error("A profile switch is running in Gufo Manager. Try again once it's done.");
+        if (ManageTools.Contains(name)) return McpManage(name, args, remote);
         return name switch
         {
             "start_model" => McpServer.Arg(args, "name") is { } n ? (SetupIdFor(n) is { } id ? await McpStartAsync(id) : McpToolResult.Error(NotFound(n)))

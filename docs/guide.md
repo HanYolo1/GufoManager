@@ -402,7 +402,13 @@ models running here through the Gateway. Your servers themselves stay on this PC
   model's name for its default setup); `POST /gufo/v1/profiles/{name}/switch` switches profile. Starting, stopping and
   switching work only while **Also let them start, stop and switch profiles** is on, and each is written to Activity
   with the device's address. A refusal answers 403 (not allowed) or 409 (refused, with the reason). Requests from web
-  pages are refused, as for the rest of the Gateway.
+  pages are refused, as for the rest of the Gateway. With **Also let them create, edit and delete profiles and
+  setups** on too (under starting and stopping; it also needs the same setting for agent tools in Settings):
+  `GET /gufo/v1/profiles`; `POST /gufo/v1/profiles` with a JSON body (`name`, `setups`, `context`); `PATCH` and
+  `DELETE /gufo/v1/profiles/{name}`; `POST /gufo/v1/setups` (`from`, `name`); `PATCH` and `DELETE
+  /gufo/v1/setups/{name}` (a `PATCH` body takes `name`, `context`, `sessions`, `mtp`, `npu`, `restartOnCrash`,
+  `stopWhenIdleMinutes`); `POST /gufo/v1/setups/{name}/default`. They're the profile and setup tools of
+  [Agent tools](#agent-tools-mcp), with the same limits.
 - Requests from a device that isn't allowed, without the key, or sent by a web page are refused (a device that
   isn't allowed is cut off before anything is read). An address typed into a phone's browser gets the same key
   check as an app, so it answers "Unauthorized" without the key: a quick way to see the device can reach this PC. A device that sends a wrong key 5 times within a minute is
@@ -446,6 +452,12 @@ through the Gateway at its address ending in `/mcp`, once you allow it: see [Gat
   a model's name for its default setup) and `switch_profile`.
   Even then Gufo Manager refuses servers other apps started, busy servers, and starts that would pass the GPU
   memory warning, and shows a notification when an agent does something.
+- **Profile and setup tools**, off until you tick **Also let them create, edit and delete profiles and setups**
+  under control in Settings: `create_profile`, `edit_profile` (name, setups, context per setup), `delete_profile`,
+  `add_setup` (a copy of a setup with its own name), `edit_setup`, `delete_setup` and `set_default_setup`. An agent
+  can change a setup's name, context, sessions, MTP, NPU, restart on crash and idle stop, never its engine, extra
+  options, paths, folders or port, and never while it runs. Names follow the same rules as in the app. At most 3
+  changes go in one request; each is written to Activity (refused ones too) and can be undone in Gufo Manager.
 - **MCP token** (0.44.0): turning control on also turns on **Only for apps with the token**. Apps set up from
   Connect apps get the token; others can read but not control. **Copy token** gives it for an app set up by hand
   (`Authorization: Bearer <token>`); **Make a new token...** replaces it, so apps with the old one lose control

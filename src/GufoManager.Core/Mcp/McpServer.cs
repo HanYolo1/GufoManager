@@ -4,7 +4,8 @@ using System.Text.Json.Nodes;
 namespace GufoManager.Core.Mcp;
 
 /// <summary>A tool an agent can call. <paramref name="Control"/> tools change what runs and are off until turned on in Settings.</summary>
-public sealed record McpTool(string Name, string Title, string Description, JsonObject InputSchema, bool Control);
+/// <param name="Manage">Redesign: creates, edits or deletes profiles and setups; a control tool behind its own switch too.</param>
+public sealed record McpTool(string Name, string Title, string Description, JsonObject InputSchema, bool Control, bool Manage = false);
 
 /// <summary>A tool's answer: text for the agent (JSON or a sentence), and whether it's a refusal or failure.</summary>
 public sealed record McpToolResult(string Text, bool IsError = false)
@@ -36,14 +37,19 @@ public sealed class McpCaller
     public bool Remote { get; init; }
     public int MaxBatch { get; init; } = int.MaxValue;
     public int MaxControlCalls { get; init; } = int.MaxValue;
+    /// <summary>Redesign: whether the create, edit and delete tools may run (the app checks its own setting as well).</summary>
+    public bool CanManage { get; init; } = true;
+    /// <summary>At most this many creates, edits and deletes in one request, from anywhere.</summary>
+    public int MaxManageCalls { get; init; } = 3;
+    internal int ManageCalls;
     /// <summary>tool, its id or profile argument (at most 100 characters), result, and how it ended.</summary>
     public Action<string, string, McpToolResult, McpOutcome>? OnControl { get; init; }
     internal int ControlCalls;
 
     /// <summary>Limits for another device: 20 messages a batch, 3 control calls a request.</summary>
-    public static McpCaller OtherDevice(bool control, Action<string, string, McpToolResult, McpOutcome>? onControl) => new()
+    public static McpCaller OtherDevice(bool control, Action<string, string, McpToolResult, McpOutcome>? onControl, bool manage = false) => new()
     {
-        Authorized = control, ReadOnly = !control, Remote = true, MaxBatch = 20, MaxControlCalls = 3, OnControl = onControl,
+        Authorized = control, ReadOnly = !control, Remote = true, MaxBatch = 20, MaxControlCalls = 3, OnControl = onControl, CanManage = control && manage,
     };
 }
 
@@ -80,6 +86,31 @@ public sealed class McpServer
         ["required"] = new JsonArray(name),
         ["additionalProperties"] = false,
     };
+
+    private static JsonObject Prop(string type, string description) => new() { ["type"] = type, ["description"] = description };
+
+    /// <summary>An object schema with these properties, the first <paramref name="required"/> of them required.</summary>
+    private static JsonObject Props(int required, params (string Name, JsonObject Schema)[] props)
+    {
+        var p = new JsonObject();
+        foreach (var (n, s) in props) p[n] = s;
+        return new JsonObject
+        {
+            ["type"] = "object", ["properties"] = p,
+            ["required"] = new JsonArray(props.Take(required).Select(x => (JsonNode)x.Name).ToArray()),
+            ["additionalProperties"] = false,
+        };
+    }
+
+    private static JsonObject NameList(string description) => new() { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = description };
+    private static JsonObject ContextMap() => new()
+    {
+        ["type"] = "object", ["additionalProperties"] = new JsonObject { ["type"] = "integer" },
+        ["description"] = "Context tokens per setup name while this profile runs it (0: the setup's own).",
+    };
+
+    public const string ManageOff = "Turned off: creating, editing and deleting profiles and setups through MCP or the REST API is off until the user " +
+        "turns it on in Gufo Manager's Settings (and, for other devices, on Connect > Other devices).";
 
     private static JsonObject OptionalArg(string name, string description) => new()
     {
@@ -139,6 +170,35 @@ public sealed class McpServer
             "that are. Refuses when a server it would stop is busy, or when the switch would take GPU memory past the user's " +
             "warning. " + ControlOff,
             OneArg("profile", "The profile's name or id, from list_profiles."), true),
+        // Redesign: creating, editing and deleting profiles and setups (Manage tools: their own switch, 3 a request, Undo in the app)
+        new McpTool("create_profile", "Create a task profile",
+            "Creates a task profile (never starts anything): a name, the setups it runs (setup or model names, from list_models) and " +
+            "optionally a context per setup. Names: letters, digits, spaces, . - _, at most 40. " + ManageOff,
+            Props(1, ("name", Prop("string", "The new profile's name.")), ("setups", NameList("Setup or model names, from list_models.")), ("context", ContextMap())), true, true),
+        new McpTool("edit_profile", "Edit a task profile",
+            "Renames a task profile, replaces its setups, or its context per setup. Anything left out stays. " + ManageOff,
+            Props(1, ("profile", Prop("string", "The profile's name or id, from list_profiles.")), ("name", Prop("string", "A new name.")),
+                ("setups", NameList("The setups it runs now (replaces the list).")), ("context", ContextMap())), true, true),
+        new McpTool("delete_profile", "Delete a task profile",
+            "Deletes a task profile and its rules. Its setups and models stay. The user can undo it in Gufo Manager. " + ManageOff,
+            OneArg("profile", "The profile's name or id, from list_profiles."), true, true),
+        new McpTool("add_setup", "Add another setup of a model",
+            "Adds another setup of an installed model, a copy of the setup named (or of the model's default setup), with its own name " +
+            "and an automatic port. It isn't started. " + ManageOff,
+            Props(2, ("from", Prop("string", "A setup's name or a model's name, from list_models.")), ("name", Prop("string", "The new setup's name."))), true, true),
+        new McpTool("edit_setup", "Edit a setup",
+            "Changes a stopped setup's name, context, sessions, MTP, NPU, restart on crash or idle stop. Its engine, extra options, " +
+            "paths, folders and port stay as the user set them in Gufo Manager. " + ManageOff,
+            Props(1, ("setup", Prop("string", "The setup's name, from list_models.")), ("name", Prop("string", "A new name.")),
+                ("context", Prop("integer", "Context tokens (0: the model's own).")), ("sessions", Prop("integer", "Parallel sessions, 0 to 16 (0: Gufo's default).")),
+                ("mtp", Prop("boolean", "Use the draft (MTP) model.")), ("npu", Prop("boolean", "Use the NPU where it can.")),
+                ("restartOnCrash", Prop("boolean", "Start it again if it stops by itself.")), ("stopWhenIdleMinutes", Prop("integer", "Stop it after this many idle minutes (0: never)."))), true, true),
+        new McpTool("delete_setup", "Delete a setup",
+            "Deletes a stopped setup that isn't its model's only one. Profiles that use it lose it. The user can undo it in Gufo Manager. " + ManageOff,
+            OneArg("setup", "The setup's name, from list_models."), true, true),
+        new McpTool("set_default_setup", "Make a setup its model's default",
+            "Makes this setup the one an app gets when it names the model itself. " + ManageOff,
+            OneArg("setup", "The setup's name, from list_models."), true, true),
     };
 
     /// <summary>Handles one JSON-RPC message (or a batch); null when there's nothing to send back (a notification or a response).</summary>
@@ -218,7 +278,7 @@ public sealed class McpServer
                 return Result(id, new JsonObject());
             case "tools/list":
                 var list = new JsonArray();
-                foreach (var t in Tools.Where(t => !caller.ReadOnly || !t.Control))
+                foreach (var t in Tools.Where(t => (!caller.ReadOnly || !t.Control) && (!t.Manage || caller.CanManage)))
                     list.Add(new JsonObject
                     {
                         ["name"] = t.Name,
@@ -228,7 +288,7 @@ public sealed class McpServer
                         ["annotations"] = new JsonObject
                         {
                             ["readOnlyHint"] = !t.Control,
-                            ["destructiveHint"] = t.Control && t.Name != "start_model",
+                            ["destructiveHint"] = t.Control && t.Name is not ("start_model" or "create_profile" or "add_setup"),
                             ["idempotentHint"] = true,
                             ["openWorldHint"] = false,
                         },
@@ -239,13 +299,17 @@ public sealed class McpServer
                 var name = p["name"]?.GetValueKind() == JsonValueKind.String ? (string?)p["name"] : null;
                 if (name is null || Tools.All(t => t.Name != name)) return Error(id, -32602, $"Unknown tool: {name}");
                 var args = p["arguments"] as JsonObject ?? new JsonObject();
-                bool control = Tools.First(t => t.Name == name).Control;
+                var tool = Tools.First(t => t.Name == name);
+                bool control = tool.Control;
                 McpToolResult r = McpToolResult.Error("Cancelled after it started; it may have completed. Check list_models.");
                 var outcome = McpOutcome.Cancelled;
                 try
                 {
                     if (control && caller.ReadOnly) (r, outcome) = (McpToolResult.Error(NotFromOtherDevices), McpOutcome.Refused);
                     else if (control && !caller.Authorized) (r, outcome) = (McpToolResult.Error(NeedsToken), McpOutcome.Refused);
+                    else if (tool.Manage && !caller.CanManage) (r, outcome) = (McpToolResult.Error(ManageOff), McpOutcome.Refused);
+                    else if (tool.Manage && ++caller.ManageCalls > caller.MaxManageCalls)
+                        (r, outcome) = (McpToolResult.Error($"At most {caller.MaxManageCalls} creates, edits or deletes in one request. Send the rest separately."), McpOutcome.Refused);
                     else if (control && ++caller.ControlCalls > caller.MaxControlCalls)
                         (r, outcome) = (McpToolResult.Error($"At most {caller.MaxControlCalls} starts, stops or switches in one request. Send the rest separately."), McpOutcome.Refused);
                     else
@@ -262,10 +326,13 @@ public sealed class McpServer
                     // 0.62.0 review: every control call is reported with its own result, refused, failed or cancelled included.
                     if (control && caller.OnControl is { } report)
                     {
-                        var arg = Arg(args, "name") ?? Arg(args, "profile") ?? "";
+                        var arg = Arg(args, "profile") ?? Arg(args, "setup") ?? Arg(args, "name") ?? "";
                         try { report(name, arg.Length > 100 ? arg[..100] + "…" : arg, r, outcome); } catch (Exception) { }
                     }
                 }
+                // 0.62.1 review L1: another device gets control results and failures without this PC's paths (an own model's
+                // file, a log line); the reading tools redact their own answers.
+                if (caller.Remote && (control || outcome == McpOutcome.Failed)) r = r with { Text = RedactText(r.Text) };
                 return Result(id, new JsonObject
                 {
                     ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = r.Text }),
@@ -275,6 +342,16 @@ public sealed class McpServer
             default:
                 return Error(id, -32601, $"Method not found: {method}");
         }
+    }
+
+    private static string RedactText(string text)
+    {
+        try
+        {
+            if (JsonNode.Parse(text) is JsonObject or JsonArray) return McpRedact.Json(JsonNode.Parse(text))!.ToJsonString(McpJson.Indented);
+        }
+        catch (JsonException) { }
+        return McpRedact.Text(text);
     }
 
     private JsonObject ServerInfo() => new() { ["name"] = Name, ["title"] = "Gufo Manager", ["version"] = _version };

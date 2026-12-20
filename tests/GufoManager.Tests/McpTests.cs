@@ -41,10 +41,14 @@ public class McpTests
         var r = await Ask(new McpServer(new FakeTools(), "x"), """{"jsonrpc":"2.0","id":"a","method":"tools/list"}""");
         var tools = r["result"]!["tools"]!.AsArray();
         Assert.Equal(new[] { "list_models", "memory_use", "list_profiles", "recent_errors", "benchmark_results", "model_updates",
-                             "settings_advice", "start_model", "stop_model", "switch_profile" },
+                             "settings_advice", "start_model", "stop_model", "switch_profile",
+                             "create_profile", "edit_profile", "delete_profile", "add_setup", "edit_setup", "delete_setup", "set_default_setup" },
             tools.Select(t => (string?)t!["name"]));
         Assert.All(tools.Take(7), t => Assert.True((bool)t!["annotations"]!["readOnlyHint"]!));
-        Assert.All(tools.Skip(7), t => Assert.Contains("off until the user turns them on", (string?)t!["description"]));
+        Assert.All(tools.Skip(7).Take(3), t => Assert.Contains("off until the user turns them on", (string?)t!["description"]));
+        // Redesign: creating, editing and deleting, behind their own switch.
+        Assert.All(tools.Skip(10), t => Assert.Contains("creating, editing and deleting profiles and setups through MCP or the REST API is off", (string?)t!["description"]));
+        Assert.All(tools.Skip(10), t => Assert.False((bool)t!["annotations"]!["readOnlyHint"]!));
         // 0.33.0: the new read tools take an optional argument or none, so calling them bare always works.
         Assert.All(tools.Skip(3).Take(4), t => Assert.Null(t!["inputSchema"]!["required"]));
         Assert.Equal("a", (string?)r["id"]);

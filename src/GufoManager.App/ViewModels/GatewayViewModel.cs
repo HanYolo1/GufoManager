@@ -89,6 +89,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         _mcpForDevices = host.Settings.GatewayMcp;
         _mcpControlForDevices = host.Settings.GatewayMcpControl;
         _restForDevices = host.Settings.GatewayRest;
+        _manageForDevices = host.Settings.GatewayManage;
         _setting = false;
         foreach (var r in host.Settings.GatewayRanges) Ranges.Add(new GatewayRangeRow(r));
         foreach (var b in host.Settings.GatewayBlocked.Distinct())
@@ -195,6 +196,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         Mcp = s.GatewayMcp && s.McpEnabled,
         McpControl = s.GatewayMcpControl && s.McpControl,
         Rest = s.GatewayRest,
+        Manage = s.GatewayManage && s.McpManage,
     };
 
     /// <summary>0.62.0: answers MCP requests from other devices (set by the main view model).</summary>
@@ -205,6 +207,31 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     /// <summary>Why the REST API isn't in effect though ticked; empty when it is.</summary>
     public string RestNote => !McpForDevices || !RestForDevices || RequireKey ? "" : "Not in effect: it needs Require a key on.";
+
+    /// <summary>Redesign: with control, allowed devices may also create, edit and delete profiles and setups.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ManageNote))] private bool _manageForDevices;
+
+    /// <summary>Why it isn't in effect though ticked; empty when it is.</summary>
+    public string ManageNote => !McpForDevices || !McpControlForDevices || !ManageForDevices ? ""
+        : McpControlNote.Length > 0 ? "Not in effect: starting and stopping isn't in effect (see above)."
+        : !_host.Settings.McpManage ? "Not in effect: turn on creating, editing and deleting for agent tools in Settings."
+        : "";
+
+    partial void OnManageForDevicesChanged(bool value)
+    {
+        if (_setting) return;
+        if (value && !Shell.ConfirmRisky("Devices with the Gateway's key will be able to create, edit and delete your profiles and setups through MCP" +
+                (RestForDevices ? " and the REST API" : "") + ": names, context and a few run settings, never engines, options, paths or ports. " +
+                "Each change is written to Activity and can be undone. Allow it?", "Gateway: other devices"))
+        {
+            _setting = true; ManageForDevices = false; _setting = false;
+            return;
+        }
+        _host.Settings.GatewayManage = value;
+        _host.Save();
+        AccessChanged();
+        _host.Activity.Record(value ? "Gateway: other devices with the key can create, edit and delete profiles and setups" : "Gateway: other devices can no longer create, edit or delete profiles and setups");
+    }
 
     partial void OnRestForDevicesChanged(bool value)
     {
@@ -223,7 +250,7 @@ public sealed partial class GatewayViewModel : ObservableObject
     }
 
     /// <summary>0.62.0: allowed devices may also start, stop and switch through MCP.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(McpControlNote))] private bool _mcpControlForDevices;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(McpControlNote)), NotifyPropertyChangedFor(nameof(ManageNote))] private bool _mcpControlForDevices;
 
     /// <summary>Why control isn't in effect though ticked (key off, or MCP control off in Settings); empty when it is.</summary>
     public string McpControlNote => !McpForDevices || !McpControlForDevices ? ""
@@ -234,7 +261,8 @@ public sealed partial class GatewayViewModel : ObservableObject
     partial void OnMcpControlForDevicesChanged(bool value)
     {
         if (_setting) return;
-        if (value && !Shell.ConfirmRisky("Devices with the Gateway's key will be able to start and stop your servers and switch profiles through MCP. " +
+        if (value && !Shell.ConfirmRisky("Devices with the Gateway's key will be able to start and stop your servers and switch profiles through MCP" +
+                (RestForDevices ? " and the REST API" : "") + ". " +
                 "Gufo Manager's memory check and busy checks still apply, and each action is written to Activity. Allow it?", "Gateway: other devices"))
         {
             _setting = true; McpControlForDevices = false; _setting = false;
@@ -251,7 +279,7 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     partial void OnMcpForDevicesChanged(bool value)
     {
-        OnPropertyChanged(nameof(McpControlNote)); OnPropertyChanged(nameof(RestNote));
+        OnPropertyChanged(nameof(McpControlNote)); OnPropertyChanged(nameof(RestNote)); OnPropertyChanged(nameof(ManageNote));
         if (_setting) return;
         _host.Settings.GatewayMcp = value;
         _host.Save();
@@ -303,7 +331,7 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     partial void OnRequireKeyChanged(bool value)
     {
-        OnPropertyChanged(nameof(ShowKey)); OnPropertyChanged(nameof(RestNote));
+        OnPropertyChanged(nameof(ShowKey)); OnPropertyChanged(nameof(RestNote)); OnPropertyChanged(nameof(McpControlNote)); OnPropertyChanged(nameof(ManageNote));
         if (_setting) return;
         if (!value && NetworkOn && !Shell.ConfirmRisky("Without the key, any device on the allowed networks can use your models. Stop asking for it?", "Gateway: other devices"))
         {

@@ -121,6 +121,9 @@ public sealed class AppHost
         return true;
     }
 
+    /// <summary>A setup's name changed elsewhere (MCP): every list shows the new one.</summary>
+    public void RaiseNicknamesChanged() => NicknamesChanged?.Invoke();
+
     /// <summary>A server card's note button was pressed: the Models page acts on it.</summary>
     public event Action<ModelNotice>? ModelNoticeActed;
     public void ActOn(ModelNotice notice) => ModelNoticeActed?.Invoke(notice);

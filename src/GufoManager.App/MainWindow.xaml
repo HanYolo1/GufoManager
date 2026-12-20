@@ -2244,7 +2244,7 @@
                                 <WrapPanel Margin="0,0,0,8">
                                     <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Apps send every request to one address."/>
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="About the Gateway" Margin="2,-12,0,-12"
-                                            ToolTip="Apps send every request to one address and name a model. Gufo Manager passes the request to the server running that model. Optional. Gufo Manager never picks a model on its own: only the model the app names, or your profiles' aliases. It listens on this PC only unless you let other devices in below, stores nothing that's asked or answered, and each answer says which server gave it (X-Gufo-Served-By). Servers' own addresses keep working."/>
+                                            ToolTip="Apps send every request to one address and name a model. Gufo Manager passes the request to the server running that model. Optional. Gufo Manager never picks a model on its own: only the setup or model the app names. It listens on this PC only unless you let other devices in below, stores nothing that's asked or answered, and each answer says which server gave it (X-Gufo-Served-By). Servers' own addresses keep working."/>
                                 </WrapPanel>
                                 <Button Content="Turn on" Style="{StaticResource Primary}" Command="{Binding TurnOnCommand}" HorizontalAlignment="Left"
                                         Visibility="{Binding IsOn, Converter={StaticResource FalseToVisible}}"/>
@@ -2329,6 +2329,11 @@
                                               ToolTip="Needs Require a key, and starting and stopping for agent tools on in Settings. The memory check and busy checks apply, and each action is written to Activity with the device's address."/>
                                     <TextBlock Text="{Binding McpControlNote}" Style="{StaticResource Hint}" Margin="56,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                                Visibility="{Binding McpControlNote, Converter={StaticResource TextToVisible}}"/>
+                                    <CheckBox IsChecked="{Binding ManageForDevices}" IsEnabled="{Binding McpControlForDevices}" MinWidth="0" Margin="56,4,0,0" Content="Also let them create, edit and delete profiles and setups"
+                                              AutomationProperties.Name="Also let other devices create, edit and delete profiles and setups"
+                                              ToolTip="Names, context and a few run settings, never engines, options, paths or ports. A running setup can't be changed. Needs the same as starting and stopping, plus the matching setting for agent tools in Settings. Each change is in Activity and can be undone."/>
+                                    <TextBlock Text="{Binding ManageNote}" Style="{StaticResource Hint}" Margin="84,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                               Visibility="{Binding ManageNote, Converter={StaticResource TextToVisible}}"/>
                                     <CheckBox IsChecked="{Binding RestForDevices}" IsEnabled="{Binding McpForDevices}" MinWidth="0" Margin="28,4,0,0" Content="Also answer as a REST API"
                                               AutomationProperties.Name="Also let other devices use the same tools as a REST API"
                                               ToolTip="For scripts and apps that don't speak MCP: GET /gufo/v1/models, and POST /gufo/v1/models/{name}/start or /stop and /gufo/v1/profiles/{name}/switch when starting and stopping is allowed above. Always needs the key."/>
@@ -3103,6 +3108,11 @@
                                             <Button Style="{StaticResource Info}" AutomationProperties.Name="About letting agent tools control servers" Margin="0,-12,0,-12"
                                                     ToolTip="They can also switch profiles. Off by default. When on, Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would pass your GPU memory warning."/>
                                         </ui:InfoAfter>
+                                        <CheckBox IsChecked="{Binding McpManage}" IsEnabled="{Binding McpControl}" Margin="28,2,0,1" MinWidth="0"
+                                                  AutomationProperties.Name="Also let agent tools create, edit and delete profiles and setups"
+                                                  ToolTip="Off by default. Names, context and a few run settings only, never engines, options, paths or ports, and never a running setup. Each change is in Activity and can be undone.">
+                                            <TextBlock Text="Also let them create, edit and delete profiles and setups" TextWrapping="Wrap"/>
+                                        </CheckBox>
                                         <!-- 0.59.2: the port and the token, rarely changed, folded -->
                                         <ToggleButton x:Name="McpMore" Cursor="Hand" Padding="0,4" Margin="0,6,0,0"
                                                       HorizontalAlignment="Left" AutomationProperties.Name="Port and token" ToolTip="Show the port and the token">

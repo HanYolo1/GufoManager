@@ -167,6 +167,9 @@ public sealed class AppSettings
 
     /// <summary>Let agents start and stop servers and switch task profiles through MCP (off until the user turns it on).</summary>
     public bool McpControl { get; set; }
+    /// <summary>Redesign: with <see cref="McpControl"/>, agent tools may also create, edit and delete profiles and setups
+    /// (their safe settings only). Off by default.</summary>
+    public bool McpManage { get; set; }
     /// <summary>0.47.0: Advanced view (every option) or Simple (expert options hidden). Null until first decided: Simple for a new install, Advanced for an existing one.</summary>
     public bool? AdvancedView { get; set; }
 
@@ -211,6 +214,9 @@ public sealed class AppSettings
     /// <summary>Redesign: with <see cref="GatewayMcp"/>, allowed devices may also use the same tools as a REST API at
     /// /gufo/v1 (always with the key; start, stop and switch only with <see cref="GatewayMcpControl"/>). Off by default.</summary>
     public bool GatewayRest { get; set; }
+    /// <summary>Redesign: with <see cref="GatewayMcpControl"/> and <see cref="McpManage"/>, allowed devices may also create,
+    /// edit and delete profiles and setups. Off by default; only with the key.</summary>
+    public bool GatewayManage { get; set; }
     /// <summary>0.61.0: the Gateway's key for other devices. A secret: left out of saved settings files and Activity.</summary>
     public string? GatewayKey { get; set; }
     /// <summary>0.46.0: the task profile last switched to; the Gateway's profile when what runs matches none.</summary>

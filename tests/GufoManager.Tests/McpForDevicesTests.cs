@@ -315,15 +315,35 @@ public class McpForDevicesTests
     [Fact]
     public void Rest_paths_are_the_mcp_tools_with_one_name_each()
     {
-        Assert.Equal(("GET", "list_models"), GatewayHost.RestTool("/gufo/v1/models") is { } l ? (l.Method, l.Tool) : default);
-        var start = GatewayHost.RestTool("/gufo/v1/models/Long%20chat/start")!.Value;
-        Assert.Equal(("POST", "start_model", "Long chat"), (start.Method, start.Tool, (string?)start.Arguments["name"]));
-        Assert.Equal("stop_model", GatewayHost.RestTool("/gufo/v1/models/qwen4-35b/stop")!.Value.Tool);
-        var sw = GatewayHost.RestTool("/gufo/v1/profiles/Coding/switch")!.Value;
+        Assert.Equal("list_models", GatewayHost.RestTool("GET", "/gufo/v1/models")!.Value.Tool);
+        var start = GatewayHost.RestTool("POST", "/gufo/v1/models/Long%20chat/start")!.Value;
+        Assert.Equal(("start_model", "Long chat"), (start.Tool, (string?)start.Arguments["name"]));
+        Assert.Equal("stop_model", GatewayHost.RestTool("POST", "/gufo/v1/models/qwen4-35b/stop")!.Value.Tool);
+        var sw = GatewayHost.RestTool("POST", "/gufo/v1/profiles/Coding/switch")!.Value;
         Assert.Equal(("switch_profile", "Coding"), (sw.Tool, (string?)sw.Arguments["profile"]));
+        // Creating, editing and deleting: one path, a method each; a body only where it carries settings.
+        Assert.Equal(("list_profiles", false), GatewayHost.RestTool("GET", "/gufo/v1/profiles") is { } lp ? (lp.Tool, lp.Body) : default);
+        Assert.Equal(("create_profile", true), GatewayHost.RestTool("POST", "/gufo/v1/profiles") is { } cp ? (cp.Tool, cp.Body) : default);
+        Assert.Equal("edit_profile", GatewayHost.RestTool("PATCH", "/gufo/v1/profiles/Coding")!.Value.Tool);
+        Assert.Equal("delete_profile", GatewayHost.RestTool("DELETE", "/gufo/v1/profiles/Coding")!.Value.Tool);
+        Assert.Equal("add_setup", GatewayHost.RestTool("POST", "/gufo/v1/setups")!.Value.Tool);
+        var es = GatewayHost.RestTool("PATCH", "/gufo/v1/setups/long")!.Value;
+        Assert.Equal(("edit_setup", "long", true), (es.Tool, (string?)es.Arguments["setup"], es.Body));
+        Assert.Equal("delete_setup", GatewayHost.RestTool("DELETE", "/gufo/v1/setups/long")!.Value.Tool);
+        Assert.Equal("set_default_setup", GatewayHost.RestTool("POST", "/gufo/v1/setups/long/default")!.Value.Tool);
+        Assert.Equal(new[] { "PATCH", "DELETE" }, GatewayHost.RestMethods("/gufo/v1/setups/long"));
+        Assert.Null(GatewayHost.RestTool("GET", "/gufo/v1/models/x/start"));
         foreach (var bad in new[] { "/gufo/v1", "/gufo/v1/models/x", "/gufo/v1/models/x/delete", "/gufo/v2/models", "/gufo/v1/models//start",
-                     "/gufo/v1/models/a/b/start", "/gufo/v1/profiles/x/start", "/gufo/v1/models/%00/start", "/gufo/v1/models/" + new string('a', 201) + "/start" })
-            Assert.Null(GatewayHost.RestTool(bad));
+                     "/gufo/v1/models/a/b/start", "/gufo/v1/profiles/x/start", "/gufo/v1/models/%00/start", "/gufo/v1/models/" + new string('a', 201) + "/start",
+                     "/gufo/v1/models/a%E2%80%AEb/start", "/gufo/v1/setups/a%E2%80%A8b", "/gufo/v1/profiles/a%E2%80%8Bb/switch" })
+            Assert.Empty(GatewayHost.RestMethods(bad));
+        // The body adds settings; it can't replace the name in the path.
+        var args = GatewayHost.RestArguments(es.Arguments, true, Encoding.UTF8.GetBytes("{\"setup\":\"other\",\"context\":65536}"), out var err)!;
+        Assert.Null(err);
+        Assert.Equal(("long", 65536), ((string?)args["setup"], (int)args["context"]!));
+        Assert.Null(GatewayHost.RestArguments(es.Arguments, true, Encoding.UTF8.GetBytes("[1]"), out err));
+        Assert.NotNull(err);
+        Assert.Single(GatewayHost.RestArguments(sw.Arguments, false, Encoding.UTF8.GetBytes("{\"profile\":\"x\",\"more\":1}"), out _)!);
     }
 
     [Fact]
@@ -365,10 +385,12 @@ public class McpForDevicesTests
         Assert.Equal(404, GatewayHost.RemoteRefusal(Req("GET", "/gufo/v1/models"), 41100, phone, Net(rest: false))?.Status);
         Assert.Equal(404, GatewayHost.RemoteRefusal(Req("GET", "/gufo/v1/models"), 41100, phone, Net(mcp: false))?.Status);
         // Never without a key, also for reading (and with none asked for, nothing to check it against).
-        Assert.Contains("Require a key", GatewayHost.RemoteRefusal(Req("GET", "/gufo/v1/models", auth: null), 41100, phone, Net(requireKey: false))?.Text);
+        Assert.Equal(404, GatewayHost.RemoteRefusal(Req("GET", "/gufo/v1/models", auth: null), 41100, phone, Net(requireKey: false))?.Status);
         Assert.Equal(401, GatewayHost.RemoteRefusal(Req("GET", "/gufo/v1/models", auth: "Bearer wrong"), 41100, phone, Net())?.Status);
         Assert.Equal(405, GatewayHost.RemoteRefusal(Req("GET", "/gufo/v1/models/x/start"), 41100, phone, Net())?.Status);
         Assert.Equal(405, GatewayHost.RemoteRefusal(Req("POST", "/gufo/v1/models"), 41100, phone, Net())?.Status);
+        Assert.Null(GatewayHost.RemoteRefusal(Req("PATCH", "/gufo/v1/setups/long"), 41100, phone, Net()));
+        Assert.Equal(405, GatewayHost.RemoteRefusal(Req("PUT", "/gufo/v1/setups/long"), 41100, phone, Net())?.Status);
         Assert.Equal(404, GatewayHost.RemoteRefusal(Req("POST", "/gufo/v1/models/x/delete"), 41100, phone, Net())?.Status);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Req("POST", "/gufo/v1/models/x/start", origin: "http://100.92.0.5:41100"), 41100, phone, Net())?.Status);
         var fetch = Req("GET", "/gufo/v1/models");
@@ -388,7 +410,7 @@ public class McpForDevicesTests
         var tools = new FakeTools();
         var server = new McpServer(tools, "test");
         var reported = new List<(string Tool, string Arg, McpOutcome Outcome)>();
-        var rest = GatewayHost.RestTool("/gufo/v1/models/llm/stop")!.Value;
+        var rest = GatewayHost.RestTool("POST", "/gufo/v1/models/llm/stop")!.Value;
         var rpc = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call", ["params"] = new JsonObject { ["name"] = rest.Tool, ["arguments"] = rest.Arguments } }.ToJsonString();
         var refused = GatewayHost.RestAnswer(await server.HandleTextAsync(rpc, McpCaller.OtherDevice(false, (t, a, _, o) => reported.Add((t, a, o)))));
         Assert.Equal(403, refused.Status);
@@ -398,5 +420,60 @@ public class McpForDevicesTests
         Assert.Equal(new[] { "stop_model" }, tools.Calls);
         Assert.True(tools.LastRemote);
         Assert.Equal(new[] { ("stop_model", "llm", McpOutcome.Refused), ("stop_model", "llm", McpOutcome.Done) }, reported);
+    }
+
+    [Fact]
+    public async Task Manage_tools_need_their_own_switch_and_at_most_three_go_in_a_request()
+    {
+        var tools = new FakeTools();
+        var server = new McpServer(tools, "test");
+        string Call(string tool, int id = 2) => "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool + "\",\"arguments\":{\"setup\":\"long\"}}}";
+        var manage = McpServer.Tools.Where(t => t.Manage).Select(t => t.Name).ToList();
+        Assert.Equal(new[] { "create_profile", "edit_profile", "delete_profile", "add_setup", "edit_setup", "delete_setup", "set_default_setup" }, manage);
+        Assert.All(McpServer.Tools.Where(t => t.Manage), t => Assert.True(t.Control));
+        // Another device with control but without the switch: not listed, refused, reported, nothing run.
+        var reported = new List<(string, McpOutcome)>();
+        var noManage = McpCaller.OtherDevice(true, (t, _, _, o) => reported.Add((t, o)));
+        var listed = JsonNode.Parse((await server.HandleTextAsync(List, noManage))!)!["result"]!["tools"]!.AsArray().Select(t => (string)t!["name"]!).ToList();
+        Assert.DoesNotContain("edit_setup", listed);
+        Assert.Contains("start_model", listed);
+        var refused = JsonNode.Parse((await server.HandleTextAsync(Call("delete_setup"), noManage))!)!["result"]!;
+        Assert.Equal(McpServer.ManageOff, (string)refused["content"]![0]!["text"]!);
+        Assert.Equal(403, GatewayHost.RestAnswer(JsonNode.Parse((await server.HandleTextAsync(Call("delete_setup"), noManage))!)!.ToJsonString()).Status);
+        Assert.Empty(tools.Calls);
+        Assert.Contains(("delete_setup", McpOutcome.Refused), reported);
+        // The switch without control does nothing either.
+        Assert.False(McpCaller.OtherDevice(false, null, manage: true).CanManage);
+        // With it: listed and run, but at most 3 in one batch.
+        var with = McpCaller.OtherDevice(true, null, manage: true);
+        Assert.Contains("edit_setup", JsonNode.Parse((await server.HandleTextAsync(List, with))!)!["result"]!["tools"]!.AsArray().Select(t => (string)t!["name"]!));
+        var local = new McpCaller { Authorized = true };
+        var batch = "[" + string.Join(",", Enumerable.Range(1, 4).Select(i => Call("set_default_setup", i))) + "]";
+        var answers = JsonNode.Parse((await server.HandleTextAsync(batch, local))!)!.AsArray();
+        Assert.Equal(3, tools.Calls.Count(c => c == "set_default_setup"));
+        Assert.Contains("At most 3", (string)answers[3]!["result"]!["content"]![0]!["text"]!);
+        // Without the MCP token on this PC: refused like the other control tools.
+        Assert.Contains("token", (string)JsonNode.Parse((await server.HandleTextAsync(Call("edit_setup"), new McpCaller { Authorized = false }))!)!["result"]!["content"]![0]!["text"]!);
+    }
+
+    [Fact]
+    public async Task Control_results_and_failures_reach_other_devices_without_paths()
+    {
+        var server = new McpServer(new PathTools(), "test");
+        string Call(string tool) => "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool + "\",\"arguments\":{\"name\":\"x\"}}}";
+        var remote = McpCaller.OtherDevice(true, null);
+        var started = (string)JsonNode.Parse((await server.HandleTextAsync(Call("start_model"), remote))!)!["result"]!["content"]![0]!["text"]!;
+        Assert.DoesNotContain(@"D:\\models", started);
+        var failed = (string)JsonNode.Parse((await server.HandleTextAsync(Call("stop_model"), remote))!)!["result"]!["content"]![0]!["text"]!;
+        Assert.DoesNotContain(@"D:\\models", failed);
+        // This PC sees them whole.
+        Assert.Contains(@"D:\\models", (string)JsonNode.Parse((await server.HandleTextAsync(Call("start_model"), new McpCaller()))!)!["result"]!["content"]![0]!["text"]!);
+    }
+
+    private sealed class PathTools : IMcpTools
+    {
+        public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct) => name == "stop_model"
+            ? throw new IOException(@"Couldn't read D:\\models\\mine\\own.gguf")
+            : Task.FromResult(new McpToolResult(@"Starting the text server (D:\\models\\mine\\own.gguf)."));
     }
 }
