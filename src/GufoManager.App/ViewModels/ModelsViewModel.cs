@@ -104,8 +104,11 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public bool NeedsExtension => !Installed && Model.NeedsExtension;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTask), nameof(TaskText), nameof(CanGet))]
+    [NotifyPropertyChangedFor(nameof(IsTask), nameof(TaskText), nameof(CanGet), nameof(IsQueued))]
     private string _status;
+
+    /// <summary>0.63.0: waiting its turn in the queue; Remove takes it off.</summary>
+    public bool IsQueued => Status == "queued";
 
     /// <summary>A task in progress for this model (queued, downloading, checking).</summary>
     public bool IsTask => ModelBrowse.IsTask(Status);
@@ -170,6 +173,11 @@ public sealed partial class ModelsViewModel : ObservableObject
     private readonly DownloadMonitor _monitor = new();
     private readonly Dictionary<string, long> _sizes = new();
     private bool _wasDownloading;
+    /// <summary>0.63.0: a gufo download this Gufo Manager didn't start (a terminal, another copy); 0 when none.</summary>
+    private int _otherDownloadPid;
+    private string _otherDownloadWhat = "";
+    private DateTime? _otherDownloadStart;
+    private bool _cancelling;
 
     public JobQueue Jobs { get; }
     /// <summary>Every model in Gufo's catalog (installed or not).</summary>
@@ -239,6 +247,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         {
             if (e.PropertyName == nameof(JobQueue.StatusText) && !_wasDownloading) ProgressText = Jobs.StatusText;
             if (e.PropertyName == nameof(JobQueue.Current) && Jobs.IsBusy) OutputVisible = true;
+            if (e.PropertyName == nameof(JobQueue.Current)) OnPropertyChanged(nameof(CanCancel));
         };
     }
 
@@ -630,10 +639,119 @@ public sealed partial class ModelsViewModel : ObservableObject
         if (row is { Installed: true }) Shell.OpenFolder(Path.Combine(ModelsDir, row.Id));
     }
 
+    /// <summary>0.63.0: a task (or a download started elsewhere) runs that Cancel can stop.</summary>
+    public bool CanCancel => !_cancelling && (Jobs.IsBusy || _otherDownloadPid != 0);
+
+    private void SetOtherDownload(int pid, string what, DateTime? started)
+    {
+        if (pid == _otherDownloadPid && what == _otherDownloadWhat && started == _otherDownloadStart) return;
+        _otherDownloadPid = pid;
+        _otherDownloadWhat = what;
+        _otherDownloadStart = started;
+        OnPropertyChanged(nameof(CanCancel));
+    }
+
+    private void SetCancelling(bool on) { _cancelling = on; OnPropertyChanged(nameof(CanCancel)); }
+
+    /// <summary>
+    /// 0.63.0: stops the running task. For a download it first asks whether to keep the part downloaded (installing
+    /// again carries on from it) or delete it to free the space; either way it is written to Activity.
+    /// </summary>
+    [RelayCommand]
+    private async Task CancelTask()
+    {
+        if (_cancelling) return;
+        SetCancelling(true);
+        try { await CancelTaskCoreAsync(); }
+        finally { SetCancelling(false); }
+    }
+
+    private async Task CancelTaskCoreAsync()
+    {
+        var job = Jobs.Current;
+        int otherPid = job is null ? _otherDownloadPid : 0;
+        if (job is null && otherPid == 0) return;
+        var otherWhat = _otherDownloadWhat;
+        var otherStart = _otherDownloadStart;
+        bool download = job is null || job.Args is ["model", "install" or "update", ..];
+        var what = job?.Label ?? $"Downloading {otherWhat}";
+        // Only the files this download wrote: since the job started, or since the process elsewhere started.
+        DateTime since = job is not null ? Jobs.CurrentStartedUtc : (otherStart ?? DateTime.Now).ToUniversalTime();
+        bool dirOk = Path.IsPathRooted(ModelsDir) && Directory.Exists(ModelsDir);
+        var downloads = dirOk ? Path.Combine(ModelsDir, "downloads") : "";
+        bool delete = false;
+        if (download)
+        {
+            long bytes = dirOk ? DownloadMonitor.SizeOf(DownloadMonitor.PartialFilesSince(downloads, since)) : 0;
+            var queued = job is not null && Jobs.QueuedCount > 0
+                ? $" The {Jobs.QueuedCount} task{(Jobs.QueuedCount == 1 ? "" : "s")} queued after it still run; Remove takes a download off the queue." : "";
+            var elsewhere = job is null ? " It was started outside Gufo Manager (a terminal or another copy); this stops it there too." : "";
+            var pick = Shell.AskChoice("Cancel the download", $"Stop \"{what}\"?{elsewhere}{queued}", new[]
+            {
+                ("Keep what's downloaded", "Downloading it again later carries on from here."),
+                ("Delete the part downloaded", !dirOk ? "The models folder isn't set, so there's nothing here to delete."
+                    : bytes > 0 ? $"Frees about {Format.Size(bytes)} in {downloads} (only this download's files). This can't be undone." : "Nothing has been saved yet."),
+            }, "Stop", "Keep downloading");
+            if (pick is null) return;
+            delete = pick == 1;
+        }
+        else if (!Shell.Confirm($"Stop \"{what}\"?", "Cancel")) return;
+
+        delete &= dirOk;
+        (int Count, long Freed, List<string> Failed)? result = null;
+        async Task DeleteAsync() =>
+            result = await Task.Run(() => DownloadMonitor.DeletePartial(DownloadMonitor.PartialFilesSince(downloads, since)));
+
+        if (job is not null)
+        {
+            // It ended while the question was open: nothing to stop, and the next job may already be running.
+            if (!ReferenceEquals(Jobs.Current, job) || Jobs.CancelCurrent(delete ? DeleteAsync : null) is not { } ended)
+            {
+                AlreadyEnded(what);
+                return;
+            }
+            await ended;   // the delete ran before the next queued job started
+        }
+        else
+        {
+            // The pid was seen before the question; check it is still that same download before killing anything.
+            var now = await Task.Run(() => GufoProcesses.List().FirstOrDefault(p => p.Pid == otherPid));
+            if (!DownloadMonitor.SameDownload(now, otherPid, otherStart, otherWhat)) { AlreadyEnded(what); return; }
+            await GufoProcesses.KillAndWaitAsync(new[] { otherPid });
+            if (delete) await DeleteAsync();
+        }
+
+        if (!download) { _host.Activity.Record($"Cancelled: {what}"); return; }
+        if (!delete || result is not { } r) { _host.Activity.Record($"Cancelled: {what}; the part downloaded is kept, and downloading it again carries on from it"); return; }
+        var note = r.Failed.Count == 0 ? "" : $"; {r.Failed.Count} file(s) still in use weren't deleted";
+        _host.Activity.Record($"Cancelled: {what}; deleted the part downloaded ({r.Count} file(s), {Format.Size(r.Freed)}){note}", problem: r.Failed.Count > 0);
+        if (r.Failed.Count > 0) Shell.Error($"{r.Failed.Count} file(s) of this download in {downloads} are still in use and weren't deleted: {string.Join(", ", r.Failed.Take(3))}. Try again once nothing downloads.");
+        await RefreshAsync();
+    }
+
+    /// <summary>0.63.0: Cancel found the task already over (it finished or failed while the question was open).</summary>
+    private void AlreadyEnded(string what)
+    {
+        _host.Activity.Record($"\"{what}\" finished before it could be stopped; nothing was cancelled or deleted");
+        Shell.Info($"\"{what}\" finished before it could be stopped, so nothing was cancelled or deleted.");
+    }
+
+    /// <summary>0.63.0: takes a queued download off the queue, before it starts; written to Activity.</summary>
+    [RelayCommand]
+    private void RemoveQueued(ModelRowViewModel? row)
+    {
+        if (row is null || Jobs.RemoveQueued(row.Id) == 0) return;
+        row.Status = row.Model.Status;
+        _host.Activity.Record($"Removed {row.Name} from the download queue");
+    }
+
     /// <summary>Polls download progress (call from the UI timer with a fresh process list).</summary>
     public async Task PollDownloadsAsync(IReadOnlyList<GufoProcess> processes)
     {
         var st = _monitor.Poll(ModelsDir, processes, _sizes);
+        // "Elsewhere" means a gufo process none of our jobs started (not "our job isn't a download": our last one may still be exiting).
+        bool other = st is not null && !Jobs.IsOwnProcess(st.Pid);
+        SetOtherDownload(other ? st!.Pid : 0, other ? st!.What : "", other ? processes.FirstOrDefault(p => p.Pid == st!.Pid)?.StartedAt : null);
         if (st is null)
         {
             if (_wasDownloading)
@@ -648,7 +766,7 @@ public sealed partial class ModelsViewModel : ObservableObject
             return;
         }
         _wasDownloading = true;
-        bool mine = Jobs.Current?.Args is [ "model", "install" or "update", .. ];
+        bool mine = !other;
         var who = mine ? "" : "  (started elsewhere)";
         if (!st.Started)
         {

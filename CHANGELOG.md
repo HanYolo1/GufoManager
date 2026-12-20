@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.63.0
+
+- **Cancel downloads.** On the Models page, Cancel beside the progress stops the running task. For a download
+  you choose to keep what's downloaded, so downloading it again carries on from there, or delete it to free the
+  space (it says how much). Only that download's files are deleted, before the next queued download starts;
+  parts other models kept stay. It also stops a download started outside Gufo Manager, after checking it is still
+  the same process. If the task finished while you were deciding, it says so and changes nothing.
+- **Remove** takes a queued download off the queue before it starts.
+- Each cancel and removal is written to Activity.
+
 ## 0.62.2
 
 - **A server's "--host" counts every 127.x address as this PC**, so Extra options such as `--host 127.0.0.2`

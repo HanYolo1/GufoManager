@@ -63,7 +63,11 @@ public sealed partial class GufoCli
     }
 
     /// <summary>Runs gufo to completion. <paramref name="onText"/> receives output as it arrives.</summary>
-    public async Task<CommandResult> RunAsync(IEnumerable<string> args, Action<string>? onText = null, CancellationToken ct = default)
+    public Task<CommandResult> RunAsync(IEnumerable<string> args, Action<string>? onText = null, CancellationToken ct = default) =>
+        RunAsync(args, onText, null, ct);
+
+    /// <param name="onStarted">0.63.0: gets the process id once gufo has started.</param>
+    public async Task<CommandResult> RunAsync(IEnumerable<string> args, Action<string>? onText, Action<int>? onStarted, CancellationToken ct)
     {
         using var p = new Process { StartInfo = StartInfo(args) };
         var all = new StringBuilder();
@@ -71,6 +75,7 @@ public sealed partial class GufoCli
         void Emit(string s) { lock (gate) { all.Append(s); onText?.Invoke(s); } }
 
         p.Start();
+        onStarted?.Invoke(p.Id);
         p.StandardInput.Close();
         var outTask = Pump(p.StandardOutput, Emit, ct);
         var errTask = Pump(p.StandardError, Emit, ct);

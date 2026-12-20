@@ -234,7 +234,10 @@ Models page. The profile is yours afterwards: it isn't changed when the suggesti
   the GPU's memory. DeepSeek V4.1 Flash runs anyway: Gufo keeps its dense part in GPU memory and streams the rest
   from the SSD, more slowly, so its row says "Streams from the SSD", and starting it doesn't warn from its file size. One Download button per model; tick optional parts on the model first.
 - Downloads run one after another (`gufo model install`), and files are checked (`gufo model verify`) after a
-  download and once a month.
+  download and once a month. **Cancel**, beside the progress at the bottom, stops the running task. For a
+  download you choose to keep what's downloaded (downloading it again carries on from there) or delete it to free
+  the space; a download started outside Gufo Manager can be stopped the same way. A download still waiting has
+  **Remove** on its row. Each is written to Activity.
 - Each model links to Gufo's quality report where Gufo publishes one. A GGUF file you pick yourself, or options
   you type in "Extra options", are marked "not checked by Gufo's quality reports".
 - **Free up disk space...** (in the "..." menu) lists what can go: old Gufo versions kept for rollback,
