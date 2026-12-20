@@ -757,7 +757,7 @@ public class GatewayTests
         using var http = new HttpClient();
         http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "gm-test-key");
         var models = JsonNode.Parse(await http.GetStringAsync($"http://{lan}:{gw.Port}/v1/models"))!["data"]!.AsArray();
-        Assert.Contains(models, m => (string?)m!["id"] == "qwen4-35b-a3b-q4" && (bool?)m["gufo_running"] == false);
+        Assert.Contains(models, m => (string?)m!["id"] == "best" && (bool?)m["gufo_running"] == false);
         using var res = await http.PostAsync($"http://{lan}:{gw.Port}/v1/chat/completions",
             new StringContent("""{"model":"qwen4-35b-a3b-q4","messages":[]}""", Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
