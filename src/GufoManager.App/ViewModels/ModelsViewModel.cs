@@ -114,7 +114,7 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public bool IsTask => ModelBrowse.IsTask(Status);
     public string TaskText => IsTask ? char.ToUpperInvariant(Status[0]) + Status[1..] : "";
 
-    /// <summary>"Used by Text model": the servers set up to run it.</summary>
+    /// <summary>"In profiles: Coding, Voice chat": the profiles that run it.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(UnusedVisible))] private string _usedBy = "";
     /// <summary>Redesign: "Last used 5 weeks ago" for an installed model no setup ran for a while; "" otherwise.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(UnusedVisible))] private string _unused = "";
@@ -313,7 +313,6 @@ public sealed partial class ModelsViewModel : ObservableObject
                 return;
             }
             SelectionText = "";
-            var servers = _host.Settings.Servers.Select(p => (p.Name, p.Model)).ToList();
             var gpuTotal = GpuRoom?.Invoke()?.Total ?? 0;
             var updates = Core.Gufo.ModelUpdates.Find(cat, manifest, gpuTotal);
             foreach (var m in cat.Models.OrderBy(m => m.IsInstalled ? 0 : m.NeedsExtension ? 2 : 1).ThenBy(m => m.Kind).ThenBy(m => m.Id))
@@ -328,7 +327,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                     m.IsInstalled ? ModelParts.Outdated(m, manifest?.Find(m.Id)) : null, updates.FirstOrDefault(u => u.Id == m.Id));
                 foreach (var part in row.Parts) part.IsChosen = chosen.Contains(m.Id + "+" + part.Role);
                 row.Check = _host.Checks.Get(m.Id);
-                row.UsedBy = ModelBrowse.UsedBy(servers, m.Id);
+                row.UsedBy = ModelBrowse.InProfiles(_host.Settings, p => p.OwnModel is null && p.Model.Trim().Equals(m.Id, StringComparison.OrdinalIgnoreCase));
                 if (m.IsInstalled) row.Unused = Core.Servers.Setups.UnusedText(Core.Servers.Setups.LastUsed(_host.Settings, m.Id), DateTime.Now);
                 if (row.IsNewKind) row.NewKindSeenIn = _host.Settings.NewKindsSeen.GetValueOrDefault(m.Extension) ?? "";
                 row.KindPicked = PickKind;

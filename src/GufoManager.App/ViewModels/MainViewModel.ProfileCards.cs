@@ -40,7 +40,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>"No profile" for the picker's placeholder.</summary>
-    public string PickerHint => ProfileChips.Count == 0 ? "No profiles yet" : ProfileChips.Any(c => c.IsActive) ? "" : "None matches what runs";
+    public string PickerHint => ProfileChips.Count == 0 ? "No profiles yet" : ProfileChips.Any(c => c.IsActive) ? "" : "None";
 
     private ProfileChip? ChipFor(object? arg) => arg switch
     {
@@ -60,7 +60,7 @@ public sealed partial class MainViewModel
             var chip = ProfileChips.FirstOrDefault(c => c.Profile == p) ?? new ProfileChip(p, p.Name, false, "");
             var setups = p.Servers.Select(id => s.FindServer(id)).OfType<ServerProfile>().ToList();
             var models = setups.Count == 0 ? "Runs nothing (switching to it stops everything)"
-                : string.Join(", ", setups.Select(x => x.Nickname.Length > 0 ? x.Nickname : x.Name));
+                : string.Join(", ", setups.Select(x => x.DisplayName));
             long bytes = 0; bool known = setups.Count > 0;
             foreach (var x in setups)
             {
@@ -85,7 +85,6 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(PickerHint));
     }
 
-    [RelayCommand] private void OpenProfiles() => SelectedTab = Pages.Profiles;
 
     [RelayCommand]
     private void DuplicateProfile(object? arg)
@@ -166,12 +165,15 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Profiles page: the profile that starts with Gufo Manager, or none (the first entry).</summary>
-    public IReadOnlyList<ProfileChip?> StartupChoices => new ProfileChip?[] { null }.Concat(ProfileChips).ToList();
+    public IReadOnlyList<ProfileChip> StartupChoices => new[] { NoProfile }.Concat(ProfileChips).ToList();
+    /// <summary>"None": the startup picker's first entry.</summary>
+    private static readonly ProfileChip NoProfile = new(new TaskProfile { Id = "", Name = "None" }, "None", false, "");
     public ProfileChip? StartupPick
     {
-        get => ProfileChips.FirstOrDefault(c => c.Profile.Id == _host.Settings.StartupProfileId);
+        get => ProfileChips.FirstOrDefault(c => c.Profile.Id == _host.Settings.StartupProfileId) ?? NoProfile;
         set
         {
+            if (value == NoProfile) value = null;
             var id = value?.Profile.Id;
             if (_host.Settings.StartupProfileId == id) return;
             _host.Settings.StartupProfileId = id;

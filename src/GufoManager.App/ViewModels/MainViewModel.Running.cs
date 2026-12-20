@@ -60,8 +60,8 @@ public sealed partial class MainViewModel
             it.HasNotice = t.HasModelNotice;
             it.NoticeAction = t.ModelNoticeAction;
             Facts(it, t.HasModelNotice ? t.ModelNoticeText : null,
-                t.State == ServerState.Running ? "Running" : t.StateLabel + (loading ? LoadingFor(t.Profile) : ""),
-                Short(t.GpuText), t.UsedByText, t.ContextMeterText, t.ShowStatusDetail ? t.StatusDetail : "");
+                t.State == ServerState.Running ? "" : t.StateLabel + (loading ? LoadingFor(t.Profile) : ""),
+                outside ? "" : ModelFact(t.Profile, it.Title), Short(t.GpuText) is { Length: > 0 } tg ? tg : outside ? "" : SizeFact(t.Profile), outside ? "" : ContextFact(t.Profile), t.UsedByText, t.ContextMeterText, t.ShowStatusDetail ? t.StatusDetail : "");
             if (t.HasModelNotice && t.ModelNoticeDetail.Length > 0) it.LineTip = t.ModelNoticeDetail;
             if (!outside) saveNeeded |= Track(t.Profile, loading, t.State == ServerState.Running, now);
             list.Add(it);
@@ -75,7 +75,9 @@ public sealed partial class MainViewModel
             it.TypeText = r.IsManaged ? (r.IsOtherEngine ? r.KindTitle : r.Kind.DisplayName()) : $"{r.Kind.DisplayName()}, started by another app";
             it.Tone = r.Tone;
             it.CanRestart = false;
-            Facts(it, null, r.IsLoading ? "Loading" + (r.Profile is { } lp ? LoadingFor(lp) : "") : "Running", r.OnNpu ? "on the NPU" : "", Short(r.GpuText), r.UsedBy,
+            Facts(it, null, r.IsLoading ? "Loading" + (r.Profile is { } lp ? LoadingFor(lp) : "") : "",
+                r.Profile is { } mp ? ModelFact(mp, it.Title) : "", r.OnNpu ? "on the NPU" : "",
+                Short(r.GpuText) is { Length: > 0 } g ? g : r.Profile is { } sp ? SizeFact(sp) : "", r.Profile is { } cp ? ContextFact(cp) : "", r.UsedBy,
                 r.Health.StartsWith("not answering", StringComparison.Ordinal) ? r.Health : "");
             if (r.Profile is { } tp) saveNeeded |= Track(tp, r.IsLoading, !r.IsLoading, now);
             list.Add(it);
@@ -95,10 +97,16 @@ public sealed partial class MainViewModel
 
     private static string Name(ServerProfile p) => p.DisplayName;
 
+    /// <summary>Line 2's facts: the model (when the setup has a name of its own), its size, and the context.</summary>
+    private string ModelFact(ServerProfile p, string title) => ModelOf(p)?.Display is { } d && !string.Equals(d, title, StringComparison.OrdinalIgnoreCase) ? d : "";
+    private string SizeFact(ServerProfile p) => ModelOf(p) is { Bytes: > 0 } m ? Format.Size(m.Bytes) : "";
+    private static string ContextFact(ServerProfile p) => p.Kind == ServerKind.Llm && p.Context > 0 ? Display.ContextShort(p.Context) + " context" : "";
+
     private static void Facts(RunningItem it, string? note, params string[] facts)
     {
         it.LineIsNote = note is not null;
-        it.Line = note ?? string.Join("  ·  ", facts.Where(f => f.Length > 0));
+        var line = string.Join("  ·  ", facts.Where(f => f.Length > 0));
+        it.Line = note ?? (line.Length > 0 ? line : "Running");
         it.LineTip = it.Line;
     }
 

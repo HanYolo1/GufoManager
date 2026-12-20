@@ -44,8 +44,8 @@ public class SettingsHistoryTests
         Assert.Contains("GPU memory warning (%) 90 → 80", c);
         Assert.Contains("agent tools can start and stop servers off → on", c);
         Assert.Contains("stay on Gufo version not set → 0.41.0", c);
-        Assert.Contains("added server Speech to text (qwen3-asr, port 39284)", c);
-        Assert.Contains("removed server Embeddings", c);
+        Assert.Contains("added setup Speech to text", c);
+        Assert.Contains("removed setup Embeddings", c);
         Assert.Contains("added profile Coding", c);
     }
 

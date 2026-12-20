@@ -81,22 +81,35 @@
                                 </StackPanel>
                             </DockPanel>
 
+                            <!-- Redesign: this setup, in one row: its name, the Default badge, and its actions -->
+                            <TextBlock Text="This setup" Style="{StaticResource Group}" Margin="0,6,0,8"/>
+                            <DockPanel Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource More}" MinWidth="40" Margin="6,0,0,0" ToolTip="More" ui:MenuButton.IsEnabled="True"
+                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="This setup's actions">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Add another setup of this model" Command="{Binding PlacementTarget.Tag.CopySetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                            <MenuItem Header="Make this the default for the model" Command="{Binding PlacementTarget.Tag.MakeDefaultSetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                                                      Visibility="{Binding IsDefaultSetup, Converter={StaticResource FalseToVisible}}"/>
+                                            <Separator/>
+                                            <MenuItem Header="Delete this setup..." Command="{Binding PlacementTarget.Tag.DeleteSetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
+                                <Button DockPanel.Dock="Right" Content="Name..." Command="{Binding RenameModelCommand}"
+                                        ToolTip="This setup's name: shown everywhere in Gufo Manager and sent by apps as the model name. The file isn't renamed."/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding AppName}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding SetupLine}"/>
+                                    <Border CornerRadius="4" Padding="7,1" Margin="10,0,0,0" VerticalAlignment="Center" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                            Visibility="{Binding IsDefaultSetup, Converter={StaticResource BoolToVis}}" ToolTip="Apps asking for the model by its own name get this setup">
+                                        <TextBlock Text="Default" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    </Border>
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock Text="{Binding SetupLine}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+
                             <!-- ===== Model -->
                             <TextBlock Text="Model" Style="{StaticResource Group}" Margin="0,6,0,8"/>
-                            <!-- 0.36.0: what runs it: Gufo, or an engine registered under Settings > Other engines -->
-                            <StackPanel Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Engine" Style="{StaticResource Label}"/>
-                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="About the engine" Margin="2,-12,0,-8"
-                                            ToolTip="The program that runs this server: Gufo, or another one registered under Settings > Other engines (llama.cpp, Lemonade, a custom command). Gufo Manager never downloads or installs an engine. Change it while the server is stopped."/>
-                                </StackPanel>
-                                <WrapPanel>
-                                    <ComboBox ItemsSource="{Binding EngineChoices}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding EngineId}"
-                                              MinWidth="260" Margin="0,0,8,0" AutomationProperties.Name="Engine"/>
-                                    <Button Content="Add an engine..." Command="{Binding AddEngineFromServerCommand}"
-                                            ToolTip="Settings > Other engines: point to llama.cpp, Lemonade or another program already on this PC"/>
-                                </WrapPanel>
-                            </StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Model" Style="{StaticResource Label}"/>
                                 <Button Style="{StaticResource Info}" AutomationProperties.Name="About the model" Margin="2,-12,0,-8"
@@ -121,8 +134,6 @@
                                 </ComboBox>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
                                     <Button Content="Browse..." Command="{Binding BrowseCommand}" ToolTip="Choose a GGUF file (for split files, the one ending 00001-of-...)"/>
-                                    <Button Content="Name..." Command="{Binding RenameModelCommand}" Margin="6,0,0,0"
-                                            ToolTip="This setup's name: shown everywhere in Gufo Manager and sent by apps as the model name. The file isn't renamed."/>
                                     <Button Command="{Binding RefreshModelsCommand}" Margin="6,0,0,0" MinWidth="40" ToolTip="Look for newly installed models" AutomationProperties.Name="Look for new models">
                                         <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}"/>
                                     </Button>
@@ -155,23 +166,6 @@
                                 <TextBlock Text="{Binding EngineModelHint}" Style="{StaticResource Hint}" Margin="0,4,0,0"/>
                                 <TextBlock Text="{Binding EngineCommandText}" FontFamily="{StaticResource Mono}" FontSize="12" Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
-                            <!-- Redesign: this setup: its name for apps, the default for the model, another setup, delete -->
-                            <DockPanel Margin="0,6,0,0" LastChildFill="True">
-                                <Button DockPanel.Dock="Right" Content="Setup..." Style="{StaticResource Quiet}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}" ui:MenuButton.IsEnabled="True"
-                                        AutomationProperties.Name="This setup's actions" ToolTip="Make it the default, add another setup of this model, or delete it">
-                                    <Button.ContextMenu>
-                                        <ContextMenu>
-                                            <MenuItem Header="Make this the default for the model" Command="{Binding PlacementTarget.Tag.MakeDefaultSetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
-                                                      Visibility="{Binding IsDefaultSetup, Converter={StaticResource FalseToVisible}}"/>
-                                            <MenuItem Header="Add another setup of this model" Command="{Binding PlacementTarget.Tag.CopySetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                            <Separator/>
-                                            <MenuItem Header="Delete this setup..." Command="{Binding PlacementTarget.Tag.DeleteSetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                        </ContextMenu>
-                                    </Button.ContextMenu>
-                                </Button>
-                                <TextBlock Text="{Binding SetupLine}" Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                            </DockPanel>
                             <WrapPanel Margin="0,4,0,0" Visibility="{Binding IsGufoServer, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="{Binding HandPickedText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,14,0" TextWrapping="Wrap" MaxWidth="900"
                                            Visibility="{Binding ModelIsHandPicked, Converter={StaticResource BoolToVis}}"
@@ -409,6 +403,20 @@
                                     </WrapPanel>
                                 </Expander.Header>
                                 <StackPanel Margin="0,2,0,2">
+                                <!-- 0.36.0: what runs it: Gufo, or an engine registered under Settings > Other engines -->
+                                <StackPanel Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Engine" Style="{StaticResource Label}"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About the engine" Margin="2,-12,0,-8"
+                                                ToolTip="The program that runs this server: Gufo, or another one registered under Settings > Other engines (llama.cpp, Lemonade, a custom command). Gufo Manager never downloads or installs an engine. Change it while the server is stopped."/>
+                                    </StackPanel>
+                                    <WrapPanel>
+                                        <ComboBox ItemsSource="{Binding EngineChoices}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding EngineId}"
+                                                  MinWidth="260" Margin="0,0,8,0" AutomationProperties.Name="Engine"/>
+                                        <Button Content="Add an engine..." Command="{Binding AddEngineFromServerCommand}"
+                                                ToolTip="Settings > Other engines: point to llama.cpp, Lemonade or another program already on this PC"/>
+                                    </WrapPanel>
+                                </StackPanel>
                                     <ui:ResponsiveColumns MinColumnWidth="300" MaxColumns="3" ColumnGap="24" RowGap="10">
                                         <!-- Stall timeout -->
                                         <StackPanel Style="{StaticResource Tile}" Visibility="{Binding IsGufoText, Converter={StaticResource BoolToVis}}">
@@ -802,7 +810,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE76B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"
                                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                <TextBlock Text="All servers" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                <TextBlock Text="Server" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                             </StackPanel>
                         </Button>
                         <!-- 0.59.2: the server's name is the page title (ServerPageTitle); the back link and the tabs sit under it -->
@@ -867,9 +875,12 @@
                                 <!-- Redesign: the profile picker; switching asks the usual question. Profiles are made and edited on the Profiles page. -->
                                 <WrapPanel Margin="0,0,0,10">
                                     <TextBlock Text="Profile" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,10,4"/>
-                                    <ComboBox ItemsSource="{Binding ProfilePicks}" SelectedItem="{Binding PickedProfile}" DisplayMemberPath="Name" MinWidth="200" Margin="0,0,8,4"
-                                              AutomationProperties.Name="Profile: switch which models run" ToolTip="Switch to a profile: it says what stops and starts first"/>
-                                    <Button Content="Profiles..." Command="{Binding OpenProfilesCommand}" Margin="0,0,8,4" ToolTip="Make, edit and order profiles, and the profile rules"/>
+                                    <Grid Margin="0,0,8,4">
+                                        <ComboBox ItemsSource="{Binding ProfilePicks}" SelectedItem="{Binding PickedProfile}" DisplayMemberPath="Name" MinWidth="200"
+                                                  AutomationProperties.Name="Profile: switch which models run" ToolTip="Switch to a profile: it says what stops and starts first"/>
+                                        <TextBlock Text="{Binding PickerHint}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,32,0"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Visibility="{Binding PickerHint, Converter={StaticResource TextToVisible}}"/>
+                                    </Grid>
                                     <TextBlock Text="{Binding SwitchText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="4,0,0,4"
                                                Visibility="{Binding SwitchText, Converter={StaticResource TextToVisible}}"/>
                                     <!-- 0.65.0: stops the switch before its next step -->
@@ -996,9 +1007,6 @@
                                         <TextBlock Text="{Binding MemoryNote}" Style="{StaticResource Hint}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
                                 </Border>
-                                <TextBlock Text="{Binding MemoryNote}" Style="{StaticResource Hint}" Margin="0,10,0,0" TextWrapping="Wrap"
-                                           ToolTip="Gufo Manager learns the GPU's size from Gufo's log after a Gufo server loads a model, or from a registered llama.cpp engine."
-                                           Visibility="{Binding HasMemory, Converter={StaticResource FalseToVisible}}"/>
                                 <!-- 0.39.0: other programs competing for the GPU -->
                                 <TextBlock Text="{Binding OtherGpuText}" Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
                                            Visibility="{Binding OtherGpuText, Converter={StaticResource TextToVisible}}"
@@ -1029,13 +1037,21 @@
                                                         <ComboBox ItemsSource="{Binding Setups}" SelectedItem="{Binding SelectedSetup}" DisplayMemberPath="Name" MinWidth="150" MaxWidth="240" Margin="0,0,8,0"
                                                                   Visibility="{Binding HasSetupChoice, Converter={StaticResource BoolToVis}}"
                                                                   AutomationProperties.Name="{Binding Name, StringFormat='Setup for {0}'}" ToolTip="Which setup to run"/>
-                                                        <Button Content="Run" MinWidth="76" Style="{StaticResource Primary}"
+                                                        <Button Content="Run" MinWidth="76"
                                                                 Command="{Binding DataContext.RunReadyCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                                 AutomationProperties.Name="{Binding RunName}"/>
-                                                        <Button Style="{StaticResource Quiet}" MinWidth="36" Padding="6,0" Margin="4,0,0,0" ToolTip="Its settings: context, speed-up, nickname..."
-                                                                Command="{Binding DataContext.OpenSetupCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                                AutomationProperties.Name="{Binding Name, StringFormat='Settings for {0}'}">
-                                                            <TextBlock Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                        <Button Style="{StaticResource More}" Margin="4,0,0,0" MinWidth="40" ToolTip="More" ui:MenuButton.IsEnabled="True"
+                                                                AutomationProperties.Name="{Binding Name, StringFormat='Settings for {0}'}" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                            <Button.ContextMenu>
+                                                                <ContextMenu>
+                                                                    <MenuItem Header="Settings" Tag="Settings" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                    <MenuItem Header="Log" Tag="Log" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                    <MenuItem Header="Benchmarks" Tag="Benchmarks" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                    <Separator/>
+                                                                    <MenuItem Header="Name..." Tag="Name" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                    <MenuItem Header="Add another setup" Tag="Copy" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                </ContextMenu>
+                                                            </Button.ContextMenu>
                                                         </Button>
                                                     </StackPanel>
                                                     <StackPanel VerticalAlignment="Center">
@@ -1192,7 +1208,7 @@
                                                 </StackPanel>
                                             </DockPanel>
                                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
-                                                <Button Content="Switch to" MinWidth="96" Margin="0,0,8,0" Style="{StaticResource Primary}" AutomationProperties.Name="{Binding SwitchName}"
+                                                <Button Content="Switch to" MinWidth="96" Margin="0,0,8,0" AutomationProperties.Name="{Binding SwitchName}"
                                                         Visibility="{Binding IsActive, Converter={StaticResource FalseToVisible}}"
                                                         Command="{Binding DataContext.SwitchProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Chip}"/>
                                                 <Button Content="Edit" MinWidth="76" AutomationProperties.Name="{Binding EditName}"
@@ -1225,7 +1241,7 @@
                                               AutomationProperties.Name="Profile that starts with Gufo Manager"
                                               ToolTip="Switched to when Gufo Manager starts, if nothing it would stop is running">
                                         <ComboBox.ItemTemplate>
-                                            <DataTemplate><TextBlock Text="{Binding Name, TargetNullValue=None, FallbackValue=None}"/></DataTemplate>
+                                            <DataTemplate><TextBlock Text="{Binding Name}"/></DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
                                 </WrapPanel>
@@ -2246,7 +2262,7 @@
                     <StackPanel Margin="{StaticResource PageMargin}">
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="One address for all your servers" Style="{StaticResource Section}"/>
+                                <TextBlock Text="One address for all your models" Style="{StaticResource Section}"/>
                                 <WrapPanel Margin="0,0,0,8">
                                     <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Apps send every request to one address."/>
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="About the Gateway" Margin="2,-12,0,-12"

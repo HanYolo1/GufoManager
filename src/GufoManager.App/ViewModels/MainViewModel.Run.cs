@@ -99,7 +99,7 @@ public sealed partial class MainViewModel
         if (added.Count == 0) return;
         _host.Save();
         OtherServers.Rebuild();
-        _host.Activity.Record($"Ready to run: {string.Join(", ", added.Select(p => $"{p.Name} (port {p.Port})"))}");
+        _host.Activity.Record(added.Count <= 4 ? $"Ready to run: {string.Join(", ", added.Select(p => p.DisplayName))}" : $"{added.Count} models ready to run");
     }
 
     /// <summary>Keeps the Running and Ready to run lists in step with what runs (called on each poll).</summary>
@@ -192,7 +192,7 @@ public sealed partial class MainViewModel
         {
             if (free >= est.Bytes) break;
             free += n.GpuBytes;
-            stop.Add(_host.Settings.FindServer(n.Id)?.Name ?? n.Name);
+            stop.Add(_host.Settings.FindServer(n.Id)?.DisplayName ?? n.Name);
         }
         row.FitText = free >= est.Bytes && stop.Count > 0 ? $"Stop {string.Join(" and ", stop)} first to fit" : $"Needs about {MemoryPlan.Gb(est.Bytes)}; {MemoryPlan.Gb(m.Free)} is free";
     }
@@ -214,7 +214,7 @@ public sealed partial class MainViewModel
     private async Task RunReady(ReadyRow? row)
     {
         if (row?.SelectedSetup is not { } p) return;
-        _host.Activity.Record($"Run: {p.Name} ({p.Nickname}, port {p.Port})");
+        _host.Activity.Record($"Run: {p.DisplayName}");
         p.RunContext = 0;   // run by hand: its own settings
         if (p == TextServer.Profile) { if (TextServer.State == ServerState.Stopped) await TextServer.ToggleAsync(); }
         else OtherServers.StartSaved(p);
@@ -241,6 +241,16 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void OpenRunning(object? arg)
     {
+        if (arg is System.Windows.FrameworkElement { DataContext: ReadyRow ready, Tag: string readyPage })
+        {
+            var vm = ready.SelectedSetup == TextServer.Profile ? TextServer : ExtraServer(ready.SelectedSetup);
+            if (readyPage == "Name") { _host.AskSetupName(vm.Profile, vm.FullModelName); return; }
+            if (readyPage == "Copy") { CopySetupCommand.Execute(vm); return; }
+            SelectedOutside = null;
+            SelectedServer = vm;
+            ServerPage = Enum.TryParse<ServerPage>(readyPage, out var rp) ? rp : ServerPage.Settings;
+            return;
+        }
         if (arg is not System.Windows.FrameworkElement { DataContext: RunningItem item, Tag: string page }) return;
         if (page == "Connect") { SelectedTab = Pages.Connect; return; }
         if (page == "Copy") { CopyUrl(item.Card); return; }

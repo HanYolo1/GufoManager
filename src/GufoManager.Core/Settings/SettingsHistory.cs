@@ -25,6 +25,14 @@ public static class SettingsHistory
         nameof(AppSettings.LastProfileId),
     };
 
+    /// <summary>A setup's fields Gufo Manager keeps by itself, or that have their own Activity entry (name, default).</summary>
+    private static readonly HashSet<string> NotSetupSettings = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(ServerProfile.Id), nameof(ServerProfile.LastUsed), nameof(ServerProfile.LoadSeconds), nameof(ServerProfile.LastServedModel),
+        nameof(ServerProfile.LastServedFor), nameof(ServerProfile.IsDefaultSetup), nameof(ServerProfile.Nickname), nameof(ServerProfile.NicknameChosen),
+        nameof(ServerProfile.AutoPort),
+    };
+
     private static readonly Dictionary<string, string> Labels = new(StringComparer.OrdinalIgnoreCase)
     {
         [nameof(AppSettings.GufoDir)] = "Gufo folder",
@@ -113,19 +121,19 @@ public static class SettingsHistory
         foreach (var s in after.Servers)
         {
             var was = before.FindServer(s.Id);
-            if (was is null) { list.Add($"added server {s.Name} ({s.Model}, port {s.Port})"); continue; }
+            if (was is null) { list.Add($"added setup {s.DisplayName}"); continue; }
             var x = Element(was); var y = Element(s);
             var parts = new List<string>();
             foreach (var p in y.EnumerateObject())
             {
-                if (p.NameEquals(nameof(ServerProfile.Id))) continue;
+                if (NotSetupSettings.Contains(p.Name)) continue;
                 var old = x.TryGetProperty(p.Name, out var o) ? o : default;
                 if (!Same(old, p.Value)) parts.Add(Change(p.Name, old, p.Value));
             }
-            if (parts.Count > 0) list.Add($"{was.Name}: {string.Join(", ", parts)}");
+            if (parts.Count > 0) list.Add($"{was.DisplayName}: {string.Join(", ", parts)}");
         }
         foreach (var s in before.Servers)
-            if (after.FindServer(s.Id) is null) list.Add($"removed server {s.Name}");
+            if (after.FindServer(s.Id) is null) list.Add($"removed setup {s.DisplayName}");
 
         var oldProfiles = before.Profiles.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
         foreach (var p in after.Profiles)

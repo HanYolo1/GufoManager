@@ -399,9 +399,9 @@ public sealed partial class MainViewModel : ObservableObject
         int running = (TextServer.IsManagedRunning ? 1 : 0) + managed.Count(r => r.IsRunning);
         int elsewhere = OtherServers.Rows.Count(r => !r.IsManaged);
         var servers = total == 1 ? $"Text server {TextServer.StateLabel.ToLowerInvariant()}"
-            : running == total ? $"All {total} servers running"
-            : running == 0 ? $"None of {total} servers running"
-            : $"{running} of {total} servers running";
+            : running == total ? $"All {total} models running"
+            : running == 0 ? $"None of {total} models running"
+            : $"{running} of {total} models running";
         if (elsewhere > 0) servers += $", {elsewhere} started elsewhere";
         ServersSummary = servers;
         AnyRunning = running + elsewhere > 0 || TextServer.State != ServerState.Stopped;
