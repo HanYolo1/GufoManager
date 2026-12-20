@@ -50,11 +50,15 @@ Then:
   Log, Benchmarks, Connect an app, Copy the address, Why is it slow?, Restart, and for a server another program
   started, Manage this server. Click a row to open its page.
 - **GPU memory**: the bar, and "Also using the GPU" for other programs that keep the GPU busy or hold 1 GB or more
-  (they share its memory bandwidth, so the servers answer more slowly meanwhile).
+  (they share its memory bandwidth, so the servers answer more slowly meanwhile). Point at a model under Ready to
+  run and a light part of the bar shows what running it would add, with how much would stay free.
 - **Ready to run**: every installed model that isn't running, the ones you used most recently first, with "Show
-  all" for the rest, a search box and a type filter. Each row says its size, whether it fits in free GPU memory
-  ("Stop Voice first to fit") and how long it took to load last time ("Loads in about 40 s"). **Run** starts it;
-  › opens its settings. A model with more than one setup shows a setup picker beside Run.
+  all" for the rest, a search box and a type filter. Each row says its size, its latest speed and quality score on
+  this PC ("52 tok/s, scored 41/50"), whether it fits in free GPU memory ("Stop Voice first to fit") and how long it
+  took to load last time ("Loads in about 40 s"; "roughly" when it never loaded here and the time is estimated from
+  the models that did). Its tooltip says when it was last used. **Run** starts it; › opens its settings. A model
+  with more than one setup shows a setup picker beside Run. Before any model is installed, tiles (Chat, Voice to
+  text, Read aloud, Pictures, Search documents) open Get models for that kind; nothing downloads by itself.
 
 A model's page is titled with its name and has the tabs **Settings**, **Log**, **Benchmarks** and **Test chat**
 (the last two for text models). **All servers** goes back.
@@ -182,7 +186,7 @@ is for reports about Gufo, and usage counts from Gufo's logs don't cover it.
 
 The **Profiles** page lists your profiles as cards: a profile is a named set of setups that run together, such as
 Coding (a text model) or Voice (text, speech to text and text to speech). Each card shows its models, the GPU
-memory they need and about how long they take to load, with **Switch** and **Edit**; its "..." menu has Rename,
+memory they need and about how long they take to load (estimated, "roughly", for setups that never loaded here), with **Switch** and **Edit**; its "..." menu has Rename,
 Duplicate, Move up or down, Export... and Delete (with Undo).
 
 - **Switching** stops what isn't in the profile, then starts what is. First a short question says what happens
@@ -380,7 +384,8 @@ models running here through the Gateway. Your servers themselves stay on this PC
   copies it; **New key...** replaces it (devices with the old one stop getting answers). Programs on this PC never
   need it, and it isn't passed on to the servers or saved in settings files you export.
 - **Address to use on the other device** lists each address of this PC that the networks above allow, by adapter
-  (such as "Wi-Fi 192.168.1.20" and "NetBird 100.92.1.5"), with its full base URL and Copy, plus this PC's name,
+  (such as "Wi-Fi 192.168.1.20" and "NetBird 100.92.1.5": a VPN's adapter is called by its VPN), with its full base
+  URL, Copy, and a QR code button for a phone's camera (the code holds the address only, never the key), plus this PC's name,
   which keeps working when the router hands out another address (alone, with .local, or with this PC's DNS suffix,
   which may include your VPN's). The list follows network changes (Connect >
   On this PC, Manual setup, links to it). The model is a name from **Names apps can use now**.
@@ -475,7 +480,10 @@ through the Gateway at its address ending in `/mcp`, once you allow it: see [Gat
   **See its runs** opens this page filtered to it.
 - **Activity** (Insights) is what Gufo Manager did, newest first: starts, stops, crashes, updates, profile
   switches, settings changes, restores and apps connecting. Show all or only problems, search, **Copy** what's
-  shown, or **Clear...** (Undo brings it back).
+  shown, or **Clear...** (Undo brings it back). When something happened since you last looked, a card at the top
+  says how much, and lists the newest problems among it ("Since you were away").
+- The first time another device uses the Gateway, a notification says so once (with the network it came from); block
+  it on Connect > Other devices if you don't know it.
 
 ## Updates
 
