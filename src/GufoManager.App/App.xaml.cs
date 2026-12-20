@@ -493,7 +493,11 @@ public partial class App : Application
         finally { _quitAsking = false; }
         _quitting = true;
         // A stuck gufo process mustn't keep Quit waiting for ever.
-        if (_vm?.Models.Jobs.CancelCurrent() is { } ended) await Task.WhenAny(ended, Task.Delay(TimeSpan.FromSeconds(10)));
+        if (_vm?.Models.Jobs.CancelCurrent() is { } ended)
+        {
+            try { await ended.WaitAsync(TimeSpan.FromSeconds(10)); }
+            catch (TimeoutException) { App.LogError("Quit", new TimeoutException("The cancelled task didn't end within 10 s; quitting anyway.")); }
+        }
         _vm?.Settings.SaveNow();
         _vm?.StopPolling();
         _vm?.StopMcp();
