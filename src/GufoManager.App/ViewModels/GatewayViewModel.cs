@@ -25,7 +25,7 @@ public sealed record GatewayAddressRow(string Label, string Url, bool Dhcp);
 
 /// <summary>
 /// 0.65.0: another device seen using the Gateway since Gufo Manager started, or blocked. Its address is an IPv4 address
-/// or an IPv6 /64 (<see cref="NetworkAccess.BlockKey"/>); <see cref="Invalid"/> marks a saved entry that blocks nothing.
+/// written as <see cref="NetworkAccess.BlockKey"/> gives it; <see cref="Invalid"/> marks a saved entry that blocks nothing.
 /// </summary>
 public sealed partial class GatewayDeviceRow(string address, bool invalid = false) : ObservableObject
 {
@@ -167,7 +167,7 @@ public sealed partial class GatewayViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 0.65.0: blocks one address (an IPv6 device's whole /64) or unblocks it. Saved, applied at once, and written to
+    /// 0.65.0: blocks one address (exactly that address) or unblocks it. Saved, applied at once, and written to
     /// Activity. A device can come back with another address, so changing the key is the sure way to cut one off.
     /// </summary>
     [RelayCommand]
@@ -179,7 +179,7 @@ public sealed partial class GatewayViewModel : ObservableObject
             Shell.Info($"{row.Address} is this PC's own address, so it isn't blocked (programs on this PC would be refused).", "Block a device");
             return;
         }
-        if (!row.Blocked && !Shell.Confirm($"Block {row.Address}? Requests from {(row.Address.EndsWith("/64", StringComparison.Ordinal) ? "any address in it" : "it")} are refused from now on, whatever key they send. " +
+        if (!row.Blocked && !Shell.Confirm($"Block {row.Address}? Requests from this address are refused from now on, whatever key they send. " +
                                            "A device can come back with another address (a new Wi-Fi or VPN address); to cut a device off for sure, make a new key. Unblock undoes it.", "Block a device")) return;
         row.Blocked = !row.Blocked;
         var list = _host.Settings.GatewayBlocked;

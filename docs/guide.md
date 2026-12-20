@@ -416,8 +416,8 @@ models running here through the Gateway. Your servers themselves stay on this PC
   a minute with how many and from where. Recent requests shows each device's address, and the Privacy page lists
   devices using the Gateway now. Turning it on or off, the networks and new keys are written to Activity.
 - **Devices** lists each device that used the Gateway since Gufo Manager started, with its requests and when it
-  was last seen (the 50 most recent; blocked ones always stay). **Block** refuses its address (an IPv6 device's
-  whole /64) whatever key it sends; **Unblock** undoes it. Blocking is saved and written to Activity. A device can
+  was last seen (the 50 most recent; blocked ones always stay). **Block** refuses its address whatever key it
+  sends; **Unblock** undoes it. Blocking is saved and written to Activity. A device can
   come back with another address, so a new key is still the sure way to cut one off.
 
 ## Privacy

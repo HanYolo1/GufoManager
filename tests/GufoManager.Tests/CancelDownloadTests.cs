@@ -29,22 +29,27 @@ public class CancelDownloadTests
     }
 
     [Fact]
-    public void Only_this_downloads_files_are_picked_and_other_models_kept_parts_survive()
+    public void Only_files_new_or_written_since_the_snapshot_are_picked()
     {
         var dir = Directory.CreateTempSubdirectory("gm-cancel").FullName;
         try
         {
-            var start = DateTime.UtcNow;
-            void Old(string name) { var p = Path.Combine(dir, name); File.WriteAllBytes(p, new byte[100]); File.SetLastWriteTimeUtc(p, start.AddHours(-3)); File.SetCreationTimeUtc(p, start.AddHours(-3)); }
-            Old("kept.part"); Old("kept.progress");       // another model's download, kept earlier
-            Old("resumed.part");                          // this model's earlier part, written to again now
-            File.WriteAllBytes(Path.Combine(dir, "resumed.part"), new byte[300]);
-            File.SetCreationTimeUtc(Path.Combine(dir, "resumed.part"), start.AddHours(-3));
+            // Another model's parts, kept a moment ago (well inside any time window), and this model's earlier part.
+            File.WriteAllBytes(Path.Combine(dir, "kept.part"), new byte[100]);
+            File.WriteAllText(Path.Combine(dir, "kept.progress"), "{}");
+            var resumed = Path.Combine(dir, "resumed.part");
+            File.WriteAllBytes(resumed, new byte[100]);
+            File.SetLastWriteTimeUtc(resumed, DateTime.UtcNow.AddMinutes(-5));
+            var before = DownloadMonitor.Snapshot(dir);
+            Assert.Equal(3, before.Count);
+            // The download: writes to its earlier part and makes a new one.
+            File.WriteAllBytes(resumed, new byte[300]);
+            File.SetLastWriteTimeUtc(resumed, DateTime.UtcNow);
             File.WriteAllBytes(Path.Combine(dir, "new.part"), new byte[200]);
-            var picked = DownloadMonitor.PartialFilesSince(dir, start).Select(f => f.Name).Order().ToList();
-            Assert.Equal(new[] { "new.part", "resumed.part" }, picked);
-            Assert.Equal(500, DownloadMonitor.SizeOf(DownloadMonitor.PartialFilesSince(dir, start)));
-            DownloadMonitor.DeletePartial(DownloadMonitor.PartialFilesSince(dir, start), tries: 1);
+            var picked = DownloadMonitor.PartialFilesChanged(dir, before);
+            Assert.Equal(new[] { "new.part", "resumed.part" }, picked.Select(f => f.Name).Order());
+            Assert.Equal(500, DownloadMonitor.SizeOf(picked));
+            DownloadMonitor.DeletePartial(picked, tries: 1);
             Assert.Equal(new[] { "kept.part", "kept.progress" }, Directory.GetFiles(dir).Select(Path.GetFileName).Order());
         }
         finally { Directory.Delete(dir, true); }
@@ -56,12 +61,10 @@ public class CancelDownloadTests
         var dir = Directory.CreateTempSubdirectory("gm-cancel").FullName;
         try
         {
-            var start = DateTime.UtcNow;
-            var part = Path.Combine(dir, "x.part");
-            File.WriteAllBytes(part, new byte[10]);
-            File.SetLastWriteTimeUtc(part, start.AddHours(-1)); File.SetCreationTimeUtc(part, start.AddHours(-1));
-            File.WriteAllText(Path.Combine(dir, "x.progress"), "{}");   // written now
-            Assert.Equal(2, DownloadMonitor.PartialFilesSince(dir, start).Count);
+            File.WriteAllBytes(Path.Combine(dir, "x.part"), new byte[10]);
+            var before = DownloadMonitor.Snapshot(dir);
+            File.WriteAllText(Path.Combine(dir, "x.progress"), "{}");   // new since; the unchanged .part goes with it
+            Assert.Equal(2, DownloadMonitor.PartialFilesChanged(dir, before).Count);
         }
         finally { Directory.Delete(dir, true); }
     }
@@ -93,7 +96,7 @@ public class CancelDownloadTests
     {
         var dir = Path.Combine(Path.GetTempPath(), "gm-no-such-" + Guid.NewGuid());
         Assert.Empty(DownloadMonitor.PartialFiles(dir));
-        Assert.Empty(DownloadMonitor.PartialFilesSince(dir, DateTime.UtcNow));
+        Assert.Empty(DownloadMonitor.PartialFilesChanged(dir, DownloadMonitor.Snapshot(dir)));
     }
 
     private static readonly DateTime T0 = new(2026, 12, 20, 10, 0, 0);
