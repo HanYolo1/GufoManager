@@ -38,7 +38,10 @@ public class McpTests
     [Fact]
     public async Task Tools_list_has_seven_read_tools_and_three_control_tools()
     {
-        var r = await Ask(new McpServer(new FakeTools(), "x"), """{"jsonrpc":"2.0","id":"a","method":"tools/list"}""");
+        // Manage review L1: the profile and setup tools only for a caller set up with them.
+        var bare = await Ask(new McpServer(new FakeTools(), "x"), """{"jsonrpc":"2.0","id":"a","method":"tools/list"}""");
+        Assert.Equal(10, bare["result"]!["tools"]!.AsArray().Count);
+        var r = (JsonObject)JsonNode.Parse((await new McpServer(new FakeTools(), "x").HandleTextAsync("""{"jsonrpc":"2.0","id":"a","method":"tools/list"}""", new McpCaller { Authorized = true, CanManage = true }))!)!;
         var tools = r["result"]!["tools"]!.AsArray();
         Assert.Equal(new[] { "list_models", "memory_use", "list_profiles", "recent_errors", "benchmark_results", "model_updates",
                              "settings_advice", "start_model", "stop_model", "switch_profile",

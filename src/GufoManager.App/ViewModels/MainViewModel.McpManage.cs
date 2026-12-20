@@ -39,7 +39,7 @@ public sealed partial class MainViewModel
     private bool IsRunning(ServerProfile p) => ServersNow(details: false).Any(x => x.Id == p.Id && x.Running);
 
     private static string? Unknown(JsonObject args, params string[] allowed) =>
-        args.Select(kv => kv.Key).FirstOrDefault(k => !allowed.Contains(k)) is { } k ? $"\"{k}\" isn't one of this tool's settings ({string.Join(", ", allowed)})." : null;
+        args.Select(kv => kv.Key).FirstOrDefault(k => !allowed.Contains(k)) is { } k ? $"\"{SafeText.Line(k)}\" isn't one of this tool's settings ({string.Join(", ", allowed)})." : null;
 
     /// <summary>Setup ids for names (setup or model names), or an error naming the first one not found.</summary>
     private (List<string>? Ids, string? Error) SetupIds(IEnumerable<string> names)
@@ -60,7 +60,7 @@ public sealed partial class MainViewModel
         foreach (var (n, tokens) in byName)
         {
             if (SetupNamed(n) is not { } p) return (null, NotFound(n));
-            if (!setups.Contains(p.Id)) return (null, $"\"{n}\" isn't one of the profile's setups, so it can't have a context there.");
+            if (!setups.Contains(p.Id)) return (null, $"\"{SafeText.Line(n)}\" isn't one of the profile's setups, so it can't have a context there.");
             if (tokens > 0) map[p.Id] = tokens;
         }
         return (map, null);
@@ -74,6 +74,8 @@ public sealed partial class MainViewModel
         var context = SetupEdits.Contexts(args, "context", out var e3) ?? new Dictionary<string, int>();
         if ((e1 ?? e2 ?? e3) is { } bad) return McpToolResult.Error(bad);
         if (SetupEdits.ProfileNameProblem(_host.Settings, name) is { } problem) return McpToolResult.Error(problem);
+        if (_host.Settings.Profiles.Count >= SetupEdits.MaxProfiles)
+            return McpToolResult.Error($"There are already {SetupEdits.MaxProfiles} task profiles, the most agents and other devices can make. Delete one first.");
         var (ids, err) = SetupIds(names);
         if (err is not null) return McpToolResult.Error(err);
         var (ctx, err2) = ContextIds(context, ids!);
@@ -87,7 +89,7 @@ public sealed partial class MainViewModel
         if (Unknown(args, "profile", "name", "setups", "context") is { } u) return McpToolResult.Error(u);
         var which = SetupEdits.Text(args, "profile", out var e0);
         if (e0 is not null || string.IsNullOrEmpty(which)) return McpToolResult.Error(e0 ?? "Give the profile's name or id (from list_profiles).");
-        if (ProfileNamed(which) is not { } p) return McpToolResult.Error($"No task profile called \"{which}\".");
+        if (ProfileNamed(which) is not { } p) return McpToolResult.Error($"No task profile called \"{SafeText.Line(which)}\".");
         var name = SetupEdits.Text(args, "name", out var e1);
         var names = SetupEdits.Names(args, "setups", out var e2);
         var context = SetupEdits.Contexts(args, "context", out var e3);
@@ -118,7 +120,7 @@ public sealed partial class MainViewModel
         if (Unknown(args, "profile") is { } u) return McpToolResult.Error(u);
         var which = SetupEdits.Text(args, "profile", out var e0);
         if (e0 is not null || string.IsNullOrEmpty(which)) return McpToolResult.Error(e0 ?? "Give the profile's name or id (from list_profiles).");
-        if (ProfileNamed(which) is not { } p) return McpToolResult.Error($"No task profile called \"{which}\".");
+        if (ProfileNamed(which) is not { } p) return McpToolResult.Error($"No task profile called \"{SafeText.Line(which)}\".");
         DeleteProfileCore(p, how);
         return new McpToolResult($"Deleted the profile \"{p.Name}\". Its setups and models stay; the user can undo it in Gufo Manager.");
     }
@@ -132,6 +134,8 @@ public sealed partial class MainViewModel
         if (string.IsNullOrEmpty(from)) return McpToolResult.Error("Give the setup or model to copy (\"from\", from list_models).");
         if (SetupNamed(from) is not { } basis) return McpToolResult.Error(NotFound(from));
         if (ModelOf(basis) is not { } m) return McpToolResult.Error($"{basis.DisplayName}'s model isn't installed, so it can't have another setup.");
+        if (_host.Settings.Servers.Count >= SetupEdits.MaxSetups)
+            return McpToolResult.Error($"There are already {SetupEdits.MaxSetups} setups, the most agents and other devices can make. Delete one first.");
         var probe = basis.Clone(); probe.IsDefaultSetup = false;
         if (Setups.NicknameProblem(_host.Settings, name ?? "", probe, Setups.OtherModelNames(Runnable(), m)) is { } problem) return McpToolResult.Error(problem);
         var copy = Setups.AddCopy(_host.Settings, basis, m, "2", OtherServers.Ports, ServerManager.PortInUse, Runnable());
@@ -139,7 +143,10 @@ public sealed partial class MainViewModel
         var page = ExtraServer(copy);
         SetupsChanged();
         _host.RaiseNicknamesChanged();
-        _host.Activity.Record($"New setup {copy.Nickname} of {m.Display}{how}");
+        // Manage review L3: a copy keeps the source's engine and extra options; say so, as they're what an agent can't change.
+        var kept = string.Join(" and ", new[] { copy.IsOtherEngine ? $"the engine {copy.Engine}" : "", copy.ExtraArgs.Trim().Length > 0 ? "its extra options" : "" }.Where(x => x.Length > 0));
+        var keptNote = kept.Length > 0 ? $" It keeps {kept} from \"{basis.DisplayName}\"." : "";
+        _host.Activity.Record($"New setup {copy.Nickname} of {m.Display}{how}.{keptNote}");
         UndoBar.Instance.Offer($"Made the setup \"{copy.Nickname}\".", () =>
         {
             if (page.IsRunning) { Shell.Info("Stop it first, then undo."); return false; }
@@ -152,7 +159,7 @@ public sealed partial class MainViewModel
             _host.Activity.Record($"Undid the new setup {copy.Nickname}");
             return true;
         });
-        return new McpToolResult($"Made the setup \"{copy.Nickname}\" of {m.Display}, a copy of \"{basis.DisplayName}\". It isn't running; start_model starts it.");
+        return new McpToolResult($"Made the setup \"{copy.Nickname}\" of {m.Display}, a copy of \"{basis.DisplayName}\".{keptNote} It isn't running; start_model starts it.");
     }
 
     private static readonly string[] SetupOthers = { "setup", "name" };
@@ -172,10 +179,13 @@ public sealed partial class MainViewModel
         if (name is null && !args.Any(kv => SetupEdits.SafeKeys.Contains(kv.Key))) return McpToolResult.Error("Nothing to change. " + SetupEdits.NotChangeable);
         var before = SetupEdits.Snapshot(p);
         var oldName = p.DisplayName;
+        // Only what this call changed: reloaded on an open page, and put back by Undo (manage review L4).
+        var keys = args.Select(kv => kv.Key).Where(k => SetupEdits.SafeKeys.Contains(k) && args[k] is not null).ToList();
+        if (name is not null) keys.Add("name");
         SetupEdits.ApplySafe(p, args, SetupOthers);
         if (name is not null) { p.Nickname = name; p.NicknameChosen = true; }
         var page = p == TextServer.Profile ? TextServer : _extraServers.GetValueOrDefault(p);
-        page?.ReloadFromProfile();
+        page?.ReloadFields(keys);
         SetupsChanged();
         if (name is not null) _host.RaiseNicknamesChanged();
         var changed = string.Join(", ", args.Where(kv => kv.Key != "setup").Select(kv => $"{kv.Key} {kv.Value?.ToJsonString()}"));
@@ -183,8 +193,8 @@ public sealed partial class MainViewModel
         UndoBar.Instance.Offer($"Changed \"{p.DisplayName}\".", () =>
         {
             if (IsRunning(p)) { Shell.Info("Stop it first, then undo."); return false; }
-            SetupEdits.Restore(p, before);
-            page?.ReloadFromProfile();
+            SetupEdits.Restore(p, before, keys);
+            page?.ReloadFields(keys);
             SetupsChanged();
             _host.RaiseNicknamesChanged();
             _host.Activity.Record($"Undid the change to the setup {p.DisplayName}");

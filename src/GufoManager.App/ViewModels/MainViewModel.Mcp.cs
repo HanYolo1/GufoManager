@@ -54,11 +54,12 @@ public sealed partial class MainViewModel
         var host = new McpHttpHost(s.McpPort, (text, authorized, ct) => server.HandleTextAsync(text, new McpCaller
         {
             Authorized = authorized,
+            CanManage = _host.Settings.McpManage,
             OnControl = (tool, arg, r, outcome) =>
             {
                 if (outcome == McpOutcome.Done || McpServer.Tools.FirstOrDefault(t => t.Name == tool) is not { Manage: true }) return;
                 _ = ui.BeginInvoke(() => _host.Activity.Record($"MCP: {tool} {arg}".TrimEnd() + $" ({(outcome == McpOutcome.Cancelled ? "cancelled" : "refused")}: " +
-                    (r.Text.Length > 120 ? r.Text[..120] + "…" : r.Text) + ")", true));
+                    SafeText.Line(r.Text, 120) + ")", true));
             },
         }, ct), () => _host.Settings.McpTokenToCheck);
         try
@@ -337,7 +338,7 @@ public sealed partial class MainViewModel
     private void McpNotify(string what) => _host.RaiseNotify("Gufo Manager", $"An agent (through MCP) {what}.", page: Pages.Server);
 
     private static string NotFound(string name) =>
-        $"No setup or installed model is called \"{name}\". list_models gives the names; servers started outside Gufo Manager " +
+        $"No setup or installed model is called \"{SafeText.Line(name)}\". list_models gives the names; servers started outside Gufo Manager " +
         "have none, and Gufo Manager can't start or stop them.";
 
     /// <summary>
@@ -411,7 +412,7 @@ public sealed partial class MainViewModel
         var profile = profiles.FirstOrDefault(p => p.Id == which) ?? profiles.FirstOrDefault(p => p.Name.Equals(which, StringComparison.OrdinalIgnoreCase));
         if (profile is null)
             return McpToolResult.Error(profiles.Count == 0 ? "The user has no task profiles." :
-                $"No task profile called \"{which}\". The profiles: {string.Join(", ", profiles.Select(p => p.Name))}.");
+                $"No task profile called \"{SafeText.Line(which)}\". The profiles: {string.Join(", ", profiles.Select(p => p.Name))}.");
         FreshMemory();
         var plan = ProfileSwitch.Plan(profile, ServersNow());
         if (plan.NothingToDo) return new McpToolResult($"What runs now is already \"{profile.Name}\".");

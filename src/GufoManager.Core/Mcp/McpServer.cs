@@ -37,8 +37,9 @@ public sealed class McpCaller
     public bool Remote { get; init; }
     public int MaxBatch { get; init; } = int.MaxValue;
     public int MaxControlCalls { get; init; } = int.MaxValue;
-    /// <summary>Redesign: whether the create, edit and delete tools may run (the app checks its own setting as well).</summary>
-    public bool CanManage { get; init; } = true;
+    /// <summary>Redesign: whether the create, edit and delete tools are listed and may run (the app checks its own setting
+    /// as well). Off unless the caller is set up with it (manage review L1).</summary>
+    public bool CanManage { get; init; }
     /// <summary>At most this many creates, edits and deletes in one request, from anywhere.</summary>
     public int MaxManageCalls { get; init; } = 3;
     internal int ManageCalls;
@@ -327,7 +328,7 @@ public sealed class McpServer
                     if (control && caller.OnControl is { } report)
                     {
                         var arg = Arg(args, "profile") ?? Arg(args, "setup") ?? Arg(args, "name") ?? "";
-                        try { report(name, arg.Length > 100 ? arg[..100] + "…" : arg, r, outcome); } catch (Exception) { }
+                        try { report(name, SafeText.Line(arg), r, outcome); } catch (Exception) { }
                     }
                 }
                 // 0.62.1 review L1: another device gets control results and failures without this PC's paths (an own model's

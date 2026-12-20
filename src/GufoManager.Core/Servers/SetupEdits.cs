@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using GufoManager.Core.Mcp;
 using GufoManager.Core.Settings;
 
 namespace GufoManager.Core.Servers;
@@ -31,7 +32,12 @@ public static class SetupEdits
     {
         error = null;
         if (args[key] is null) return null;
-        if (args[key] is JsonValue v && v.TryGetValue<string>(out var t)) return t.Trim();
+        if (args[key] is JsonValue v && v.TryGetValue<string>(out var t))
+        {
+            // Manage review M-L1: hidden characters are refused here, for every tool, so they never reach a name or Activity.
+            if (SafeText.HasHidden(t) || t.Length > 200) { error = $"\"{key}\" has hidden characters (control, format or line-break ones) or is too long."; return null; }
+            return t.Trim();
+        }
         error = $"\"{key}\" must be text.";
         return null;
     }
@@ -41,9 +47,9 @@ public static class SetupEdits
     {
         error = null;
         if (args[key] is null) return null;
-        if (args[key] is not JsonArray a || a.Count > 64 || a.Any(x => x is not JsonValue v || !v.TryGetValue<string>(out _)))
+        if (args[key] is not JsonArray a || a.Count > 64 || a.Any(x => x is not JsonValue v || !v.TryGetValue<string>(out var t) || SafeText.HasHidden(t) || t.Length > 200))
         {
-            error = $"\"{key}\" must be a list of names (at most 64).";
+            error = $"\"{key}\" must be a list of names (at most 64, with no hidden characters).";
             return null;
         }
         return a.Select(x => x!.GetValue<string>().Trim()).ToList();
@@ -62,6 +68,7 @@ public static class SetupEdits
         var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, value) in o)
         {
+            if (SafeText.HasHidden(name) || name.Length > 200) { error = $"\"{key}\" has a name with hidden characters, or too long."; return null; }
             if (value is not JsonValue v || !v.TryGetValue<int>(out var tokens) || tokens < 0 || tokens > 1024 * 1024)
             {
                 error = $"The context for \"{name}\" must be a whole number of tokens from 0 to 1048576.";
@@ -79,7 +86,7 @@ public static class SetupEdits
     public static string? ApplySafe(ServerProfile p, JsonObject args, IReadOnlyCollection<string> others)
     {
         foreach (var (key, _) in args)
-            if (!others.Contains(key) && !SafeKeys.Contains(key)) return $"\"{key}\" can't be changed. " + NotChangeable;
+            if (!others.Contains(key) && !SafeKeys.Contains(key)) return $"\"{SafeText.Line(key)}\" can't be changed. " + NotChangeable;
         int? Int(string key, int max, out string? err)
         {
             err = null;
@@ -117,8 +124,22 @@ public static class SetupEdits
         (p.Context, p.Sessions, p.StopWhenIdleMinutes, p.Mtp, p.Npu, p.RestartOnCrash, p.Nickname, p.NicknameChosen);
 
     public static void Restore(ServerProfile p, (int Context, int Sessions, int Idle, bool? Mtp, bool Npu, bool Restart, string Nickname, bool Chosen) s)
+        => Restore(p, s, [.. SafeKeys, "name"]);
+
+    /// <summary>Manage review L4: puts back only the settings one edit changed (<see cref="SafeKeys"/> and "name"), so
+    /// Undo leaves what was changed since, in the app or elsewhere, alone.</summary>
+    public static void Restore(ServerProfile p, (int Context, int Sessions, int Idle, bool? Mtp, bool Npu, bool Restart, string Nickname, bool Chosen) s,
+        IReadOnlyCollection<string> keys)
     {
-        p.Context = s.Context; p.Sessions = s.Sessions; p.StopWhenIdleMinutes = s.Idle; p.Mtp = s.Mtp; p.Npu = s.Npu; p.RestartOnCrash = s.Restart;
-        p.Nickname = s.Nickname; p.NicknameChosen = s.Chosen;
+        if (keys.Contains("context")) p.Context = s.Context;
+        if (keys.Contains("sessions")) p.Sessions = s.Sessions;
+        if (keys.Contains("stopWhenIdleMinutes")) p.StopWhenIdleMinutes = s.Idle;
+        if (keys.Contains("mtp")) p.Mtp = s.Mtp;
+        if (keys.Contains("npu")) p.Npu = s.Npu;
+        if (keys.Contains("restartOnCrash")) p.RestartOnCrash = s.Restart;
+        if (keys.Contains("name")) { p.Nickname = s.Nickname; p.NicknameChosen = s.Chosen; }
     }
+
+    /// <summary>Manage review L2: at most this many profiles and setups, made from anywhere.</summary>
+    public const int MaxProfiles = 100, MaxSetups = 200;
 }

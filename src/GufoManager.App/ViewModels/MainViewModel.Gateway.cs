@@ -43,7 +43,7 @@ public sealed partial class MainViewModel
                 }, outcome != McpOutcome.Done)), manage);
             return await mcp.HandleTextAsync(text, caller, ct);
 
-            static string Short(string s) { s = s.ReplaceLineEndings(" "); return s.Length > 120 ? s[..120] + "…" : s; }
+            static string Short(string s) => SafeText.Line(s, 120);
         };
         Gateway.Served += r =>
         {

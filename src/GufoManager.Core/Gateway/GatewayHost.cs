@@ -465,8 +465,9 @@ public sealed class GatewayHost : IDisposable
     {
         try
         {
-            Served?.Invoke(new GatewayRecord(DateTime.Now, clientPort, h.Method, h.Target.Split('?')[0], asked, servedBy, model,
-                status, clock.ElapsedMilliseconds, firstByte, error, serverId, started, from));
+            // Manage review M-L1: what the caller sent (its path, the model it asked for) without hidden characters, and cut.
+            Served?.Invoke(new GatewayRecord(DateTime.Now, clientPort, SafeText.Line(h.Method, 16), SafeText.Line(h.Target.Split('?')[0], 200), SafeText.Line(asked, 200),
+                servedBy, model, status, clock.ElapsedMilliseconds, firstByte, error is null ? null : SafeText.Line(error, 2000), serverId, started, from));
         }
         catch (Exception) { /* a listener's problem must never break a request */ }
     }
@@ -542,8 +543,7 @@ public sealed class GatewayHost : IDisposable
         if (parts.Length is not (5 or 6)) return routes;
         var name = Uri.UnescapeDataString(parts[4]).Trim();
         // Review L2: no control characters, bidi overrides or other format characters, or line and paragraph separators.
-        if (name.Length is 0 or > 200 || name.Any(ch => char.IsControl(ch) || char.GetUnicodeCategory(ch) is System.Globalization.UnicodeCategory.Format
-                or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator))
+        if (name.Length is 0 or > 200 || SafeText.HasHidden(name))
             return routes;
         JsonObject One(string key) => new() { [key] = name };
         if (parts.Length == 5)
@@ -579,11 +579,19 @@ public sealed class GatewayHost : IDisposable
         var args = (JsonObject)fromPath.DeepClone();
         if (!takesBody || body.Length == 0 || Encoding.UTF8.GetString(body).Trim().Length == 0) return args;
         JsonNode? node;
-        try { node = JsonNode.Parse(body); }
-        catch (System.Text.Json.JsonException) { error = "The body must be a JSON object."; return null; }
-        if (node is not JsonObject o) { error = "The body must be a JSON object."; return null; }
-        foreach (var (k, v) in o)
-            if (!args.ContainsKey(k)) args[k] = v?.DeepClone();
+        // Manage review L5: a key given twice is refused, not left to whichever one the parser keeps.
+        try
+        {
+            node = JsonNode.Parse(body, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = 16 });
+            if (node is not JsonObject o) { error = "The body must be a JSON object."; return null; }
+            foreach (var (k, v) in o)
+                if (!args.ContainsKey(k)) args[k] = v?.DeepClone();
+        }
+        catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
+        {
+            error = "The body must be a JSON object, with each key once.";
+            return null;
+        }
         return args;
     }
 

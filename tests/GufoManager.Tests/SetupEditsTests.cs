@@ -41,6 +41,12 @@ public class SetupEditsTests
         Assert.Equal((8080, "--x"), (p.Port, p.ExtraArgs));
         SetupEdits.Restore(p, before);
         Assert.Equal((32768, 1), (p.Context, p.Sessions));
+        // Manage review L4: Undo puts back only what that edit changed.
+        var snap = SetupEdits.Snapshot(p);
+        SetupEdits.ApplySafe(p, new JsonObject { ["context"] = 65536 }, new[] { "setup" });
+        p.Sessions = 4;   // changed in the app since
+        SetupEdits.Restore(p, snap, new[] { "context" });
+        Assert.Equal((32768, 4), (p.Context, p.Sessions));
     }
 
     [Fact]

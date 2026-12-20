@@ -476,6 +476,30 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>Shows the profile again after it was changed elsewhere (Settings → Reset to defaults).</summary>
     public void ReloadFromProfile() { LoadFromProfile(); UpdatePendingRestart(); }
 
+    /// <summary>
+    /// Manage review L4: an agent or another device changed these settings (<see cref="SetupEdits.SafeKeys"/>, "name"):
+    /// only their fields are reloaded, so what the user is typing in the others stays.
+    /// </summary>
+    public void ReloadFields(IReadOnlyCollection<string> keys)
+    {
+        _loading = true;
+        if (keys.Contains("context"))
+        {
+            SelectedContext = ContextChoices.FirstOrDefault(c => c.Tokens == Profile.Context) ?? CustomContext;
+            ContextText = Profile.IsOtherEngine && Profile.Context == 0 ? "" : Profile.Context.ToString(CultureInfo.CurrentCulture);
+        }
+        if (keys.Contains("sessions")) SessionsText = Profile.Sessions > 0 ? Profile.Sessions.ToString(CultureInfo.CurrentCulture) : "";
+        if (keys.Contains("mtp")) SpeedUpIndex = Profile.Mtp switch { null => 0, true => 1, false => 2 };
+        if (keys.Contains("restartOnCrash")) RestartOnCrash = Profile.RestartOnCrash;
+        if (keys.Contains("npu")) Npu = Profile.Npu;
+        if (keys.Contains("stopWhenIdleMinutes")) OnPropertyChanged(nameof(StopWhenIdleMinutes));
+        _loading = false;
+        if (keys.Contains("name")) SetupChanged();
+        RefreshChanges();
+        NpuChanged();
+        UpdatePendingRestart();
+    }
+
     private void LoadFromProfile()
     {
         _loading = true;

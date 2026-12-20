@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using GufoManager.Core.Gateway;
 using GufoManager.Core.Mcp;
+using GufoManager.Core.Servers;
 using GufoManager.Core.Settings;
 using Xunit;
 
@@ -51,8 +52,9 @@ public class McpForDevicesTests
         var read = JsonNode.Parse((await server.HandleTextAsync(Call("list_models"), McpCaller.OtherDevice(false, null)))!)!["result"]!;
         Assert.False((bool)read["isError"]!);
         Assert.Equal(new[] { "list_models" }, tools.Calls);
-        // On this PC, unchanged: every tool is listed.
-        Assert.Equal(McpServer.Tools.Count, JsonNode.Parse((await server.HandleTextAsync(List, true))!)!["result"]!["tools"]!.AsArray().Count);
+        // On this PC, unchanged: every tool is listed (the profile and setup ones with their setting on).
+        Assert.Equal(McpServer.Tools.Count, JsonNode.Parse((await server.HandleTextAsync(List, new McpCaller { Authorized = true, CanManage = true }))!)!["result"]!["tools"]!.AsArray().Count);
+        Assert.Equal(McpServer.Tools.Count(t => !t.Manage), JsonNode.Parse((await server.HandleTextAsync(List, true))!)!["result"]!["tools"]!.AsArray().Count);
     }
 
     [Fact]
@@ -447,7 +449,7 @@ public class McpForDevicesTests
         // With it: listed and run, but at most 3 in one batch.
         var with = McpCaller.OtherDevice(true, null, manage: true);
         Assert.Contains("edit_setup", JsonNode.Parse((await server.HandleTextAsync(List, with))!)!["result"]!["tools"]!.AsArray().Select(t => (string)t!["name"]!));
-        var local = new McpCaller { Authorized = true };
+        var local = new McpCaller { Authorized = true, CanManage = true };
         var batch = "[" + string.Join(",", Enumerable.Range(1, 4).Select(i => Call("set_default_setup", i))) + "]";
         var answers = JsonNode.Parse((await server.HandleTextAsync(batch, local))!)!.AsArray();
         Assert.Equal(3, tools.Calls.Count(c => c == "set_default_setup"));
@@ -475,5 +477,32 @@ public class McpForDevicesTests
         public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct) => name == "stop_model"
             ? throw new IOException(@"Couldn't read D:\\models\\mine\\own.gguf")
             : Task.FromResult(new McpToolResult(@"Starting the text server (D:\\models\\mine\\own.gguf)."));
+    }
+
+    [Fact]
+    public void Rest_bodies_with_a_key_twice_are_refused()
+    {
+        var es = GatewayHost.RestTool("PATCH", "/gufo/v1/setups/long")!.Value;
+        Assert.Null(GatewayHost.RestArguments(es.Arguments, true, Encoding.UTF8.GetBytes("{\"context\":1,\"context\":2}"), out var err));
+        Assert.Contains("each key once", err);
+        Assert.NotNull(GatewayHost.RestArguments(es.Arguments, true, Encoding.UTF8.GetBytes("{\"context\":1,\"sessions\":2}"), out _));
+    }
+
+    [Fact]
+    public void What_callers_send_is_shown_without_hidden_characters_and_cut()
+    {
+        Assert.Equal("a\\u202Eb c", SafeText.Line("a\u202Eb\nc"));
+        Assert.Equal("x\\u2028y\\u200Bz", SafeText.Line("x\u2028y\u200Bz"));
+        Assert.Equal(101, SafeText.Line(new string('a', 500)).Length);
+        Assert.True(SafeText.HasHidden("evil\u202Etxt.exe"));
+        Assert.False(SafeText.HasHidden("Long chat 2.0"));
+        // Refused at validation for every manage tool, before any name or Activity line.
+        Assert.Null(SetupEdits.Text(new JsonObject { ["name"] = "a\u202Eb" }, "name", out var e1));
+        Assert.NotNull(e1);
+        SetupEdits.Names(new JsonObject { ["setups"] = new JsonArray("ok", "b\u2029") }, "setups", out var e2);
+        Assert.NotNull(e2);
+        SetupEdits.Contexts(new JsonObject { ["context"] = new JsonObject { ["x\u0007"] = 1 } }, "context", out var e3);
+        Assert.NotNull(e3);
+        Assert.False(SetupEdits.ApplySafe(new ServerProfile(), new JsonObject { ["port\u202E"] = 1 }, new[] { "setup" })!.Contains('\u202E'));
     }
 }
