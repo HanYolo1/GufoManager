@@ -11,14 +11,14 @@ using GufoManager.Core.Util;
 namespace GufoManager.App.ViewModels;
 
 /// <summary>
-/// 0.13.0: Gufo Manager's MCP server. Agents read what runs (list_servers, memory_use, list_profiles); with the
+/// 0.13.0: Gufo Manager's MCP server. Agents read what runs (list_models, memory_use, list_profiles); with the
 /// user's OK in Settings they can also start and stop servers and switch task profiles, within the same limits as
 /// a profile switch: never a server started elsewhere, never one that's busy, never past the GPU memory warning.
 /// </summary>
 public sealed partial class MainViewModel
 {
     public const string McpInstructions =
-        "Gufo Manager runs local Gufo AI servers on this PC, each with an OpenAI-style API on 127.0.0.1. Call list_servers " +
+        "Gufo Manager runs local Gufo AI servers on this PC, each with an OpenAI-style API on 127.0.0.1. Call list_models " +
         "to find a running server's baseUrl and model, then send requests to that server yourself: Gufo Manager never " +
         "routes requests or picks a model.";
 
@@ -87,23 +87,24 @@ public sealed partial class MainViewModel
     {
         switch (name)
         {
-            case "list_servers":
+            case "list_models":
                 // 0.62.1 review: another device sees model file names, not their paths under this PC's folders.
                 var directory = BuildServerDirectory(managerRunning: true);
                 return new McpToolResult(remote ? McpRedact.Json(JsonNode.Parse(directory))!.ToJsonString(McpJson.Indented) : directory);
             case "memory_use": return McpMemory();
             case "list_profiles": return McpProfiles();
-            case "recent_errors": return await McpRecentErrorsAsync(McpServer.Arg(args, "id"), remote);
+            case "recent_errors": return await McpRecentErrorsAsync(McpServer.Arg(args, "name") is { } en ? SetupIdFor(en) ?? en : null, remote);
             case "benchmark_results": return await McpBenchmarksAsync(McpServer.Arg(args, "model"));
             case "model_updates": return McpModelUpdates();
-            case "settings_advice": return await McpAdviceAsync(McpServer.Arg(args, "id"));
+            case "settings_advice": return await McpAdviceAsync(McpServer.Arg(args, "name") is { } an ? SetupIdFor(an) ?? an : null);
         }
         if (!_host.Settings.McpControl) return McpToolResult.Error(McpServer.ControlOff);
         if (_switching) return McpToolResult.Error("A profile switch is running in Gufo Manager. Try again once it's done.");
         return name switch
         {
-            "start_server" => McpServer.Arg(args, "id") is { } id ? await McpStartAsync(id) : McpToolResult.Error("Give the server's id (from list_servers)."),
-            "stop_server" => McpServer.Arg(args, "id") is { } id ? await McpStopAsync(id) : McpToolResult.Error("Give the server's id (from list_servers)."),
+            "start_model" => McpServer.Arg(args, "name") is { } n ? (SetupIdFor(n) is { } id ? await McpStartAsync(id) : McpToolResult.Error(NotFound(n)))
+                : McpToolResult.Error("Give a setup's nickname or a model's name (from list_models)."),
+            "stop_model" => McpServer.Arg(args, "name") is { } n ? await McpStopNamedAsync(n) : McpToolResult.Error("Give a setup's nickname or a model's name (from list_models)."),
             "switch_profile" => McpServer.Arg(args, "profile") is { } p ? await McpSwitchAsync(p) : McpToolResult.Error("Give the profile's name or id (from list_profiles)."),
             _ => McpToolResult.Error($"Unknown tool: {name}"),
         };
@@ -303,9 +304,28 @@ public sealed partial class MainViewModel
 
     private void McpNotify(string what) => _host.RaiseNotify("Gufo Manager", $"An agent (through MCP) {what}.", page: Pages.Server);
 
-    private static string NotFound(string id) =>
-        $"No Gufo Manager server has the id \"{id}\". list_servers gives the ids; servers started outside Gufo Manager have none, " +
-        "and Gufo Manager can't start or stop them.";
+    private static string NotFound(string name) =>
+        $"No setup or installed model is called \"{name}\". list_models gives the names; servers started outside Gufo Manager " +
+        "have none, and Gufo Manager can't start or stop them.";
+
+    /// <summary>Redesign: a setup's id from a name an agent used: its nickname, a model's name (its default setup), or its id.</summary>
+    private string? SetupIdFor(string name)
+    {
+        var s = _host.Settings;
+        if (Setups.Resolve(s, name, Runnable()) is { } p) return p.Id;
+        return s.Servers.FirstOrDefault(x => x.Id.Equals(name, StringComparison.OrdinalIgnoreCase))?.Id;
+    }
+
+    /// <summary>stop_model: the named setup, or, for a model's name, its setup that runs (the default first).</summary>
+    private async Task<McpToolResult> McpStopNamedAsync(string name)
+    {
+        var s = _host.Settings;
+        var now = ServersNow(details: false);
+        var runningOfModel = Runnable().FirstOrDefault(m => m.Key.Equals(name, StringComparison.OrdinalIgnoreCase) || m.Model.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } model
+            ? Setups.For(s, model).FirstOrDefault(p => now.Any(x => x.Id == p.Id && x.Running)) : null;
+        var id = runningOfModel?.Id ?? SetupIdFor(name);
+        return id is null ? McpToolResult.Error(NotFound(name)) : await McpStopAsync(id);
+    }
 
     private async Task<McpToolResult> McpStartAsync(string id)
     {
@@ -322,7 +342,7 @@ public sealed partial class MainViewModel
             if (McpMemoryRefusal(t.Profile, what) is { } refusal) return McpToolResult.Error(refusal);
             await t.StartForSwitchAsync();
             McpNotify($"started {what}");
-            return new McpToolResult($"Starting {what} on port {t.Profile.Port}. It's ready when list_servers shows it running.");
+            return new McpToolResult($"Starting {what} on port {t.Profile.Port}. It's ready when list_models shows it running.");
         }
         if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id) is not { Profile: { } p } row) return McpToolResult.Error(NotFound(id));
         var name = $"the {p.Kind.DisplayName()} server ({p.Model}, port {row.Port})";
@@ -331,7 +351,7 @@ public sealed partial class MainViewModel
         if (await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err) return McpToolResult.Error($"{Cap(name)} didn't start: {err}");
         McpNotify($"started {name}");
         await PollAsync();
-        return new McpToolResult($"Starting {name}. It's ready when list_servers shows it running.");
+        return new McpToolResult($"Starting {name}. It's ready when list_models shows it running.");
     }
 
     private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
@@ -377,7 +397,7 @@ public sealed partial class MainViewModel
         if (plan.Start.Count > 0) parts.Add("started " + string.Join(", ", plan.Start.Select(x => x.Name)));
         var text = errors.Cancelled ? $"The user cancelled switching to \"{profile.Name}\" in Gufo Manager {errors.CancelledNote}; what already stopped or started stays so."
             : $"Switched to \"{profile.Name}\": {string.Join("; ", parts)}.";
-        return errors.Count == 0 ? new McpToolResult(text + " Servers that are starting are ready when list_servers shows them running.")
+        return errors.Count == 0 ? new McpToolResult(text + " Servers that are starting are ready when list_models shows them running.")
                                  : McpToolResult.Error(text + " These didn't start: " + string.Join("; ", errors));
     }
 

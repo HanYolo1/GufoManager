@@ -28,11 +28,13 @@ public sealed partial class MainViewModel
             new(t.State == ServerState.External ? null : t.Profile.Id, t.Profile.Name, t.Profile.Kind.Subcommand(), t.Profile.Kind.DisplayName(),
                 t.Profile.Port, t.BaseUrl, t.State == ServerState.External ? (t.ServedModel.Length > 0 ? t.ServedModel : t.Profile.Model)
                     : t.ModelForApps.Length > 0 ? t.ModelForApps : t.Profile.Model,   // 0.59.2: stopped, the name it answered to last
-                t.State is ServerState.Running or ServerState.Starting or ServerState.External, t.State == ServerState.External),
+                t.State is ServerState.Running or ServerState.Starting or ServerState.External, t.State == ServerState.External,
+                t.State == ServerState.External ? "" : t.Profile.Nickname, t.State != ServerState.External && t.Profile.IsDefaultSetup),
         };
         foreach (var r in OtherServers.Rows.ToList())
             servers.Add(new DirectoryServer(r.Profile?.Id, r.Profile?.Name ?? $"{r.KindTitle} (started elsewhere)", r.Kind.Subcommand(), r.KindTitle,
-                r.Port, r.BaseUrl, r.Model.Length > 0 ? r.Model : r.Profile?.Model ?? "", r.IsRunning, !r.IsManaged));
+                r.Port, r.BaseUrl, r.Model.Length > 0 ? r.Model : r.Profile?.Model ?? "", r.IsRunning, !r.IsManaged,
+                r.Profile?.Nickname ?? "", r.Profile?.IsDefaultSetup == true));
         return servers;
     }
 
@@ -45,12 +47,14 @@ public sealed partial class MainViewModel
             new(t.State == ServerState.External ? null : t.Profile.Id, t.Profile.Name, t.Profile.Kind.Subcommand(), t.BaseUrl,
                 t.State == ServerState.External ? t.ServedModel : t.ModelForApps,   // 0.59.2: a stopped server is found by its served name too
                 t.Profile.Model, t.State is ServerState.Running or ServerState.External,
-                t.State is not (ServerState.Running or ServerState.External) && Models.Missing(t.Profile.Model)),
+                t.State is not (ServerState.Running or ServerState.External) && Models.Missing(t.Profile.Model),
+                t.State == ServerState.External ? "" : t.Profile.Nickname, t.State != ServerState.External && t.Profile.IsDefaultSetup),
         };
         foreach (var r in OtherServers.Rows.ToList())
             servers.Add(new Core.Gateway.GatewayServer(r.Profile?.Id, r.Profile?.Name ?? $"{r.KindTitle} (started elsewhere)", r.Kind.Subcommand(),
                 // 0.61.0: a managed server's served name comes from the server itself (Gufo's own naming), not its settings.
-                r.BaseUrl, r.Profile is null ? r.Model : r.IsRunning ? r.ServedModel : "", r.Profile?.Model ?? "", r.IsRunning, !r.IsRunning && r.Profile is { } rp && Models.Missing(rp.Model)));
+                r.BaseUrl, r.Profile is null ? r.Model : r.IsRunning ? r.ServedModel : "", r.Profile?.Model ?? "", r.IsRunning, !r.IsRunning && r.Profile is { } rp && Models.Missing(rp.Model),
+                r.Profile?.Nickname ?? "", r.Profile?.IsDefaultSetup == true));
         var profiles = _host.Settings.Profiles;
         var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
         var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now))
@@ -96,7 +100,7 @@ public sealed partial class MainViewModel
     [RelayCommand] private void CopyHermesRoles() => CopySetup("Hermes", HarnessSetup.Hermes, r => r.Main is not null || r.Asr is not null, "text or speech to text");
     [RelayCommand] private void CopyContinueRoles() => CopySetup("Continue", HarnessSetup.Continue, r => r.Main is not null || r.Embed is not null || r.Rerank is not null, "text, embeddings or reranker");
 
-    /// <summary>servers.json's contents as of now (also MCP's list_servers).</summary>
+    /// <summary>servers.json's contents as of now (also MCP's list_models).</summary>
     private string BuildServerDirectory(bool managerRunning)
     {
         var servers = DirectoryServers();

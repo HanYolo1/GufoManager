@@ -499,20 +499,27 @@ public sealed partial class MainViewModel : ObservableObject
             : running > 0 ? StatusTone.Good : StatusTone.Off;
     }
 
-    /// <summary>The tray menu's servers: the text server, then the others, each with Start/Stop where Gufo Manager can.</summary>
-    public IReadOnlyList<TrayServer> TrayServers(Action showWindow)
+    /// <summary>
+    /// The tray menu's servers (redesign: what runs, and the main model even when stopped; <paramref name="all"/>, for
+    /// Ctrl+K, every setup), each with Start/Stop where Gufo Manager can.
+    /// </summary>
+    public IReadOnlyList<TrayServer> TrayServers(Action showWindow, bool all = false)
     {
         var list = new List<TrayServer>();
         var t = TextServer;
-        list.Add(new TrayServer($"Text  ·  {t.ModelName}", t.StateLabel, t.StateTone,
-            t.Busy || t.State == ServerState.External ? null : t.ToggleText,
-            () => _ = t.ToggleAsync(), t.BaseUrl, () => { showWindow(); SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; SelectServer(t); }));
+        var main = Main.Profile;
+        static string Title(ServerProfile? p, string fallback) => p is { Nickname.Length: > 0 } ? p.Nickname : fallback;
+        if (all || t.State != ServerState.Stopped || t.Profile == main)
+            list.Add(new TrayServer(Title(t.State == ServerState.External ? null : t.Profile, $"Text  ·  {t.ModelName}"), t.StateLabel, t.StateTone,
+                t.Busy || t.State == ServerState.External ? null : t.ToggleText,
+                () => _ = t.ToggleAsync(), t.BaseUrl, () => { showWindow(); SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; SelectServer(t); }));
         foreach (var r in OtherServers.Rows.ToList())
         {
+            if (!all && !r.IsRunning && r.Profile != main) continue;
             var state = r.IsManaged ? (r.IsRunning ? "Running" : "Stopped") : "Started elsewhere";
             string? toggle = !r.IsManaged ? null : r.IsRunning ? "Stop" : "Start";
             var row = r;
-            list.Add(new TrayServer($"{r.KindTitle}  ·  port {r.Port}", state, r.Tone, toggle,
+            list.Add(new TrayServer(Title(r.Profile, $"{r.KindTitle}  ·  port {r.Port}"), state, r.Tone, toggle,
                 () => { if (row.IsRunning) OtherServers.StopCommand.Execute(row); else OtherServers.StartCommand.Execute(row); },
                 r.BaseUrl, () => { showWindow(); SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; SelectServer(row); }));
         }
@@ -661,7 +668,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedTabChanged(int value)
     {
         if (value == Pages.Models && !Models.Jobs.IsBusy) _ = Models.RefreshAsync();
-        if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); TextServer.RefreshInstalledApps(); _ = RunAppCheckAsync(notify: false); }
+        if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); Main.RefreshInstalledApps(); _ = RunAppCheckAsync(notify: false); }
         if (value == Pages.Usage) Usage.Refresh();
         Hardware.Shown(value == Pages.Hardware);
         Privacy.Shown(value == Pages.Privacy);
@@ -731,6 +738,7 @@ public sealed partial class MainViewModel : ObservableObject
             NotifySelectedStart();
             if (gpu is not null) ApplyMemory(adapterUsed, gpu);
             UpdateRunLists();
+            await UpdateMainAsync(procs);
             if (gpu is not null && gpuUse is not null) await ApplyOtherGpuUsersAsync(gpuUse, gpu);
             OtherServers.StopIdle(procs, DateTime.Now);
             var now = DateTime.Now;

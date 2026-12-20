@@ -921,7 +921,7 @@
                     <!-- 0.59.2: the text server as one row shaped like the page items above: a status dot in the icon column, the model
                          (its nickname, if it has one) as the name and its state under it. A click opens its page; its line (servers, GPU
                          memory, versions) is the tooltip; 0.60.1: so is Gufo Manager's version, which is also on Help, About. -->
-                    <Border DataContext="{Binding TextServer}" Margin="8,1,8,14" Padding="10,8" CornerRadius="6" Cursor="Hand"
+                    <Border DataContext="{Binding Main}" Margin="8,1,8,14" Padding="10,8" CornerRadius="6" Cursor="Hand"
                             ToolTip="{Binding DataContext.SidebarTip, RelativeSource={RelativeSource AncestorType=Window}}">
                         <Border.InputBindings>
                             <MouseBinding Gesture="LeftClick" Command="{Binding DataContext.SelectServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
@@ -1959,7 +1959,7 @@
             </TabItem>
 
             <!-- ============================================================ CONNECT -->
-            <TabItem Header="Connect apps" Tag="&#xE71B;" ui:NavSection.Text="Connect" DataContext="{Binding TextServer}">
+            <TabItem Header="Connect apps" Tag="&#xE71B;" ui:NavSection.Text="Connect" DataContext="{Binding Main}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="{StaticResource PageMargin}">
 
@@ -1976,6 +1976,14 @@
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,4"
                                            Text="Use your local models in other apps. Pick an app: Gufo Manager sets it up for you (Connect), or gives you its settings to paste (Copy)."/>
+                                <!-- Redesign: which model apps are set up with; automatic follows the active profile's chat model -->
+                                <WrapPanel Margin="0,2,0,6">
+                                    <TextBlock Text="Model for apps" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,10,4"/>
+                                    <ComboBox ItemsSource="{Binding DataContext.MainChoices, RelativeSource={RelativeSource AncestorType=Window}}"
+                                              SelectedItem="{Binding DataContext.MainChoice, RelativeSource={RelativeSource AncestorType=Window}}" MinWidth="260" Margin="0,0,8,4"
+                                              AutomationProperties.Name="Model for apps"
+                                              ToolTip="The model the settings below use. Automatic: the chat model of the active profile, else the first one running."/>
+                                </WrapPanel>
 
                                 <!-- 0.59.1: a tile per app; the picked app's steps and its one main button (Connect where it works, else Copy) show below -->
                                 <WrapPanel Margin="0,4,0,4">
@@ -2414,7 +2422,7 @@
                                 <WrapPanel>
                                     <TextBlock Text="Gufo Manager for agents (MCP)" Style="{StaticResource Section}" Margin="0,0,0,0" VerticalAlignment="Center"/>
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="About Gufo Manager for agents" Margin="2,-12,12,-12"
-                                            ToolTip="Agent tools that support MCP can ask Gufo Manager which servers run (base URL and model), how much GPU memory is in use, and which task profiles you have. If you turn it on in Settings, they can also start and stop servers and switch profiles, but never a server started elsewhere, one that's busy, or a start past your GPU memory warning. They can also read why a server stopped and its recent errors, your benchmark results, pending model updates and settings advice from usage. Gufo Manager never picks a model or routes requests. Tools: list_servers, memory_use, list_profiles, recent_errors, benchmark_results, model_updates, settings_advice; and start_server, stop_server, switch_profile when turned on in Settings."/>
+                                            ToolTip="Agent tools that support MCP can ask Gufo Manager which servers run (base URL and model), how much GPU memory is in use, and which task profiles you have. If you turn it on in Settings, they can also start and stop servers and switch profiles, but never a server started elsewhere, one that's busy, or a start past your GPU memory warning. They can also read why a server stopped and its recent errors, your benchmark results, pending model updates and settings advice from usage. Gufo Manager never picks a model or routes requests. Tools: list_models, memory_use, list_profiles, recent_errors, benchmark_results, model_updates, settings_advice; and start_model, stop_model, switch_profile when turned on in Settings."/>
                                     <TextBlock Style="{StaticResource Hint}" Text="{Binding McpStatus}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                                 </WrapPanel>
                                 <WrapPanel Margin="0,6,0,0">

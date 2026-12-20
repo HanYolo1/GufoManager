@@ -92,10 +92,11 @@ public sealed class McpServer
 
     public static readonly IReadOnlyList<McpTool> Tools = new[]
     {
-        new McpTool("list_servers", "List Gufo servers",
-            "Every Gufo server Gufo Manager knows about: id, name, kind (llm, embedding, rerank, asr, tts, image), port, " +
-            "OpenAI-style base URL, model, whether it runs, and whether it was started outside Gufo Manager. Also the task " +
-            "profiles and which one matches what runs now. Use a running server's baseUrl and model to send it requests.",
+        new McpTool("list_models", "List models and their setups",
+            "Every installed model Gufo Manager can run, as setups (one per model, or more when the user made more): the " +
+            "setup's nickname (the name to use), whether it is the model's default setup, kind (llm, embedding, rerank, asr, " +
+            "tts, image), port, OpenAI-style base URL, model, whether it runs, and servers started outside Gufo Manager. Also " +
+            "the profiles and which one matches what runs now. Use a running setup's baseUrl and model to send it requests.",
             NoArgs(), false),
         new McpTool("memory_use", "GPU memory use",
             "GPU memory now: total, used, free, what each Gufo server uses, and the user's warning level (Gufo Manager " +
@@ -109,7 +110,7 @@ public sealed class McpServer
             "For each of Gufo Manager's servers (or one, by id): whether it runs; if it stopped by itself, why, in plain " +
             "words, with what to try and the log line it was read from; and the last errors and warnings in its current " +
             "run's log. Read from Gufo's logs on this PC.",
-            OptionalArg("id", "A server's id, from list_servers. Leave out for every server."), false),
+            OptionalArg("name", "A setup's nickname, from list_models. Leave out for every setup."), false),
         new McpTool("benchmark_results", "Latest benchmark results",
             "The latest speed measurements and quality checks run in Gufo Manager on this PC, newest first: model and " +
             "quantization, Gufo version, settings, tokens per second, time to first token, and the quality score (questions " +
@@ -122,16 +123,16 @@ public sealed class McpServer
         new McpTool("settings_advice", "Settings advice from usage",
             "Suggestions for a text server's context and sessions, measured from its own log on this PC (the largest request, " +
             "requests at once). Only suggestions: nothing is changed, and Gufo's own recommendations for the model still apply.",
-            OptionalArg("id", "A text server's id, from list_servers. Leave out for every text server."), false),
-        new McpTool("start_server", "Start a Gufo server",
-            "Starts one of Gufo Manager's servers by its id (from list_servers). Refuses servers started outside Gufo Manager " +
-            "and starts that would take GPU memory past the user's warning. Returns once it is starting; it is ready when " +
-            "list_servers shows it running. " + ControlOff,
-            OneArg("id", "The server's id, from list_servers."), true),
-        new McpTool("stop_server", "Stop a Gufo server",
-            "Stops one of Gufo Manager's servers by its id. Refuses servers started outside Gufo Manager and servers that are " +
-            "busy (a request in progress, or a program connected). " + ControlOff,
-            OneArg("id", "The server's id, from list_servers."), true),
+            OptionalArg("name", "A text setup's nickname, from list_models. Leave out for every text setup."), false),
+        new McpTool("start_model", "Start a model",
+            "Starts an installed model: a setup by its nickname, or a model by its name (its default setup). Refuses starts " +
+            "that would take GPU memory past the user's warning. Returns once it is starting; it is ready when list_models " +
+            "shows it running. " + ControlOff,
+            OneArg("name", "A setup's nickname or a model's name, from list_models."), true),
+        new McpTool("stop_model", "Stop a model",
+            "Stops a running setup, by its nickname (or a model by its name). Refuses servers started outside Gufo Manager and " +
+            "setups that are busy (a request in progress, or a program connected). " + ControlOff,
+            OneArg("name", "A setup's nickname or a model's name, from list_models."), true),
         new McpTool("switch_profile", "Switch task profile",
             "Switches to a task profile (by name or id, from list_profiles): stops the servers not in it and starts the ones " +
             "that are. Refuses when a server it would stop is busy, or when the switch would take GPU memory past the user's " +
@@ -226,7 +227,7 @@ public sealed class McpServer
                         ["annotations"] = new JsonObject
                         {
                             ["readOnlyHint"] = !t.Control,
-                            ["destructiveHint"] = t.Control && t.Name != "start_server",
+                            ["destructiveHint"] = t.Control && t.Name != "start_model",
                             ["idempotentHint"] = true,
                             ["openWorldHint"] = false,
                         },
@@ -238,7 +239,7 @@ public sealed class McpServer
                 if (name is null || Tools.All(t => t.Name != name)) return Error(id, -32602, $"Unknown tool: {name}");
                 var args = p["arguments"] as JsonObject ?? new JsonObject();
                 bool control = Tools.First(t => t.Name == name).Control;
-                McpToolResult r = McpToolResult.Error("Cancelled after it started; it may have completed. Check list_servers.");
+                McpToolResult r = McpToolResult.Error("Cancelled after it started; it may have completed. Check list_models.");
                 var outcome = McpOutcome.Cancelled;
                 try
                 {
@@ -260,7 +261,7 @@ public sealed class McpServer
                     // 0.62.0 review: every control call is reported with its own result, refused, failed or cancelled included.
                     if (control && caller.OnControl is { } report)
                     {
-                        var arg = Arg(args, "id") ?? Arg(args, "profile") ?? "";
+                        var arg = Arg(args, "name") ?? Arg(args, "profile") ?? "";
                         try { report(name, arg.Length > 100 ? arg[..100] + "…" : arg, r, outcome); } catch (Exception) { }
                     }
                 }

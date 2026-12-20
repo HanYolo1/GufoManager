@@ -25,7 +25,7 @@ public sealed partial class MainViewModel
         Go("Server", Pages.Server); Go("Profiles", Pages.Profiles); Go("Models", Pages.Models); Go("Connect apps", Pages.Connect); Go("Gateway", Pages.Gateway); Go("Usage", Pages.Usage); Go("Hardware", Pages.Hardware); Go("Privacy", Pages.Privacy);
         Go("Updates", Pages.Updates); Go("Settings", Pages.Settings); Go("Help", Pages.Help);
 
-        foreach (var s in TrayServers(showWindow))
+        foreach (var s in TrayServers(showWindow, all: true))
         {
             if (s.ToggleText is { } toggle) list.Add(new($"{toggle} {s.Title}", s.State, s.Toggle));
             list.Add(new($"Show {s.Title}", s.State, s.Show));

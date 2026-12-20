@@ -9,7 +9,10 @@ namespace GufoManager.Core.Gateway;
 /// <param name="ServedModel">The name the server answers to (what it reports), "" when not known yet.</param>
 /// <param name="ConfiguredModel">The model it was set up with ("qwen4-35b-a3b-q4"), "" for none.</param>
 /// <param name="Missing">0.61.0: stopped, and its model isn't installed (or its GGUF file is gone), so starting it can't work.</param>
-public sealed record GatewayServer(string? Id, string Name, string Kind, string BaseUrl, string ServedModel, string ConfiguredModel, bool Running, bool Missing = false);
+/// <param name="Nickname">Redesign: the setup's own name for apps ("qwen4-35b", "qwen4-35b-long"); "" for none.</param>
+/// <param name="IsDefault">Redesign: the model's default setup, which the plain model name means.</param>
+public sealed record GatewayServer(string? Id, string Name, string Kind, string BaseUrl, string ServedModel, string ConfiguredModel, bool Running, bool Missing = false,
+    string Nickname = "", bool IsDefault = false);
 
 /// <summary>What the Gateway may use now: the servers, and the aliases of the active task profile.</summary>
 /// <param name="ActiveProfile">The task profile that matches what runs now, or null.</param>
@@ -65,8 +68,19 @@ public static class GatewayRouter
             return new GatewayRoute(target, SendAs(target), model, null);
         }
 
-        // 2. A real model name: the server that runs it.
-        var running = now.Servers.Where(s => s.Running).ToList();
+        // Redesign: a setup's nickname means that setup.
+        if (now.Servers.FirstOrDefault(s => Same(s.Nickname, model)) is { } setup)
+        {
+            if (setup.Running) return new GatewayRoute(setup, SendAs(setup), null, null);
+            if (setup.Missing) return GatewayRoute.Fail(MissingText($"\"{model}\"", setup), 503);
+            return GatewayRoute.Fail(now.MayStart(setup)
+                    ? $"\"{model}\" ({setup.Name}) isn't running. Start it in Gufo Manager, or switch to a profile that runs it."
+                    : $"\"{model}\" ({setup.Name}) isn't running, and apps may start only {(now.ActiveProfile is { } ap ? $"the models of profile \"{ap.Name}\"" : "models of the active profile")}. Start it in Gufo Manager.",
+                503, now.MayStart(setup) ? setup : null);
+        }
+
+        // 2. A real model name: the server that runs it (its default setup first).
+        var running = now.Servers.Where(s => s.Running).OrderByDescending(s => s.IsDefault).ToList();
         var byName = running.FirstOrDefault(s => Same(s.ServedModel, model)) ?? running.FirstOrDefault(s => Same(s.ConfiguredModel, model));
         if (byName is not null) return new GatewayRoute(byName, SendAs(byName), null, null);
 
@@ -75,7 +89,7 @@ public static class GatewayRouter
         // phone picked a listed model and got another server of that model, outside the profile, which can't start).
         // 0.62.0: or any of Gufo Manager's servers, when the user lets apps start any.
         bool inProfile(GatewayServer s) => now.MayStart(s);
-        var matches = now.Servers.Where(s => !s.Running && (Same(s.ServedModel, model) || Same(s.ConfiguredModel, model))).ToList();
+        var matches = now.Servers.Where(s => !s.Running && (Same(s.ServedModel, model) || Same(s.ConfiguredModel, model))).OrderByDescending(s => s.IsDefault).ToList();
         var stopped = matches.FirstOrDefault(s => inProfile(s) && !s.Missing) ?? matches.FirstOrDefault(inProfile) ?? matches.FirstOrDefault();
         if (stopped is { Missing: true })
             return GatewayRoute.Fail(MissingText($"Model \"{model}\"", stopped), 503);
@@ -98,6 +112,9 @@ public static class GatewayRouter
 
     private static bool Same(string a, string b) => a.Length > 0 && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The name apps use for it: its nickname, else the model it serves.</summary>
+    public static string AppName(GatewayServer s) => s.Nickname.Length > 0 ? s.Nickname : SendAs(s);
+
     /// <summary>The name the server answers to; Gufo refuses any other.</summary>
     private static string SendAs(GatewayServer s) => s.ServedModel.Length > 0 ? s.ServedModel : s.ConfiguredModel;
 
@@ -113,8 +130,9 @@ public static class GatewayRouter
         if (p is not null)
             foreach (var (alias, id) in p.Aliases.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
                 if (now.Servers.FirstOrDefault(s => s.Id == id && usable(s)) is { } s) list.Add((alias, s, true));
-        foreach (var s in now.Servers.Where(s => usable(s) && SendAs(s).Length > 0).OrderByDescending(s => s.Running))
-            if (!list.Any(x => Same(x.Item1, SendAs(s)))) list.Add((SendAs(s), s, false));
+        // Redesign: each setup by its nickname (the name apps see); servers without one by the model they serve.
+        foreach (var s in now.Servers.Where(s => usable(s) && AppName(s).Length > 0).OrderByDescending(s => s.Running))
+            if (!list.Any(x => Same(x.Item1, AppName(s)))) list.Add((AppName(s), s, false));
         return list;
     }
 

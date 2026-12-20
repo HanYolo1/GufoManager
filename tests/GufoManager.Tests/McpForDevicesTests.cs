@@ -19,7 +19,7 @@ public class McpForDevicesTests
         public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct)
         {
             Calls.Add(name);
-            return Task.FromResult(name == "stop_server" && McpServer.Arg(arguments, "id") == "busy" ? McpToolResult.Error("busy") : new McpToolResult("{\"ok\":true}"));
+            return Task.FromResult(name == "stop_model" && McpServer.Arg(arguments, "name") == "busy" ? McpToolResult.Error("busy") : new McpToolResult("{\"ok\":true}"));
         }
 
         public bool LastRemote;
@@ -30,7 +30,7 @@ public class McpForDevicesTests
         }
     }
 
-    private static string Call(string tool) => "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool + "\",\"arguments\":{\"id\":\"llm\"}}}";
+    private static string Call(string tool) => "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool + "\",\"arguments\":{\"name\":\"llm\"}}}";
     private const string List = """{"jsonrpc":"2.0","id":1,"method":"tools/list"}""";
 
     [Fact]
@@ -40,7 +40,7 @@ public class McpForDevicesTests
         var server = new McpServer(tools, "test");
         var names = JsonNode.Parse((await server.HandleTextAsync(List, McpCaller.OtherDevice(false, null)))!)!["result"]!["tools"]!.AsArray().Select(t => (string)t!["name"]!).ToList();
         Assert.Equal(McpServer.Tools.Where(t => !t.Control).Select(t => t.Name), names);
-        Assert.DoesNotContain("start_server", names);
+        Assert.DoesNotContain("start_model", names);
         foreach (var control in McpServer.Tools.Where(t => t.Control).Select(t => t.Name))
         {
             var answer = JsonNode.Parse((await server.HandleTextAsync(Call(control), new McpCaller { Authorized = true, ReadOnly = true }))!)!["result"]!;
@@ -48,9 +48,9 @@ public class McpForDevicesTests
             Assert.Contains("Not from other devices", (string)answer["content"]![0]!["text"]!);
         }
         Assert.Empty(tools.Calls);   // even with the token, nothing was started or stopped
-        var read = JsonNode.Parse((await server.HandleTextAsync(Call("list_servers"), McpCaller.OtherDevice(false, null)))!)!["result"]!;
+        var read = JsonNode.Parse((await server.HandleTextAsync(Call("list_models"), McpCaller.OtherDevice(false, null)))!)!["result"]!;
         Assert.False((bool)read["isError"]!);
-        Assert.Equal(new[] { "list_servers" }, tools.Calls);
+        Assert.Equal(new[] { "list_models" }, tools.Calls);
         // On this PC, unchanged: every tool is listed.
         Assert.Equal(McpServer.Tools.Count, JsonNode.Parse((await server.HandleTextAsync(List, true))!)!["result"]!["tools"]!.AsArray().Count);
     }
@@ -68,7 +68,7 @@ public class McpForDevicesTests
         Assert.Equal(405, GatewayHost.RemoteRefusal(Head("GET"), 41100, phone, Access(true))?.Status);
         Assert.Equal(401, GatewayHost.RemoteRefusal(Head(auth: "Bearer wrong"), 41100, phone, Access(true))?.Status);
         Assert.Equal(403, GatewayHost.RemoteRefusal(Head(), 41100, IPAddress.Parse("10.9.9.9"), Access(true))?.Status);
-        Assert.Equal("MCP tools/call list_servers", GatewayHost.McpWhat(Call("list_servers")));
+        Assert.Equal("MCP tools/call list_models", GatewayHost.McpWhat(Call("list_models")));
         Assert.Equal("MCP tools/list", GatewayHost.McpWhat(List));
         Assert.Equal("MCP", GatewayHost.McpWhat("not json"));
     }
@@ -83,7 +83,7 @@ public class McpForDevicesTests
     }
 
     private static string Call(string tool, string id, int n) =>
-        "{\"jsonrpc\":\"2.0\",\"id\":" + n + ",\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool + "\",\"arguments\":{\"id\":\"" + id + "\"}}}";
+        "{\"jsonrpc\":\"2.0\",\"id\":" + n + ",\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool + "\",\"arguments\":{\"name\":\"" + id + "\"}}}";
 
     [Fact]
     public async Task Every_control_call_in_a_batch_is_reported_with_its_own_result()
@@ -93,10 +93,10 @@ public class McpForDevicesTests
         var seen = new List<string>();
         var caller = McpCaller.OtherDevice(true, (tool, arg, r, _) => seen.Add($"{tool} {arg} {(r.IsError ? "refused" : "ok")}"));
         // A malformed element (method not a string) first, then a stop that works, one refused, and a read.
-        var batch = "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":5}," + Call("stop_server", "llm-3", 2) + "," + Call("stop_server", "busy", 3) + "," + Call("list_servers", "x", 4) + "]";
+        var batch = "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":5}," + Call("stop_model", "llm-3", 2) + "," + Call("stop_model", "busy", 3) + "," + Call("list_models", "x", 4) + "]";
         var answer = await server.HandleTextAsync(batch, caller);
-        Assert.Equal(new[] { "stop_server llm-3 ok", "stop_server busy refused" }, seen);
-        Assert.Equal(new[] { "stop_server", "stop_server", "list_servers" }, tools.Calls);
+        Assert.Equal(new[] { "stop_model llm-3 ok", "stop_model busy refused" }, seen);
+        Assert.Equal(new[] { "stop_model", "stop_model", "list_models" }, tools.Calls);
         Assert.True(tools.LastRemote);
         Assert.NotNull(answer);
     }
@@ -107,16 +107,16 @@ public class McpForDevicesTests
         var tools = new FakeTools();
         var server = new McpServer(tools, "test");
         var seen = new List<string>();
-        var many = "[" + string.Join(",", Enumerable.Range(1, 21).Select(i => Call("list_servers", "x", i))) + "]";
+        var many = "[" + string.Join(",", Enumerable.Range(1, 21).Select(i => Call("list_models", "x", i))) + "]";
         Assert.Contains("Too many messages", await server.HandleTextAsync(many, McpCaller.OtherDevice(true, null)));
         Assert.Empty(tools.Calls);
-        var four = "[" + string.Join(",", Enumerable.Range(1, 4).Select(i => Call("start_server", "s" + i, i))) + "]";
+        var four = "[" + string.Join(",", Enumerable.Range(1, 4).Select(i => Call("start_model", "s" + i, i))) + "]";
         await server.HandleTextAsync(four, McpCaller.OtherDevice(true, (tool, arg, r, _) => seen.Add(arg + (r.IsError ? " refused" : ""))));
         Assert.Equal(3, tools.Calls.Count);
         Assert.Equal(new[] { "s1", "s2", "s3", "s4 refused" }, seen);
         // An id longer than 100 characters is cut in the report.
         seen.Clear();
-        await server.HandleTextAsync(Call("start_server", new string('a', 300), 1), McpCaller.OtherDevice(true, (tool, arg, r, _) => seen.Add(arg)));
+        await server.HandleTextAsync(Call("start_model", new string('a', 300), 1), McpCaller.OtherDevice(true, (tool, arg, r, _) => seen.Add(arg)));
         Assert.True(seen[0].Length <= 101);
         // This PC: no limits.
         Assert.DoesNotContain("Too many", await server.HandleTextAsync(many, true));
@@ -225,7 +225,7 @@ public class McpForDevicesTests
         var seen = new List<McpOutcome>();
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            server.HandleTextAsync(Call("stop_server", "llm-3", 1), McpCaller.OtherDevice(true, (t, a, r, o) => seen.Add(o)), cts.Token));
+            server.HandleTextAsync(Call("stop_model", "llm-3", 1), McpCaller.OtherDevice(true, (t, a, r, o) => seen.Add(o)), cts.Token));
         Assert.Equal(new[] { McpOutcome.Cancelled }, seen);
     }
 
@@ -301,7 +301,7 @@ public class McpForDevicesTests
         using var res = await http.PostAsync($"http://{lan}:{gw.Port}/mcp", new StringContent(List, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var names = JsonNode.Parse(await res.Content.ReadAsStringAsync())!["result"]!["tools"]!.AsArray().Select(t => (string)t!["name"]!).ToList();
-        Assert.DoesNotContain("stop_server", names);
+        Assert.DoesNotContain("stop_model", names);
         using var local = await http.PostAsync(GatewayHost.Url(gw.Port).Replace("/v1", "") + "/mcp", new StringContent(List, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.NotFound, local.StatusCode);
     }

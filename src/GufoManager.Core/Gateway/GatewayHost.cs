@@ -167,7 +167,7 @@ public sealed class GatewayHost : IDisposable
         catch { l.Stop(); throw; }
     }
 
-    /// <summary>"MCP tools/call list_servers": what an MCP request asked, for Recent requests.</summary>
+    /// <summary>"MCP tools/call list_models": what an MCP request asked, for Recent requests.</summary>
     public static string McpWhat(string body)
     {
         try
