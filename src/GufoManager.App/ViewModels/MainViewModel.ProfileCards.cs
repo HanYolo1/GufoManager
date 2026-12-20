@@ -69,12 +69,16 @@ public sealed partial class MainViewModel
             }
             long total = _memory?.Total ?? 0;
             string mem = bytes == 0 ? "" : total > 0 ? $"{(known ? "" : "at least ")}{MemoryPlan.Gb(bytes)} of {MemoryPlan.Gb(total)} GPU memory" : $"about {MemoryPlan.Gb(bytes)}";
+            int secs = setups.Sum(x => x.LoadSeconds);
+            if (secs > 0) mem = string.Join("  ·  ", new[] { mem, new ServerProfile { LoadSeconds = secs }.LoadText }.Where(x => x.Length > 0));
             bool fits = total == 0 || bytes <= total * (_memory?.WarnFraction ?? 1);
             cards.Add(new ProfileCard(p, chip, p.Name, chip.IsActive, s.StartupProfileId == p.Id, models, mem, fits, i > 0, i < profiles.Count - 1));
         }
         ProfileCards.Clear();
         foreach (var c in cards) ProfileCards.Add(c);
         OnPropertyChanged(nameof(NoProfiles));
+        OnPropertyChanged(nameof(StartupChoices));
+        OnPropertyChanged(nameof(StartupPick));
         _settingPick = true;
         try { PickedProfile = ProfileChips.FirstOrDefault(c => c.IsActive); }
         finally { _settingPick = false; }
@@ -108,6 +112,74 @@ public sealed partial class MainViewModel
         });
     }
 
+    /// <summary>A profile card's menu: the profile and its setups as a file (no keys, addresses, ports or folders).</summary>
+    [RelayCommand]
+    private void ExportProfile(object? arg)
+    {
+        if (ChipFor(arg)?.Profile is not { } p) return;
+        var safe = new string(p.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray());
+        if (Shell.PickSaveFile("Export profile", $"Gufo Manager profile|*{ProfileFiles.Extension}", safe + ProfileFiles.Extension, null) is not { } file) return;
+        try
+        {
+            File.WriteAllText(file, ProfileFiles.Export(p, _host.Settings));
+            _host.Activity.Record($"Exported the profile {p.Name} to {file}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error($"Couldn't save the profile: {e.Message}"); }
+    }
+
+    /// <summary>Profiles page: a profile file. Setups are made only for models installed here; nothing starts.</summary>
+    [RelayCommand]
+    private void ImportProfile()
+    {
+        if (Shell.PickFile("Import a profile", $"Gufo Manager profile|*{ProfileFiles.Extension}|All files|*.*", null) is not { } file) return;
+        var s = _host.Settings;
+        ProfileImport r;
+        try { r = ProfileFiles.Import(File.ReadAllText(file), s, Runnable(), OtherServers.Ports, ServerManager.PortInUse); }
+        catch (FormatException e) { Shell.Info(e.Message, "Import a profile"); return; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Error($"Couldn't read the file: {e.Message}"); return; }
+        _host.Save(); OtherServers.Rebuild(); _chipsKey = ""; RefreshProfileChips();
+        _host.Activity.Record($"Imported the profile {r.Profile.Name} from {file}" + (r.Added.Count > 0 ? $"; new setups: {string.Join(", ", r.Added.Select(a => a.Name))}" : "") +
+                              (r.Skipped.Count > 0 ? $"; skipped (not installed here): {string.Join(", ", r.Skipped)}" : ""));
+        if (r.Skipped.Count > 0)
+            Shell.Info($"Imported \"{r.Profile.Name}\". These models aren't installed here, so they were left out: {string.Join(", ", r.Skipped)}. Get them on the Models page, then edit the profile.", "Import a profile");
+        UndoBar.Instance.Offer($"Imported \"{r.Profile.Name}\".", () =>
+        {
+            s.Profiles.Remove(r.Profile);
+            foreach (var a in r.Added) if (!OtherServers.IsRunning(a) && !s.Profiles.Any(p => p.Servers.Contains(a.Id))) s.Servers.Remove(a);
+            _host.Save(); OtherServers.Rebuild(); _chipsKey = ""; RefreshProfileChips();
+            _host.Activity.Record($"Undid importing the profile {r.Profile.Name}");
+        });
+    }
+
+    /// <summary>Profiles page: ask before a switch (what stops and starts), or switch at once when nothing is at risk.</summary>
+    public bool AskBeforeSwitch
+    {
+        get => _host.Settings.AskBeforeSwitch;
+        set
+        {
+            if (_host.Settings.AskBeforeSwitch == value) return;
+            _host.Settings.AskBeforeSwitch = value;
+            _host.Save();
+            _host.Activity.Record(value ? "Profiles: ask before switching" : "Profiles: switch without asking (still asks when a switch would cut something off or pass the memory warning)");
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Profiles page: the profile that starts with Gufo Manager, or none (the first entry).</summary>
+    public IReadOnlyList<ProfileChip?> StartupChoices => new ProfileChip?[] { null }.Concat(ProfileChips).ToList();
+    public ProfileChip? StartupPick
+    {
+        get => ProfileChips.FirstOrDefault(c => c.Profile.Id == _host.Settings.StartupProfileId);
+        set
+        {
+            var id = value?.Profile.Id;
+            if (_host.Settings.StartupProfileId == id) return;
+            _host.Settings.StartupProfileId = id;
+            _host.Save(); _chipsKey = ""; RefreshProfileChips();
+            _host.Activity.Record(value is null ? "No profile starts with Gufo Manager" : $"{value.Name} starts with Gufo Manager");
+        }
+    }
+
     [RelayCommand] private void MoveProfileUp(object? arg) => MoveProfile(arg, -1);
     [RelayCommand] private void MoveProfileDown(object? arg) => MoveProfile(arg, +1);
     private void MoveProfile(object? arg, int by)
@@ -119,18 +191,6 @@ public sealed partial class MainViewModel
         profiles.RemoveAt(at);
         profiles.Insert(to, p);
         _host.Save(); _chipsKey = ""; RefreshProfileChips();
-    }
-
-    /// <summary>Starts with Gufo Manager: this profile (switching to it once the app is up), or none.</summary>
-    [RelayCommand]
-    private void ToggleStartupProfile(object? arg)
-    {
-        if (ChipFor(arg)?.Profile is not { } p) return;
-        var s = _host.Settings;
-        var before = s.StartupProfileId;
-        s.StartupProfileId = before == p.Id ? null : p.Id;
-        _host.Save(); _chipsKey = ""; RefreshProfileChips();
-        _host.Activity.Record(s.StartupProfileId is null ? $"No profile starts with Gufo Manager (was {p.Name})" : $"{p.Name} starts with Gufo Manager");
     }
 
     /// <summary>On start: switch to the startup profile, without asking, when nothing it would stop is running.</summary>

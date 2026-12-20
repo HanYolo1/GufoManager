@@ -28,7 +28,8 @@ public sealed class TaskProfile
 /// <param name="Busy">What a stop would cut off ("1 request in progress", "used by Hermes"), or null.</param>
 /// <param name="GpuBytes">GPU memory it uses now (0 when stopped or unknown).</param>
 /// <param name="Estimate">What it's expected to take when started (null: unknown).</param>
-public sealed record ServerNow(string Id, string Name, bool Running, string? Busy = null, long GpuBytes = 0, MemoryEstimate? Estimate = null);
+/// <param name="LoadSeconds">Redesign: how long its last load took (0: not measured).</param>
+public sealed record ServerNow(string Id, string Name, bool Running, string? Busy = null, long GpuBytes = 0, MemoryEstimate? Estimate = null, int LoadSeconds = 0);
 
 /// <summary>What a switch does: servers to stop, to start, and ones that keep running.</summary>
 public sealed record SwitchPlan(IReadOnlyList<ServerNow> Stop, IReadOnlyList<ServerNow> Start, IReadOnlyList<ServerNow> Keep)
@@ -57,16 +58,32 @@ public static class ProfileSwitch
         Math.Max(0, usedNow - plan.Stop.Sum(s => s.GpuBytes) + plan.Start.Sum(s => s.Estimate?.Bytes ?? 0));
 
     /// <summary>The question before a switch: what stops (and what that cuts off), what starts, and GPU memory afterwards.</summary>
+    /// <summary>"and"-joined names: "A", "A and B", "A, B and C".</summary>
+    public static string Join(IReadOnlyList<string> names) => names.Count switch
+    {
+        0 => "",
+        1 => names[0],
+        _ => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1],
+    };
+
+    /// <summary>"about 40 seconds", "about 2 minutes": the loads of what starts, one after another; "" when none was measured.</summary>
+    public static string TimeText(SwitchPlan plan)
+    {
+        int secs = plan.Start.Sum(s => s.LoadSeconds);
+        if (secs <= 0) return "";
+        return secs < 60 ? $"about {Math.Max(5, (secs + 4) / 5 * 5)} seconds" : (secs + 30) / 60 is var min && min <= 1 ? "about 1 minute" : $"about {min} minutes";
+    }
+
+    /// <summary>Redesign: the short question before a switch: one line of what stops and starts (and how long), then what matters.</summary>
     public static string Preview(string name, SwitchPlan plan, MemoryPlan? memory)
     {
         var lines = new List<string>();
-        if (plan.Stop.Count > 0)
-            lines.Add("Stops:\n" + string.Join("\n", plan.Stop.Select(s => "   " + s.Name + (s.Busy is null ? "" : $" ({s.Busy})"))));
-        if (plan.Start.Count > 0)
-            lines.Add("Starts:\n" + string.Join("\n", plan.Start.Select(s => "   " + s.Name +
-                (s.Estimate is { } e ? $" (about {MemoryPlan.Gb(e.Bytes)})" : ""))));
-        if (plan.Keep.Count > 0)
-            lines.Add("Keeps running: " + string.Join(", ", plan.Keep.Select(s => s.Name)));
+        var what = new List<string>();
+        if (plan.Stop.Count > 0) what.Add("stops " + Join(plan.Stop.Select(s => s.Name).ToList()));
+        if (plan.Start.Count > 0) what.Add("starts " + Join(plan.Start.Select(s => s.Name).ToList()));
+        if (TimeText(plan) is { Length: > 0 } time) what.Add(time);
+        if (what.Count > 0) lines.Add(char.ToUpperInvariant(what[0][0]) + string.Join(", ", what)[1..] + ".");
+        foreach (var busy in plan.Stop.Where(s => s.Busy is not null)) lines.Add($"{busy.Name}: {busy.Busy}.");
         if (memory is { Total: > 0 } m)
         {
             var after = UsedAfter(plan, Math.Max(m.Used, m.ServersBytes));
@@ -76,9 +93,8 @@ public static class ProfileSwitch
             if (plan.Start.Any(s => s.Estimate is null)) line += " (not counting servers whose size isn't known)";
             lines.Add(line + ".");
         }
-        if (plan.CutsSomethingOff) lines.Add("Stopping now cuts off what's marked above.");
-        return $"Switch to \"{name}\"?\n\n" + string.Join("\n\n", lines) +
-               "\n\nServers started elsewhere are left alone. Stops go first, so their memory is free before the starts.";
+        if (plan.CutsSomethingOff) lines.Add("Stopping now cuts that off.");
+        return $"Switch to \"{name}\"?\n\n" + string.Join("\n", lines);
     }
 
     /// <summary>"Stop all": the managed servers that run now, as a plan that starts nothing.</summary>

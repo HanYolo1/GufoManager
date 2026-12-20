@@ -69,6 +69,7 @@ public sealed partial class MainViewModel
         Cmd("New profile: help me pick...", "Profiles page", Pages.Profiles, HelpMePickCommand);
         Cmd("New profile: copy what's running...", "Profiles page", Pages.Profiles, NewProfileFromRunningCommand);
         Cmd("New profile: start empty...", "Profiles page", Pages.Profiles, NewEmptyProfileCommand);
+        Cmd("Import a profile...", "Profiles page", Pages.Profiles, ImportProfileCommand);
         Cmd("Restart the text server", "Server page", Pages.Server, TextServer.RestartCommand);
         Cmd("Open the text server's log", "Server page", Pages.Server, TextServer.OpenLogCommand);
         Cmd("Open the log folder", "Server page", Pages.Server, TextServer.OpenLogFolderCommand);

@@ -24,10 +24,16 @@ public sealed partial class ReadyRow : ObservableObject
     [ObservableProperty] private ServerProfile _selectedSetup;
     public string Name => Model.Display;
     public string KindText => Model.Kind.DisplayName();
-    public string Detail => string.Join("  ·  ", new[] { KindText, Model.Bytes > 0 ? Format.Size(Model.Bytes) : "", Model.IsOwn ? "your model" : "" }.Where(x => x.Length > 0));
+    /// <summary>Line 1's type: "Text (LLM)", "Embeddings"...; "your model" for one of the user's own.</summary>
+    public string TypeText => KindText + (Model.IsOwn ? ", your model" : "");
+    /// <summary>Line 2: size, then the fit note and the load time (both for the picked setup).</summary>
+    public string Detail => string.Join("  ·  ", new[] { Model.Bytes > 0 ? Format.Size(Model.Bytes) : "", FitText, SelectedSetup.LoadText }.Where(x => x.Length > 0));
     /// <summary>"Fits", "Stop Voice first to fit", or empty when the memory isn't known.</summary>
-    [ObservableProperty] private string _fitText = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail))] private string _fitText = "";
     [ObservableProperty] private bool _fits = true;
+    partial void OnSelectedSetupChanged(ServerProfile value) => OnPropertyChanged(nameof(Detail));
+    /// <summary>When any of its setups last ran (for the recently used order).</summary>
+    public DateTime? LastUsed => Setups.Max(p => p.LastUsed);
     public string Key => Model.Key + "|" + string.Join(",", Setups.Select(p => p.Id));
     public string RunName => $"Run {Name}";
     public override string ToString() => Name;
@@ -35,8 +41,8 @@ public sealed partial class ReadyRow : ObservableObject
 
 public sealed partial class MainViewModel
 {
-    /// <summary>Redesign: what runs now (Gufo Manager's servers and ones started elsewhere), as their own cards.</summary>
-    public ObservableCollection<object> RunningCards { get; } = new();
+    /// <summary>Redesign: what runs now (Gufo Manager's servers and ones started elsewhere), two lines each.</summary>
+    public ObservableCollection<RunningItem> RunningCards { get; } = new();
     public bool HasRunning => RunningCards.Count > 0;
     private readonly List<ReadyRow> _ready = new();
     /// <summary>Redesign: installed models not running, filtered by <see cref="ReadySearch"/> and <see cref="ReadyKind"/>.</summary>
@@ -46,11 +52,23 @@ public sealed partial class MainViewModel
     public const string AllKinds = "All types";
     public ObservableCollection<string> ReadyKinds { get; } = new() { AllKinds };
     public string ReadyEmptyText => _ready.Count == 0
-        ? (RunningCards.Count > 0 ? "Every installed model is running." : "No models installed yet. Get one on the Models page.")
+        ? (RunningCards.Count > 0 ? "Every installed model is running." : "No models installed yet.")
         : "No installed model matches.";
     public bool ReadyEmpty => ReadyRows.Count == 0;
+    /// <summary>No models at all: the empty state offers Get a model.</summary>
+    public bool NoModels => _ready.Count == 0 && RunningCards.Count == 0;
     partial void OnReadySearchChanged(string value) => FilterReady();
     partial void OnReadyKindChanged(string value) => FilterReady();
+
+    /// <summary>How many rows show before "Show all": the recently used ones first.</summary>
+    public const int ReadyShown = 6;
+    [ObservableProperty] private bool _readyShowAll;
+    partial void OnReadyShowAllChanged(bool value) => FilterReady();
+    /// <summary>"Show all 14" when rows are hidden; "" otherwise.</summary>
+    [ObservableProperty] private string _readyMoreText = "";
+    public bool HasReadyMore => ReadyMoreText.Length > 0;
+    [RelayCommand] private void ShowAllReady() => ReadyShowAll = true;
+    [RelayCommand] private void GetModels() { SelectedTab = Pages.Models; Models.View = ModelsView.Catalog; }
 
     /// <summary>The installed models Gufo Manager can run: Gufo's (with a kind it serves) and the user's own GGUF files.</summary>
     public IReadOnlyList<RunnableModel> Runnable()
@@ -79,13 +97,11 @@ public sealed partial class MainViewModel
     /// <summary>Keeps the Running and Ready to run lists in step with what runs (called on each poll).</summary>
     private void UpdateRunLists()
     {
-        var want = new List<object>();
-        if (TextServer.State != ServerState.Stopped) want.Add(TextServer);
-        want.AddRange(OtherServers.Rows.Where(r => r.IsRunning));
+        var want = RunningRowsNow();
         Sync(RunningCards, want);
         OnPropertyChanged(nameof(HasRunning));
 
-        var running = new HashSet<ServerProfile>(want.OfType<OtherServerRow>().Select(r => r.Profile).OfType<ServerProfile>());
+        var running = new HashSet<ServerProfile>(OtherServers.Rows.Where(r => r.IsRunning).Select(r => r.Profile).OfType<ServerProfile>());
         if (TextServer.State != ServerState.Stopped) running.Add(TextServer.Profile);
         var rows = new List<ReadyRow>();
         foreach (var m in Runnable())
@@ -99,7 +115,8 @@ public sealed partial class MainViewModel
         if (!rows.Select(r => r.Key).SequenceEqual(_ready.Select(r => r.Key)) || rows.Where((r, i) => !ReferenceEquals(r, _ready[i])).Any())
         {
             _ready.Clear();
-            _ready.AddRange(rows.OrderBy(r => r.Model.Kind).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase));
+            // Recently used first, then by type and name
+            _ready.AddRange(rows.OrderByDescending(r => r.LastUsed ?? DateTime.MinValue).ThenBy(r => r.Model.Kind).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase));
             var kinds = _ready.Select(r => r.KindText).Distinct().ToList();
             if (!kinds.SequenceEqual(ReadyKinds.Skip(1)))
             {
@@ -119,9 +136,14 @@ public sealed partial class MainViewModel
         var shown = _ready.Where(r => (ReadyKind == AllKinds || r.KindText == ReadyKind) &&
             (q.Length == 0 || r.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase) || r.Model.Key.Contains(q, StringComparison.OrdinalIgnoreCase)
              || r.Setups.Any(p => p.Nickname.Contains(q, StringComparison.OrdinalIgnoreCase)))).ToList();
-        Sync(ReadyRows, shown);
+        // Searching or filtering shows every match; otherwise the first few, the rest behind "Show all N"
+        bool all = ReadyShowAll || q.Length > 0 || ReadyKind != AllKinds || shown.Count <= ReadyShown + 1;
+        ReadyMoreText = all ? "" : $"Show all {shown.Count}";
+        OnPropertyChanged(nameof(HasReadyMore));
+        Sync(ReadyRows, all ? shown : shown.Take(ReadyShown).ToList());
         OnPropertyChanged(nameof(ReadyEmpty));
         OnPropertyChanged(nameof(ReadyEmptyText));
+        OnPropertyChanged(nameof(NoModels));
     }
 
     /// <summary>Makes a collection hold these items in this order, moving as little as it can (no flicker, focus kept).</summary>
@@ -187,12 +209,31 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task StopCard(object? card)
     {
+        if (card is RunningItem item) card = item.Card;
         switch (card)
         {
             case ServerViewModel vm when vm.State != ServerState.Stopped: await vm.ToggleAsync(); break;
             case OtherServerRow r: await OtherServers.StopCommand.ExecuteAsync(r); break;
         }
         await PollAsync();
+    }
+
+    /// <summary>
+    /// A Running row's "..." menu. The menu item comes as the parameter: its Tag says what (a page of the setup, or
+    /// Connect, Copy, Manage, Notice, Restart, Slow), its DataContext is the row.
+    /// </summary>
+    [RelayCommand]
+    private void OpenRunning(object? arg)
+    {
+        if (arg is not System.Windows.FrameworkElement { DataContext: RunningItem item, Tag: string page }) return;
+        if (page == "Connect") { SelectedTab = Pages.Connect; return; }
+        if (page == "Copy") { CopyUrl(item.Card); return; }
+        if (page == "Manage" && item.Card is OtherServerRow o) { OtherServers.ManageCommand.Execute(o); return; }
+        if (page == "Notice" && item.Card is ServerViewModel n) { n.ActOnModelNoticeCommand.Execute(null); return; }
+        if (page == "Restart" && item.Card is ServerViewModel rs) { rs.RestartCommand.Execute(null); return; }
+        if (page == "Slow") { WhySlowCommand.Execute(item.Card); return; }
+        SelectServer(item.Card);
+        ServerPage = Enum.TryParse<ServerPage>(page, out var sp) ? sp : ServerPage.Settings;
     }
 
     /// <summary>Redesign: › on a row opens that setup's own page (settings, log, benchmarks, test chat).</summary>
@@ -206,6 +247,7 @@ public sealed partial class MainViewModel
                 SelectedServer = r.SelectedSetup == TextServer.Profile ? TextServer : ExtraServer(r.SelectedSetup);
                 ServerPage = ServerPage.Settings;
                 break;
+            case RunningItem ri: OpenSettingsFor(ri.Card); break;
             default: OpenSettingsFor(item); break;
         }
     }

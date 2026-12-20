@@ -51,12 +51,20 @@ public class TaskProfileTests
         var mem = new MemoryPlan(115 * GiB, 43 * GiB, new[] { new MemoryUse("Text server", 39 * GiB) }, 90);
         var text = ProfileSwitch.Preview("Art", ProfileSwitch.Plan(Art, Now()), mem);
         Assert.StartsWith("Switch to \"Art\"?", text);
-        Assert.Contains("Stops:\n   Text server (Qwen4) (1 request in progress (since 12:26:58))", text);
-        Assert.Contains("Starts:\n   Image (flux, port 8085) (about 30.0 GB)", text);
-        Assert.Contains("Keeps running: Embeddings (gemma, port 8083)", text);
+        Assert.Contains("Stops Text server (Qwen4), starts Image (flux, port 8085).", text);
+        Assert.Contains("Text server (Qwen4): 1 request in progress (since 12:26:58).", text);
         Assert.Contains("GPU memory afterwards: about 34.0 GB of 115.0 GB (30%).", text);
-        Assert.Contains("Stopping now cuts off what's marked above.", text);
-        Assert.Contains("Servers started elsewhere are left alone.", text);
+        Assert.Contains("Stopping now cuts that off.", text);
+        Assert.DoesNotContain("Embeddings", text);   // what keeps running isn't listed
+    }
+
+    [Fact]
+    public void Preview_says_how_long_the_starts_take()
+    {
+        var plan = new SwitchPlan(Array.Empty<ServerNow>(), new[] { new ServerNow("a", "Voice", false, LoadSeconds: 25), new ServerNow("b", "Chat", false, LoadSeconds: 50) }, Array.Empty<ServerNow>());
+        Assert.Equal("about 1 minute", ProfileSwitch.TimeText(plan));
+        Assert.Contains("Starts Voice and Chat, about 1 minute.", ProfileSwitch.Preview("X", plan, null));
+        Assert.Equal("", ProfileSwitch.TimeText(plan with { Start = new[] { new ServerNow("a", "Voice", false) } }));
     }
 
     [Fact]

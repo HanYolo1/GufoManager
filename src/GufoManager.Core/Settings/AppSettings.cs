@@ -218,6 +218,8 @@ public sealed class AppSettings
     public string? MainSetupId { get; set; }
     /// <summary>Redesign: the profile switched to when Gufo Manager starts; null = none.</summary>
     public string? StartupProfileId { get; set; }
+    /// <summary>Redesign: show what a profile switch stops and starts before it runs (a risky switch always asks).</summary>
+    public bool AskBeforeSwitch { get; set; } = true;
     /// <summary>0.44.0: the MCP token, made when first needed. Left out of saved settings files and diagnostics.</summary>
     public string? McpToken { get; set; }
 

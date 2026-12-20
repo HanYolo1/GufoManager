@@ -1,0 +1,114 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using GufoManager.Core.Servers;
+using GufoManager.Core.Util;
+
+namespace GufoManager.App.ViewModels;
+
+/// <summary>
+/// Redesign: a row of the Server page's "Running" list, the same for the text server's place and every other setup
+/// or outside server: line 1 the name and type, line 2 the key facts (state, memory, who uses it) or a note.
+/// </summary>
+public sealed partial class RunningItem : ObservableObject
+{
+    public RunningItem(string key, object card) { Key = key; Card = card; }
+    public string Key { get; }
+    /// <summary>The <see cref="ServerViewModel"/> or <see cref="OtherServerRow"/> the commands act on.</summary>
+    public object Card { get; }
+    [ObservableProperty] private string _title = "";
+    [ObservableProperty] private string _typeText = "";
+    [ObservableProperty] private string _line = "";
+    /// <summary>The line is a note to act on (newer model files): shown in the accent colour.</summary>
+    [ObservableProperty] private bool _lineIsNote;
+    [ObservableProperty] private StatusTone _tone;
+    [ObservableProperty] private bool _isManaged = true;
+    [ObservableProperty] private bool _canRestart;
+    [ObservableProperty] private bool _hasNotice;
+    [ObservableProperty] private string _noticeAction = "";
+    [ObservableProperty] private bool _isText;
+    public string StopName => $"Stop {Title}";
+    public string MoreName => $"More for {Title}";
+    partial void OnTitleChanged(string value) { OnPropertyChanged(nameof(StopName)); OnPropertyChanged(nameof(MoreName)); }
+    public override string ToString() => Title;
+}
+
+public sealed partial class MainViewModel
+{
+    private readonly Dictionary<string, RunningItem> _runningItems = new();
+    /// <summary>When each setup was first seen loading, to measure how long its load takes.</summary>
+    private readonly Dictionary<string, DateTime> _loadStarted = new();
+
+    /// <summary>The Running list's rows, updated in place (no flicker, focus kept).</summary>
+    private List<RunningItem> RunningRowsNow()
+    {
+        var now = DateTime.Now;
+        var list = new List<RunningItem>();
+        bool saveNeeded = false;
+        var t = TextServer;
+        if (t.State != ServerState.Stopped)
+        {
+            var it = Item("text:" + t.Profile.Id, t);
+            bool outside = t.State == ServerState.External;
+            bool loading = t.State == ServerState.Starting;
+            it.Title = outside ? (t.ServedModel.Length > 0 ? t.ServedModel : "Text server") : Name(t.Profile);
+            it.TypeText = outside ? "Text, started by another app" : t.Profile.Kind.DisplayName();
+            it.IsManaged = !outside;
+            it.IsText = true;
+            it.CanRestart = !outside && t.State == ServerState.Running;
+            it.Tone = t.StateTone;
+            it.HasNotice = t.HasModelNotice;
+            it.NoticeAction = t.ModelNoticeAction;
+            Facts(it, t.HasModelNotice ? t.ModelNoticeText : null,
+                t.State == ServerState.Running ? "Running" : t.StateLabel + (loading ? LoadingFor(t.Profile) : ""),
+                Short(t.GpuText), t.UsedByText, t.ShowStatusDetail ? t.StatusDetail : "");
+            if (!outside) saveNeeded |= Track(t.Profile, loading, t.State == ServerState.Running, now);
+            list.Add(it);
+        }
+        foreach (var r in OtherServers.Rows.Where(r => r.IsRunning).ToList())
+        {
+            var it = Item(r.Profile is { } p ? "setup:" + p.Id : "pid:" + r.Outside?.Pid, r);
+            it.IsManaged = r.IsManaged;
+            it.IsText = r.Kind == ServerKind.Llm;
+            it.Title = r.Profile is { } rp ? Name(rp) : r.ModelDisplay.Length > 0 ? r.ModelDisplay : r.KindTitle;
+            it.TypeText = r.IsManaged ? (r.IsOtherEngine ? r.KindTitle : r.Kind.DisplayName()) : $"{r.Kind.DisplayName()}, started by another app";
+            it.Tone = r.Tone;
+            it.CanRestart = false;
+            Facts(it, null, r.IsLoading ? "Loading" + (r.Profile is { } lp ? LoadingFor(lp) : "") : "Running", Short(r.GpuText), r.UsedBy,
+                r.Health.StartsWith("not answering", StringComparison.Ordinal) ? r.Health : "");
+            if (r.Profile is { } tp) saveNeeded |= Track(tp, r.IsLoading, !r.IsLoading, now);
+            list.Add(it);
+        }
+        foreach (var gone in _runningItems.Keys.Except(list.Select(i => i.Key)).ToList()) _runningItems.Remove(gone);
+        if (saveNeeded) _host.Save();
+        return list;
+
+        RunningItem Item(string key, object card)
+        {
+            if (!_runningItems.TryGetValue(key, out var it) || it.Card != card) _runningItems[key] = it = new RunningItem(key, card);
+            return it;
+        }
+        static string Short(string gpu) => gpu.Replace(" GPU memory", "", StringComparison.Ordinal);
+        string LoadingFor(ServerProfile p) => _loadStarted.TryGetValue(p.Id, out var since) ? $" · {Format.Elapsed(now - since)}" + (p.LoadSeconds > 0 ? $" of about {Format.Elapsed(TimeSpan.FromSeconds(p.LoadSeconds))}" : "") : "";
+    }
+
+    private static string Name(ServerProfile p) => p.Name.Length > 0 ? p.Name : p.Nickname;
+
+    private static void Facts(RunningItem it, string? note, params string[] facts)
+    {
+        it.LineIsNote = note is not null;
+        it.Line = note ?? string.Join("  ·  ", facts.Where(f => f.Length > 0));
+    }
+
+    /// <summary>Measures a load (first seen loading → answering) and marks when it was last used; true when settings changed.</summary>
+    private bool Track(ServerProfile p, bool loading, bool ready, DateTime now)
+    {
+        bool changed = false;
+        if (loading) _loadStarted.TryAdd(p.Id, now);
+        else if (ready && _loadStarted.Remove(p.Id, out var since))
+        {
+            int secs = (int)Math.Round((now - since).TotalSeconds);
+            if (secs is > 0 and < 3600) { p.LoadSeconds = secs; changed = true; }
+        }
+        if (ready && (p.LastUsed is not { } last || now - last > TimeSpan.FromHours(1))) { p.LastUsed = now; changed = true; }
+        return changed;
+    }
+}

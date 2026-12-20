@@ -1063,120 +1063,64 @@
                                     <Button Content="{Binding RuleAction}" Command="{Binding AcceptRuleSuggestionCommand}" Margin="0,0,8,4" AutomationProperties.Name="{Binding RuleAction}"/>
                                     <Button Content="Not now" Command="{Binding DismissRuleSuggestionCommand}" Margin="0,0,8,4" AutomationProperties.Name="Dismiss the profile suggestion"/>
                                 </WrapPanel>
-                                <!-- Redesign: what runs now, Gufo Manager's and servers other apps started -->
+                                <!-- Redesign: what runs now, Gufo Manager's and servers other apps started. Two lines a row: name and type; the key facts. -->
                                 <TextBlock Text="Running" Style="{StaticResource Section}" Margin="0,4,0,8"/>
                                 <TextBlock Text="Nothing is running. Run a model below, or switch to a profile." Style="{StaticResource Hint}" Margin="0,0,0,4"
                                            Visibility="{Binding HasRunning, Converter={StaticResource FalseToVisible}}"/>
                                 <ItemsControl ItemsSource="{Binding RunningCards}" Focusable="False" AutomationProperties.Name="Running">
-                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    <ItemsControl.Resources>
-                                        <DataTemplate DataType="{x:Type vm:ServerViewModel}">
-                                            <Border Padding="14,10" Cursor="Hand" Style="{StaticResource Card}" ToolTip="Open its settings, log and tests">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,8" Cursor="Hand" ToolTip="Open its settings, log and test chat">
                                                 <Border.InputBindings>
-                                                    <MouseBinding Gesture="LeftClick" Command="{Binding DataContext.OpenSettingsForCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                                    <MouseBinding Gesture="LeftClick" Command="{Binding DataContext.OpenSetupCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
                                                 </Border.InputBindings>
                                                 <DockPanel>
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                                                        <Button Content="Stop" MinWidth="76" Style="{StaticResource DangerQuiet}"
-                                                                Command="{Binding DataContext.StopCardCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                                AutomationProperties.Name="{Binding Profile.Name, StringFormat='Stop {0}'}"/>
-                                                        <Button Style="{StaticResource Quiet}" MinWidth="36" Padding="6,0" Margin="4,0,0,0" ToolTip="Open its settings, log and tests"
-                                                                Command="{Binding DataContext.OpenSettingsForCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                                AutomationProperties.Name="{Binding Profile.Name, StringFormat='Open {0}'}">
-                                                            <TextBlock Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                        <Button Content="Stop" MinWidth="76" Style="{StaticResource DangerQuiet}" AutomationProperties.Name="{Binding StopName}"
+                                                                Command="{Binding DataContext.StopCardCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                                        <Button Style="{StaticResource More}" Margin="4,0,0,0" MinWidth="40" ToolTip="More" ui:MenuButton.IsEnabled="True"
+                                                                AutomationProperties.Name="{Binding MoreName}" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                            <Button.ContextMenu>
+                                                                <ContextMenu>
+                                                                <MenuItem Header="Test chat" Tag="Chat" IsEnabled="{Binding IsText}" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                <MenuItem Header="Settings" Tag="Settings" IsEnabled="{Binding IsManaged}" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                <MenuItem Header="Log" Tag="Log" IsEnabled="{Binding IsManaged}" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                <MenuItem Header="Benchmarks" Tag="Benchmarks" IsEnabled="{Binding IsText}" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                    <Separator/>
+                                                                <MenuItem Header="Connect an app..." Tag="Connect" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                <MenuItem Header="Copy the address" Tag="Copy" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                <MenuItem Header="Why is it slow?" Tag="Slow" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                <MenuItem Header="Restart" Tag="Restart" Visibility="{Binding CanRestart, Converter={StaticResource BoolToVis}}" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                    <MenuItem Header="{Binding NoticeAction}" Tag="Notice" Visibility="{Binding HasNotice, Converter={StaticResource BoolToVis}}"
+                                                                              Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                <MenuItem Header="Manage this server..." Tag="Manage" Visibility="{Binding IsManaged, Converter={StaticResource FalseToVisible}}" ToolTip="Gufo Manager then starts and stops it here, with the same options" Command="{Binding PlacementTarget.Tag.OpenRunningCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"/>
+                                                                </ContextMenu>
+                                                            </Button.ContextMenu>
                                                         </Button>
                                                     </StackPanel>
                                                     <StackPanel VerticalAlignment="Center">
                                                         <StackPanel Orientation="Horizontal">
-                                                            <Ellipse Style="{StaticResource Dot}" Fill="{Binding StateTone, Converter={StaticResource ToneToBrush}}"/>
-                                                            <TextBlock Text="{Binding Profile.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                            <Ellipse Style="{StaticResource Dot}" Fill="{Binding Tone, Converter={StaticResource ToneToBrush}}"/>
+                                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                                                            <TextBlock Text="{Binding TypeText}" Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                         </StackPanel>
-                                                        <TextBlock Style="{StaticResource Hint}" Margin="18,3,0,0" TextTrimming="CharacterEllipsis">
-                                                            <TextBlock.Text><MultiBinding StringFormat="{}{0}  ·  port {1}  ·  {2}"><Binding Path="Profile.Nickname"/><Binding Path="Profile.Port"/><Binding Path="StateLabel"/></MultiBinding></TextBlock.Text>
+                                                        <TextBlock Text="{Binding Line}" Margin="18,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Line}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding LineIsNote}" Value="True">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
                                                         </TextBlock>
-                                                        <TextBlock Text="{Binding UsedByText}" Style="{StaticResource Hint}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" Visibility="{Binding UsedByText, Converter={StaticResource TextToVisible}}"/>
-                                                        <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource Hint}" Margin="18,1,0,0" TextWrapping="Wrap" Visibility="{Binding ShowStatusDetail, Converter={StaticResource BoolToVis}}"/>
-                                                        <TextBlock Text="{Binding ModelNoticeText}" Margin="18,2,0,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Visibility="{Binding HasModelNotice, Converter={StaticResource BoolToVis}}"/>
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Border>
                                         </DataTemplate>
-                                        <DataTemplate DataType="{x:Type vm:OtherServerRow}">
-                                            <Grid Margin="0,0,0,8">
-                                                <Border Padding="14,10" Cursor="Hand" ToolTip="{Binding Tip}">
-                                                    <Border.InputBindings>
-                                                        <MouseBinding Gesture="LeftClick" Command="{Binding DataContext.OpenSettingsForCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
-                                                    </Border.InputBindings>
-                                                    <Border.Style>
-                                                        <Style TargetType="Border" BasedOn="{StaticResource Card}">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
-                                                                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
-                                                    <DockPanel>
-                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                                                            <Button Content="Undo" MinWidth="76" Margin="0,0,8,0" Visibility="{Binding ShowUndo, Converter={StaticResource BoolToVis}}"
-                                                                    ToolTip="Stopped just now: start it again with the same settings"
-                                                                    Command="{Binding DataContext.OtherServers.UndoCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
-                                                            <Button Content="Start" MinWidth="76" Visibility="{Binding ShowStart, Converter={StaticResource BoolToVis}}"
-                                                                    Command="{Binding DataContext.OtherServers.StartCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
-                                                                <AutomationProperties.Name><MultiBinding StringFormat="Start {0}, port {1}"><Binding Path="KindTitle"/><Binding Path="Port"/></MultiBinding></AutomationProperties.Name>
-                                                            </Button>
-                                                            <Button Content="Stop" MinWidth="76" Style="{StaticResource DangerQuiet}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
-                                                                    Command="{Binding DataContext.OtherServers.StopCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
-                                                                <AutomationProperties.Name><MultiBinding StringFormat="Stop {0}, port {1}"><Binding Path="KindTitle"/><Binding Path="Port"/></MultiBinding></AutomationProperties.Name>
-                                                            </Button>
-                                                            <Button Style="{StaticResource More}" Margin="8,0,0,0" MinWidth="44" ToolTip="More actions"
-                                                                    ui:MenuButton.IsEnabled="True" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
-                                                                <AutomationProperties.Name><MultiBinding StringFormat="More actions for {0}, port {1}"><Binding Path="KindTitle"/><Binding Path="Port"/></MultiBinding></AutomationProperties.Name>
-                                                                <Button.ContextMenu>
-                                                                    <ContextMenu>
-                                                                        <MenuItem Header="Settings" Visibility="{Binding IsManaged, Converter={StaticResource BoolToVis}}"
-                                                                                  Command="{Binding PlacementTarget.Tag.OpenSettingsForCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                                        <MenuItem Header="Log" Visibility="{Binding IsManaged, Converter={StaticResource BoolToVis}}"
-                                                                                  Command="{Binding PlacementTarget.Tag.OpenLogForCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                                        <MenuItem Header="Open log file" IsEnabled="{Binding HasLog}"
-                                                                                  Command="{Binding PlacementTarget.Tag.OtherServers.ViewLogCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                                        <MenuItem Header="Copy base URL"
-                                                                                  Command="{Binding PlacementTarget.Tag.CopyUrlCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                                        <Separator/>
-                                                                        <MenuItem Header="Manage this server..." Visibility="{Binding IsManaged, Converter={StaticResource FalseToVisible}}"
-                                                                                  ToolTip="Gufo Manager then starts and stops it here, and starts it again after Gufo updates, with the same options"
-                                                                                  Command="{Binding PlacementTarget.Tag.OtherServers.ManageCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                                        <MenuItem Header="Stop managing..." Visibility="{Binding IsManaged, Converter={StaticResource BoolToVis}}"
-                                                                                  Command="{Binding PlacementTarget.Tag.OtherServers.ForgetCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                                    </ContextMenu>
-                                                                </Button.ContextMenu>
-                                                            </Button>
-                                                            <Button Style="{StaticResource Quiet}" MinWidth="36" Padding="6,0" Margin="4,0,0,0" ToolTip="Open its settings, log and tests"
-                                                                    Command="{Binding DataContext.OpenSettingsForCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
-                                                                <AutomationProperties.Name><MultiBinding StringFormat="Open {0}"><Binding Path="KindTitle"/></MultiBinding></AutomationProperties.Name>
-                                                                <TextBlock Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                            </Button>
-                                                        </StackPanel>
-                                                        <StackPanel VerticalAlignment="Center">
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <Ellipse Style="{StaticResource Dot}" Fill="{Binding Tone, Converter={StaticResource ToneToBrush}}"/>
-                                                            <TextBlock Text="{Binding CardTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding CardTitle}"/>
-                                                        </StackPanel>
-                                                        <TextBlock Text="{Binding CardLine1}" Style="{StaticResource Hint}" Margin="18,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding CardLine1}"/>
-                                                        <TextBlock Text="{Binding CardLine2}" Style="{StaticResource Hint}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding CardLine2}"/>
-                                                        <TextBlock Text="{Binding Activity}" Margin="18,1,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                                                                   Visibility="{Binding HasActivity, Converter={StaticResource BoolToVis}}" ToolTip="{Binding Activity}"/>
-                                                        <TextBlock Text="{Binding ModelNote}" ToolTip="{Binding ModelNoteTip}" Margin="18,2,0,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Visibility="{Binding HasModelNote, Converter={StaticResource BoolToVis}}"/>
-                                                        </StackPanel>
-                                                    </DockPanel>
-                                                </Border>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.Resources>
-                                    <ItemsControl.ItemContainerStyle><Style TargetType="ContentPresenter"><Setter Property="Margin" Value="0,0,0,8"/></Style></ItemsControl.ItemContainerStyle>
+                                    </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                                 <!-- GPU memory planner: who uses the GPU's memory, and the warning line -->
                                 <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasMemory, Converter={StaticResource BoolToVis}}"
@@ -1237,38 +1181,43 @@
                                 <TextBlock Text="{Binding OtherGpuText}" Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
                                            Visibility="{Binding OtherGpuText, Converter={StaticResource TextToVisible}}"
                                            ToolTip="Programs other than the servers that keep the GPU busy (5% of the time or more) or hold 1 GB or more of its memory, from Windows' GPU counters. They share the GPU's memory bandwidth with the servers."/>
-                                <!-- Redesign: every installed model that isn't running, with Run (its setup is made automatically) -->
+                                <!-- Redesign: every installed model that isn't running, with Run (its setup is made automatically). Recently used first. -->
                                 <DockPanel Margin="0,16,0,8">
                                     <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding ReadyKinds}" SelectedItem="{Binding ReadyKind}" MinWidth="150" Margin="8,0,0,0"
                                               AutomationProperties.Name="Show models of this type"/>
-                                    <TextBox DockPanel.Dock="Right" Text="{Binding ReadySearch, UpdateSourceTrigger=PropertyChanged}" Width="220" Margin="12,0,0,0"
+                                    <TextBox DockPanel.Dock="Right" Text="{Binding ReadySearch, UpdateSourceTrigger=PropertyChanged}" Width="200" Margin="12,0,0,0"
                                              AutomationProperties.Name="Search installed models" ToolTip="Search by name or nickname"/>
                                     <TextBlock Text="Ready to run" Style="{StaticResource Section}" VerticalAlignment="Center"/>
                                 </DockPanel>
-                                <TextBlock Text="{Binding ReadyEmptyText}" Style="{StaticResource Hint}" Margin="0,0,0,4" Visibility="{Binding ReadyEmpty, Converter={StaticResource BoolToVis}}"/>
+                                <StackPanel Visibility="{Binding ReadyEmpty, Converter={StaticResource BoolToVis}}" Margin="0,0,0,4">
+                                    <TextBlock Text="{Binding ReadyEmptyText}" Style="{StaticResource Hint}"/>
+                                    <Button Content="Get a model" Command="{Binding GetModelsCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" Style="{StaticResource Primary}"
+                                            Visibility="{Binding NoModels, Converter={StaticResource BoolToVis}}" ToolTip="Opens the Models page. Nothing downloads until you choose a model."/>
+                                </StackPanel>
                                 <ItemsControl ItemsSource="{Binding ReadyRows}" Focusable="False" AutomationProperties.Name="Ready to run">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,8">
                                                 <DockPanel>
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                                                        <ComboBox ItemsSource="{Binding Setups}" SelectedItem="{Binding SelectedSetup}" DisplayMemberPath="Name" MinWidth="160" MaxWidth="260" Margin="0,0,8,0"
+                                                        <ComboBox ItemsSource="{Binding Setups}" SelectedItem="{Binding SelectedSetup}" DisplayMemberPath="Name" MinWidth="150" MaxWidth="240" Margin="0,0,8,0"
                                                                   Visibility="{Binding HasSetupChoice, Converter={StaticResource BoolToVis}}"
                                                                   AutomationProperties.Name="{Binding Name, StringFormat='Setup for {0}'}" ToolTip="Which setup to run"/>
                                                         <Button Content="Run" MinWidth="76" Style="{StaticResource Primary}"
                                                                 Command="{Binding DataContext.RunReadyCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                                 AutomationProperties.Name="{Binding RunName}"/>
-                                                        <Button Style="{StaticResource Quiet}" MinWidth="36" Padding="6,0" Margin="4,0,0,0" ToolTip="Its settings: context, speed-up, nickname, port..."
+                                                        <Button Style="{StaticResource Quiet}" MinWidth="36" Padding="6,0" Margin="4,0,0,0" ToolTip="Its settings: context, speed-up, nickname..."
                                                                 Command="{Binding DataContext.OpenSetupCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                                 AutomationProperties.Name="{Binding Name, StringFormat='Settings for {0}'}">
                                                             <TextBlock Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                                         </Button>
                                                     </StackPanel>
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
-                                                        <TextBlock Text="{Binding FitText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding FitText}"
-                                                                   Visibility="{Binding FitText, Converter={StaticResource TextToVisible}}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                                            <TextBlock Text="{Binding TypeText}" Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Detail}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
                                                                     <Style.Triggers>
@@ -1283,6 +1232,8 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <Button Content="{Binding ReadyMoreText}" Command="{Binding ShowAllReadyCommand}" Style="{StaticResource Quiet}" HorizontalAlignment="Left" Margin="0,0,0,4"
+                                        Visibility="{Binding HasReadyMore, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding ReadyMoreText}"/>
                             </StackPanel>
                         </ScrollViewer>
 
@@ -1349,14 +1300,13 @@
                                     </ContextMenu>
                                 </Button.ContextMenu>
                             </Button>
-                            <Button Content="Rules..." Command="{Binding EditProfileRulesCommand}" Margin="0,0,8,4"
-                                    Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}"
-                                    ToolTip="Suggest a profile at certain times, on battery or when plugged in; each rule can be allowed to switch on its own"/>
                         </WrapPanel>
                         <StackPanel Visibility="{Binding NoProfiles, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
                             <TextBlock Text="No profiles yet" Style="{StaticResource Section}"/>
                             <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0" MaxWidth="560" HorizontalAlignment="Left"
                                        Text="A profile is a set of models that run together, such as Coding or Voice. Switching to one starts its models and stops the rest."/>
+                            <Button Content="Help me pick" Command="{Binding HelpMePickCommand}" Style="{StaticResource Primary}" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                    ToolTip="Say what it's for and Gufo Manager suggests one of your models for each need"/>
                         </StackPanel>
                         <ItemsControl ItemsSource="{Binding ProfileCards}" Focusable="False" AutomationProperties.Name="Profiles">
                             <ItemsControl.ItemsPanel>
@@ -1384,9 +1334,8 @@
                                                         <ContextMenu>
                                                             <MenuItem Header="Rename..." Command="{Binding PlacementTarget.Tag.RenameProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                             <MenuItem Header="Duplicate" Command="{Binding PlacementTarget.Tag.DuplicateProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                            <MenuItem Header="Starts with Gufo Manager" IsCheckable="False" IsChecked="{Binding IsStartup, Mode=OneWay}"
-                                                                      ToolTip="Switch to this profile when Gufo Manager starts (only one can; nothing that already runs is stopped)"
-                                                                      Command="{Binding PlacementTarget.Tag.ToggleStartupProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                            <MenuItem Header="Export..." ToolTip="Save it as a file, with its setups' settings (never keys, addresses or ports)"
+                                                                      Command="{Binding PlacementTarget.Tag.ExportProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                             <Separator/>
                                                             <MenuItem Header="Move up" IsEnabled="{Binding CanMoveUp}" Command="{Binding PlacementTarget.Tag.MoveProfileUpCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                             <MenuItem Header="Move down" IsEnabled="{Binding CanMoveDown}" Command="{Binding PlacementTarget.Tag.MoveProfileDownCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
@@ -1429,6 +1378,30 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <!-- Settings for all profiles, below the cards (not on every card) -->
+                        <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,16,0,0" Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="All profiles" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <TextBlock Text="Starts with Gufo Manager" VerticalAlignment="Center" Margin="0,0,10,4"/>
+                                    <ComboBox ItemsSource="{Binding StartupChoices}" SelectedItem="{Binding StartupPick}" MinWidth="200" Margin="0,0,8,4"
+                                              AutomationProperties.Name="Profile that starts with Gufo Manager"
+                                              ToolTip="Switched to when Gufo Manager starts, if nothing it would stop is running">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate><TextBlock Text="{Binding Name, TargetNullValue=None, FallbackValue=None}"/></DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </WrapPanel>
+                                <CheckBox Content="Ask before switching" IsChecked="{Binding AskBeforeSwitch}" Margin="0,0,0,8"
+                                          ToolTip="Shows what stops and starts first. A switch that would cut off a request or pass the memory warning always asks."/>
+                                <WrapPanel>
+                                    <Button Content="Rules..." Command="{Binding EditProfileRulesCommand}" Margin="0,0,8,4"
+                                            ToolTip="Suggest a profile at certain times, on battery or when plugged in; each rule can be allowed to switch on its own"/>
+                                    <Button Content="Import a profile..." Command="{Binding ImportProfileCommand}" Margin="0,0,8,4"
+                                            ToolTip="A profile file exported from Gufo Manager. Only models installed here are used; nothing starts."/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

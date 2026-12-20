@@ -40,13 +40,14 @@ public sealed partial class MainViewModel
         var list = new List<ServerNow>();
         var t = TextServer;
         bool textRunning = t.IsManagedRunning;
-        list.Add(new ServerNow(t.Profile.Id, $"Text server ({t.ModelName})", textRunning,
+        // Redesign: each setup by its own name (the model's, or "Qwen4 35B · long" for a second setup)
+        list.Add(new ServerNow(t.Profile.Id, Name(t.Profile), textRunning,
             textRunning ? Busy(t.LogFile, t.Profile.Port) : null,
-            t.Pid is { } tp ? _lastGpu.GetValueOrDefault(tp) : 0, Estimate(t.Profile)));
+            t.Pid is { } tp ? _lastGpu.GetValueOrDefault(tp) : 0, Estimate(t.Profile), t.Profile.LoadSeconds));
         foreach (var r in OtherServers.Rows.Where(r => r.Profile is not null).ToList())
-            list.Add(new ServerNow(r.Profile!.Id, $"{r.KindTitle} ({r.Model}, port {r.Port})", r.IsRunning,
+            list.Add(new ServerNow(r.Profile!.Id, Name(r.Profile), r.IsRunning,
                 r.IsRunning ? Busy(s.LogFileFor(r.Profile), r.Port) : null,
-                r.Pid is { } pid ? _lastGpu.GetValueOrDefault(pid) : 0, Estimate(r.Profile)));
+                r.Pid is { } pid ? _lastGpu.GetValueOrDefault(pid) : 0, Estimate(r.Profile), r.Profile.LoadSeconds));
         return list;
     }
 
@@ -78,7 +79,9 @@ public sealed partial class MainViewModel
         if (plan.NothingToDo) { Shell.Info($"What runs now is already \"{profile.Name}\"."); return; }
         var question = ProfileSwitch.Preview(profile.Name, plan, _memory);
         bool risky = plan.CutsSomethingOff || (_memory is { Total: > 0 } m && ProfileSwitch.UsedAfter(plan, Math.Max(m.Used, m.ServersBytes)) * 100.0 / m.Total >= m.WarnPercent);
-        if (!(risky ? Shell.ConfirmRisky(question, "Switch profile") : Shell.Confirm(question, "Switch profile"))) return;
+        // Redesign: the preview can be turned off; a switch that cuts something off or passes the memory warning still asks.
+        if ((risky || _host.Settings.AskBeforeSwitch) && !(risky ? Shell.ConfirmRisky(question, "Switch profile") : Shell.Confirm(question, "Switch profile"))) return;
+        if (!risky && !_host.Settings.AskBeforeSwitch) _host.Activity.Record($"Switching to {profile.Name} (without asking, as set on the Profiles page)");
 
         var errors = await RunSwitchAsync(profile, plan);
         await PollAsync();

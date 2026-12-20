@@ -61,6 +61,16 @@ public sealed class ServerProfile
     /// <summary>Redesign: the port was given automatically (Reset to automatic brings that back).</summary>
     public bool AutoPort { get; set; } = true;
 
+    /// <summary>Redesign: when it last ran (to list recently used models first); null: never seen running.</summary>
+    public DateTime? LastUsed { get; set; }
+
+    /// <summary>Redesign: how long its last start took to load the model, in seconds (0: not measured yet).</summary>
+    public int LoadSeconds { get; set; }
+
+    /// <summary>"Loads in about 40 s", "Loads in about 2 min", or "" before a load was measured.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string LoadText => LoadSeconds <= 0 ? "" : LoadSeconds < 90 ? $"Loads in about {Math.Max(5, (LoadSeconds + 4) / 5 * 5)} s" : $"Loads in about {(LoadSeconds + 30) / 60} min";
+
     /// <summary>Redesign: the context a profile asked for when it started this setup (0: the setup's own). Not saved.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public int RunContext { get; set; }
