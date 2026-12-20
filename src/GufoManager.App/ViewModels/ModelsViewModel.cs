@@ -192,6 +192,30 @@ public sealed partial class ModelsViewModel : ObservableObject
     private bool _viewChosen;
     [ObservableProperty] private string _search = "";
     partial void OnSearchChanged(string value) => FilterCatalog();
+
+    /// <summary>0.65.1: how the two lists are sorted; the suggested order first (updates and used models, then by type).</summary>
+    public static IReadOnlyList<string> SortChoices { get; } = new[] { "Suggested order", "Name", "Size, largest first", "Type" };
+    [ObservableProperty] private string _installedSort = "Suggested order";
+    [ObservableProperty] private string _catalogSort = "Suggested order";
+    partial void OnInstalledSortChanged(string value) { Split(); SaveSort(); }
+    partial void OnCatalogSortChanged(string value) { FilterCatalog(); SaveSort(); }
+
+    /// <summary>0.65.1: the sort choices are kept for next time.</summary>
+    private void SaveSort()
+    {
+        if (_host is null || (_host.Settings.ModelsInstalledSort == InstalledSort && _host.Settings.ModelsCatalogSort == CatalogSort)) return;
+        _host.Settings.ModelsInstalledSort = InstalledSort;
+        _host.Settings.ModelsCatalogSort = CatalogSort;
+        _host.Save();
+    }
+
+    private static IEnumerable<ModelRowViewModel> Sorted(IEnumerable<ModelRowViewModel> rows, string sort, Func<IEnumerable<ModelRowViewModel>, IEnumerable<ModelRowViewModel>> suggested) => sort switch
+    {
+        "Name" => rows.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase),
+        "Size, largest first" => rows.OrderByDescending(r => r.Installed && r.OnDiskBytes > 0 ? r.OnDiskBytes!.Value : r.Model.DefaultBytes).ThenBy(r => r.Name),
+        "Type" => rows.OrderBy(r => r.Kind).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase),
+        _ => suggested(rows),
+    };
     public ObservableCollection<string> Kinds { get; } = new() { ModelBrowse.AllKinds };
     [ObservableProperty] private string _kind = ModelBrowse.AllKinds;
     partial void OnKindChanged(string value) => FilterCatalog();
@@ -235,6 +259,8 @@ public sealed partial class ModelsViewModel : ObservableObject
     public ModelsViewModel(AppHost host)
     {
         _host = host;
+        _installedSort = SortChoices.Contains(host.Settings.ModelsInstalledSort) ? host.Settings.ModelsInstalledSort : SortChoices[0];
+        _catalogSort = SortChoices.Contains(host.Settings.ModelsCatalogSort) ? host.Settings.ModelsCatalogSort : SortChoices[0];
         host.NicknamesChanged += ShowNicknames;
         Jobs = new JobQueue(host.Cli);
         Jobs.TakeSnapshot = () => Path.IsPathRooted(ModelsDir) ? DownloadMonitor.Snapshot(Path.Combine(ModelsDir, "downloads")) : new Dictionary<string, DateTime>();
@@ -336,7 +362,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     {
         InstalledRows.Clear();
         ShowNicknames();
-        foreach (var r in Rows.Where(r => r.Installed).OrderBy(r => !r.HasUpdate).ThenBy(r => r.UsedBy.Length == 0).ThenBy(r => r.Kind).ThenBy(r => r.Name)) InstalledRows.Add(r);
+        foreach (var r in Sorted(Rows.Where(r => r.Installed), InstalledSort, x => x.OrderBy(r => !r.HasUpdate).ThenBy(r => r.UsedBy.Length == 0).ThenBy(r => r.Kind).ThenBy(r => r.Name))) InstalledRows.Add(r);
         var kinds = Rows.Where(r => !r.Installed).Select(r => r.Kind).Distinct().OrderBy(k => k).ToList();
         var kind = Kind;
         Kinds.Clear();
@@ -366,8 +392,8 @@ public sealed partial class ModelsViewModel : ObservableObject
     private void FilterCatalog()
     {
         CatalogRows.Clear();
-        foreach (var r in Rows.Where(r => !r.Installed && ModelBrowse.Matches(r.Id, r.Description, r.Kind, Search, Kind))
-                              .OrderBy(r => r.NeedsExtension).ThenBy(r => r.Kind).ThenBy(r => r.Name))
+        foreach (var r in Sorted(Rows.Where(r => !r.Installed && ModelBrowse.Matches(r.Id, r.Description, r.Kind, Search, Kind)), CatalogSort,
+                                 x => x.OrderBy(r => r.NeedsExtension).ThenBy(r => r.Kind).ThenBy(r => r.Name)))
             CatalogRows.Add(r);
         OnPropertyChanged(nameof(CatalogEmptyText));
     }

@@ -15,6 +15,7 @@ public static class SettingsHistory
     private static readonly HashSet<string> NotSettings = new(StringComparer.OrdinalIgnoreCase)
     {
         nameof(AppSettings.LastVersion), nameof(AppSettings.OpenSections), nameof(AppSettings.Window),
+        nameof(AppSettings.ModelsInstalledSort), nameof(AppSettings.ModelsCatalogSort),   // 0.65.1: how a list is sorted, not a setting
         nameof(AppSettings.AppUpdateCheckedAt), nameof(AppSettings.AppUpdateAnnounced), nameof(AppSettings.AnnouncedModelNotes),
         nameof(AppSettings.NewKindsSeen), nameof(AppSettings.DismissedGufoChanges), nameof(AppSettings.HardwareProblem),
         nameof(AppSettings.HardwareCheckedFor), nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.MeasuredGpuShapes), nameof(AppSettings.WeeklySummaryShown), nameof(AppSettings.OnlyThisDeviceChecked),

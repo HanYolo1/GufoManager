@@ -13,6 +13,28 @@ public partial class MainWindow : Window
     private const double NarrowBelow = 960;
     private double _uiScale = 1;
 
+    /// <summary>0.65.1: focuses the first search box showing on the page (named "Search ..." for screen readers); false when there's none.</summary>
+    private bool FocusPageSearch()
+    {
+        var box = Find<System.Windows.Controls.TextBox>(this, t => t.IsVisible && t.IsEnabled &&
+            System.Windows.Automation.AutomationProperties.GetName(t).StartsWith("Search", StringComparison.OrdinalIgnoreCase));
+        if (box is null) return false;
+        box.Focus();
+        box.SelectAll();
+        return true;
+    }
+
+    private static T? Find<T>(System.Windows.DependencyObject root, Func<T, bool> ok) where T : System.Windows.DependencyObject
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is T t && ok(t)) return t;
+            if (Find(child, ok) is { } found) return found;
+        }
+        return null;
+    }
+
     public MainWindow()
     {
         InitializeComponent();
@@ -24,6 +46,16 @@ public partial class MainWindow : Window
             if (e.Key != System.Windows.Input.Key.K || System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control) return;
             e.Handled = true;
             OpenCommandSearch();
+        };
+        // 0.65.1: Ctrl+F goes to the search box of the page shown (Models, a server's log); Ctrl+, opens Settings.
+        PreviewKeyDown += (_, e) =>
+        {
+            if (System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control) return;
+            // Ctrl+F in a search box or the chat (several lines) is left to it; from any other text box it goes to the search box.
+            if (e.Key == System.Windows.Input.Key.F && !(System.Windows.Input.Keyboard.FocusedElement is System.Windows.Controls.TextBox t &&
+                (t.AcceptsReturn || System.Windows.Automation.AutomationProperties.GetName(t).StartsWith("Search", StringComparison.OrdinalIgnoreCase))) && FocusPageSearch())
+                e.Handled = true;
+            else if (e.Key == System.Windows.Input.Key.OemComma && Vm is { } vm) { vm.SelectedTab = Pages.Settings; e.Handled = true; }
         };
         // 0.49.0: Ctrl+Z undoes the change the Undo bar offers. A text box handles its own Ctrl+Z first (KeyDown, not Preview).
         KeyDown += (_, e) =>
