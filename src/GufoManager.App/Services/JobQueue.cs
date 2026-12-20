@@ -25,6 +25,16 @@ public sealed partial class JobQueue : ObservableObject
     public const int CancelledCode = -2;
     private CancellationTokenSource? _cts;
     private TaskCompletionSource? _ended;
+    private Func<Task>? _afterCancel;
+    private bool _looping;
+    // Written only by the job running (one at a time), read on the UI thread: swapped whole, never locked.
+    private volatile int[] _ownPids = Array.Empty<int>();
+
+    /// <summary>0.63.0: when the running job started (UTC); its partial files are the ones written since.</summary>
+    public DateTime CurrentStartedUtc { get; private set; }
+
+    /// <summary>0.63.0: whether a gufo process is one a job here started (the running one or the two before it, which may still be exiting).</summary>
+    public bool IsOwnProcess(int pid) => pid != 0 && _ownPids.Contains(pid);
 
     /// <summary>Raised on the UI thread when a job ends (job, exit code).</summary>
     public event Action<GufoJob, int>? JobFinished;
@@ -48,14 +58,17 @@ public sealed partial class JobQueue : ObservableObject
         (Current is not null && string.Join(' ', Current.Args) == args) || _queue.Any(j => string.Join(' ', j.Args) == args);
 
     /// <summary>
-    /// 0.63.0: stops the running job (its gufo process and the processes it started); the task completes once
-    /// it has ended, so its files are free. Null when nothing runs. Jobs queued after it still run.
+    /// 0.63.0: stops the running job (its gufo process and the processes it started). <paramref name="afterEnd"/>
+    /// runs once it has ended and before the next queued job starts (so deleting its files can't race the next
+    /// download); the task completes after that. Null when nothing runs. Jobs queued after it still run.
     /// </summary>
-    public Task? CancelCurrent()
+    public Task? CancelCurrent(Func<Task>? afterEnd = null)
     {
-        if (Current is null || _cts is null) return null;
+        if (Current is null || _cts is null || _ended is null) return null;
+        if (_cts.IsCancellationRequested) return _ended.Task;   // already being cancelled
+        _afterCancel = afterEnd;
         _cts.Cancel();
-        return _ended?.Task;
+        return _ended.Task;
     }
 
     /// <summary>0.63.0: takes a model's jobs off the queue (not the running one); how many were taken off.</summary>
@@ -76,11 +89,18 @@ public sealed partial class JobQueue : ObservableObject
         if (IsQueuedOrRunning(string.Join(' ', job.Args))) return;
         _queue.Enqueue(job);
         QueuedCount = _queue.Count;
-        if (Current is null) _ = RunNextAsync();
+        if (!_looping) _ = RunNextAsync();
         else UpdateStatus();
     }
 
     private async Task RunNextAsync()
+    {
+        _looping = true;
+        try { await RunLoopAsync(); }
+        finally { _looping = false; }
+    }
+
+    private async Task RunLoopAsync()
     {
         while (_queue.Count > 0)
         {
@@ -97,9 +117,12 @@ public sealed partial class JobQueue : ObservableObject
             using var cts = new CancellationTokenSource();
             _cts = cts;
             _ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _afterCancel = null;
+            CurrentStartedUtc = DateTime.UtcNow;
+            void Started(int pid) => _ownPids = _ownPids.Append(pid).TakeLast(3).ToArray();
             try
             {
-                var r = await Task.Run(() => _cli.RunAsync(job.Args, text => _incoming.Enqueue(text), cts.Token));
+                var r = await Task.Run(() => _cli.RunAsync(job.Args, text => _incoming.Enqueue(text), Started, cts.Token));
                 code = r.ExitCode;
             }
             catch (OperationCanceledException) when (cts.IsCancellationRequested)
@@ -119,6 +142,12 @@ public sealed partial class JobQueue : ObservableObject
             Current = null;
             StatusText = code == 0 ? $"{job.Label}: finished." : code == CancelledCode ? $"{job.Label}: cancelled."
                 : $"{job.Label}: failed (exit code {code}); details below.";
+            if (code == CancelledCode && _afterCancel is { } after)
+            {
+                _afterCancel = null;
+                try { await after(); }
+                catch (Exception e) { App.LogError($"After cancelling \"{job.Label}\"", e); }
+            }
             _ended.TrySetResult();
             // 0.34.1: each handler on its own, so one that fails doesn't stop the jobs still queued.
             foreach (var handler in JobFinished?.GetInvocationList() ?? Array.Empty<Delegate>())
