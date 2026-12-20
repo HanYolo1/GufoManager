@@ -248,6 +248,9 @@ public sealed partial class ServerViewModel : ObservableObject
     [ObservableProperty] private string _advancedSummary = "";
     private LoadSummary? _lastLoad;
 
+    /// <summary>Redesign: the context the running server loaded with, from Gufo's log; null while stopped or not known.</summary>
+    public int? LoadedContext => State == ServerState.Running ? _lastLoad?.Context : null;
+
     /// <summary>0.59.2: GPU memory the running server's log says it uses (bytes), else null.</summary>
     public long? LogGpuBytes => State == ServerState.Running && _lastLoad?.GpuUsedMiB is { } g ? g * 1048576L : null;
 

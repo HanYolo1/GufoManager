@@ -22,16 +22,17 @@ public sealed partial class ReadyRow : ObservableObject
     public IReadOnlyList<ServerProfile> Setups { get; }
     public bool HasSetupChoice => Setups.Count > 1;
     [ObservableProperty] private ServerProfile _selectedSetup;
-    public string Name => Model.Display;
+    /// <summary>UX round 2: the picked setup's own name when the user gave it one (the model then leads line 2), else the model's.</summary>
+    public string Name => SelectedSetup.NicknameChosen && SelectedSetup.Nickname.Length > 0 ? SelectedSetup.Nickname : Model.Display;
     public string KindText => Model.Kind.DisplayName();
     /// <summary>Line 1's type: "Text (LLM)", "Embeddings"...; "your model" for one of the user's own.</summary>
     public string TypeText => KindText + (Model.IsOwn ? ", your model" : "");
     /// <summary>Line 2: size, then the fit note and the load time (both for the picked setup).</summary>
-    public string Detail => string.Join("  ·  ", new[] { Model.Bytes > 0 ? Format.Size(Model.Bytes) : "", FitText, SelectedSetup.LoadText }.Where(x => x.Length > 0));
+    public string Detail => string.Join("  ·  ", new[] { Name != Model.Display ? Model.Display : "", Model.Bytes > 0 ? Format.Size(Model.Bytes) : "", FitText, SelectedSetup.LoadText }.Where(x => x.Length > 0));
     /// <summary>"Fits", "Stop Voice first to fit", or empty when the memory isn't known.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Detail))] private string _fitText = "";
     [ObservableProperty] private bool _fits = true;
-    partial void OnSelectedSetupChanged(ServerProfile value) => OnPropertyChanged(nameof(Detail));
+    partial void OnSelectedSetupChanged(ServerProfile value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(Name)); OnPropertyChanged(nameof(RunName)); }
     /// <summary>It stopped by itself: why, in plain words (replaces line 2, in the problem colour).</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasNote))] private string _note = "";
     public bool HasNote => Note.Length > 0;

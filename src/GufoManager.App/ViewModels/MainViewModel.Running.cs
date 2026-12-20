@@ -61,7 +61,7 @@ public sealed partial class MainViewModel
             it.NoticeAction = t.ModelNoticeAction;
             Facts(it, t.HasModelNotice ? t.ModelNoticeText : null,
                 t.State == ServerState.Running ? "" : t.StateLabel + (loading ? LoadingFor(t.Profile) : ""),
-                outside ? "" : ModelFact(t.Profile, it.Title), Short(t.GpuText) is { Length: > 0 } tg ? tg : outside ? "" : SizeFact(t.Profile), outside ? "" : ContextFact(t.Profile), t.UsedByText, t.ContextMeterText, t.ShowStatusDetail ? t.StatusDetail : "");
+                outside ? "" : ModelFact(t.Profile, it.Title), Short(t.GpuText) is { Length: > 0 } tg ? tg : outside ? "" : SizeFact(t.Profile), outside ? "" : ContextFact(t.Profile, t.LoadedContext), t.UsedByText, t.ContextMeterText, t.ShowStatusDetail ? t.StatusDetail : "");
             if (t.HasModelNotice && t.ModelNoticeDetail.Length > 0) it.LineTip = t.ModelNoticeDetail;
             if (!outside) saveNeeded |= Track(t.Profile, loading, t.State == ServerState.Running, now);
             list.Add(it);
@@ -77,7 +77,7 @@ public sealed partial class MainViewModel
             it.CanRestart = false;
             Facts(it, null, r.IsLoading ? "Loading" + (r.Profile is { } lp ? LoadingFor(lp) : "") : "",
                 r.Profile is { } mp ? ModelFact(mp, it.Title) : "", r.OnNpu ? "on the NPU" : "",
-                Short(r.GpuText) is { Length: > 0 } g ? g : r.Profile is { } sp ? SizeFact(sp) : "", r.Profile is { } cp ? ContextFact(cp) : "", r.UsedBy,
+                Short(r.GpuText) is { Length: > 0 } g ? g : r.Profile is { } sp ? SizeFact(sp) : "", r.Profile is { } cp ? ContextFact(cp, _extraServers.GetValueOrDefault(cp)?.LoadedContext) : "", r.UsedBy,
                 r.Health.StartsWith("not answering", StringComparison.Ordinal) ? r.Health : "");
             if (r.Profile is { } tp) saveNeeded |= Track(tp, r.IsLoading, !r.IsLoading, now);
             list.Add(it);
@@ -100,7 +100,9 @@ public sealed partial class MainViewModel
     /// <summary>Line 2's facts: the model (when the setup has a name of its own), its size, and the context.</summary>
     private string ModelFact(ServerProfile p, string title) => ModelOf(p)?.Display is { } d && !string.Equals(d, title, StringComparison.OrdinalIgnoreCase) ? d : "";
     private string SizeFact(ServerProfile p) => ModelOf(p) is { Bytes: > 0 } m ? Format.Size(m.Bytes) : "";
-    private static string ContextFact(ServerProfile p) => p.Kind == ServerKind.Llm && p.Context > 0 ? Display.ContextShort(p.Context) + " context" : "";
+    /// <summary>The context it runs with: what the log says it loaded, else what it was started with (0: the model's own, not known).</summary>
+    private static string ContextFact(ServerProfile p, int? loaded = null) =>
+        p.Kind != ServerKind.Llm ? "" : (loaded is > 0 ? loaded.Value : p.StartContext) is > 0 and var c ? Display.ContextShort(c) + " context" : "";
 
     private static void Facts(RunningItem it, string? note, params string[] facts)
     {

@@ -60,6 +60,33 @@
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
+                            <!-- Redesign: this setup first, in one row: its name, the Default badge, then its actions beside them -->
+                            <TextBlock Text="This setup" Style="{StaticResource Group}" Margin="0,0,0,8"/>
+                            <WrapPanel Margin="0,0,0,4">
+                                <TextBlock Text="{Binding SetupName}" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" Margin="0,0,10,4"
+                                           TextTrimming="CharacterEllipsis" MaxWidth="420" ToolTip="{Binding SetupLine}"/>
+                                <Border CornerRadius="4" Padding="7,1" Margin="0,0,12,4" VerticalAlignment="Center" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                        Visibility="{Binding IsDefaultSetup, Converter={StaticResource BoolToVis}}" ToolTip="Apps asking for the model by its own name get this setup">
+                                    <TextBlock Text="Default" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                </Border>
+                                <Button Content="Name..." Command="{Binding RenameModelCommand}" Margin="0,0,6,4" VerticalAlignment="Center"
+                                        ToolTip="This setup's name: shown everywhere in Gufo Manager and sent by apps as the model name. The file isn't renamed."/>
+                                <Button Style="{StaticResource More}" MinWidth="40" Margin="0,0,0,4" VerticalAlignment="Center" ToolTip="More" ui:MenuButton.IsEnabled="True"
+                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="This setup's actions">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Add another setup of this model" Command="{Binding PlacementTarget.Tag.CopySetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                            <MenuItem Header="Make this the default for the model" Command="{Binding PlacementTarget.Tag.MakeDefaultSetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                                                      Visibility="{Binding IsDefaultSetup, Converter={StaticResource FalseToVisible}}"/>
+                                            <Separator/>
+                                            <MenuItem Header="Delete this setup..." Command="{Binding PlacementTarget.Tag.DeleteSetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding SetupLine}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,12"
+                                       Visibility="{Binding SetupLine, Converter={StaticResource TextToVisible}}"/>
+
                             <!-- Title, what differs from Gufo's defaults, and what the running server settled on -->
                             <DockPanel Margin="0,0,0,6">
                                 <Button DockPanel.Dock="Right" Content="Reset to Gufo defaults" Command="{Binding ResetToGufoDefaultsCommand}" Margin="12,0,0,0" VerticalAlignment="Top"
@@ -80,33 +107,6 @@
                                                Visibility="{Binding RunningWithText, Converter={StaticResource TextToVisible}}"/>
                                 </StackPanel>
                             </DockPanel>
-
-                            <!-- Redesign: this setup, in one row: its name, the Default badge, and its actions -->
-                            <TextBlock Text="This setup" Style="{StaticResource Group}" Margin="0,6,0,8"/>
-                            <DockPanel Margin="0,0,0,4">
-                                <Button DockPanel.Dock="Right" Style="{StaticResource More}" MinWidth="40" Margin="6,0,0,0" ToolTip="More" ui:MenuButton.IsEnabled="True"
-                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="This setup's actions">
-                                    <Button.ContextMenu>
-                                        <ContextMenu>
-                                            <MenuItem Header="Add another setup of this model" Command="{Binding PlacementTarget.Tag.CopySetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                            <MenuItem Header="Make this the default for the model" Command="{Binding PlacementTarget.Tag.MakeDefaultSetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
-                                                      Visibility="{Binding IsDefaultSetup, Converter={StaticResource FalseToVisible}}"/>
-                                            <Separator/>
-                                            <MenuItem Header="Delete this setup..." Command="{Binding PlacementTarget.Tag.DeleteSetupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                        </ContextMenu>
-                                    </Button.ContextMenu>
-                                </Button>
-                                <Button DockPanel.Dock="Right" Content="Name..." Command="{Binding RenameModelCommand}"
-                                        ToolTip="This setup's name: shown everywhere in Gufo Manager and sent by apps as the model name. The file isn't renamed."/>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding AppName}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding SetupLine}"/>
-                                    <Border CornerRadius="4" Padding="7,1" Margin="10,0,0,0" VerticalAlignment="Center" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                                            Visibility="{Binding IsDefaultSetup, Converter={StaticResource BoolToVis}}" ToolTip="Apps asking for the model by its own name get this setup">
-                                        <TextBlock Text="Default" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    </Border>
-                                </StackPanel>
-                            </DockPanel>
-                            <TextBlock Text="{Binding SetupLine}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"/>
 
                             <!-- ===== Model -->
                             <TextBlock Text="Model" Style="{StaticResource Group}" Margin="0,6,0,8"/>
