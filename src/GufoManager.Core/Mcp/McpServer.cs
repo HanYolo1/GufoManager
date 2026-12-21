@@ -264,6 +264,9 @@ public sealed class McpServer
                         try { report(name, arg.Length > 100 ? arg[..100] + "…" : arg, r, outcome); } catch (Exception) { }
                     }
                 }
+                // 0.65.3: every answer to another device, refusals and errors included, leaves here without this PC's paths
+                // and user name. Activity (above) keeps the full text.
+                if (caller.Remote) r = r with { Text = McpRedact.Answer(r.Text) };
                 return Result(id, new JsonObject
                 {
                     ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = r.Text }),

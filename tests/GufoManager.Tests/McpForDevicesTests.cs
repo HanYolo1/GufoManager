@@ -123,6 +123,53 @@ public class McpForDevicesTests
     }
 
     [Fact]
+    public void Folders_with_spaces_leave_nothing_behind()
+    {
+        Assert.Equal("can't open <path>/x.gguf: no such file", McpRedact.Text(@"can't open D:\My Models\Secret Project\x.gguf: no such file", null, null));
+        Assert.Equal("<path>/a.gguf and <path>/b.gguf", McpRedact.Text(@"D:\m\a.gguf and E:\My Models\b.gguf", null, null));
+        Assert.Equal("<path>/x.gguf", McpRedact.Text(@"C:\Users\Someone Else\My Models\x.gguf", null, null));
+    }
+
+    private sealed class LeakyTools : IMcpTools
+    {
+        public const string Path = @"C:\Users\John Smith\models\secret\m.gguf";
+        public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct) => name switch
+        {
+            "benchmark_results" => Task.FromResult(new McpToolResult(new JsonObject
+            {
+                ["runs"] = new JsonArray(new JsonObject { ["model"] = Path, ["settings"] = "context 64k, --mmproj " + Path, ["tokensPerSecond"] = 61.4 }),
+            }.ToJsonString())),
+            "model_updates" => Task.FromResult(new McpToolResult(new JsonObject { ["aFieldAddedLater"] = "see " + Path }.ToJsonString())),
+            "start_server" => Task.FromResult(McpToolResult.Error("Couldn't create the log folder " + Path)),
+            "stop_server" => Task.FromResult(new McpToolResult("Stopped it; its log is " + Path)),
+            _ => throw new InvalidOperationException("Could not find file '" + Path + "'"),
+        };
+    }
+
+    [Fact]
+    public async Task Every_answer_to_another_device_is_redacted_and_this_pc_gets_the_full_text()
+    {
+        var server = new McpServer(new LeakyTools(), "test");
+        var reported = new List<string>();
+        foreach (var tool in McpServer.Tools.Select(t => t.Name))
+        {
+            string TextOf(string? answer) => (string)JsonNode.Parse(answer!)!["result"]!["content"]![0]!["text"]!;
+            var remote = TextOf(await server.HandleTextAsync(Call(tool), McpCaller.OtherDevice(true, (_, _, r, _) => reported.Add(r.Text))));
+            Assert.DoesNotContain("John", remote);
+            Assert.DoesNotContain("Users", remote);
+            Assert.DoesNotContain("secret", remote);
+            Assert.Contains("m.gguf", remote);   // what it's about still shows
+            Assert.Contains("John Smith", TextOf(await server.HandleTextAsync(Call(tool), true)));
+        }
+        // Activity on this PC keeps the full reason of each control call.
+        Assert.Equal(McpServer.Tools.Count(t => t.Control), reported.Count);
+        Assert.All(reported, r => Assert.Contains("John Smith", r));
+        var numbers = JsonNode.Parse(McpRedact.Answer("{\"runs\":[{\"tokensPerSecond\":61.4,\"imported\":true}]}"))!["runs"]![0]!;
+        Assert.Equal(61.4, (double)numbers["tokensPerSecond"]!);
+        Assert.True((bool)numbers["imported"]!);
+    }
+
+    [Fact]
     public void Error_text_for_other_devices_has_no_paths_or_command_lines()
     {
         var line = @"2026-12-19 [ERROR] failed to load C:\Users\someone\.lmstudio\models\x\model.Q4_K_M.gguf: out of memory";
