@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.65.2
 
 - **Gufo 0.44.0**: NemoChonk Nano 95B-A7B (new in Gufo 0.44.0, reads images too) runs as a text server, instead of
   showing as a new type to pick a server for. Its quality report is linked, and so is YuE 2's.
