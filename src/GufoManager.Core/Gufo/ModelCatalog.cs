@@ -147,6 +147,7 @@ public static class ModelKinds
         ["deepseek_v4_flash"] = ("Text (LLM)", Servers.ServerKind.Llm),   // until Gufo 0.40.0
         ["deepseek41flash"] = ("Text (LLM)", Servers.ServerKind.Llm),     // from Gufo 0.41.0
         ["loom"] = ("Text (Loom)", Servers.ServerKind.Llm),
+        ["nemochonk_nano"] = ("Text (LLM)", Servers.ServerKind.Llm),     // Gufo 0.44.0: NemoChonk Nano 95B-A7B, reads images too
         ["lfm3"] = ("Small LFM3", null),
         ["diffusion_gemma"] = ("Text (diffusion)", null),
         ["qwen3_asr"] = ("Speech to text", Servers.ServerKind.Asr),
