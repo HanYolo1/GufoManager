@@ -9,7 +9,10 @@ namespace GufoManager.Core.Mcp;
 /// </summary>
 public static partial class McpRedact
 {
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9])[A-Za-z]:|\\\\[^\\/\s]+)[\\/][^\s""'<>|]*", RegexOptions.CultureInvariant)]
+    // 0.65.3: a space goes along when a backslash follows on the same line ("D:\My Models\x.gguf"), so no folder is left behind.
+    private const string Rest = @"(?:[^\s""'<>|]|[ ](?=[^""'<>|:\r\n]*\\))*";
+
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9])[A-Za-z]:|\\\\[^\\/\s]+)[\\/]" + Rest, RegexOptions.CultureInvariant)]
     private static partial Regex WindowsPath();
 
     [GeneratedRegex(@"(?<![\w.])/(?:home|Users|mnt|opt|usr|var|tmp)/[^\s""'<>|]*", RegexOptions.CultureInvariant)]
@@ -27,11 +30,11 @@ public static partial class McpRedact
         // 0.62.1 review: the profile folder and the user name first: a path with a space in it ("C:\Users\John Smith\...")
         // ends the path patterns at the space, which would leave the name behind.
         s = Util.Diagnostics.ProfileAndUser(s, profile, user, "<home>");
-        s = Regex.Replace(s, @"(?i)([\\/](?:Users|home)[\\/])[^\\/""'<>|]+(?=[\\/])", "$1<user>");
+        s = Regex.Replace(s, @"(?i)(?:(?<![a-z0-9])[a-z]:)?[\\/](?:Users|home)[\\/][^\\/""'<>|]+(?=[\\/])", "<home>");   // someone else's folder
         s = CommandLine().Replace(s, "<command line>");
         s = WindowsPath().Replace(s, m => "<path>" + Tail(m.Value));
         s = UnixPath().Replace(s, m => "<path>" + Tail(m.Value));
-        s = Regex.Replace(s, @"<home>[\\/][^\s""'<>|]*", m => "<path>" + Tail(m.Value));
+        s = Regex.Replace(s, @"<home>[\\/]" + Rest, m => "<path>" + Tail(m.Value));
         return s;
     }
 
@@ -46,11 +49,11 @@ public static partial class McpRedact
     }
 
     /// <summary>Free-text fields of an answer that may hold a path or a name; everything else (ids, kinds, server-id
-    /// lists, URLs, times) is left exactly as it is, so another device can still use it.</summary>
-    private static readonly HashSet<string> FreeText = new(StringComparer.OrdinalIgnoreCase) { "name", "kindName", "about", "log", "path", "file", "exe", "folder" };
+    /// lists, URLs, times) keeps names as they are, so another device can still use it, but loses file paths too (0.65.3).</summary>
+    private static readonly HashSet<string> FreeText = new(StringComparer.OrdinalIgnoreCase) { "name", "kindName", "about", "log", "path", "file", "exe", "folder", "settings", "note" };
 
     /// <summary>0.62.1 review: an MCP answer for another device: "model" fields become a file name, free-text fields go
-    /// through <see cref="Text(string)"/>, and ids, kinds and other fields stay as they are.</summary>
+    /// through <see cref="Text(string)"/>, and from ids, kinds and other fields only file paths and command lines go.</summary>
     public static JsonNode? Json(JsonNode? node, string? key = null)
     {
         switch (node)
@@ -63,13 +66,26 @@ public static partial class McpRedact
                 return a;
             case JsonValue v when v.GetValueKind() == System.Text.Json.JsonValueKind.String:
                 var s = (string)v!;
-                return JsonValue.Create(key is null ? s
-                    : key.Equals("model", StringComparison.OrdinalIgnoreCase) ? Model(s)
-                    : FreeText.Contains(key) ? Text(s) : s);
+                return JsonValue.Create(string.Equals(key, "model", StringComparison.OrdinalIgnoreCase) ? Model(s)
+                    : key is not null && FreeText.Contains(key) ? Text(s) : PathsOnly(s));
             default:
                 return node;
         }
     }
+
+    /// <summary>0.65.3: a whole tool answer (JSON or a sentence) as another device gets it.</summary>
+    public static string Answer(string text)
+    {
+        try
+        {
+            if (JsonNode.Parse(text) is JsonNode n and (JsonObject or JsonArray)) return Json(n)!.ToJsonString(McpJson.Indented);
+        }
+        catch (System.Text.Json.JsonException) { }
+        return Text(text);
+    }
+
+    /// <summary>Paths and command lines out, but not the user's name on its own: it may be part of an id ("qwen").</summary>
+    private static string PathsOnly(string s) => Text(s, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), null);
 
     private static string Tail(string path)
     {

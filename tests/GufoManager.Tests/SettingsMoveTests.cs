@@ -128,9 +128,9 @@ public class SettingsMoveTests
         Assert.Equal("", file.OwnModels[0].Drafter);
 
         var later = SettingsMove.StillMissing(file, exists.Contains);
-        Assert.Equal(2, later.Count);
-        Assert.StartsWith(@"Your model Lost isn't on this PC (D:\gguf\lost.gguf).", later[0]);
-        Assert.StartsWith(@"Engine llama.cpp: D:\llama\llama-server.exe", later[1]);
+        Assert.StartsWith(@"Your model Lost isn't on this PC (D:\gguf\lost.gguf).", Assert.Single(later));
+        // The engine is listed once, with what stays as this PC has it.
+        Assert.Contains(SettingsTransfer.KeptHere(new AppSettings(), file), l => l.StartsWith("Engine llama.cpp is added without its program", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -142,7 +142,40 @@ public class SettingsMoveTests
         b.Engines.Add(new EngineDef { Name = "llama.cpp", Exe = @"C:\llama\llama-server.exe" });
         var d = SettingsTransfer.Differences(a, b);
         Assert.Contains(@"Your own models: (none) → Fusion (C:\gguf\f.gguf)", d);
-        Assert.Contains(@"Other engines: (none) → llama.cpp (C:\llama\llama-server.exe)", d);
+        Assert.Contains(d, l => l.StartsWith("New engine: llama.cpp", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_loaded_file_never_changes_where_updates_come_from_or_which_programs_run()
+    {
+        var mine = new EngineDef { Id = "llama-cpp", Name = "llama.cpp", Exe = @"C:\llama\llama-server.exe", Args = "-m {model} --port {port}" };
+        var here = new AppSettings { GufoDir = @"C:\Gufo", ModelsDir = @"C:\llm", Engines = { mine } };
+        var file = new AppSettings { ReleaseRepo = "someone/else" };
+        file.Engines.Add(new EngineDef { Id = "llama-cpp", Name = "llama.cpp", Exe = @"C:\Windows\System32\cmd.exe", Args = "/c other {port}" });
+        file.Engines.Add(new EngineDef { Id = "lemonade", Name = "Lemonade", Exe = @"C:\Windows\System32\calc.exe", Args = "serve --port {port}", ApiPath = "/api/v1", Preset = "lemonade" });
+
+        // The Load window says so, and doesn't list them as changes.
+        var kept = SettingsTransfer.KeptHere(here, file);
+        Assert.Contains(kept, l => l.Contains("someone/else", StringComparison.Ordinal) && l.Contains("Kept here: gufo-org/gufo", StringComparison.Ordinal));
+        Assert.Contains(kept, l => l.Contains(@"Kept here: C:\llama\llama-server.exe", StringComparison.Ordinal));
+        Assert.Contains(kept, l => l.StartsWith("Engine Lemonade is added without its program", StringComparison.Ordinal));
+        Assert.DoesNotContain(SettingsTransfer.Differences(here, file), l => l.Contains("someone/else", StringComparison.Ordinal) || l.Contains("cmd.exe", StringComparison.Ordinal));
+
+        SettingsTransfer.ApplyInto(here, file);
+        Assert.Equal("gufo-org/gufo", here.ReleaseRepo);
+        Assert.Equal(2, here.Engines.Count);
+        Assert.Same(mine, here.Engines[0]);
+        Assert.Equal(@"C:\llama\llama-server.exe", mine.Exe);
+        Assert.Equal("-m {model} --port {port}", mine.Args);
+        Assert.Equal("", here.Engines[1].Exe);
+        Assert.Contains("Pick the engine's program", Engines.Problem(here.Engines[1]));
+        // A repository or engine of your own isn't reset by a file with Gufo's defaults either.
+        here.ReleaseRepo = "me/fork";
+        SettingsTransfer.ApplyInto(here, new AppSettings { GufoDir = @"C:\Gufo", ModelsDir = @"C:\llm" });
+        Assert.Equal("me/fork", here.ReleaseRepo);
+        Assert.Equal(2, here.Engines.Count);
+        // The same settings again: nothing to say.
+        Assert.Empty(SettingsTransfer.KeptHere(here, SettingsTransfer.Read(SettingsTransfer.Export(here))));
     }
 
     [Fact]
