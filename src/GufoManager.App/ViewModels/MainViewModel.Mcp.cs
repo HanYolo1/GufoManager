@@ -118,7 +118,7 @@ public sealed partial class MainViewModel
         if (id is null) return (all, null);
         var one = all.Where(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).ToList();
         return one.Count > 0 ? (one, null)
-            : (one, McpToolResult.Error($"No such server: {id}. The ids are: {string.Join(", ", all.Select(p => p.Id))}."));
+            : (one, McpToolResult.Error($"No such server: {SafeText.Line(id)}. The ids are: {string.Join(", ", all.Select(p => p.Id))}."));
     }
 
     private static List<string> LogLines(string file, int bytes) =>
@@ -164,7 +164,7 @@ public sealed partial class MainViewModel
                         .OrderByDescending(r => r.Time).Take(20).ToList();
         if (shown.Count == 0)
             return new McpToolResult(model is null ? "No benchmarks yet: run a speed measurement or a quality check on the Server page's Benchmarks tab."
-                                                    : $"No benchmarks of a model matching \"{model}\".");
+                                                    : $"No benchmarks of a model matching \"{SafeText.Line(model)}\".");
         var list = new JsonArray();
         foreach (var r in shown)
         {
@@ -304,7 +304,7 @@ public sealed partial class MainViewModel
     private void McpNotify(string what) => _host.RaiseNotify("Gufo Manager", $"An agent (through MCP) {what}.", page: Pages.Server);
 
     private static string NotFound(string id) =>
-        $"No Gufo Manager server has the id \"{id}\". list_servers gives the ids; servers started outside Gufo Manager have none, " +
+        $"No Gufo Manager server has the id \"{SafeText.Line(id)}\". list_servers gives the ids; servers started outside Gufo Manager have none, " +
         "and Gufo Manager can't start or stop them.";
 
     private async Task<McpToolResult> McpStartAsync(string id)
@@ -361,7 +361,7 @@ public sealed partial class MainViewModel
         var profile = profiles.FirstOrDefault(p => p.Id == which) ?? profiles.FirstOrDefault(p => p.Name.Equals(which, StringComparison.OrdinalIgnoreCase));
         if (profile is null)
             return McpToolResult.Error(profiles.Count == 0 ? "The user has no task profiles." :
-                $"No task profile called \"{which}\". The profiles: {string.Join(", ", profiles.Select(p => p.Name))}.");
+                $"No task profile called \"{SafeText.Line(which)}\". The profiles: {string.Join(", ", profiles.Select(p => p.Name))}.");
         FreshMemory();
         var plan = ProfileSwitch.Plan(profile, ServersNow());
         if (plan.NothingToDo) return new McpToolResult($"What runs now is already \"{profile.Name}\".");

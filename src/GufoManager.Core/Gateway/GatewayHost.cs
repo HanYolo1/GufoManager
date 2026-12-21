@@ -538,8 +538,8 @@ public sealed class GatewayHost : IDisposable
         from is null ? route.Error! : route.Status switch
         {
             400 => "Name a model in the request's \"model\" field. /v1/models lists them.",
-            404 => $"No model here answers to \"{asked?.Trim()}\". /v1/models lists them.",
-            _ => $"\"{asked?.Trim()}\" isn't available right now. Gufo Manager's Gateway page, on the PC running it, says why.",
+            404 => $"No model here answers to \"{SafeText.Line(asked?.Trim())}\". /v1/models lists them.",
+            _ => $"\"{SafeText.Line(asked?.Trim())}\" isn't available right now. Gufo Manager's Gateway page, on the PC running it, says why.",
         };
 
     /// <summary>The "model" the request names: a JSON body's field, or a form's "model" part; null when none.</summary>

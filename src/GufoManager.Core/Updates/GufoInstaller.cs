@@ -157,12 +157,12 @@ public sealed partial class GufoInstaller
             if (backup is not null)
             {
                 log?.Report("Putting the previous version back");
-                if (Directory.Exists(GufoDir)) await MoveAsync(GufoDir, StagingDir + ".failed-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)).ConfigureAwait(false);
+                if (Directory.Exists(GufoDir)) await MoveAsync(GufoDir, StagingDir + ".failed-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)).ConfigureAwait(false);
                 await MoveAsync(backup.Path, GufoDir).ConfigureAwait(false);
                 if (e is OperationCanceledException) throw new UpdateUndoneException();
             }
             // A first install that failed or was cancelled leaves no unchecked Gufo behind (there was none before).
-            else if (Directory.Exists(GufoDir) && !Directory.Exists(StagingDir)) await MoveAsync(GufoDir, StagingDir + ".failed-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)).ConfigureAwait(false);
+            else if (Directory.Exists(GufoDir) && !Directory.Exists(StagingDir)) await MoveAsync(GufoDir, StagingDir + ".failed-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)).ConfigureAwait(false);
             throw;
         }
         PruneBackups(_settings().KeepBackups, log);
