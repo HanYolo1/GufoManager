@@ -10,15 +10,34 @@ namespace GufoManager.Core.Mcp;
 public static partial class McpRedact
 {
     // 0.65.3: a space goes along when a backslash follows on the same line ("D:\My Models\x.gguf"), so no folder is left behind.
-    private const string Rest = @"(?:[^\s""'<>|]|[ ](?=[^""'<>|:\r\n]*\\))*";
+    // The look ahead ends at the first backslash and after 260 characters (a folder name has at most 255), so its cost
+    // stays in line with the text's length.
+    private const string Rest = @"(?:[^\s""'<>|]|[ ](?=[^""'<>|:\r\n\\]{0,260}\\))*";
 
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9])[A-Za-z]:|\\\\[^\\/\s]+)[\\/]" + Rest, RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// No pattern may keep the PC busy: after this long the whole text is withheld (<see cref="Withheld"/>). Ordinary
+    /// answers take well under a millisecond; this is a last resort for text made to be slow.
+    /// </summary>
+    private const int TimeoutMs = 250;
+
+    /// <summary>What another device gets when a text couldn't be checked in time.</summary>
+    public const string Withheld = "(text left out: Gufo Manager couldn't check it for private paths in time)";
+
+    // "C:\x", "\\server\x", and "C:folder\x" (relative to the drive's current folder).
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9])[A-Za-z]:(?:[\\/]|[^\s""'<>|:\\/]{1,255}\\)|\\\\[^\\/\s]+[\\/])" + Rest, RegexOptions.CultureInvariant, TimeoutMs)]
     private static partial Regex WindowsPath();
 
-    [GeneratedRegex(@"(?<![\w.])/(?:home|Users|mnt|opt|usr|var|tmp)/[^\s""'<>|]*", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?<![a-z0-9])[a-z]:)?[\\/](?:Users|home)[\\/][^\\/""'<>|]+(?=[\\/])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, TimeoutMs)]
+    private static partial Regex SomeonesFolder();
+
+    [GeneratedRegex(@"<home>[\\/]" + Rest, RegexOptions.CultureInvariant, TimeoutMs)]
+    private static partial Regex InHome();
+
+    [GeneratedRegex(@"(?<![\w.])/(?:home|Users|mnt|opt|usr|var|tmp)/[^\s""'<>|]*", RegexOptions.CultureInvariant, TimeoutMs)]
     private static partial Regex UnixPath();
 
-    [GeneratedRegex(@"\b\S*(?:gufo|llama-server|python)(?:\.exe)?\s+(?:serve|--)\S*(?:\s+\S+)*", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    // Tried once per word (0.65.3), not at every letter group in it: a long run without spaces took quadratic time.
+    [GeneratedRegex(@"(?<!\S)\S*(?:gufo|llama-server|python)(?:\.exe)?\s+(?:serve|--)\S*(?:\s+\S+)*", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, TimeoutMs)]
     private static partial Regex CommandLine();
 
     public static string Text(string s) => Text(s, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.UserName);
@@ -27,14 +46,20 @@ public static partial class McpRedact
     public static string Text(string s, string? profile, string? user)
     {
         if (string.IsNullOrEmpty(s)) return s;
+        try { return Clean(s, profile, user); }
+        catch (RegexMatchTimeoutException) { return Withheld; }
+    }
+
+    private static string Clean(string s, string? profile, string? user)
+    {
         // 0.62.1 review: the profile folder and the user name first: a path with a space in it ("C:\Users\John Smith\...")
         // ends the path patterns at the space, which would leave the name behind.
         s = Util.Diagnostics.ProfileAndUser(s, profile, user, "<home>");
-        s = Regex.Replace(s, @"(?i)(?:(?<![a-z0-9])[a-z]:)?[\\/](?:Users|home)[\\/][^\\/""'<>|]+(?=[\\/])", "<home>");   // someone else's folder
+        s = SomeonesFolder().Replace(s, "<home>");   // someone else's folder
         s = CommandLine().Replace(s, "<command line>");
         s = WindowsPath().Replace(s, m => "<path>" + Tail(m.Value));
         s = UnixPath().Replace(s, m => "<path>" + Tail(m.Value));
-        s = Regex.Replace(s, @"<home>[\\/]" + Rest, m => "<path>" + Tail(m.Value));
+        s = InHome().Replace(s, m => "<path>" + Tail(m.Value));
         return s;
     }
 

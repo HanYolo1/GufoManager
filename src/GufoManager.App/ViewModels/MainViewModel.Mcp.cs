@@ -132,7 +132,7 @@ public sealed partial class MainViewModel
         if (id is null) return (all, null);
         var one = all.Where(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).ToList();
         return one.Count > 0 ? (one, null)
-            : (one, McpToolResult.Error($"No such server: {id}. The ids are: {string.Join(", ", all.Select(p => p.Id))}."));
+            : (one, McpToolResult.Error($"No such server: {SafeText.Line(id)}. The ids are: {string.Join(", ", all.Select(p => p.Id))}."));
     }
 
     private static List<string> LogLines(string file, int bytes) =>
@@ -178,7 +178,7 @@ public sealed partial class MainViewModel
                         .OrderByDescending(r => r.Time).Take(20).ToList();
         if (shown.Count == 0)
             return new McpToolResult(model is null ? "No benchmarks yet: run a speed measurement or a quality check on the Server page's Benchmarks tab."
-                                                    : $"No benchmarks of a model matching \"{model}\".");
+                                                    : $"No benchmarks of a model matching \"{SafeText.Line(model)}\".");
         var list = new JsonArray();
         foreach (var r in shown)
         {
