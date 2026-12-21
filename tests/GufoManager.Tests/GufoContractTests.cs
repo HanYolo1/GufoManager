@@ -13,10 +13,10 @@ namespace GufoManager.Tests;
 /// </summary>
 public class GufoContractTests
 {
-    public static readonly TheoryData<string> Versions = new() { "0.40.0", "0.41.0", "0.42.0", "0.43.0" };
+    public static readonly TheoryData<string> Versions = new() { "0.40.0", "0.41.0", "0.42.0", "0.43.0", "0.44.0" };
     /// <summary>
     /// The versions also recorded with a running server: its log (text-log.txt) and a gufo eval run (eval-*). 0.43.0's
-    /// help and catalog were recorded on 18 Dec; these follow once a server has run on it (its release notes change no
+    /// help and catalog were recorded on 18 Dec, 0.44.0's on 21 Dec; these follow once a server has run on it (its release notes change no
     /// log or eval line Gufo Manager reads).
     /// </summary>
     public static readonly TheoryData<string> RunVersions = new() { "0.40.0", "0.41.0", "0.42.0" };
