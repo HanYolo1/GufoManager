@@ -57,11 +57,6 @@ public static class SettingsTransfer
     }
 
     /// <summary>
-    /// Copies imported settings into the ones in use, in place (pages keep their references).
-    /// Servers are matched by id: a matching one takes the imported options, a new one is added,
-    /// and one not in the file is kept. The window's place stays as it is.
-    /// </summary>
-    /// <summary>
     /// Switches a loaded file doesn't change here (see <see cref="ApplyInto"/>), when the file has them another way:
     /// lines for the Load window's to-do list.
     /// </summary>
@@ -80,9 +75,29 @@ public static class SettingsTransfer
             lines.Add("This file is from before the new Server and Profiles layout, so its servers, profiles and rules aren't loaded. The setups and profiles here stay.");
         else if (imported.StartupProfileId is { Length: > 0 })
             lines.Add("On the other PC, a profile started with Gufo Manager. Here none does until you pick one on the Profiles page.");
+        // 0.65.3: what Gufo Manager downloads and runs is this PC's to choose.
+        if (!string.Equals(imported.ReleaseRepo, current.ReleaseRepo, StringComparison.OrdinalIgnoreCase))
+            lines.Add($"The file gets Gufo updates from {imported.ReleaseRepo}. Kept here: {current.ReleaseRepo}. To change it, use Settings, Updates.");
+        foreach (var e in imported.Engines)
+        {
+            if (SameEngine(current, e) is not { } mine)
+                lines.Add($"Engine {e.Name} is added without its program" + (string.IsNullOrWhiteSpace(e.Exe) ? "" : $" (on the other PC: {e.Exe})") + ". Pick it on Settings, Other engines.");
+            else if (mine.Exe != e.Exe || mine.Args != e.Args || mine.ApiPath != e.ApiPath)
+                lines.Add($"Engine {mine.Name} is set up differently in the file. Kept here: {(string.IsNullOrWhiteSpace(mine.Exe) ? "no program picked" : mine.Exe)}, with its command line.");
+        }
         return lines;
     }
 
+    /// <summary>This PC's engine with the same id as one in a loaded file, or null.</summary>
+    private static EngineDef? SameEngine(AppSettings current, EngineDef e) =>
+        e.Id.Length == 0 ? null : current.Engines.FirstOrDefault(x => x.Id == e.Id);
+
+    /// <summary>
+    /// Copies imported settings into the ones in use, in place (pages keep their references).
+    /// Servers are matched by id: a matching one takes the imported options, a new one is added,
+    /// and one not in the file is kept. The window's place stays as it is, and so does what lets others in, where
+    /// updates come from and which programs run (see <see cref="KeptHere"/>).
+    /// </summary>
     public static void ApplyInto(AppSettings target, AppSettings imported)
     {
         CopyProperties(imported, target, nameof(AppSettings.Servers), nameof(AppSettings.Window),
@@ -101,8 +116,13 @@ public static class SettingsTransfer
             // Redesign review: the layout, the startup profile and the Main pin are this PC's (a file can't start
             // models at every launch, or bring back the old layout and with it a fresh start that drops the import).
             nameof(AppSettings.Layout), nameof(AppSettings.StartupProfileId), nameof(AppSettings.MainSetupId),
-            nameof(AppSettings.Profiles), nameof(AppSettings.ProfileRules));
+            nameof(AppSettings.Profiles), nameof(AppSettings.ProfileRules),
+            // 0.65.3: where Gufo updates come from (their checksums come from the same place) and which programs run.
+            nameof(AppSettings.ReleaseRepo), nameof(AppSettings.Engines));
         target.EnsureMcpToken();
+        // An engine this PC doesn't have comes over without its program: it can't run until the user picks one here.
+        foreach (var e in imported.Engines.Where(e => SameEngine(target, e) is null).ToList())
+            target.Engines.Add(new EngineDef { Id = e.Id, Name = e.Name, Exe = "", Args = e.Args, ApiPath = e.ApiPath, Preset = e.Preset });
         // An old-layout file: only its general settings (its servers and profiles were made the old way).
         if (imported.Layout < Setups.Layout) return;
         target.Profiles = imported.Profiles;
@@ -143,7 +163,6 @@ public static class SettingsTransfer
         Cmp("Check for updates on start", current.CheckForUpdatesOnStart, imported.CheckForUpdatesOnStart);
         Cmp("Include pre-releases", current.IncludePrereleases, imported.IncludePrereleases);
         Cmp("Previous versions to keep", current.KeepBackups, imported.KeepBackups);
-        Cmp("Release repository", current.ReleaseRepo, imported.ReleaseRepo);
         Cmp("GPU memory warning (%)", current.GpuWarnPercent, imported.GpuWarnPercent);
         Cmp("Keep the PC awake", current.KeepAwake, imported.KeepAwake);
         Cmp("Notifications", NotifyPolicy.Describe(current), NotifyPolicy.Describe(imported));
@@ -152,9 +171,9 @@ public static class SettingsTransfer
         Cmp("Task profiles", Names(current), Names(imported));
         // 0.42.0: the user's own models and other engines, by name, and where their files are.
         static string Own(AppSettings s) => s.OwnModels.Count == 0 ? "(none)" : string.Join(", ", s.OwnModels.Select(m => $"{m.Name} ({m.Path})"));
-        static string Eng(AppSettings s) => s.Engines.Count == 0 ? "(none)" : string.Join(", ", s.Engines.Select(e => $"{e.Name} ({e.Exe})"));
         Cmp("Your own models", Own(current), Own(imported));
-        Cmp("Other engines", Eng(current), Eng(imported));
+        foreach (var e in imported.Engines.Where(e => SameEngine(current, e) is null))
+            d.Add($"New engine: {e.Name} (command line: {e.Args}), without its program");
         foreach (var p in imported.Servers)
         {
             var c = current.FindServer(p.Id);
