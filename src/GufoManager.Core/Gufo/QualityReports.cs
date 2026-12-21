@@ -20,6 +20,8 @@ public static class QualityReports
         ["embedding_gemma2"] = "embeddinggemma-2",
         ["inkling2"] = "inkling-2-mini",
         ["minimax_h3"] = "minimax-h3",
+        ["nemochonk_nano"] = "nemochonk-nano",   // Gufo 0.44.0 (checked 21 Dec)
+        ["yue2"] = "yue2",                       // Gufo 0.43.0 (checked 21 Dec)
         ["qwen"] = "qwen3.8-27b",
         ["qwen38_flash_next"] = "qwen3.8-flash-next",
         ["qwen3_asr"] = "qwen3-asr",
