@@ -35,7 +35,7 @@ public sealed class GatewayHost : IDisposable
     private int _active;
 
     // 0.62.0 review: wrong keys from one address: after 5 within a minute, that address is refused for a minute.
-    private readonly Dictionary<string, (int Fails, DateTime Since, DateTime Until)> _badKeys = new();
+    private readonly Dictionary<string, (int Fails, DateTime Since, DateTime Until, string? Only)> _badKeys = new();
     public const int BadKeyLimit = 5;
     public const int MaxThrottled = 4096;
 
@@ -67,9 +67,11 @@ public sealed class GatewayHost : IDisposable
     public static readonly TimeSpan BadKeyBlock = TimeSpan.FromMinutes(1);
 
     /// <summary>Whether this address is refused for now because of wrong keys; counts a wrong key when <paramref name="failed"/>,
-    /// forgets the address on a right one (<paramref name="ok"/>).</summary>
+    /// forgets the address on a right one (<paramref name="ok"/>). 0.65.3: only when every wrong key came from that same
+    /// address: in an IPv6 /64 (a home network), another device's right key doesn't clear the count.</summary>
     public bool KeyThrottle(string address, bool failed = false, bool ok = false)
     {
+        var exact = address;
         address = ThrottleKey(address);
         lock (_badKeys)
         {
@@ -77,11 +79,11 @@ public sealed class GatewayHost : IDisposable
             // 0.62.1 review: a table full of blocked addresses refuses new ones rather than letting them in uncounted.
             if (!_badKeys.TryGetValue(address, out var e) && _badKeys.Count >= MaxThrottled && !MakeRoom(now)) return true;
             if (now < e.Until) return true;                       // refused until the minute is up
-            if (ok) { _badKeys.Remove(address); return false; }
-            if (now - e.Since > BadKeyBlock) e = (0, now, default);  // older wrong keys are forgotten
+            if (ok) { if (e.Only == exact) _badKeys.Remove(address); return false; }
+            if (now - e.Since > BadKeyBlock) e = (0, now, default, null);  // older wrong keys are forgotten
             if (!failed) return false;
-            e = (e.Fails + 1, e.Fails == 0 ? now : e.Since, default);
-            if (e.Fails >= BadKeyLimit) e = (0, now, now + BadKeyBlock);
+            e = (e.Fails + 1, e.Fails == 0 ? now : e.Since, default, e.Fails == 0 || e.Only == exact ? exact : null);
+            if (e.Fails >= BadKeyLimit) e = (0, now, now + BadKeyBlock, null);
             if (!_badKeys.ContainsKey(address) && _badKeys.Count >= MaxThrottled && !MakeRoom(now)) return true;
             _badKeys[address] = e;
             return false;
@@ -364,7 +366,7 @@ public sealed class GatewayHost : IDisposable
                     started = route.Ok;
                     if (!route.Ok && sent)
                     {
-                        await WriteChunkAsync(stream, Encoding.UTF8.GetBytes("data: " + GatewayRouter.ErrorBody(route.Error!, "server_error", null) + "\n\n"), call.Token);
+                        await WriteChunkAsync(stream, Encoding.UTF8.GetBytes("data: " + GatewayRouter.ErrorBody(ErrorFor(from, asked, route), "server_error", null) + "\n\n"), call.Token);
                         await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), call.Token);
                         Record(from, clientPort, head, asked ?? "", route.Alias, wanted.Name, 503, clock, null, route.Error, null, wanted.Id);
                         return;
@@ -372,7 +374,7 @@ public sealed class GatewayHost : IDisposable
                 }
                 if (!route.Ok)
                 {
-                    await WriteErrorAsync(stream, route.Status, route.Error!, call.Token);
+                    await WriteErrorAsync(stream, route.Status, ErrorFor(from, asked, route), call.Token);
                     Record(from, clientPort, head, asked ?? "", route.Alias, null, route.Status, clock, null, route.Error);
                     return;
                 }
@@ -527,6 +529,18 @@ public sealed class GatewayHost : IDisposable
         catch (System.Net.NetworkInformation.NetworkInformationException) { }
         return set;
     }
+
+    /// <summary>
+    /// 0.65.3: why a request wasn't routed. This PC's programs get the full reason; another device (<paramref name="from"/>)
+    /// gets no server or profile names, only what it asked for. The full reason is in Recent requests.
+    /// </summary>
+    public static string ErrorFor(string? from, string? asked, GatewayRoute route) =>
+        from is null ? route.Error! : route.Status switch
+        {
+            400 => "Name a model in the request's \"model\" field. /v1/models lists them.",
+            404 => $"No model here answers to \"{asked?.Trim()}\". /v1/models lists them.",
+            _ => $"\"{asked?.Trim()}\" isn't available right now. Gufo Manager's Gateway page, on the PC running it, says why.",
+        };
 
     /// <summary>The "model" the request names: a JSON body's field, or a form's "model" part; null when none.</summary>
     public static string? ModelOf(McpHttpHost.Head h, byte[] body)

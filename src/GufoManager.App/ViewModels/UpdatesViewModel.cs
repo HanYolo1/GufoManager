@@ -498,6 +498,11 @@ public sealed partial class UpdatesViewModel : ObservableObject
             _host.RaiseNotify("Gufo updated", StepText, page: Pages.Updates);
             if (previous is not null) { SpeedDropText = ""; _pendingInstalled = previous; }
         }
+        catch (UpdateUndoneException)
+        {
+            StepText = "Cancelled. The previous Gufo is back. Servers that were running were stopped and started again; the log below has the details.";
+            AppendLog("Cancelled.\n");
+        }
         catch (OperationCanceledException)
         {
             StepText = "Cancelled. Nothing was changed.";
