@@ -298,7 +298,7 @@ public sealed class McpServer
                 return Result(id, new JsonObject { ["tools"] = list, ["resultType"] = "complete", ["ttlMs"] = 300000, ["cacheScope"] = "private" });
             case "tools/call":
                 var name = p["name"]?.GetValueKind() == JsonValueKind.String ? (string?)p["name"] : null;
-                if (name is null || Tools.All(t => t.Name != name)) return Error(id, -32602, $"Unknown tool: {name}");
+                if (name is null || Tools.All(t => t.Name != name)) return Error(id, -32602, $"Unknown tool: {SafeText.Line(name)}");
                 var args = p["arguments"] as JsonObject ?? new JsonObject();
                 var tool = Tools.First(t => t.Name == name);
                 bool control = tool.Control;
@@ -341,7 +341,7 @@ public sealed class McpServer
                     ["resultType"] = "complete",
                 });
             default:
-                return Error(id, -32601, $"Method not found: {method}");
+                return Error(id, -32601, $"Method not found: {SafeText.Line(method)}");
         }
     }
 
