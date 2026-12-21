@@ -331,9 +331,9 @@ public sealed class McpServer
                         try { report(name, SafeText.Line(arg), r, outcome); } catch (Exception) { }
                     }
                 }
-                // 0.62.1 review L1: another device gets control results and failures without this PC's paths (an own model's
-                // file, a log line); the reading tools redact their own answers.
-                if (caller.Remote && (control || outcome == McpOutcome.Failed)) r = r with { Text = RedactText(r.Text) };
+                // 0.65.3: every answer to another device, refusals and errors included, leaves here without this PC's paths
+                // and user name. Activity (above) keeps the full text.
+                if (caller.Remote) r = r with { Text = McpRedact.Answer(r.Text) };
                 return Result(id, new JsonObject
                 {
                     ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = r.Text }),
@@ -343,16 +343,6 @@ public sealed class McpServer
             default:
                 return Error(id, -32601, $"Method not found: {method}");
         }
-    }
-
-    private static string RedactText(string text)
-    {
-        try
-        {
-            if (JsonNode.Parse(text) is JsonObject or JsonArray) return McpRedact.Json(JsonNode.Parse(text))!.ToJsonString(McpJson.Indented);
-        }
-        catch (JsonException) { }
-        return McpRedact.Text(text);
     }
 
     private JsonObject ServerInfo() => new() { ["name"] = Name, ["title"] = "Gufo Manager", ["version"] = _version };
