@@ -134,14 +134,12 @@ public static class SettingsMove
         return found;
     }
 
-    /// <summary>What still needs the user after the move: own models and engines whose files aren't on this PC.</summary>
+    /// <summary>What still needs the user after the move: own models whose files aren't on this PC (engines: <see cref="SettingsTransfer.KeptHere"/>).</summary>
     public static List<string> StillMissing(AppSettings imported, Func<string, bool> fileExists)
     {
         var list = new List<string>();
         foreach (var m in imported.OwnModels.Where(m => !string.IsNullOrWhiteSpace(m.Path) && !fileExists(m.Path)))
             list.Add($"Your model {(m.Name.Length > 0 ? m.Name : Path.GetFileNameWithoutExtension(m.Path))} isn't on this PC ({m.Path}). Copy it here, then add it again on Models, Bring your own model.");
-        foreach (var e in imported.Engines.Where(e => !string.IsNullOrWhiteSpace(e.Exe) && !fileExists(e.Exe)))
-            list.Add($"Engine {e.Name}: {e.Exe} isn't on this PC. Install it, then pick its program on Settings, Other engines.");
         return list;
     }
 
