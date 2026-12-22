@@ -52,6 +52,13 @@ public static class ModelGroups
         return used;
     }
 
+    /// <summary>
+    /// The group whose rules a start follows, and whose other models may stop for it: the first one in use that has the
+    /// model, else the first that has it, in the user's order. Only among <paramref name="allowed"/> (a connection's own).
+    /// </summary>
+    public static ModelGroup? ForStart(string modelId, IEnumerable<ModelGroup> inUse, IReadOnlyCollection<ModelGroup> allowed) =>
+        inUse.FirstOrDefault(g => allowed.Contains(g) && g.Models.Contains(modelId)) ?? allowed.FirstOrDefault(g => g.Models.Contains(modelId));
+
     /// <summary>Start: the group's stopped models. Stops nothing.</summary>
     public static SwitchPlan Start(ModelGroup group, IEnumerable<ServerNow> servers)
     {
@@ -63,20 +70,24 @@ public static class ModelGroups
     /// Stop all: the group's running models, except ones another running group also uses (<see cref="SharedWith"/> names
     /// those). A group counts as running when all its models run.
     /// </summary>
-    public static SwitchPlan Stop(ModelGroup group, IEnumerable<ServerNow> servers, IEnumerable<ModelGroup> groups)
+    /// <param name="started">Groups the user or an app started, by id.</param>
+    public static SwitchPlan Stop(ModelGroup group, IEnumerable<ServerNow> servers, IEnumerable<ModelGroup> groups, IReadOnlySet<string>? started = null)
     {
         var list = servers.ToList();
         var running = Members(group, list).Where(m => m.Running).ToList();
-        var shared = running.Where(m => SharedWith(m.Id, group, list, groups).Count > 0).ToList();
+        var shared = running.Where(m => SharedWith(m.Id, group, list, groups, started).Count > 0).ToList();
         return new SwitchPlan(running.Except(shared).ToList(), Array.Empty<ServerNow>(), shared);
     }
 
-    /// <summary>The other running groups that use this model, unless they are all made only of this group's models.</summary>
-    public static List<ModelGroup> SharedWith(string modelId, ModelGroup group, IReadOnlyList<ServerNow> servers, IEnumerable<ModelGroup> groups)
+    /// <summary>
+    /// The other groups in use that need this model: those that were started, even while only some of their models run (one
+    /// may still be loading, or have crashed), and those that run in full, unless made only of this group's models.
+    /// </summary>
+    public static List<ModelGroup> SharedWith(string modelId, ModelGroup group, IReadOnlyList<ServerNow> servers, IEnumerable<ModelGroup> groups, IReadOnlySet<string>? started = null)
     {
         var mine = group.Models.ToHashSet(StringComparer.Ordinal);
-        return groups.Where(g => g != group && g.Models.Contains(modelId) && State(g, servers) == GroupState.Running
-                                 && Members(g, servers).Any(m => !mine.Contains(m.Id))).ToList();
+        return groups.Where(g => g != group && g.Models.Contains(modelId) && (started?.Contains(g.Id) == true
+                                 || (State(g, servers) == GroupState.Running && Members(g, servers).Any(m => !mine.Contains(m.Id))))).ToList();
     }
 
     /// <summary>Switch: stops every running model that isn't in the group, then starts the group's stopped ones.</summary>

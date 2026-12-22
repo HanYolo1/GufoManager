@@ -21,9 +21,9 @@ public sealed partial class StartQuestion : ObservableObject
     [RelayCommand] private void Answer(object? yes) => _answer.TrySetResult(string.Equals(yes as string, "yes", StringComparison.Ordinal));
 
     /// <summary>True or false as answered; null when nobody did in time.</summary>
-    public async Task<bool?> WaitAsync(TimeSpan time)
+    public async Task<bool?> WaitAsync(TimeSpan time, CancellationToken ct)
     {
-        try { return await _answer.Task.WaitAsync(time); }
+        try { return await _answer.Task.WaitAsync(time, ct); }
         catch (TimeoutException)
         {
             _answer.TrySetResult(null);   // an answer in this very moment still counts

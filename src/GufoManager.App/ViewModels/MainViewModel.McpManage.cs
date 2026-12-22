@@ -121,8 +121,8 @@ public sealed partial class MainViewModel
         // Manage review L3: a copy keeps the source's engine and extra options; say so, as they're what an agent can't change.
         var kept = string.Join(" and ", new[] { copy.IsOtherEngine ? $"the engine {copy.Engine}" : "", copy.ExtraArgs.Trim().Length > 0 ? "its extra options" : "" }.Where(x => x.Length > 0));
         var keptNote = kept.Length > 0 ? $" It keeps {kept} from \"{basis.DisplayName}\"." : "";
-        _host.Activity.Record($"New setup {copy.Nickname} of {m.Display}{how}.{keptNote}");
-        UndoBar.Instance.Offer($"Made the setup \"{copy.Nickname}\".", () =>
+        _host.Activity.Record($"New model settings {copy.Nickname} of {m.Display}{how}.{keptNote}");
+        UndoBar.Instance.Offer($"Made the model settings \"{copy.Nickname}\".", () =>
         {
             if (page.IsRunning) { Shell.Info("Stop it first, then undo."); return false; }
             _host.Settings.Servers.Remove(copy);
@@ -130,7 +130,7 @@ public sealed partial class MainViewModel
             if (SelectedServer == page) SelectedServer = TextServer;
             _extraServers.Remove(copy);
             SetupsChanged();
-            _host.Activity.Record($"Undid the new setup {copy.Nickname}");
+            _host.Activity.Record($"Undid the new model settings {copy.Nickname}");
             return true;
         });
         return new McpToolResult($"Made the setup \"{copy.Nickname}\" of {m.Display}, a copy of \"{basis.DisplayName}\".{keptNote} It isn't running; start_model starts it.");
@@ -163,7 +163,7 @@ public sealed partial class MainViewModel
         SetupsChanged();
         if (name is not null) _host.RaiseNicknamesChanged();
         var changed = string.Join(", ", args.Where(kv => kv.Key != "setup").Select(kv => $"{kv.Key} {kv.Value?.ToJsonString()}"));
-        _host.Activity.Record($"Changed the setup {oldName}{how}: {changed}");
+        _host.Activity.Record($"Changed the model settings {oldName}{how}: {changed}");
         UndoBar.Instance.Offer($"Changed \"{p.DisplayName}\".", () =>
         {
             if (IsRunning(p)) { Shell.Info("Stop it first, then undo."); return false; }
@@ -171,7 +171,7 @@ public sealed partial class MainViewModel
             page?.ReloadFields(keys);
             SetupsChanged();
             _host.RaiseNicknamesChanged();
-            _host.Activity.Record($"Undid the change to the setup {p.DisplayName}");
+            _host.Activity.Record($"Undid the change to the model settings {p.DisplayName}");
             return true;
         });
         return new McpToolResult($"Changed \"{p.DisplayName}\": {changed}. It applies from its next start.");

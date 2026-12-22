@@ -51,6 +51,6 @@ public partial class ConnectionKeyWindow : Window
     }
 
     private void CopyAddress_Click(object sender, RoutedEventArgs e) { Shell.Copy(AddressBox.SelectedItem as string); Copied.Text = "Address copied."; }
-    private void CopyKey_Click(object sender, RoutedEventArgs e) { Shell.Copy(_key); Copied.Text = "Key copied."; }
+    private void CopyKey_Click(object sender, RoutedEventArgs e) { Shell.CopySecret(_key); Copied.Text = "Key copied."; }
     private void Done_Click(object sender, RoutedEventArgs e) => Close();
 }

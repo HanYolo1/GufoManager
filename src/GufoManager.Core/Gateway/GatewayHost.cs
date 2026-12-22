@@ -119,7 +119,22 @@ public sealed class GatewayHost : IDisposable
         lock (_useGate) return !_inUse.ContainsKey(id) && _held.Add(id);
     }
 
-    public void Unhold(string id) { lock (_useGate) _held.Remove(id); }
+    /// <param name="stoppedFor">It was stopped to make room for this model: requests that waited are told so, rather than starting it again.</param>
+    public void Unhold(string id, string? stoppedFor = null)
+    {
+        lock (_useGate)
+        {
+            _held.Remove(id);
+            if (stoppedFor is null) _madeRoom.Remove(id); else _madeRoom[id] = (stoppedFor, Environment.TickCount64);
+        }
+    }
+
+    private readonly Dictionary<string, (string For, long At)> _madeRoom = new(StringComparer.Ordinal);
+
+    private string? MadeRoomFor(string id)
+    {
+        lock (_useGate) return !_held.Contains(id) && _madeRoom.TryGetValue(id, out var m) && Environment.TickCount64 - m.At < 5000 ? m.For : null;
+    }
 
     private bool Enter(string? id)
     {
@@ -144,7 +159,10 @@ public sealed class GatewayHost : IDisposable
     {
         while (route.Ok && !Enter(route.Server!.Id))
         {
+            var waitedFor = route.Server!;
             await Task.Delay(100, ct);
+            if (waitedFor.Id is { } id && MadeRoomFor(id) is { } other)
+                return GatewayRoute.Fail($"{waitedFor.Name} was just stopped to make room for {other}. Try again shortly.", 503);
             route = GatewayRouter.Resolve(asked, await snapshot());
         }
         return route;

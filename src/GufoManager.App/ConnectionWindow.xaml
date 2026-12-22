@@ -24,7 +24,7 @@
                 <TextBlock Text="What may it do?" FontWeight="SemiBold" Margin="0,16,0,4"/>
                 <RadioButton x:Name="LevelUse" GroupName="Level" Content="Use models that are running" IsChecked="True"/>
                 <RadioButton x:Name="LevelStart" GroupName="Level" Content="Also start and stop models"
-                             ToolTip="By each group's own rules. It never stops a busy model, one you started yourself (unless you allow that on the Run page), or one another group uses."/>
+                             ToolTip="By each group's own rules. It never stops a busy model, one you started yourself (unless you allow that on the Run page), or one another group uses. This counts even when Settings keeps other agents from starting models."/>
                 <TextBlock Text="Which models?" FontWeight="SemiBold" Margin="0,16,0,4"/>
                 <RadioButton x:Name="SomeGroups" GroupName="Models" Content="Only these groups" IsChecked="True"/>
                 <ItemsControl x:Name="GroupList" Focusable="False" Margin="28,0,0,4" IsEnabled="{Binding IsChecked, ElementName=SomeGroups}">

@@ -65,6 +65,8 @@ public sealed class AppHost
     public Func<string, bool>? ModelStreams { get; set; }
     /// <summary>Redesign: set when this start began the new layout; the copy of the old settings ("" for a new install).</summary>
     public string? RedesignBackup { get; private set; }
+    /// <summary>The Gateway's one shared key was found in the settings at this start and left them (for Activity).</summary>
+    public bool SharedKeyMoved { get; private set; }
 
     public bool OkToStart(ServerProfile p) => ConfirmStart?.Invoke(p) ?? true;
 
@@ -176,7 +178,7 @@ public sealed class AppHost
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { RedesignBackup = null; App.LogError("Keeping the settings before the redesign", e); }
         Connections = new Core.Gateway.ConnectionStore(Path.Combine(Path.GetDirectoryName(Store.FilePath)!, Core.Gateway.ConnectionStore.FileName));
         Connections.Load();
-        try { if (Connections.TakeOver(Settings) && Store.CorruptCopy is null) Store.Save(Settings); }
+        try { SharedKeyMoved = Connections.TakeOver(Settings); if (SharedKeyMoved && Store.CorruptCopy is null) Store.Save(Settings); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { App.LogError("Moving the Gateway's key", e); }
         var previousVersion = Store.IsNew ? null : Settings.LastVersion;
         try { _historyBase = System.Text.Json.JsonSerializer.Serialize(Settings, SettingsStore.Json); } catch (NotSupportedException) { }

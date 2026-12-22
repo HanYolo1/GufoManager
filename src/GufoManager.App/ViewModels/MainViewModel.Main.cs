@@ -25,7 +25,7 @@ public sealed partial class MainViewModel
         bool chat(ServerProfile p) => p.Kind == ServerKind.Llm && p.Model.Length > 0;
         if (s.MainSetupId is { } pin && s.FindServer(pin) is { } pinned && chat(pinned)) return pinned;
         var now = ServersNow(details: false);
-        var active = s.Groups.FirstOrDefault(p => p.Models.Count > 0 && ModelGroups.State(p, now) == GroupState.Running);
+        var active = s.Groups.OrderByDescending(g => g.Id == s.LastGroupId).FirstOrDefault(p => p.Models.Count > 0 && ModelGroups.State(p, now) == GroupState.Running);
         if (active?.Models.Select(s.FindServer).OfType<ServerProfile>().FirstOrDefault(chat) is { } fromProfile) return fromProfile;
         var running = now.Where(x => x.Running).Select(x => s.FindServer(x.Id)).OfType<ServerProfile>().FirstOrDefault(chat);
         return running ?? s.Servers.FirstOrDefault(chat);

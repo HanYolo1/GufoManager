@@ -170,6 +170,12 @@ public sealed partial class GatewayViewModel
     private void AllowConnection(ConnectionRow? row)
     {
         if (Find(row) is not { } c || !_asking.Remove(c.Id, out var from)) return;
+        if (c.Expired(DateTime.UtcNow))
+        {
+            RefreshConnections();
+            Shell.Info($"{c.Name}'s key is more than an hour old, so it no longer works. Make a new key for it.", "Connections");
+            return;
+        }
         c.Approved = true;
         SaveConnections();
         _host.Activity.Record($"Connection allowed: {c.Name}, first used from {from}");

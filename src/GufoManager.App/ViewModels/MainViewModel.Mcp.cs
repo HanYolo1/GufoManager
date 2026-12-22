@@ -292,7 +292,7 @@ public sealed partial class MainViewModel
         var now = ServersNow(details: false);
         var groups = scope?.Groups ?? _host.Settings.Groups;
         IEnumerable<string> Names(IEnumerable<ServerNow> all) => all.Select(x => scope is null || scope.Models.Contains(x.Id) ? x.Name : "another model");
-        var active = groups.FirstOrDefault(p => ModelGroups.State(p, now) == GroupState.Running);
+        var active = groups.OrderByDescending(g => g.Id == _host.Settings.LastGroupId).FirstOrDefault(p => ModelGroups.State(p, now) == GroupState.Running);
         var list = new JsonArray();
         foreach (var p in groups)
         {
@@ -365,9 +365,14 @@ public sealed partial class MainViewModel
         return runningOfModel?.Id ?? SetupIdFor(name);
     }
 
-    private async Task<McpToolResult> McpStartAsync(string id)
+    private const string NoAccess = "This connection no longer has access to that.";
+
+    /// <param name="still">For a connection: whether it may still do this, asked once it's this start's turn.</param>
+    private async Task<McpToolResult> McpStartAsync(string id, Func<bool>? still = null)
     {
-        using var turn = await _starts.TurnAsync();   // one start is decided at a time
+        using var turn = await TurnWithinAsync(TimeSpan.FromMinutes(2), default);   // one start is decided at a time
+        if (turn is null) return McpToolResult.Error(OthersStarting);
+        if (still?.Invoke() == false) return McpToolResult.Error(NoAccess);
         var t = TextServer;
         // 0.65.4: refused here, so the agent is told why and no message box opens on this PC.
         if (_host.Servers.StartsHeld && (id == t.Profile.Id ? t.Profile : OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id)?.Profile) is { IsOtherEngine: false })
@@ -419,7 +424,7 @@ public sealed partial class MainViewModel
         return new McpToolResult($"Stopped {s.Name}.");
     }
 
-    private async Task<McpToolResult> McpSwitchAsync(string which, IReadOnlySet<string>? mayStop = null)
+    private async Task<McpToolResult> McpSwitchAsync(string which, IReadOnlySet<string>? mayStop = null, Func<bool>? still = null)
     {
         var groups = _host.Settings.Groups;
         var group = groups.FirstOrDefault(p => p.Id == which) ?? groups.FirstOrDefault(p => p.Name.Equals(which, StringComparison.OrdinalIgnoreCase));
@@ -427,7 +432,9 @@ public sealed partial class MainViewModel
             return McpToolResult.Error(groups.Count == 0 ? "The user has no groups." :
                 $"No group called \"{SafeText.Line(which)}\". The groups: {string.Join(", ", groups.Select(p => p.Name))}.");
         if (_host.Servers.StartsHeld) return McpToolResult.Error(ServerManager.StartsHeldText);
-        using var turn = await _starts.TurnAsync();
+        using var turn = await TurnWithinAsync(TimeSpan.FromMinutes(2), default);
+        if (turn is null) return McpToolResult.Error(OthersStarting);
+        if (still?.Invoke() == false) return McpToolResult.Error(NoAccess);
         FreshMemory();
         var plan = ModelGroups.Switch(group, ServersNow());
         // Checked again on the plan that runs: what runs may have changed while this waited for its turn.

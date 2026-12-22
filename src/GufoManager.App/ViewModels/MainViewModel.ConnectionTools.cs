@@ -22,6 +22,10 @@ public sealed partial class MainViewModel
         return new(groups, models.ToHashSet(StringComparer.Ordinal), c.MayStart);
     }
 
+    /// <summary>The same as it is now: null once it's removed, paused or has a new key.</summary>
+    private ConnectionScope? ScopeNow(Connection c) =>
+        _host.Connections.Data.Connections.FirstOrDefault(x => x.Id == c.Id) is { Approved: true, Paused: false } now && now.KeyHash == c.KeyHash ? ScopeOf(now) : null;
+
     private static McpToolResult NotYours(string name) => McpToolResult.Error($"No model or group here is called \"{SafeText.Line(name)}\". list_models and list_groups give the names.");
 
     private async Task<McpToolResult> McpForConnectionAsync(string name, JsonObject args, Connection c)
@@ -45,13 +49,13 @@ public sealed partial class MainViewModel
             if (group is null) return NotYours(which);
             if (!now.AllModels && ModelGroups.Switch(group, ServersNow()).Stop.Any(s => !scope.Models.Contains(s.Id)))
                 return McpToolResult.Error($"Switching to \"{group.Name}\" would stop models this connection can't use, so Gufo Manager didn't switch. Start one of its models instead, or ask the user to switch.");
-            result = await McpSwitchAsync(group.Id, scope.Models);
+            result = await McpSwitchAsync(group.Id, scope.Models, () => ScopeNow(c) is { MayStart: true } s && s.Groups.Contains(group));
         }
         else
         {
             var id = name == "stop_model" ? StopIdFor(which, scope.Models) : SetupIdFor(which);
             if (id is null || !scope.Models.Contains(id)) return NotYours(which);
-            if (name == "start_model") result = await McpStartAsync(id);
+            if (name == "start_model") result = await McpStartAsync(id, () => ScopeNow(c) is { MayStart: true } s && s.Models.Contains(id));
             else
             {
                 if (IsUp(id) && !_host.Settings.MayStopHandStarted && !_autoStarted.Contains(id))

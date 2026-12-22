@@ -123,7 +123,7 @@ public sealed partial class MainViewModel
     private async Task StopGroup(object? arg)
     {
         if (GroupOf(arg) is not { } group || _switching) return;
-        var plan = ModelGroups.Stop(group, ServersNow(), _host.Settings.Groups);
+        var plan = ModelGroups.Stop(group, ServersNow(), _host.Settings.Groups, StartedGroups());
         if (plan.Stop.Count == 0)
         {
             if (plan.Keep.Count > 0) Shell.Info($"Another running group also uses {GroupSwitch.Join(plan.Keep.Select(k => k.Name).ToList())}, so nothing was stopped. Stop it from its own row instead.", "Stop group");
@@ -253,7 +253,9 @@ public sealed partial class MainViewModel
         _host.Activity.Record($"{did} the group {group.Name}");
         var lastBefore = _host.Settings.LastGroupId;
         bool completed = false;
-        if (group.Id.Length > 0) _host.Settings.LastGroupId = group.Id; // 0.46.0: the Gateway's group while what runs matches none
+        // The group whose models apps may start while none runs. Never one the user stopped.
+        if (action == GroupAction.Stop) { if (lastBefore == group.Id) _host.Settings.LastGroupId = null; }
+        else if (group.Id.Length > 0) _host.Settings.LastGroupId = group.Id;
         if (action == GroupAction.Switch) _startedGroups.Clear();
         if (action == GroupAction.Stop) _startedGroups.Remove(group.Id); else _startedGroups.Add(group.Id);
         _switching = true;

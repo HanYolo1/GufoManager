@@ -442,6 +442,16 @@ public class GatewayTests
         for (int i = 0; i < 50 && gw.InFlightFor("text") > 0; i++) await Task.Delay(20);
         Assert.Equal(0, gw.InFlightFor("text"));
         Assert.True(gw.TryHold("text"));    // free again
+
+        // Stopped to make room for another: the request that waited is told so, and doesn't start it again.
+        var second = Send();
+        await Task.Delay(300);
+        running = false;
+        gw.Unhold("text", "Gemma");
+        var refused = await second;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
+        Assert.Contains("stopped to make room for Gemma", await refused.Content.ReadAsStringAsync());
+        Assert.Equal(1, starts);
     }
 
     [Fact]

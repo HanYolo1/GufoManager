@@ -14,8 +14,26 @@ public sealed partial class MainViewModel
 {
     /// <summary>Servers the Gateway started, and when it last passed them a request.</summary>
     private readonly Dictionary<string, DateTime> _gatewayStarted = new();
-    /// <summary>Starts in progress, so two requests for one server share one start.</summary>
-    private readonly Dictionary<string, Task<string?>> _gatewayStarting = new();
+    /// <summary>Starts in progress, so requests for one model by the same connection (or by programs without one) share one start.</summary>
+    private readonly Dictionary<(string Model, string Connection), SharedStart> _gatewayStarting = new();
+
+    /// <summary>One start and the requests waiting for it; it ends when none does any more.</summary>
+    private sealed class SharedStart(Func<CancellationToken, Task<string?>> run)
+    {
+        private readonly CancellationTokenSource _end = new();
+        private Task<string?>? _task;
+        private int _waiting;
+        public bool Going => _task is { IsCompleted: false } && !_end.IsCancellationRequested;
+
+        public async Task<string?> WaitAsync(CancellationToken ct)
+        {
+            _waiting++;
+            try { return await (_task ??= run(_end.Token)).WaitAsync(ct); }
+            finally { if (--_waiting == 0 && !_task!.IsCompleted) _end.Cancel(); }
+        }
+    }
+
+    private bool StartingForApp(string id) => _gatewayStarting.Any(s => s.Key.Model == id && s.Value.Going);
     private readonly DispatcherTimer _gatewayIdleTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly Dispatcher _gatewayUi = Dispatcher.CurrentDispatcher;
 
@@ -60,16 +78,15 @@ public sealed partial class MainViewModel
 
     private Task<string?> StartShared(GatewayServer server, GatewayCaller by, CancellationToken ct)
     {
-        if (!_gatewayStarting.TryGetValue(server.Id!, out var task) || task.IsCompleted)
-        {
-            task = GatewayStartOnUiAsync(server, by.Label ?? Gateway.AppName(by.Port));
-            _gatewayStarting[server.Id!] = task;
-        }
-        return task.WaitAsync(ct);
+        var key = (server.Id!, by.Connection?.Id ?? "");
+        if (!_gatewayStarting.TryGetValue(key, out var start) || !start.Going)
+            _gatewayStarting[key] = start = new SharedStart(end => GatewayStartOnUiAsync(server, by, end));
+        return start.WaitAsync(ct);
     }
 
-    private async Task<string?> GatewayStartOnUiAsync(GatewayServer server, string app)
+    private async Task<string?> GatewayStartOnUiAsync(GatewayServer server, GatewayCaller by, CancellationToken ct)
     {
+        var app = by.Label ?? Gateway.AppName(by.Port);
         var id = server.Id!;
         var wait = TimeSpan.FromSeconds(Math.Max(10, _host.Settings.GatewayWaitSeconds));
         var waited = System.Diagnostics.Stopwatch.StartNew();   // not the wall clock: a clock change mustn't end the wait early
@@ -94,13 +111,13 @@ public sealed partial class MainViewModel
         {
             if (!heldSaid) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; waiting for the Gufo update to finish"); heldSaid = true; }
             if (waited.Elapsed >= wait) return $"{server.Name} can't start yet: {ServerManager.StartsHeldText}";
-            await Task.Delay(1000);
+            await Task.Delay(1000, ct);
             if (!_host.Servers.StartsHeld) await PollAsync();
         }
         // Its turn in the queue, by its group's rules (they may ask on the Run page, or stop another of the group's models).
         if (!IsUp(id))
         {
-            if (await StartByRulesAsync(profile, server.Name, app, wait) is { } why) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; {why}"); return why; }
+            if (await StartByRulesAsync(profile, server.Name, app, wait, by.Connection, ct) is { } why) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; {why}"); return why; }
             _host.Activity.Record($"Gateway: started {server.Name} for {app}");
             _gatewayStarted[id] = DateTime.Now;
         }
@@ -120,7 +137,7 @@ public sealed partial class MainViewModel
                 _host.Activity.Record($"Gateway: {server.Name} stopped while starting for {app}{(reason is null ? "" : ": " + reason)}", problem: true);
                 return $"{server.Name} stopped while starting{(reason is null ? "" : ": " + reason)}. Its log on the Run page says more.";
             }
-            await Task.Delay(1000);
+            await Task.Delay(1000, ct);
         }
         return $"{server.Name} wasn't ready after {wait.TotalSeconds:0} s. It may still be loading: try again shortly.";
     }
@@ -151,7 +168,7 @@ public sealed partial class MainViewModel
             var s = servers.FirstOrDefault(x => x.Id == id);
             if (s is null || !s.Running) { _gatewayStarted.Remove(id); continue; }
             if (minutes <= 0 || now - last < TimeSpan.FromMinutes(minutes) || s.Busy is not null) continue;
-            if (_gatewayStarting.TryGetValue(id, out var starting) && !starting.IsCompleted) continue;
+            if (StartingForApp(id)) continue;
             if (!Gateway.TryHold(id)) continue;   // it's answering
             McpToolResult result;
             try { result = await McpStopAsync(id, notify: false); }

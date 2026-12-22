@@ -571,6 +571,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (!fresh) { StartMcp(); Gateway.Apply(); }
         await Updates.LoadInstalledAsync();
         await Models.RefreshAsync();
+        if (_host.SharedKeyMoved)
+            _host.Activity.Record(_host.Connections.Data.ExistingKeyHash is null ? "An old shared Gateway key was found in the settings and removed" : "The Gateway's shared key is now \"Existing devices\" on the Connect page");
         if (_host.RedesignBackup is { } backup)
             _host.Activity.Record(backup.Length > 0
                 ? $"New Run page: started fresh from the installed models; the old settings are kept in {backup}"

@@ -24,12 +24,32 @@ public sealed partial class MainViewModel
     public ObservableCollection<StartQuestion> StartQuestions { get; } = new();
 
     private List<ModelGroup> GroupsInUse(IReadOnlyList<ServerNow> now) =>
-        ModelGroups.InUse(_host.Settings.Groups, now, _startedGroups, _host.Settings.LastGroupId);
+        ModelGroups.InUse(_host.Settings.Groups, now, StartedGroups(), _host.Settings.LastGroupId);
+
+    /// <summary>The groups started and not ended since: one whose models all stopped no longer counts.</summary>
+    private HashSet<string> StartedGroups()
+    {
+        if (!_switching)
+            _startedGroups.RemoveWhere(id => _host.Settings.Groups.FirstOrDefault(g => g.Id == id) is not { } g
+                || !g.Models.Any(m => IsUp(m) || DateTime.Now - _lastRequest.GetValueOrDefault(m) < TimeSpan.FromSeconds(15)));
+        return _startedGroups;
+    }
+
+    private const string OthersStarting = "Other models are being started or stopped in Gufo Manager. Try again shortly.";
+
+    /// <summary>This start's turn, or null when it doesn't come in time.</summary>
+    private async Task<IDisposable?> TurnWithinAsync(TimeSpan wait, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(wait);
+        try { return await _starts.TurnAsync(limit.Token); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
+    }
 
     /// <summary>Notes a start: its memory is kept aside until it has loaded, and who started it.</summary>
     private void NoteStart(ServerProfile p, bool auto)
     {
-        if (EstimateFor(p) is { } e) { _starts.Reserve(p.Id, e.Bytes); _reservedAt[p.Id] = DateTime.Now; }
+        if (NeedOf(p) is > 0 and var need) { _starts.Reserve(p.Id, need); _reservedAt[p.Id] = DateTime.Now; }
         if (auto) _autoStarted.Add(p.Id); else _autoStarted.Remove(p.Id);
         _lastRequest[p.Id] = DateTime.Now;
     }
@@ -70,10 +90,6 @@ public sealed partial class MainViewModel
     /// <summary>What a model needs: 0 for one Gufo streams from the SSD (it fits in what's free), null when it isn't known.</summary>
     private long? NeedOf(ServerProfile p) => !p.IsOtherEngine && Models.Streams(p.Model) ? 0 : EstimateFor(p)?.Bytes;
 
-    /// <summary>The group whose rules a start follows: one in use that has the model, else any that has it.</summary>
-    private ModelGroup? GroupFor(string id, IReadOnlyList<ServerNow> now) =>
-        GroupsInUse(now).FirstOrDefault(g => g.Models.Contains(id)) ?? _host.Settings.Groups.FirstOrDefault(g => g.Models.Contains(id));
-
     /// <summary>The group's other running models, as the rules see them.</summary>
     private List<RunningModel> RunningIn(ModelGroup? group, string exceptId, IReadOnlyList<ServerNow> now)
     {
@@ -83,8 +99,7 @@ public sealed partial class MainViewModel
         {
             var p = _host.Settings.FindServer(m.Id);
             var last = new[] { _lastRequest.GetValueOrDefault(m.Id), p is null ? default : _host.Users.LastUsedAt(p.Port) ?? default }.Max();
-            bool loading = _gatewayStarting.TryGetValue(m.Id, out var t) && !t.IsCompleted;
-            return new RunningModel(m.Id, m.Name, m.GpuBytes, last, loading || m.Busy is not null || Gateway.InFlightFor(m.Id) > 0,
+            return new RunningModel(m.Id, m.Name, m.GpuBytes, last, StartingForApp(m.Id) || m.Busy is not null || Gateway.InFlightFor(m.Id) > 0,
                 !_autoStarted.Contains(m.Id), others.Any(g => g.Models.Contains(m.Id)));
         }).ToList();
     }
@@ -93,7 +108,9 @@ public sealed partial class MainViewModel
     /// Decides and makes one start an app asked for: waits its turn, follows the group's rules, asks when they say so,
     /// and stops only what they allow. Null once the model is starting (or already runs), else why not.
     /// </summary>
-    private async Task<string?> StartByRulesAsync(ServerProfile p, string name, string app, TimeSpan wait)
+    /// <param name="by">The connection that asks, which is held to its own groups; null for a program without one.</param>
+    /// <param name="ct">Nobody waits for it any more: the question goes, and nothing is stopped or started.</param>
+    private async Task<string?> StartByRulesAsync(ServerProfile p, string name, string app, TimeSpan wait, Connection? by, CancellationToken ct)
     {
         bool agreed = false, unanswered = false, said = false;
         IReadOnlyList<string>? mayStop = null;   // what the user agreed to stop
@@ -103,21 +120,26 @@ public sealed partial class MainViewModel
             StartQuestion? question = null;
             StartDecision d;
             GroupRules rules;
-            using (await _starts.TurnAsync())
+            using (var turn = await TurnWithinAsync(wait, ct))
             {
+                if (turn is null) return $"{name} can't start yet. {OthersStarting}";
+                ct.ThrowIfCancellationRequested();
+                // Read again at each turn: the connection may have been removed or changed while this waited.
+                var scope = by is null ? null : ScopeNow(by);
+                if (by is not null && !(scope is { MayStart: true } && scope.Models.Contains(p.Id))) return $"{name} wasn't started: {by.Name} may no longer start it.";
                 if (IsUp(p.Id)) return null;
                 if (!p.IsOtherEngine && _host.Servers.StartsHeld) return $"{name} can't start yet: {ServerManager.StartsHeldText}";
                 var room = RoomNow();
                 var now = ServersNow();
-                var group = GroupFor(p.Id, now);
+                var group = ModelGroups.ForStart(p.Id, GroupsInUse(now), scope?.Groups ?? _host.Settings.Groups);
                 rules = group?.Rules ?? _host.Settings.NewGroupRules;
                 var others = RunningIn(group, p.Id, now);
                 var need = NeedOf(p);
                 bool byHand = _host.Settings.MayStopHandStarted;
                 if (mayStop is not null)
                 {
-                    // The user agreed to stop these and no others; anything that got busy meanwhile stays.
-                    var agreedTo = others.Where(m => mayStop.Contains(m.Id)).Select(m => m with { InOtherActiveGroup = false }).ToList();
+                    // The user agreed to stop these and no others; one that got busy, or that a group started meanwhile uses, stays.
+                    var agreedTo = others.Where(m => mayStop.Contains(m.Id)).ToList();
                     d = need is null ? StartDecision.Go : StartRules.Decide(name, need, room, agreedTo, WhenFull.StopLeastRecentlyUsed, true);
                 }
                 else d = unanswered ? StartRules.Unanswered(name, need, room, others, rules.NoAnswer, byHand)
@@ -149,7 +171,7 @@ public sealed partial class MainViewModel
             }
             if (question is not null)
             {
-                var yes = await AnswerAsync(question);
+                var yes = await AnswerAsync(question, ct);
                 if (yes == false) return $"{name} wasn't started: declined in Gufo Manager.";
                 agreed = yes == true; unanswered = yes is null;
                 if (unanswered)
@@ -165,7 +187,7 @@ public sealed partial class MainViewModel
             if (waited.Elapsed >= wait || rules.WhenFull == WhenFull.Refuse)
                 return $"{d.Reason} Stop a model in Gufo Manager, or change the group's rules.";
             if (!said) { _host.Activity.Record($"Gateway: {app} asked for {name}; waiting for GPU memory to free up"); said = true; }
-            await Task.Delay(2000);
+            await Task.Delay(2000, ct);
         }
     }
 
@@ -182,6 +204,7 @@ public sealed partial class MainViewModel
     private async Task<bool> MakeRoomAsync(IReadOnlyList<RunningModel> stop, string forName, long need)
     {
         var held = new List<string>();
+        var stopped = new HashSet<string>();
         try
         {
             // All or nothing: hold every one first, so a request that arrives now waits instead of being cut off.
@@ -190,15 +213,22 @@ public sealed partial class MainViewModel
                 if (!Gateway.TryHold(m.Id)) return false;
                 held.Add(m.Id);
             }
+            // Checked for all before the first one stops: an app may also use a model at its own address, past the Gateway.
+            if (ServersNow().FirstOrDefault(x => held.Contains(x.Id) && x.Busy is not null) is { } busy)
+            {
+                _host.Activity.Record($"Stopped nothing for {forName}: {busy.Name} is busy ({busy.Busy})");
+                return false;
+            }
             foreach (var m in stop)
             {
                 var r = await McpStopAsync(m.Id, notify: false);
                 if (r.IsError) { _host.Activity.Record($"Didn't stop {m.Name} for {forName}: {r.Text}"); return false; }
+                stopped.Add(m.Id);
                 _gatewayStarted.Remove(m.Id); _autoStarted.Remove(m.Id);
                 _host.Activity.Record($"Stopped {m.Name} to make room for {forName}");
             }
         }
-        finally { foreach (var id in held) Gateway.Unhold(id); }
+        finally { foreach (var id in held) Gateway.Unhold(id, stopped.Contains(id) ? forName : null); }
         for (int i = 0; i < 15; i++)
         {
             if (RoomNow() is not { } room || room >= need) return true;
@@ -221,16 +251,17 @@ public sealed partial class MainViewModel
         };
     }
 
-    private async Task<bool?> AnswerAsync(StartQuestion q)
+    private async Task<bool?> AnswerAsync(StartQuestion q, CancellationToken ct)
     {
         StartQuestions.Add(q);
         _host.RaiseNotify(q.Title, "Answer on the Run page. " + q.NoAnswerText, page: Pages.Server);
         try
         {
-            var yes = await q.WaitAsync(TimeSpan.FromSeconds(AnswerSeconds));
+            var yes = await q.WaitAsync(TimeSpan.FromSeconds(AnswerSeconds), ct);
             _host.Activity.Record($"{q.Title}: " + (yes switch { true => q.YesText, false => "not started, as you chose", _ => "no answer" }));
             return yes;
         }
+        catch (OperationCanceledException) { _host.Activity.Record($"{q.Title}: it stopped waiting, so the question went"); throw; }
         finally { StartQuestions.Remove(q); }
     }
 

@@ -548,7 +548,7 @@ public sealed partial class GatewayViewModel : ObservableObject
     public int InFlightFor(string id) => _gateway?.InFlightFor(id) ?? 0;
     /// <summary>Keeps new requests for a server waiting while it's stopped; false when it's answering one now.</summary>
     public bool TryHold(string id) => _gateway?.TryHold(id) ?? true;
-    public void Unhold(string id) => _gateway?.Unhold(id);
+    public void Unhold(string id, string? stoppedFor = null) => _gateway?.Unhold(id, stoppedFor);
 
     [RelayCommand]
     private void TurnOn()

@@ -112,6 +112,28 @@ public class ModelGroupsTests
     }
 
     [Fact]
+    public void Stop_keeps_what_a_started_group_needs_even_while_its_other_model_loads()
+    {
+        var coding = G("Coding", "a", "b"); var voice = G("Voice", "a", "c"); var small = G("Small", "a");
+        var servers = new[] { S("a", true), S("b", true), S("c", false) };
+        var all = new[] { coding, voice, small };
+        Assert.Equal("a,b", string.Join(",", ModelGroups.Stop(coding, servers, all).Stop.Select(x => x.Id)));
+        Assert.Equal("b", string.Join(",", ModelGroups.Stop(coding, servers, all, new HashSet<string> { voice.Id }).Stop.Select(x => x.Id)));
+        Assert.Equal("b", string.Join(",", ModelGroups.Stop(coding, servers, all, new HashSet<string> { small.Id }).Stop.Select(x => x.Id)));
+    }
+
+    [Fact]
+    public void A_connections_start_follows_only_its_own_groups()
+    {
+        var mine = G("Mine", "m", "x"); var other = G("Other", "m", "y");
+        var all = new[] { other, mine };
+        Assert.Same(other, ModelGroups.ForStart("m", new[] { other }, all));
+        // Its model is also in a group in use that it can't see: that group's other models are never up for stopping.
+        Assert.Same(mine, ModelGroups.ForStart("m", new[] { other }, new[] { mine }));
+        Assert.Null(ModelGroups.ForStart("y", new[] { other }, new[] { mine }));
+    }
+
+    [Fact]
     public void Old_profiles_in_a_settings_file_dont_become_groups()
     {
         var s = System.Text.Json.JsonSerializer.Deserialize<GufoManager.Core.Settings.AppSettings>(
