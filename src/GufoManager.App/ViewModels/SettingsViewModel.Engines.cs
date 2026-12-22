@@ -46,7 +46,7 @@ public sealed partial class SettingsViewModel
     public ObservableCollection<EngineRow> EngineRows { get; } = new();
     public IReadOnlyList<EnginePreset> EnginePresets => Engines.Presets;
     [ObservableProperty] private EnginePreset _selectedPreset = Engines.Presets[0];
-    /// <summary>The section is open (opened from the Server page's "Add a server" menu).</summary>
+    /// <summary>The section is open (opened from a setup page's "Add an engine...").</summary>
     [ObservableProperty] private bool _enginesOpen;
 
     /// <summary>Raised after an engine was added, changed or removed, so server cards and menus follow.</summary>

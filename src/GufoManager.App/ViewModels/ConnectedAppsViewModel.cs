@@ -6,10 +6,10 @@ using GufoManager.Core.Servers;
 
 namespace GufoManager.App.ViewModels;
 
-/// <summary>One program on the Connect apps page: which server it uses and since when, or when it was last seen.</summary>
+/// <summary>One program on the Connect page: which server it uses and since when, or when it was last seen.</summary>
 public sealed record AppLine(string Program, string Server, string Detail);
 
-/// <summary>"Connected now" and "Seen earlier today" on the Connect apps page.</summary>
+/// <summary>"Connected now" and "Seen earlier today" on the Connect page.</summary>
 public sealed partial class ConnectedAppsViewModel : ObservableObject
 {
     private readonly AppHost _host;

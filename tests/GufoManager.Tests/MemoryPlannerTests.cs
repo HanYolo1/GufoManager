@@ -151,4 +151,17 @@ public class MemoryPlannerTests
         Assert.Equal("node.exe (PID 5)", PortHolder.Name("node.exe", "node", 5));
         Assert.Equal("node.exe (PID 5)", PortHolder.Name("node.exe", null, 5));
     }
+
+    [Fact]
+    public void A_preview_says_what_running_a_model_would_add()
+    {
+        var p = new MemoryPlan(100 * GiB, 40 * GiB, new[] { new MemoryUse("A", 30 * GiB) }, 90);
+        Assert.Equal("Running Coder adds about 18.0 GB: 42.0 GB would stay free", p.PreviewLine("Coder", 18 * GiB));
+        Assert.Equal(0.18, p.PreviewFraction(18 * GiB), 3);
+        Assert.Contains("past your 90% warning", p.PreviewLine("Big", 55 * GiB));
+        Assert.Equal("Huge needs about 70.0 GB; only 60.0 GB is free", p.PreviewLine("Huge", 70 * GiB));
+        Assert.Equal(0.6, p.PreviewFraction(70 * GiB), 3);
+        Assert.Contains("more than this GPU has", p.PreviewLine("Giant", 120 * GiB));
+        Assert.Equal("", p.PreviewLine("None", 0));
+    }
 }

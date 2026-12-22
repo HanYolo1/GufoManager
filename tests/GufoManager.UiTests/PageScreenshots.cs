@@ -51,6 +51,8 @@ public class PageScreenshots(AppUnderTest app)
                 Open(page, sub);
                 var name = $"{width}x{height}-{++n:00}-{page}{(sub is null ? "" : "-" + sub)}".Replace(' ', '-');
                 Save(hwnd, Path.Combine(dir, name + ".png"));
+                // Ideas: the QR code window for the first address on Connect > Other devices (when there is one)
+                if (page == "Connect" && sub == "Other devices") SaveQr(Path.Combine(dir, name + "-QR.png"));
             }
         }
         finally
@@ -63,15 +65,46 @@ public class PageScreenshots(AppUnderTest app)
     private static IEnumerable<(string Page, string? Sub)> Pages()
     {
         foreach (var sub in new[] { "Overview", "Settings", "Log", "Benchmarks", "Test chat" }) yield return ("Server", sub);
-        foreach (var page in new[] { "Models", "Connect apps", "Gateway", "Privacy", "Usage", "Hardware", "Updates", "Settings", "Help" }) yield return (page, null);
+        // Redesign: the sidebar's pages, and the views inside Connect and Settings
+        yield return ("Profiles", null);
+        yield return ("Models", null);
+        yield return ("Connect", "On this PC");
+        yield return ("Connect", "Other devices");
+        foreach (var page in new[] { "Privacy", "Usage", "Benchmarks", "Hardware", "Activity" }) yield return (page, null);
+        yield return ("Settings", "Options");
+        yield return ("Settings", "Updates");
+        yield return ("Help", null);
+    }
+
+    /// <summary>
+    /// Opens the first address's QR code, saves a picture of its window and closes it. Best effort: CI runners without
+    /// an allowed address show no QR button, and then there's no picture. The click runs apart, since the window is modal.
+    /// </summary>
+    private void SaveQr(string path)
+    {
+        var button = app.Window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))
+            .Cast<AutomationElement>().FirstOrDefault(b => b.Current.Name.StartsWith("QR code for ", StringComparison.Ordinal));
+        if (button is null) return;
+        _ = Task.Run(() => { try { ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke(); } catch (Exception) { } });
+        AutomationElement? win = null;
+        var cond = new AndCondition(new PropertyCondition(AutomationElement.NameProperty, "Connect an app"),
+            new PropertyCondition(AutomationElement.ProcessIdProperty, app.Process.Id));
+        for (int i = 0; i < 25 && win is null; i++)
+        {
+            Thread.Sleep(200);
+            win = AutomationElement.RootElement.FindFirst(TreeScope.Children, cond) ?? app.Window.FindFirst(TreeScope.Children, cond);
+        }
+        if (win is null) return;
+        Thread.Sleep(300);
+        Save(new IntPtr(win.Current.NativeWindowHandle), path);
+        if (win.GetCurrentPattern(WindowPattern.Pattern) is WindowPattern close) close.Close();
+        Thread.Sleep(300);
     }
 
     private void Open(string page, string? sub)
     {
-        if (page == "Server") { app.OpenServerPage(sub ?? "Overview"); return; }
-        var tab = AppUnderTest.Find(app.Window, page, ControlType.TabItem)!;
-        ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        Thread.Sleep(600);
+        app.OpenPage(page, sub);
+        Thread.Sleep(200);
     }
 
     private static void Save(IntPtr hwnd, string path)

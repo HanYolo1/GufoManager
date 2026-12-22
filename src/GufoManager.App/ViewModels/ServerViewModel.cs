@@ -117,7 +117,7 @@ public sealed partial class ServerViewModel : ObservableObject
 
     /// <summary>Picked on the Overview, for the Settings and Log sub-pages.</summary>
     /// <summary>0.59.0: the chosen server's card also shows its address, GPU memory and the apps using it.</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowUsedByLine))] private bool _isSelected;
+    [ObservableProperty] private bool _isSelected;
 
     private static readonly IReadOnlyList<KeyValuePair<int, string>> AllIdleChoices =
         IdleStop.Choices.Select(m => new KeyValuePair<int, string>(m, IdleStop.Describe(m))).ToList();
@@ -148,9 +148,8 @@ public sealed partial class ServerViewModel : ObservableObject
     public string ToggleText => IsManagedRunning ? "Stop" : "Start";
 
     /// <summary>"Used by Hermes (2)", "Last used by Hermes, 5 min ago", or "" (set by the poll).</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUsedBy), nameof(ShowStatusDetail), nameof(ShowUsedByLine))] private string _usedByText = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUsedBy), nameof(ShowStatusDetail))] private string _usedByText = "";
     public bool HasUsedBy => UsedByText.Length > 0;
-    public bool ShowUsedByLine => HasUsedBy && IsSelected;
 
     /// <summary>True while a restart waits for requests in progress to finish.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowStatusDetail))] private bool _waitingForRequests;
@@ -220,14 +219,25 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>The model's friendly name, for the header.</summary>
     /// <summary>The model for people: its nickname (0.59.2) when it has one, else its name.</summary>
     public string ModelName => Core.Settings.ModelNicknames.For(_host.Settings, Profile.Model) ?? FullModelName;
+    /// <summary>Redesign: the setup's own name ("Qwen4 35B", "Qwen4 35B · long"), for titles and the sidebar's foot.</summary>
+    public string SetupName => Profile.NicknameChosen && Profile.Nickname.Length > 0 ? Profile.Nickname
+                             : Profile.Name.Length > 0 && Profile.Name != Core.Settings.SettingsStore.DefaultTextServer().Name ? Profile.Name : ModelName;
+    /// <summary>Redesign: the name apps send for this setup (its nickname).</summary>
+    public string AppName => Profile.Nickname;
+    public bool IsDefaultSetup => Profile.IsDefaultSetup;
+    public bool AutoPort => Profile.AutoPort;
+    /// <summary>One line under the model: the setup's name for apps and whether the model's own name means it.</summary>
+    public string SetupLine => Profile.Nickname.Length == 0 ? ""
+        : Profile.IsDefaultSetup ? $"Apps send \"{Profile.Nickname}\" or the model's own name for this setup. It's the default for this model."
+        : $"Apps send \"{Profile.Nickname}\" for this setup. The model's own name means its default setup.";
+    /// <summary>The setup's name, default or port changed elsewhere: redo what shows them.</summary>
+    public void SetupChanged()
+    {
+        foreach (var n in new[] { nameof(SetupName), nameof(AppName), nameof(IsDefaultSetup), nameof(AutoPort), nameof(SetupLine), nameof(CardTitle) }) OnPropertyChanged(n);
+    }
     /// <summary>The model's own name, whatever its nickname.</summary>
     public string FullModelName => ModelChoices.FirstOrDefault(c => c.Value == Profile.Model)?.Name
                                ?? (ServerArgs.IsGgufPath(Profile.Model) ? Path.GetFileNameWithoutExtension(Profile.Model) : Profile.Model);
-
-    /// <summary>"http://127.0.0.1:8080/v1 · 128k context": what apps need, for the header.</summary>
-    public string ConnectLine => IsText
-        ? (ServedContext ?? Profile.Context) is > 0 and var ctx ? $"{BaseUrl}  ·  {Display.ContextShort(ctx)} context" : $"{BaseUrl}  ·  context: model default"
-        : BaseUrl;
 
     // ---- Gufo's defaults and the user's changes from them
     /// <summary>What the running server settled on, read from Gufo's load_completed log line.</summary>
@@ -237,6 +247,9 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>The Reliability section's folded summary ("restart on crash on, hang timeout off").</summary>
     [ObservableProperty] private string _advancedSummary = "";
     private LoadSummary? _lastLoad;
+
+    /// <summary>Redesign: the context the running server loaded with, from Gufo's log; null while stopped or not known.</summary>
+    public int? LoadedContext => State == ServerState.Running ? _lastLoad?.Context : null;
 
     /// <summary>0.59.2: GPU memory the running server's log says it uses (bytes), else null.</summary>
     public long? LogGpuBytes => State == ServerState.Running && _lastLoad?.GpuUsedMiB is { } g ? g * 1048576L : null;
@@ -439,7 +452,6 @@ public sealed partial class ServerViewModel : ObservableObject
         RefreshCommands();
     }
 
-    partial void OnServedContextChanged(int? value) => OnPropertyChanged(nameof(ConnectLine));
     partial void OnLogFilterChanged(LogFilter value) => ApplyLogFilter(reset: true);
     partial void OnHideStatusChecksChanged(bool value) => ApplyLogFilter(reset: true);
 
@@ -463,6 +475,30 @@ public sealed partial class ServerViewModel : ObservableObject
 
     /// <summary>Shows the profile again after it was changed elsewhere (Settings → Reset to defaults).</summary>
     public void ReloadFromProfile() { LoadFromProfile(); UpdatePendingRestart(); }
+
+    /// <summary>
+    /// Manage review L4: an agent or another device changed these settings (<see cref="SetupEdits.SafeKeys"/>, "name"):
+    /// only their fields are reloaded, so what the user is typing in the others stays.
+    /// </summary>
+    public void ReloadFields(IReadOnlyCollection<string> keys)
+    {
+        _loading = true;
+        if (keys.Contains("context"))
+        {
+            SelectedContext = ContextChoices.FirstOrDefault(c => c.Tokens == Profile.Context) ?? CustomContext;
+            ContextText = Profile.IsOtherEngine && Profile.Context == 0 ? "" : Profile.Context.ToString(CultureInfo.CurrentCulture);
+        }
+        if (keys.Contains("sessions")) SessionsText = Profile.Sessions > 0 ? Profile.Sessions.ToString(CultureInfo.CurrentCulture) : "";
+        if (keys.Contains("mtp")) SpeedUpIndex = Profile.Mtp switch { null => 0, true => 1, false => 2 };
+        if (keys.Contains("restartOnCrash")) RestartOnCrash = Profile.RestartOnCrash;
+        if (keys.Contains("npu")) Npu = Profile.Npu;
+        if (keys.Contains("stopWhenIdleMinutes")) OnPropertyChanged(nameof(StopWhenIdleMinutes));
+        _loading = false;
+        if (keys.Contains("name")) SetupChanged();
+        RefreshChanges();
+        NpuChanged();
+        UpdatePendingRestart();
+    }
 
     private void LoadFromProfile()
     {
@@ -520,6 +556,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Profile.Model = Model.Trim();
         Profile.Context = ctx;
         Profile.Sessions = sessions;
+        if (port != Profile.Port) Profile.AutoPort = false;   // a port typed by hand stays as typed
         Profile.Port = port;
         Profile.Mtp = SpeedUpIndex switch { 1 => true, 2 => false, _ => null };
         Profile.UseSeparateMtpFile = UseSeparateMtpFile;
@@ -536,8 +573,7 @@ public sealed partial class ServerViewModel : ObservableObject
         NpuChanged();
         RefreshChanges();
         OnPropertyChanged(nameof(BaseUrl));
-        OnPropertyChanged(nameof(ConnectLine));
-        OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle));
+        OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(SetupName)); OnPropertyChanged(nameof(CardTitle));
         if (IsOtherEngine) OnPropertyChanged(nameof(EngineCommandText));
         UpdatePendingRestart();
         RefreshMemoryCalc();
@@ -666,7 +702,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Model = current;
         _loading = false;
         if (autoPick is not null) Model = autoPick;   // saved like a choice the user made
-        OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle));        UpdatePendingRestart();   // installed parts may have changed (e.g. a separate MTP file)
+        OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(SetupName)); OnPropertyChanged(nameof(CardTitle));        UpdatePendingRestart();   // installed parts may have changed (e.g. a separate MTP file)
 
     }
 
@@ -837,7 +873,7 @@ public sealed partial class ServerViewModel : ObservableObject
 
     /// <summary>0.59.2: the model's nickname, from beside Model in its Settings.</summary>
     [RelayCommand]
-    private void RenameModel() => _host.AskNickname(Profile.Model, FullModelName);
+    private void RenameModel() => _host.AskSetupName(Profile, FullModelName);   // NicknamesChanged redoes the names
 
     private bool _nickHooked;
     /// <summary>Shows a changed nickname (hooked once, from the constructor).</summary>
@@ -845,7 +881,7 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         if (_nickHooked) return;
         _nickHooked = true;
-        _host.NicknamesChanged += () => { OnPropertyChanged(nameof(ModelName)); OnPropertyChanged(nameof(CardTitle)); };
+        _host.NicknamesChanged += () => { OnPropertyChanged(nameof(ModelName)); SetupChanged(); };
     }
 
     [RelayCommand]

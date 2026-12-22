@@ -64,8 +64,10 @@ public sealed record IpRange(IPAddress Network, int Prefix)
 /// <summary>A network this PC is on now: its range, the adapter's name, and this PC's address in it.</summary>
 /// <param name="Dhcp">The address came from DHCP, so the router may give this PC another one later.</param>
 /// <param name="Public">Windows calls the network Public (a café's Wi-Fi, a hotspot, an unidentified network).</param>
-public sealed record LocalNetwork(IpRange Range, string Adapter, IPAddress Address, bool Dhcp = false, bool Public = false)
+public sealed record LocalNetwork(IpRange Range, string Adapter, IPAddress Address, bool Dhcp = false, bool Public = false, string? Vpn = null)
 {
+    /// <summary>Ideas: what the page calls it: the VPN's name when the adapter is one ("NetBird"), else the adapter's.</summary>
+    public string Name => Vpn ?? Adapter;
     /// <summary>Security review (0.61.0): wider than /16 (IPv4) or /64 (IPv6), such as a company VPN's 10.0.0.0/8.</summary>
     public bool TooWide => Range.Prefix < (Range.Network.AddressFamily == AddressFamily.InterNetwork ? 16 : 64);
     /// <summary>Trusted by "This PC's network": not Public in Windows, and not too wide. Others need adding by hand.</summary>
@@ -84,7 +86,7 @@ public sealed class NetworkAccess
     public bool OwnNetwork { get; init; }
     public IReadOnlyList<IpRange> Ranges { get; init; } = Array.Empty<IpRange>();
     /// <summary>
-    /// 0.65.0: addresses blocked on the Gateway page, as <see cref="BlockKey"/> gives them: each one exact. Not by IPv6
+    /// 0.65.0: addresses blocked on Connect > Other devices, as <see cref="BlockKey"/> gives them: each one exact. Not by IPv6
     /// /64 (unlike the wrong-key throttle): on a home network every device, this PC included, shares one /64.
     /// </summary>
     public IReadOnlyCollection<string> Blocked { get; init; } = Array.Empty<string>();
@@ -120,6 +122,14 @@ public sealed class NetworkAccess
     public bool McpControl { get; init; }
     /// <summary>Whether control through MCP is in effect for other devices: never without a key.</summary>
     public bool McpControlInEffect => Mcp && McpControl && RequireKey && !string.IsNullOrEmpty(Key);
+    /// <summary>Redesign: with <see cref="Mcp"/>, the same tools as a REST API at /gufo/v1 (control as <see cref="McpControlInEffect"/>).</summary>
+    public bool Rest { get; init; }
+    /// <summary>Whether the REST API is in effect: always with a key, also for reading.</summary>
+    public bool RestInEffect => Mcp && Rest && RequireKey && !string.IsNullOrEmpty(Key);
+    /// <summary>Redesign: with control, they may also create, edit and delete profiles and setups.</summary>
+    public bool Manage { get; init; }
+    /// <summary>Only with control in effect (MCP, control, a key asked for and set).</summary>
+    public bool ManageInEffect => McpControlInEffect && Manage;
     /// <summary>The networks this PC is on now (read again at most every 30 seconds by default).</summary>
     public Func<IReadOnlyList<LocalNetwork>> Local { get; init; } = LocalNetworks.Cached;
 
@@ -145,7 +155,7 @@ public sealed class NetworkAccess
     public string Describe()
     {
         var parts = new List<string>();
-        if (OwnNetwork) parts.AddRange(Local().Where(n => n.Trusted).Select(n => $"{n.Range} ({n.Adapter})"));
+        if (OwnNetwork) parts.AddRange(Local().Where(n => n.Trusted).Select(n => $"{n.Range} ({n.Name})"));
         parts.AddRange(Ranges.Select(r => r.ToString()));
         return parts.Count == 0 ? "no networks" : string.Join(", ", parts.Distinct());
     }
@@ -225,7 +235,7 @@ public static class LocalNetworks
                     int prefix = u.PrefixLength;
                     if (prefix <= 0) continue;
                     if (IpRange.TryParse($"{a}/{Math.Max(prefix, a.AddressFamily == AddressFamily.InterNetwork ? 8 : 16)}", out var r, out _))
-                        list.Add(new LocalNetwork(r!, nic.Name, a, dhcp && a.AddressFamily == AddressFamily.InterNetwork, isPublic));
+                        list.Add(new LocalNetwork(r!, nic.Name, a, dhcp && a.AddressFamily == AddressFamily.InterNetwork, isPublic, VpnNames.Of(nic.Name, nic.Description)));
                 }
             }
         }
@@ -269,6 +279,70 @@ public static class LocalNetworks
     /// <summary>Hyper-V's virtual switches ("vEthernet (WSL)", "vEthernet (Default Switch)").</summary>
     public static bool IsVirtualSwitch(string name, string description) =>
         name.StartsWith("vEthernet", StringComparison.OrdinalIgnoreCase) || description.Contains("Hyper-V Virtual Ethernet", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// Ideas: VPN names. A VPN's adapter often has a name only its maker would know ("wt0"); its description or name tells
+/// which VPN it is, so the page and Activity can say "NetBird" instead.
+/// </summary>
+public static class VpnNames
+{
+    // Checked in order: NetBird and Tailscale before WireGuard, whose driver they use.
+    private static readonly (string Match, string Name)[] Known =
+    {
+        ("netbird", "NetBird"), ("tailscale", "Tailscale"), ("zerotier", "ZeroTier"), ("twingate", "Twingate"),
+        ("cloudflare warp", "Cloudflare WARP"), ("hamachi", "Hamachi"), ("nebula", "Nebula"), ("mullvad", "Mullvad"),
+        ("protonvpn", "Proton VPN"), ("nordlynx", "NordVPN"), ("nordvpn", "NordVPN"), ("expressvpn", "ExpressVPN"),
+        ("openvpn", "OpenVPN"), ("tap-windows", "OpenVPN"), ("wireguard", "WireGuard"),
+    };
+
+    /// <summary>The VPN an adapter belongs to, or null for an ordinary one.</summary>
+    public static string? Of(string name, string description)
+    {
+        if (string.Equals(name.Trim(), "wt0", StringComparison.OrdinalIgnoreCase)) return "NetBird";   // NetBird's own adapter name
+        var text = name + " " + description;
+        foreach (var (match, vpn) in Known)
+            if (text.Contains(match, StringComparison.OrdinalIgnoreCase)) return vpn;
+        return null;
+    }
+
+    /// <summary>
+    /// Where another device's address comes from, for the page and notifications: the network this PC shares with it
+    /// ("NetBird", "Ethernet"), else the label of the allowed range it's in, else "".
+    /// </summary>
+    public static string Where(IPAddress? address, IEnumerable<LocalNetwork> local, IEnumerable<string> rangeEntries)
+    {
+        if (address is null) return "";
+        if (local.Where(n => n.Range.Contains(address)).OrderByDescending(n => n.Range.Prefix).FirstOrDefault() is { } net) return net.Name;
+        foreach (var e in rangeEntries)
+            if (IpRange.FromEntry(e) is ({ } r, { Length: > 0 } label) && r.Contains(address)) return label;
+        return "";
+    }
+}
+
+/// <summary>Ideas: the devices that already used the Gateway, the first time the list is needed (after an upgrade).</summary>
+public static class KnownDevices
+{
+    private static readonly System.Text.RegularExpressions.Regex Address = new(
+        @"(?<![\w.:])(?:\d{1,3}(?:\.\d{1,3}){3}(?![\w.])|[0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{0,4}){2,7}(?![\w.:]))", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The blocked devices, and every device address named in a Gateway line of Activity ("Gateway: device
+    /// 100.92.1.5 used ...", "Gateway refused 3 request(s) from other devices (…)"), as <see cref="NetworkAccess.BlockKey"/>
+    /// writes them. Programs on this PC (loopback) are left out.
+    /// </summary>
+    public static List<string> Seed(IEnumerable<string> blocked, IEnumerable<string> activityTexts)
+    {
+        var found = new List<string>();
+        void Add(string text)
+        {
+            if (NetworkAccess.BlockKey(text) is { } key && IPAddress.TryParse(key, out var a) && !IPAddress.IsLoopback(a) && !found.Contains(key)) found.Add(key);
+        }
+        foreach (var b in blocked) Add(b);
+        foreach (var t in activityTexts.Where(t => t.StartsWith("Gateway", StringComparison.Ordinal)))
+            foreach (System.Text.RegularExpressions.Match m in Address.Matches(t)) Add(m.Value);
+        return found;
+    }
 }
 
 /// <summary>Windows' Network List Manager (netlistmgr.h), only as much as reading each adapter's network category needs.</summary>

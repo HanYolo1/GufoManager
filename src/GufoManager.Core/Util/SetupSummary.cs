@@ -17,7 +17,7 @@ public static class SetupSummary
         {
             new("Gufo", f.GufoVersion is { Length: > 0 } v
                 ? $"Gufo {v}, in {f.GufoDir}."
-                : $"Gufo isn't installed yet (looked in {f.GufoDir}). The Updates page installs it."),
+                : $"Gufo isn't installed yet (looked in {f.GufoDir}). The Settings > Updates installs it."),
             new("GPU memory", f.GpuTotalBytes > 0
                 ? $"{MemoryPlan.Gb(f.GpuTotalBytes)} for models (from Gufo's log when the text server loaded)."
                 : "Known once the text server has loaded a model: Windows doesn't report it for this kind of GPU."),

@@ -251,14 +251,10 @@ public sealed partial class ModelsViewModel
         OnPropertyChanged(nameof(HasOwnRows));
     }
 
-    /// <summary>"Used by Text model 2" on each row.</summary>
+    /// <summary>"In profiles: Coding" on each row.</summary>
     public void RefreshOwnUsedBy()
     {
-        foreach (var r in OwnRows)
-        {
-            var users = _host.Settings.Servers.Where(p => p.OwnModel == r.Model.Id).Select(p => p.Name).ToList();
-            r.UsedBy = users.Count == 0 ? "" : "Used by " + string.Join(", ", users);
-        }
+        foreach (var r in OwnRows) r.UsedBy = ModelBrowse.InProfiles(_host.Settings, p => p.OwnModel == r.Model.Id);
     }
 
     private void ShowAddedFolders()

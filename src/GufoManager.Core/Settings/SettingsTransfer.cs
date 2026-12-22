@@ -19,7 +19,8 @@ public static class SettingsTransfer
         copy.McpToken = null; // 0.44.0: a secret; the PC that loads the file makes its own
         copy.GatewayKey = null; // 0.61.0: likewise
         copy.GatewayBlocked = new(); // 0.65.0: other devices' addresses on this PC's network stay here
-        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.MeasuredGpuShapes = new(); copy.WeeklySummaryShown = null; copy.ScheduledUpdate = null; copy.LastGpuDriver = null; // about this PC, not settings
+        copy.GatewayKnownDevices = null; // ideas: likewise
+        copy.HardwareProblem = null; copy.HardwareCheckedFor = null; copy.GpuTotalBytes = 0; copy.MeasuredGpuBytes = new(); copy.MeasuredGpuShapes = new(); copy.WeeklySummaryShown = null; copy.ActivitySeenAt = null; copy.ScheduledUpdate = null; copy.LastGpuDriver = null; // about this PC, not settings
         return JsonSerializer.Serialize(copy, SettingsStore.Json);
     }
 
@@ -68,9 +69,13 @@ public static class SettingsTransfer
         if (imported.McpControl && !current.McpControl)
             lines.Add("On the other PC, agent control (start, stop, switch) was on. It stays off here: turning it on asks first, in Settings.");
         if (imported.GatewayEnabled && !current.GatewayEnabled)
-            lines.Add("On the other PC, the Gateway was on. It stays off here: turn it on from the Gateway page if you want it.");
+            lines.Add("On the other PC, the Gateway was on. It stays off here: turn it on from Connect > Other devices if you want it.");
         if (imported.ProfileRules.Any(r => r.SwitchOnItsOwn))
-            lines.Add("Some profile rules switched on their own on the other PC. Here they only suggest: allow switching per rule in Server > Rules.");
+            lines.Add("Some profile rules switched on their own on the other PC. Here they only suggest: allow switching per rule in Profiles > Rules.");
+        if (imported.Layout < Setups.Layout && (imported.Servers.Count > 0 || imported.Profiles.Count > 0))
+            lines.Add("This file is from before the new Server and Profiles layout, so its servers, profiles and rules aren't loaded. The setups and profiles here stay.");
+        else if (imported.StartupProfileId is { Length: > 0 })
+            lines.Add("On the other PC, a profile started with Gufo Manager. Here none does until you pick one on the Profiles page.");
         // 0.65.3: what Gufo Manager downloads and runs is this PC's to choose.
         if (!string.Equals(imported.ReleaseRepo, current.ReleaseRepo, StringComparison.OrdinalIgnoreCase))
             lines.Add($"The file gets Gufo updates from {imported.ReleaseRepo}. Kept here: {current.ReleaseRepo}. To change it, use Settings, Updates.");
@@ -101,20 +106,28 @@ public static class SettingsTransfer
             nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.MeasuredGpuShapes), nameof(AppSettings.WeeklySummaryShown), nameof(AppSettings.ScheduledUpdate),
             nameof(AppSettings.Move), nameof(AppSettings.McpToken),
             // Agent tools stay as this PC has them: turning them on (control above all) asks first, in Settings.
-            nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpTokenRequired),
+            nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpManage), nameof(AppSettings.McpTokenRequired),
             nameof(AppSettings.GatewayEnabled), nameof(AppSettings.GatewayPort),
             // 0.61.0: letting other devices in stays as this PC has it (turning it on asks first).
             nameof(AppSettings.GatewayNetwork), nameof(AppSettings.GatewayKey),
             // Security review (0.61.0): who may come in stays as this PC has it too, so a file can't widen it or drop the key.
-            nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges), nameof(AppSettings.GatewayBlocked),
-            nameof(AppSettings.GatewayMcp), nameof(AppSettings.GatewayMcpControl),
+            nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges), nameof(AppSettings.GatewayBlocked), nameof(AppSettings.GatewayKnownDevices),
+            nameof(AppSettings.GatewayMcp), nameof(AppSettings.GatewayMcpControl), nameof(AppSettings.GatewayRest), nameof(AppSettings.GatewayManage),
             nameof(AppSettings.GatewayStartOnDemand), nameof(AppSettings.GatewayStartAny),
+            // Redesign review: the layout, the startup profile and the Main pin are this PC's (a file can't start
+            // models at every launch, or bring back the old layout and with it a fresh start that drops the import).
+            nameof(AppSettings.Layout), nameof(AppSettings.StartupProfileId), nameof(AppSettings.MainSetupId),
+            nameof(AppSettings.Profiles), nameof(AppSettings.ProfileRules),
             // 0.65.3: where Gufo updates come from (their checksums come from the same place) and which programs run.
             nameof(AppSettings.ReleaseRepo), nameof(AppSettings.Engines));
         target.EnsureMcpToken();
         // An engine this PC doesn't have comes over without its program: it can't run until the user picks one here.
         foreach (var e in imported.Engines.Where(e => SameEngine(target, e) is null).ToList())
             target.Engines.Add(new EngineDef { Id = e.Id, Name = e.Name, Exe = "", Args = e.Args, ApiPath = e.ApiPath, Preset = e.Preset });
+        // An old-layout file: only its general settings (its servers and profiles were made the old way).
+        if (imported.Layout < Setups.Layout) return;
+        target.Profiles = imported.Profiles;
+        foreach (var t in target.Profiles) t.OldAliases = null;   // Gateway aliases are gone
         // 0.53.0: rules come over, but only suggest here until allowed again on this PC.
         target.ProfileRules = imported.ProfileRules.Select(r => { r.SwitchOnItsOwn = false; return r; }).ToList();
         foreach (var p in imported.Servers)
@@ -122,6 +135,7 @@ public static class SettingsTransfer
             if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);
             else target.Servers.Add(p);
         }
+        Setups.Tidy(target);
     }
 
     private static void CopyProperties<T>(T from, T to, params string[] skip)

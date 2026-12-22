@@ -21,7 +21,7 @@ public sealed class AppHost
     public ServerOrigins Origins { get; }
     /// <summary>"Used by": programs connected to each server's port, and who used it last.</summary>
     public ServerUsers Users { get; } = new();
-    /// <summary>Programs connected to each server now and earlier today, for the Connect apps page.</summary>
+    /// <summary>Programs connected to each server now and earlier today, for the Connect page.</summary>
     public AppConnections Apps { get; } = new();
     /// <summary>Hears about each new gufo.exe within a second, so its starter is read before it exits.</summary>
     public GufoStartWatcher StartWatcher { get; } = new();
@@ -61,6 +61,9 @@ public sealed class AppHost
     public Func<string, long?>? ModelFileBytes { get; set; }
     /// <summary>0.60.2: whether Gufo streams a catalog model from the SSD (set by the main view model).</summary>
     public Func<string, bool>? ModelStreams { get; set; }
+    /// <summary>Redesign: set when this start began the new layout; the copy of the old settings ("" for a new install).</summary>
+    public string? RedesignBackup { get; private set; }
+
     public bool OkToStart(ServerProfile p) => ConfirmStart?.Invoke(p) ?? true;
 
     /// <summary>Raised on the UI thread for things worth a tray notification.</summary>
@@ -74,27 +77,52 @@ public sealed class AppHost
     public void SetModelUpdates(IReadOnlyList<ModelUpdate> updates) { ModelUpdates = updates; ModelNoticesChanged?.Invoke(); }
     /// <summary>A server card's note for its model, or null.</summary>
     public ModelNotice? ModelNoticeFor(string model) => Core.Gufo.ModelUpdates.NoticeFor(model, ModelUpdates, Servers.Catalog);
-    /// <summary>0.59.2: raised after a model's nickname changed, so cards, the sidebar and the Models page show it.</summary>
+    /// <summary>0.59.2: raised after a setup's name changed, so cards, the sidebar and the Models page show it.</summary>
     public event Action? NicknamesChanged;
 
-    /// <summary>
-    /// 0.59.2: asks for a model's nickname (empty: its own name again), saves it and logs it to Activity. The file and
-    /// the name apps use stay as they are. False when the user cancelled.
-    /// </summary>
+    /// <summary>Redesign: the installed models (for names a setup may not take), as the main window last read them.</summary>
+    public Func<IReadOnlyList<Core.Servers.RunnableModel>> Installed { get; set; } = () => Array.Empty<Core.Servers.RunnableModel>();
+
+    /// <summary>A model's name (Models page "Name..."): its default setup's name, the one name it has in Gufo Manager and for apps.</summary>
     public bool AskNickname(string model, string fullName)
     {
-        if (string.IsNullOrWhiteSpace(model)) return false;
-        var old = Core.Settings.ModelNicknames.For(Settings, model) ?? "";
-        if (Services.Shell.AskText("Nickname", $"A short name for {fullName}, shown on server cards, in the sidebar, in Usage and in notifications.\n\n" +
-                "Leave it empty to show its own name. The file isn't renamed, and apps still use the name the server answers to.", old) is not { } typed) return false;
-        Core.Settings.ModelNicknames.Set(Settings, model, typed);
-        var now = Core.Settings.ModelNicknames.For(Settings, model) ?? "";
-        if (now == old) return false;
+        if (Core.Settings.ModelNicknames.SetupFor(Settings, model) is { } p) return AskSetupName(p, fullName);
+        Services.Shell.Info($"{fullName} has no setup yet. It gets one when Gufo Manager next reads the installed models.");
+        return false;
+    }
+
+    /// <summary>
+    /// Redesign: one name per setup. Asks for the setup's name (empty: back to the model's own), checks that no other
+    /// setup, model or reserved name has it, saves it and logs it to Activity. False when nothing changed.
+    /// </summary>
+    public bool AskSetupName(Core.Servers.ServerProfile p, string? fullName = null)
+    {
+        var installed = Installed();
+        var own = installed.FirstOrDefault(m => Core.Servers.Setups.Runs(p, m));
+        var others = Core.Servers.Setups.OtherModelNames(installed, own).ToList();
+        var what = fullName ?? own?.Display ?? p.Name;
+        var typed = p.NicknameChosen ? p.Nickname : "";
+        while (true)
+        {
+            typed = Services.Shell.AskText("Name", $"A name for this setup of {what}. Gufo Manager shows it everywhere, and apps send it as the model name.\n\n" +
+                "Leave it empty to use the model's own name. The file isn't renamed.", typed)?.Trim();
+            if (typed is null) return false;
+            if (typed.Length == 0) break;
+            if (Core.Servers.Setups.NicknameProblem(Settings, typed, p, others) is not { } problem) break;
+            Services.Shell.Info(problem);
+        }
+        var oldName = p.Nickname; var oldChosen = p.NicknameChosen;
+        if (typed.Length == 0) { p.Nickname = Core.Servers.Setups.UniqueNickname(Settings, own?.Key ?? p.Nickname, p, others); p.NicknameChosen = false; }
+        else { p.Nickname = typed; p.NicknameChosen = true; }
+        if (p.Nickname == oldName && p.NicknameChosen == oldChosen) return false;
         Save();
-        Activity.Record(now.Length > 0 ? $"Nickname for {fullName}: {now}" : $"Nickname for {fullName} removed");
+        Activity.Record($"Renamed the setup {oldName} to {p.Nickname}" + (p.NicknameChosen ? "" : " (the model's own name)"));
         NicknamesChanged?.Invoke();
         return true;
     }
+
+    /// <summary>A setup's name changed elsewhere (MCP): every list shows the new one.</summary>
+    public void RaiseNicknamesChanged() => NicknamesChanged?.Invoke();
 
     /// <summary>A server card's note button was pressed: the Models page acts on it.</summary>
     public event Action<ModelNotice>? ModelNoticeActed;
@@ -135,6 +163,15 @@ public sealed class AppHost
             if (restoreFrom is not null) RestoreError = e.Message; else backupFailed = true;
         }
         Settings = Store.Load();
+        // Redesign: the first start of this layout forgets the old servers and profiles (a copy of the file is kept).
+        // A file that didn't parse was kept aside by the store (CorruptCopy) and isn't copied again as this backup.
+        try
+        {
+            RedesignBackup = Core.Servers.Setups.FreshStart(Settings, Store.IsNew ? null : Store.FilePath, corrupt: Store.CorruptCopy is not null);
+            // Saved at once, so the fresh start never runs again (each run would copy and clear once more).
+            if (RedesignBackup is not null && Store.CorruptCopy is null) Store.Save(Settings);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { RedesignBackup = null; App.LogError("Keeping the settings before the redesign", e); }
         var previousVersion = Store.IsNew ? null : Settings.LastVersion;
         try { _historyBase = System.Text.Json.JsonSerializer.Serialize(Settings, SettingsStore.Json); } catch (NotSupportedException) { }
         if (!Store.IsNew && Store.CorruptCopy is null && !backupFailed && Settings.LastVersion != Version) Save();
@@ -235,6 +272,19 @@ public sealed class AppHost
     private readonly object _historyLock = new();
     private System.Threading.Timer? _historyTimer;
     private string? _historyBase, _historyLatest;
+
+    /// <summary>
+    /// A save for a change Gufo Manager made itself and already wrote its own Activity line for (setups for newly
+    /// installed models, the old nicknames moved): any changes the user made before are written first, then this save
+    /// becomes the new starting point, so it isn't repeated as a "Settings changed" line.
+    /// </summary>
+    public void SaveRecorded()
+    {
+        RecordSettingsChanges();
+        Settings.LastVersion = Version;
+        var json = Store.Save(Settings);
+        lock (_historyLock) { _historyBase = json; _historyLatest = null; }
+    }
 
     /// <summary>Writes the Activity line for saves not recorded yet (also called when the app quits).</summary>
     public void RecordSettingsChanges()

@@ -14,8 +14,8 @@ public class McpTests
         public List<string> Calls { get; } = new();
         public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct)
         {
-            Calls.Add(name + (McpServer.Arg(arguments, "id") is { } id ? ":" + id : ""));
-            return Task.FromResult(name == "stop_server" ? McpToolResult.Error("busy") : new McpToolResult("{\"ok\":true}"));
+            Calls.Add(name + (McpServer.Arg(arguments, "name") is { } id ? ":" + id : ""));
+            return Task.FromResult(name == "stop_model" ? McpToolResult.Error("busy") : new McpToolResult("{\"ok\":true}"));
         }
     }
 
@@ -38,13 +38,20 @@ public class McpTests
     [Fact]
     public async Task Tools_list_has_seven_read_tools_and_three_control_tools()
     {
-        var r = await Ask(new McpServer(new FakeTools(), "x"), """{"jsonrpc":"2.0","id":"a","method":"tools/list"}""");
+        // Manage review L1: the profile and setup tools only for a caller set up with them.
+        var bare = await Ask(new McpServer(new FakeTools(), "x"), """{"jsonrpc":"2.0","id":"a","method":"tools/list"}""");
+        Assert.Equal(10, bare["result"]!["tools"]!.AsArray().Count);
+        var r = (JsonObject)JsonNode.Parse((await new McpServer(new FakeTools(), "x").HandleTextAsync("""{"jsonrpc":"2.0","id":"a","method":"tools/list"}""", new McpCaller { Authorized = true, CanManage = true }))!)!;
         var tools = r["result"]!["tools"]!.AsArray();
-        Assert.Equal(new[] { "list_servers", "memory_use", "list_profiles", "recent_errors", "benchmark_results", "model_updates",
-                             "settings_advice", "start_server", "stop_server", "switch_profile" },
+        Assert.Equal(new[] { "list_models", "memory_use", "list_profiles", "recent_errors", "benchmark_results", "model_updates",
+                             "settings_advice", "start_model", "stop_model", "switch_profile",
+                             "create_profile", "edit_profile", "delete_profile", "add_setup", "edit_setup", "delete_setup", "set_default_setup" },
             tools.Select(t => (string?)t!["name"]));
         Assert.All(tools.Take(7), t => Assert.True((bool)t!["annotations"]!["readOnlyHint"]!));
-        Assert.All(tools.Skip(7), t => Assert.Contains("off until the user turns them on", (string?)t!["description"]));
+        Assert.All(tools.Skip(7).Take(3), t => Assert.Contains("off until the user turns them on", (string?)t!["description"]));
+        // Redesign: creating, editing and deleting, behind their own switch.
+        Assert.All(tools.Skip(10), t => Assert.Contains("creating, editing and deleting profiles and setups through MCP or the REST API is off", (string?)t!["description"]));
+        Assert.All(tools.Skip(10), t => Assert.False((bool)t!["annotations"]!["readOnlyHint"]!));
         // 0.33.0: the new read tools take an optional argument or none, so calling them bare always works.
         Assert.All(tools.Skip(3).Take(4), t => Assert.Null(t!["inputSchema"]!["required"]));
         Assert.Equal("a", (string?)r["id"]);
@@ -67,18 +74,18 @@ public class McpTests
     {
         var tools = new FakeTools();
         var r = await Ask(new McpServer(tools, "x"),
-            """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"start_server","arguments":{"id":"asr"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}""");
+            """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"start_model","arguments":{"name":"asr"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}""");
         Assert.Equal("complete", (string?)r["result"]!["resultType"]);
         Assert.False((bool)r["result"]!["isError"]!);
         Assert.Equal("{\"ok\":true}", (string?)r["result"]!["content"]![0]!["text"]);
-        Assert.Equal(new[] { "start_server:asr" }, tools.Calls);
+        Assert.Equal(new[] { "start_model:asr" }, tools.Calls);
     }
 
     [Fact]
     public async Task Refusals_are_tool_errors_and_unknown_tools_are_protocol_errors()
     {
         var s = new McpServer(new FakeTools(), "x");
-        var refused = await Ask(s, """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"stop_server","arguments":{"id":"text"}}}""");
+        var refused = await Ask(s, """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"stop_model","arguments":{"name":"text"}}}""");
         Assert.True((bool)refused["result"]!["isError"]!);
         var unknown = await Ask(s, """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"rm_rf"}}""");
         Assert.Equal(-32602, (int)unknown["error"]!["code"]!);
@@ -133,7 +140,7 @@ public class McpTests
         var ok = await http.PostAsync(url, new StringContent("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         Assert.Equal("application/json", ok.Content.Headers.ContentType?.MediaType);
-        Assert.Contains("list_servers", await ok.Content.ReadAsStringAsync());
+        Assert.Contains("list_models", await ok.Content.ReadAsStringAsync());
         var note = await http.PostAsync(url, new StringContent("""{"jsonrpc":"2.0","method":"notifications/initialized"}""", Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.Accepted, note.StatusCode);
         Assert.Equal(HttpStatusCode.MethodNotAllowed, (await http.GetAsync(url)).StatusCode);
@@ -280,8 +287,8 @@ public class McpTests
             var answers = await RunBridge(bridge,
                 """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}""",
                 """{"jsonrpc":"2.0","method":"notifications/initialized"}""",
-                """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_servers"}}""",
-                """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"start_server","arguments":{"id":"text"}}}""",
+                """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_models"}}""",
+                """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"start_model","arguments":{"name":"text"}}}""",
                 """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_profiles"}}""");
             Assert.Equal(new[] { 1, 2, 3, 4 }, answers.Select(a => (int)a["id"]!));
             var list = (string)answers[1]["result"]!["content"]![0]!["text"]!;

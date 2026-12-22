@@ -44,8 +44,8 @@ public class SettingsHistoryTests
         Assert.Contains("GPU memory warning (%) 90 → 80", c);
         Assert.Contains("agent tools can start and stop servers off → on", c);
         Assert.Contains("stay on Gufo version not set → 0.41.0", c);
-        Assert.Contains("added server Speech to text (qwen3-asr, port 39284)", c);
-        Assert.Contains("removed server Embeddings", c);
+        Assert.Contains("added setup Speech to text", c);
+        Assert.Contains("removed setup Embeddings", c);
         Assert.Contains("added profile Coding", c);
     }
 
@@ -54,6 +54,16 @@ public class SettingsHistoryTests
     {
         var a = Make(); var b = Copy(a);
         b.LastVersion = "9.9.9"; b.GpuTotalBytes = 1; b.MeasuredGpuBytes["x"] = 5; b.OpenSections["Folders"] = true; b.AnnouncedModelNotes.Add("n");
+        Assert.Empty(SettingsHistory.Changes(a, b));
+    }
+
+    [Fact]
+    public void The_remembered_served_name_is_neither_saved_nor_a_settings_change()
+    {
+        var a = Make(); var b = Copy(a);
+        b.Servers[0].LastServedModel = "qwen27-q8"; b.Servers[0].LastServedFor = "qwen4";
+        Assert.Equal("qwen27-q8", b.Servers[0].KnownServedName);
+        Assert.DoesNotContain("KnownServedName", System.Text.Json.JsonSerializer.Serialize(b, SettingsStore.Json));
         Assert.Empty(SettingsHistory.Changes(a, b));
     }
 

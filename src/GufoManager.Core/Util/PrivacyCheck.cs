@@ -23,7 +23,7 @@ public sealed record FirewallState(IReadOnlyList<string> OffFor, IReadOnlyList<s
 /// <summary>The settings the check reports on.</summary>
 public sealed record PrivacySettings(bool OnlyThisDevice, bool AppUpdates, bool GufoUpdates, bool GatewayOn, int GatewayPort,
     bool McpOn, int McpPort, bool McpControl, bool McpToken,
-    bool GatewayNetwork = false, string GatewayNetworks = "", bool GatewayKey = false, bool GatewayMcp = false, bool GatewayMcpControl = false);
+    bool GatewayNetwork = false, string GatewayNetworks = "", bool GatewayKey = false, bool GatewayMcp = false, bool GatewayMcpControl = false, bool GatewayRest = false, bool McpManage = false, bool GatewayManage = false);
 
 /// <summary>
 /// 0.57.0, the privacy check (Privacy page): whether servers can be reached from other devices, who is connected from
@@ -75,7 +75,7 @@ public static class PrivacyCheck
         remote = remote.Where(r => !viaGateway(r.LocalPort)).ToList();
         if (gatewayUsers.Count > 0)
             items.Add(new PrivacyItem(PrivacyTone.Note, gatewayUsers.Count == 1 ? "Another device is using the Gateway now" : $"{gatewayUsers.Count} other devices are using the Gateway now",
-                string.Join(", ", gatewayUsers) + ". You allow other devices on the Gateway page.", PrivacyAction.OpenGateway, "Gateway settings"));
+                string.Join(", ", gatewayUsers) + ". You allow other devices on Connect > Other devices.", PrivacyAction.OpenGateway, "Gateway settings"));
         if (remote.Count > 0)
             items.Add(new PrivacyItem(PrivacyTone.Problem, "Another device is connected now",
                 string.Join("; ", remote.Select(r => $"{r.Address} to port {r.LocalPort} ({NameOf(r.LocalPort, servers, s)})")) + "."));
@@ -92,12 +92,18 @@ public static class PrivacyCheck
                 (s.GatewayMcpControl ? " They can also use Gufo Manager's MCP tools: start servers, switch profiles, and stop servers, even ones programs on this PC are using."
                     : s.GatewayMcp ? " They can also read Gufo Manager's MCP tools (servers, models, GPU memory, errors), never start or stop anything" +
                         (s.GatewayKey ? "." : "; with no key asked for, anyone on those networks can read them.") : "") +
+                (s.GatewayManage ? " They can also create, edit and delete your profiles and setups (not their engine, options, paths or ports)." : "") +
+                (s.GatewayRest ? " The same tools answer as a REST API at /gufo/v1, with the key only." : "") +
                 " Your servers themselves still listen on this PC only.", PrivacyAction.OpenGateway, "Gateway settings"));
         else if (s.GatewayOn) own.Add($"the Gateway (port {s.GatewayPort})");
         if (s.McpOn) own.Add($"agent tools (port {s.McpPort})");
         if (own.Count > 0)
             items.Add(new PrivacyItem(PrivacyTone.Good, "Gufo Manager's own addresses: this PC only",
                 $"{Capital(string.Join(" and ", own))} listen on 127.0.0.1, whatever the switch above says. The Gateway keeps no request text."));
+        if (s.McpOn && s.McpControl && s.McpManage)
+            items.Add(new PrivacyItem(PrivacyTone.Note, "Agent tools can change your profiles and setups",
+                "They can create, edit and delete profiles and setups (names, context and a few run settings; never engines, options, paths or ports). " +
+                "Each change is in Activity and can be undone.", PrivacyAction.OpenAgentTools, "Agent tools settings"));
         if (s.McpOn && s.McpControl && !s.McpToken)
             items.Add(new PrivacyItem(PrivacyTone.Note, "Agent tools can start and stop servers without a token",
                 "Any program on this PC can use them. A token limits them to the apps you give it to.", PrivacyAction.OpenAgentTools, "Agent tools settings"));

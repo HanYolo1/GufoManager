@@ -124,7 +124,7 @@ public sealed class AppSettings
     /// <summary>The Gufo version a model type this version doesn't know was first seen with (0.30.0).</summary>
     public Dictionary<string, string> NewKindsSeen { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The Gufo version whose "What changed" card on the Updates page was dismissed (0.31.0).</summary>
+    /// <summary>The Gufo version whose "What changed" card on Settings > Updates was dismissed (0.31.0).</summary>
     public string? DismissedGufoChanges { get; set; }
 
     /// <summary>The GPU's memory in bytes, as Gufo last reported it at load (0: not seen yet).</summary>
@@ -147,6 +147,8 @@ public sealed class AppSettings
 
     /// <summary>0.58.0: the Monday ("2026-12-14") whose week's summary was last announced.</summary>
     public string? WeeklySummaryShown { get; set; }
+    /// <summary>Ideas: when the Activity page was last looked at, for its "Since you were away" line.</summary>
+    public DateTime? ActivitySeenAt { get; set; }
 
     /// <summary>0.56.0: the context and sessions each of those runs had ("131072x2"), for the context calculator.</summary>
     public Dictionary<string, string> MeasuredGpuShapes { get; set; } = new();
@@ -167,6 +169,9 @@ public sealed class AppSettings
 
     /// <summary>Let agents start and stop servers and switch task profiles through MCP (off until the user turns it on).</summary>
     public bool McpControl { get; set; }
+    /// <summary>Redesign: with <see cref="McpControl"/>, agent tools may also create, edit and delete profiles and setups
+    /// (their safe settings only). Off by default.</summary>
+    public bool McpManage { get; set; }
     /// <summary>0.47.0: Advanced view (every option) or Simple (expert options hidden). Null until first decided: Simple for a new install, Advanced for an existing one.</summary>
     public bool? AdvancedView { get; set; }
 
@@ -199,8 +204,14 @@ public sealed class AppSettings
     /// <summary>0.65.1: how the Models page sorts Installed and Get models (one of its sort choices).</summary>
     public string ModelsInstalledSort { get; set; } = "Suggested order";
     public string ModelsCatalogSort { get; set; } = "Suggested order";
-    /// <summary>0.65.0: other devices' addresses blocked on the Gateway page.</summary>
+    /// <summary>0.65.0: other devices' addresses blocked on Connect > Other devices.</summary>
     public List<string> GatewayBlocked { get; set; } = new();
+    /// <summary>
+    /// Ideas: devices that have used the Gateway before (no notification for them again). This PC's only. Null until
+    /// it's first filled, from the blocked devices and the addresses in Activity, so an upgrade doesn't announce
+    /// every device already in use.
+    /// </summary>
+    public List<string>? GatewayKnownDevices { get; set; }
     /// <summary>0.61.0: other devices must send <see cref="GatewayKey"/> as their API key (optional; on by default).</summary>
     public bool GatewayRequireKey { get; set; } = true;
     /// <summary>0.62.0: allowed devices may use Gufo Manager's MCP reading tools through the Gateway (/mcp). Off by default.</summary>
@@ -208,10 +219,26 @@ public sealed class AppSettings
     /// <summary>0.62.0: with <see cref="GatewayMcp"/>, allowed devices may also start, stop and switch through MCP. Off by default;
     /// works only while the Gateway asks for its key and MCP control (<see cref="McpControl"/>) is on.</summary>
     public bool GatewayMcpControl { get; set; }
+    /// <summary>Redesign: with <see cref="GatewayMcp"/>, allowed devices may also use the same tools as a REST API at
+    /// /gufo/v1 (always with the key; start, stop and switch only with <see cref="GatewayMcpControl"/>). Off by default.</summary>
+    public bool GatewayRest { get; set; }
+    /// <summary>Redesign: with <see cref="GatewayMcpControl"/> and <see cref="McpManage"/>, allowed devices may also create,
+    /// edit and delete profiles and setups. Off by default; only with the key.</summary>
+    public bool GatewayManage { get; set; }
     /// <summary>0.61.0: the Gateway's key for other devices. A secret: left out of saved settings files and Activity.</summary>
     public string? GatewayKey { get; set; }
     /// <summary>0.46.0: the task profile last switched to; the Gateway's profile when what runs matches none.</summary>
     public string? LastProfileId { get; set; }
+    /// <summary>Redesign: 2 once settings use setups and the new profiles (see <see cref="Servers.Setups.FreshStart"/>).</summary>
+    public int Layout { get; set; }
+    /// <summary>Redesign: the setup pinned as Main ("Set as default"); null = the active profile's chat model.</summary>
+    public string? MainSetupId { get; set; }
+    /// <summary>Redesign: the profile switched to when Gufo Manager starts; null = none.</summary>
+    public string? StartupProfileId { get; set; }
+    /// <summary>Redesign review: ports of deleted setups, not handed out again soon (an app set up for one would quietly get another model). The last 20.</summary>
+    public List<int> RetiredPorts { get; set; } = new();
+    /// <summary>Redesign: show what a profile switch stops and starts before it runs (a risky switch always asks).</summary>
+    public bool AskBeforeSwitch { get; set; } = true;
     /// <summary>0.44.0: the MCP token, made when first needed. Left out of saved settings files and diagnostics.</summary>
     public string? McpToken { get; set; }
 

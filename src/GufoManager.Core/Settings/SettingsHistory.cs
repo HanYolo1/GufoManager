@@ -22,7 +22,17 @@ public static class SettingsHistory
         nameof(AppSettings.ScheduledUpdate), nameof(AppSettings.LastGpuDriver),
         nameof(AppSettings.McpToken), // a secret: never written to Activity
         nameof(AppSettings.GatewayKey), // 0.61.0: likewise
-        nameof(AppSettings.LastProfileId),
+        nameof(AppSettings.LastProfileId), nameof(AppSettings.RetiredPorts),
+        nameof(AppSettings.GatewayKnownDevices), // ideas: kept by Gufo Manager; a new device has its own Activity line
+        nameof(AppSettings.ActivitySeenAt),
+    };
+
+    /// <summary>A setup's fields Gufo Manager keeps by itself, or that have their own Activity entry (name, default).</summary>
+    private static readonly HashSet<string> NotSetupSettings = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(ServerProfile.Id), nameof(ServerProfile.LastUsed), nameof(ServerProfile.LoadSeconds), nameof(ServerProfile.LastServedModel),
+        nameof(ServerProfile.LastServedFor), nameof(ServerProfile.IsDefaultSetup), nameof(ServerProfile.Nickname), nameof(ServerProfile.NicknameChosen),
+        nameof(ServerProfile.AutoPort),
     };
 
     private static readonly Dictionary<string, string> Labels = new(StringComparer.OrdinalIgnoreCase)
@@ -53,6 +63,7 @@ public static class SettingsHistory
         [nameof(AppSettings.McpEnabled)] = "agent tools (MCP)",
         [nameof(AppSettings.McpPort)] = "agent tools port",
         [nameof(AppSettings.McpControl)] = "agent tools can start and stop servers",
+        [nameof(AppSettings.McpManage)] = "agent tools can create, edit and delete profiles and setups",
         [nameof(AppSettings.AdvancedView)] = "Advanced view",
         [nameof(AppSettings.AskBeforeReversible)] = "ask before changes that can be undone",
         [nameof(AppSettings.ProfileRules)] = "profile rules",
@@ -70,6 +81,8 @@ public static class SettingsHistory
         [nameof(AppSettings.GatewayRequireKey)] = "Gateway: other devices need the key",
         [nameof(AppSettings.GatewayMcp)] = "Gateway: other devices can read the MCP tools",
         [nameof(AppSettings.GatewayMcpControl)] = "Gateway: other devices can start, stop and switch through MCP",
+        [nameof(AppSettings.GatewayRest)] = "Gateway: other devices can use the REST API",
+        [nameof(AppSettings.GatewayManage)] = "Gateway: other devices can create, edit and delete profiles and setups",
         [nameof(ServerProfile.Name)] = "name",
         [nameof(ServerProfile.Kind)] = "type",
         [nameof(ServerProfile.Model)] = "model",
@@ -113,19 +126,19 @@ public static class SettingsHistory
         foreach (var s in after.Servers)
         {
             var was = before.FindServer(s.Id);
-            if (was is null) { list.Add($"added server {s.Name} ({s.Model}, port {s.Port})"); continue; }
+            if (was is null) { list.Add($"added setup {s.DisplayName}"); continue; }
             var x = Element(was); var y = Element(s);
             var parts = new List<string>();
             foreach (var p in y.EnumerateObject())
             {
-                if (p.NameEquals(nameof(ServerProfile.Id))) continue;
+                if (NotSetupSettings.Contains(p.Name)) continue;
                 var old = x.TryGetProperty(p.Name, out var o) ? o : default;
                 if (!Same(old, p.Value)) parts.Add(Change(p.Name, old, p.Value));
             }
-            if (parts.Count > 0) list.Add($"{was.Name}: {string.Join(", ", parts)}");
+            if (parts.Count > 0) list.Add($"{was.DisplayName}: {string.Join(", ", parts)}");
         }
         foreach (var s in before.Servers)
-            if (after.FindServer(s.Id) is null) list.Add($"removed server {s.Name}");
+            if (after.FindServer(s.Id) is null) list.Add($"removed setup {s.DisplayName}");
 
         var oldProfiles = before.Profiles.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
         foreach (var p in after.Profiles)

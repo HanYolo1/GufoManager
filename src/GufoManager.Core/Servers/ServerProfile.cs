@@ -50,6 +50,47 @@ public sealed class ServerProfile
     /// <summary>Stable id; also names the log file.</summary>
     public string Id { get; set; } = "text";
     public string Name { get; set; } = "Text model";
+
+    /// <summary>
+    /// Redesign: the name apps and the Gateway see for this setup ("qwen4-35b-a3b", "qwen4-35b-a3b-long"). Unique among
+    /// setups; empty on servers saved before the redesign. Its port is <see cref="Port"/>.
+    /// </summary>
+    public string Nickname { get; set; } = "";
+
+    /// <summary>Redesign: the user chose the nickname, so it is also the setup's name in Gufo Manager (one name for both).</summary>
+    public bool NicknameChosen { get; set; }
+
+    /// <summary>The setup's name everywhere in Gufo Manager: the nickname the user chose, else the model's name.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayName => NicknameChosen && Nickname.Length > 0 ? Nickname : Name.Length > 0 ? Name : Nickname;
+    /// <summary>Redesign: the setup used when an app asks for the model by its plain name.</summary>
+    public bool IsDefaultSetup { get; set; }
+    /// <summary>Redesign: the port was given automatically (Reset to automatic brings that back).</summary>
+    public bool AutoPort { get; set; } = true;
+
+    /// <summary>Redesign: when it last ran (to list recently used models first); null: never seen running.</summary>
+    public DateTime? LastUsed { get; set; }
+
+    /// <summary>Redesign: how long its last start took to load the model, in seconds (0: not measured yet).</summary>
+    public int LoadSeconds { get; set; }
+
+    /// <summary>"Loads in about 40 s", "Loads in about 2 min", or "" before a load was measured.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string LoadText => LoadTimes.Text(LoadSeconds);
+
+    /// <summary>Redesign: the context a profile asked for when a switch started this setup (0: the setup's own). Kept while
+    /// it runs (so the page doesn't see a pending restart, and a later switch can compare); any start that isn't a
+    /// profile's clears it (<see cref="ServerManager.Start"/>). Not saved.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int RunContext { get; set; }
+
+    /// <summary>Set by a profile switch just before it starts this setup; the start takes it and clears it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ProfileStart { get; set; }
+
+    /// <summary>The context it starts with: the profile's, else its own.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int StartContext => RunContext > 0 ? RunContext : Context;
     public ServerKind Kind { get; set; } = ServerKind.Llm;
 
     /// <summary>An installed model id, a Hugging Face repository, or a path to a GGUF file.</summary>
@@ -157,6 +198,7 @@ public sealed class ServerProfile
     public string LastServedFor { get; set; } = "";
 
     /// <summary>The remembered served name, when it is for the model this server runs now; else null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]   // worked out, not saved: else it showed in Activity's settings changes
     public string? KnownServedName => LastServedModel.Length > 0 && string.Equals(LastServedFor, Model, StringComparison.OrdinalIgnoreCase) ? LastServedModel : null;
 
     public ServerProfile Clone() => (ServerProfile)MemberwiseClone();

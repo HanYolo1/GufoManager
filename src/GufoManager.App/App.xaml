@@ -128,10 +128,6 @@
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
             <Setter Property="MinHeight" Value="40"/>
         </Style>
-        <!-- 0.59.2: Stop is red, Start stays the accent. One red for light and dark: white text on it reads at 5.6:1. -->
-        <SolidColorBrush x:Key="StopFill" Color="#C42B1C"/>
-        <SolidColorBrush x:Key="StopFillHover" Color="#B02719"/>
-        <SolidColorBrush x:Key="StopFillPressed" Color="#9C2216"/>
         <!-- 0.59.2: a calmer red Stop for the compact server rows: red text and outline, so several running servers
              don't fill the page with solid red. The text server's card keeps the solid one. Fluent's critical colour
              reads in both themes. -->
@@ -149,32 +145,6 @@
                     <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
                     <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
                 </Trigger>
-            </Style.Triggers>
-        </Style>
-        <!-- The text server's one button: Start (accent) or Stop (red); its Tag carries the word. -->
-        <Style x:Key="StartStop" TargetType="Button" BasedOn="{StaticResource Primary}">
-            <Style.Triggers>
-                <Trigger Property="Tag" Value="Stop">
-                    <Setter Property="Background" Value="{StaticResource StopFill}"/>
-                    <Setter Property="BorderBrush" Value="{StaticResource StopFill}"/>
-                    <Setter Property="Foreground" Value="White"/>
-                </Trigger>
-                <MultiTrigger>
-                    <MultiTrigger.Conditions><Condition Property="Tag" Value="Stop"/><Condition Property="IsMouseOver" Value="True"/></MultiTrigger.Conditions>
-                    <Setter Property="Background" Value="{StaticResource StopFillHover}"/>
-                    <Setter Property="BorderBrush" Value="{StaticResource StopFillHover}"/>
-                </MultiTrigger>
-                <MultiTrigger>
-                    <MultiTrigger.Conditions><Condition Property="Tag" Value="Stop"/><Condition Property="IsPressed" Value="True"/></MultiTrigger.Conditions>
-                    <Setter Property="Background" Value="{StaticResource StopFillPressed}"/>
-                    <Setter Property="BorderBrush" Value="{StaticResource StopFillPressed}"/>
-                </MultiTrigger>
-                <MultiTrigger>
-                    <MultiTrigger.Conditions><Condition Property="Tag" Value="Stop"/><Condition Property="IsEnabled" Value="False"/></MultiTrigger.Conditions>
-                    <Setter Property="Background" Value="{DynamicResource AccentFillColorDisabledBrush}"/>
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDisabledBrush}"/>
-                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorDisabledBrush}"/>
-                </MultiTrigger>
             </Style.Triggers>
         </Style>
         <!-- 0.59.0: a secondary action that doesn't compete with the page (Copy, More): no frame until pointed at. -->

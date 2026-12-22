@@ -37,16 +37,19 @@ public sealed partial class MainViewModel
             return parts.Count == 0 ? null : string.Join("; ", parts);
         }
         MemoryEstimate? Estimate(ServerProfile p) => !details ? null : MemoryPlan.Estimate(p.Model, s.MeasuredGpuBytes, Models.FileBytes(p.Model), Models.Streams(p.Model));
+        // The context a running text setup uses now (0: not text, or the model's own).
+        static int Ctx(ServerProfile p) => p.Kind == ServerKind.Llm && !p.IsOtherEngine ? p.StartContext : 0;
         var list = new List<ServerNow>();
         var t = TextServer;
         bool textRunning = t.IsManagedRunning;
-        list.Add(new ServerNow(t.Profile.Id, $"Text server ({t.ModelName})", textRunning,
+        // Redesign: each setup by its own name (the model's, or "Qwen4 35B · long" for a second setup)
+        list.Add(new ServerNow(t.Profile.Id, Name(t.Profile), textRunning,
             textRunning ? Busy(t.LogFile, t.Profile.Port) : null,
-            t.Pid is { } tp ? _lastGpu.GetValueOrDefault(tp) : 0, Estimate(t.Profile)));
+            t.Pid is { } tp ? _lastGpu.GetValueOrDefault(tp) : 0, Estimate(t.Profile), t.Profile.LoadSeconds, Ctx(t.Profile), t.Profile.Context));
         foreach (var r in OtherServers.Rows.Where(r => r.Profile is not null).ToList())
-            list.Add(new ServerNow(r.Profile!.Id, $"{r.KindTitle} ({r.Model}, port {r.Port})", r.IsRunning,
+            list.Add(new ServerNow(r.Profile!.Id, Name(r.Profile), r.IsRunning,
                 r.IsRunning ? Busy(s.LogFileFor(r.Profile), r.Port) : null,
-                r.Pid is { } pid ? _lastGpu.GetValueOrDefault(pid) : 0, Estimate(r.Profile)));
+                r.Pid is { } pid ? _lastGpu.GetValueOrDefault(pid) : 0, Estimate(r.Profile), r.Profile.LoadSeconds, Ctx(r.Profile), r.Profile.Context));
         return list;
     }
 
@@ -64,6 +67,7 @@ public sealed partial class MainViewModel
         ProfileChips.Clear();
         foreach (var c in chips) ProfileChips.Add(c);
         OnPropertyChanged(nameof(HasProfiles));
+        RefreshProfileCards(now);
     }
 
     [RelayCommand]
@@ -77,7 +81,9 @@ public sealed partial class MainViewModel
         if (plan.NothingToDo) { Shell.Info($"What runs now is already \"{profile.Name}\"."); return; }
         var question = ProfileSwitch.Preview(profile.Name, plan, _memory);
         bool risky = plan.CutsSomethingOff || (_memory is { Total: > 0 } m && ProfileSwitch.UsedAfter(plan, Math.Max(m.Used, m.ServersBytes)) * 100.0 / m.Total >= m.WarnPercent);
-        if (!(risky ? Shell.ConfirmRisky(question, "Switch profile") : Shell.Confirm(question, "Switch profile"))) return;
+        // Redesign: the preview can be turned off; a switch that cuts something off or passes the memory warning still asks.
+        if ((risky || _host.Settings.AskBeforeSwitch) && !(risky ? Shell.ConfirmRisky(question, "Switch profile") : Shell.Confirm(question, "Switch profile"))) return;
+        if (!risky && !_host.Settings.AskBeforeSwitch) _host.Activity.Record($"Switching to {profile.Name} (without asking, as set on the Profiles page)");
 
         var errors = await RunSwitchAsync(profile, plan);
         await PollAsync();
@@ -229,14 +235,22 @@ public sealed partial class MainViewModel
             {
                 if (Cancelled()) return errors;
                 SwitchText = $"Switching to {profile.Name}, {++step} of {total}: starting {s.Name}...";
-                if (s.Id == TextServer.Profile.Id) await TextServer.StartForSwitchAsync();
-                else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row &&
-                         await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err)
+                // Redesign: the profile's own context for this setup, kept while it runs for the profile
+                // (any later start, by hand, by an app or after a crash, uses the setup's own: ServerManager.Start)
+                var sp = _host.Settings.FindServer(s.Id);
+                if (sp is not null) { sp.RunContext = profile.Context.GetValueOrDefault(s.Id); sp.ProfileStart = true; }
+                try
                 {
-                    errors.Add($"{s.Name}: {err}");
-                    errors.FailedIds.Add(s.Id);
+                    if (s.Id == TextServer.Profile.Id) await TextServer.StartForSwitchAsync();
+                    else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row &&
+                             await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err)
+                    {
+                        errors.Add($"{s.Name}: {err}");
+                        errors.FailedIds.Add(s.Id);
+                    }
+                    else if (s.Id != TextServer.Profile.Id) errors.StartedIds.Add(s.Id);
                 }
-                else if (s.Id != TextServer.Profile.Id) errors.StartedIds.Add(s.Id);
+                finally { if (sp is not null) sp.ProfileStart = false; }
             }
             completed = true;
         }
@@ -250,44 +264,9 @@ public sealed partial class MainViewModel
     }
 
     [RelayCommand]
-    private void SaveProfile()
+    private void RenameProfile(object? arg)
     {
-        var now = ServersNow();
-        var running = now.Where(x => x.Running).ToList();
-        var what = running.Count == 0 ? "no servers (switching to it stops them all)" : string.Join(", ", running.Select(x => x.Name));
-        var name = Shell.AskText("Save as a profile", $"A name for a profile that runs what runs now: {what}.\n\nFor example Coding, Writing, Voice or Art.");
-        if (name is null) return;
-        var profiles = _host.Settings.Profiles;
-        if (profiles.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } same)
-        {
-            if (!UndoBar.Instance.Proceed($"There's already a profile called \"{same.Name}\". Change it to run what runs now ({what})?", "Save profile")) return;
-            var before = same.Servers.ToList();
-            same.Servers = running.Select(x => x.Id).ToList();
-            UndoBar.Instance.Offer($"Profile \"{same.Name}\" now runs {what}.", () => { same.Servers = before; _host.Save(); _chipsKey = ""; RefreshProfileChips(); });
-        }
-        else profiles.Add(ProfileSwitch.FromRunning(name, now, profiles));
-        _host.Save();
-        _chipsKey = "";
-        RefreshProfileChips();
-    }
-
-    [RelayCommand]
-    private void UpdateProfile(ProfileChip? chip)
-    {
-        if (chip is null) return;
-        var running = ServersNow().Where(x => x.Running).ToList();
-        var what = running.Count == 0 ? "no servers" : string.Join(", ", running.Select(x => x.Name));
-        if (!UndoBar.Instance.Proceed($"Change \"{chip.Name}\" to run what runs now: {what}?", "Update profile")) return;
-        var profile = chip.Profile;
-        var before = profile.Servers.ToList();
-        profile.Servers = running.Select(x => x.Id).ToList();
-        _host.Save(); _chipsKey = ""; RefreshProfileChips();
-        UndoBar.Instance.Offer($"Profile \"{profile.Name}\" now runs {what}.", () => { profile.Servers = before; _host.Save(); _chipsKey = ""; RefreshProfileChips(); });
-    }
-
-    [RelayCommand]
-    private void RenameProfile(ProfileChip? chip)
-    {
+        if (ChipFor(arg) is not { } chip) return;
         if (chip is null || Shell.AskText("Rename profile", "New name:", chip.Name) is not { } name) return;
         if (_host.Settings.Profiles.Any(p => p != chip.Profile && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
         { Shell.Info($"There's already a profile called \"{name}\"."); return; }
@@ -296,18 +275,35 @@ public sealed partial class MainViewModel
     }
 
     [RelayCommand]
-    private void DeleteProfile(ProfileChip? chip)
+    private void DeleteProfile(object? arg)
     {
-        if (chip is null || !UndoBar.Instance.Proceed($"Delete the profile \"{chip.Name}\"? Its servers and their settings stay as they are.", "Delete profile")) return;
+        var chip = ChipFor(arg);
+        if (chip is null || !UndoBar.Instance.Proceed($"Delete the profile \"{chip.Name}\"? The models and their setups stay.", "Delete profile")) return;
+        DeleteProfileCore(chip.Profile, "");
+    }
+
+    /// <summary>The delete itself, with Activity (<paramref name="how"/>: who, for MCP) and Undo.</summary>
+    private void DeleteProfileCore(TaskProfile profile, string how)
+    {
         var profiles = _host.Settings.Profiles;
-        var profile = chip.Profile;
         int at = profiles.IndexOf(profile);
+        bool wasStartup = _host.Settings.StartupProfileId == profile.Id;
+        bool wasLast = _host.Settings.LastProfileId == profile.Id;
+        var rules = _host.Settings.ProfileRules.Where(r => r.ProfileId == profile.Id).ToList();
         profiles.Remove(profile);
+        if (wasStartup) _host.Settings.StartupProfileId = null;
+        if (wasLast) _host.Settings.LastProfileId = null;
+        _host.Settings.ProfileRules.RemoveAll(rules.Contains);   // its rules go with it (Undo brings them back)
         _host.Save(); _chipsKey = ""; RefreshProfileChips();
-        UndoBar.Instance.Offer($"Deleted the profile \"{profile.Name}\". Its servers are unchanged.", () =>
+        _host.Activity.Record($"Deleted the profile {profile.Name}{how}" + (rules.Count > 0 ? $" and its {(rules.Count == 1 ? "rule" : rules.Count + " rules")}" : ""));
+        UndoBar.Instance.Offer($"Deleted the profile \"{profile.Name}\". Its models are unchanged.", () =>
         {
             if (!profiles.Contains(profile)) profiles.Insert(Math.Clamp(at, 0, profiles.Count), profile);
+            if (wasStartup) _host.Settings.StartupProfileId = profile.Id;
+            if (wasLast) _host.Settings.LastProfileId = profile.Id;
+            foreach (var r in rules) if (!_host.Settings.ProfileRules.Contains(r)) _host.Settings.ProfileRules.Add(r);
             _host.Save(); _chipsKey = ""; RefreshProfileChips();
+            _host.Activity.Record($"Undid deleting the profile {profile.Name}");
         });
     }
 

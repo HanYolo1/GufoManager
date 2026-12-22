@@ -13,10 +13,10 @@ public class StatusLineTests
     {
         var s = StatusLine.Build(Good());
         Assert.True(s.AllGood);
-        Assert.Equal("All good: 2 servers running, 18.0 GB free, no updates.", s.Line);
+        Assert.Equal("All good: 2 models running, 18.0 GB free, no updates.", s.Line);
         Assert.Empty(s.Items);
-        Assert.Equal("All good: 1 server running, 18.0 GB free, Gufo 0.43.0 is available.", StatusLine.Build(Good(1) with { GufoUpdate = "0.43.0" }).Line);
-        Assert.Equal("All good: no servers running, Gufo 0.43.0 and Gufo Manager 0.48.0 are available.",
+        Assert.Equal("All good: 1 model running, 18.0 GB free, Gufo 0.43.0 is available.", StatusLine.Build(Good(1) with { GufoUpdate = "0.43.0" }).Line);
+        Assert.Equal("All good: no models running, Gufo 0.43.0 and Gufo Manager 0.48.0 are available.",
             StatusLine.Build(Good(0) with { FreeBytes = null, GufoUpdate = "0.43.0", AppUpdate = "0.48.0" }).Line);
     }
 
@@ -28,7 +28,7 @@ public class StatusLineTests
             OverWarning = true, AppProblems = new[] { "Hermes", "Continue", "OpenCode" }, ModelProblems = new[] { "Qwen4 35B" }, LowDisk = 12L << 30,
         });
         Assert.False(s.AllGood);
-        Assert.StartsWith("4 things need you: 2 servers running", s.Line);
+        Assert.StartsWith("4 things need you: 2 models running", s.Line);
         Assert.Equal(new[] { "Server", "Connect apps", "Models", "Models" }, s.Items.Select(i => i.PageName));
         Assert.Equal("Hermes, Continue and 1 more have settings that no longer match your servers.", s.Items[1].Text);
         Assert.Equal("Qwen4 35B failed its file check.", s.Items[2].Text);

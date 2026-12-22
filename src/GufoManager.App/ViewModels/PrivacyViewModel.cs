@@ -42,7 +42,7 @@ public sealed partial class PrivacyViewModel : ObservableObject
 
     /// <summary>0.61.0: the Gateway's Other devices is a separate setting.</summary>
     private string GatewayNote => _host.Settings.GatewayEnabled && _host.Settings.GatewayNetwork
-        ? "Other devices can use your models through the Gateway (Gateway page, Other devices)."
+        ? "Other devices can use your models through the Gateway (Connect page, Other devices)."
         : "The Gateway's Other devices setting, if you turn it on, lets other devices use them through the Gateway.";
 
     partial void OnOnlyThisDeviceChanged(bool value)
@@ -83,7 +83,8 @@ public sealed partial class PrivacyViewModel : ObservableObject
             var settings = new PrivacySettings(s.OnlyThisDevice, s.CheckForAppUpdates, s.CheckForUpdatesOnStart, s.GatewayEnabled, s.GatewayPort,
                 s.McpEnabled, s.McpPort, s.McpControl, s.McpTokenRequired,
                 s.GatewayNetwork, GatewayViewModel.Access(s).Describe(), s.GatewayRequireKey && !string.IsNullOrEmpty(s.GatewayKey),
-                s.GatewayMcp && s.McpEnabled, GatewayViewModel.Access(s).McpControlInEffect && s.McpEnabled);
+                s.GatewayMcp && s.McpEnabled, GatewayViewModel.Access(s).McpControlInEffect && s.McpEnabled, GatewayViewModel.Access(s).RestInEffect && s.McpEnabled,
+                s.McpControl && s.McpManage, GatewayViewModel.Access(s).ManageInEffect && s.McpEnabled);
             var items = PrivacyCheck.Run(servers, tcp, firewall, settings);
             Items.Clear();
             foreach (var i in items.OrderBy(i => i.Tone == PrivacyTone.Problem ? 0 : i.Tone == PrivacyTone.Note ? 1 : 2)) Items.Add(i);

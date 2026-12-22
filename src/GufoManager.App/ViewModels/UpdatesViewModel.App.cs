@@ -8,7 +8,7 @@ using GufoManager.Core.Util;
 
 namespace GufoManager.App.ViewModels;
 
-/// <summary>0.17.0: Gufo Manager's own updates, shown on the Updates page above Gufo's.</summary>
+/// <summary>0.17.0: Gufo Manager's own updates, shown on Settings > Updates above Gufo's.</summary>
 public sealed partial class UpdatesViewModel
 {
     [ObservableProperty] private AppRelease? _appRelease;
