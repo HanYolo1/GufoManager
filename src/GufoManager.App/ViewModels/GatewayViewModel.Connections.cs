@@ -76,7 +76,7 @@ public sealed partial class GatewayViewModel
     private bool SaveConnections()
     {
         // The Gateway first: even if the disk refuses the file, a removed connection is out now.
-        if (_gateway is not null) _gateway.Connections = Saved;
+        if (_gateway is not null) { _gateway.SharedKeyHash = _host.Connections.Data.ExistingKeyHash; _gateway.Connections = Saved; }
         bool ok = true;
         try { _host.Connections.Save(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -111,14 +111,17 @@ public sealed partial class GatewayViewModel
 
     private void SaveQuietly()
     {
-        if (_gateway is not null) _gateway.Connections = Saved;
+        if (_gateway is not null) { _gateway.SharedKeyHash = _host.Connections.Data.ExistingKeyHash; _gateway.Connections = Saved; }
         RefreshConnections();
     }
+
+    /// <summary>Sets an app up with a connection's address and key; returns what was done ("" for nothing).</summary>
+    public Func<Connection, string, string, Task<string>>? SetUpApp { get; set; }
 
     private void ShowKeyOnce(Connection c, string key)
     {
         var urls = c.OnThisPc ? new List<string> { Address } : DeviceUrls.Where(u => u.Url.EndsWith("/v1", StringComparison.Ordinal) && !u.Url.EndsWith("/gufo/v1", StringComparison.Ordinal)).Select(u => u.Url).ToList();
-        new ConnectionKeyWindow(c.Name, urls, key, c.OnThisPc) { Owner = Application.Current?.MainWindow }.ShowDialog();
+        new ConnectionKeyWindow(c.Name, urls, key, c.OnThisPc, MainViewModel.SetUpChoices(c.Kind), app => SetUpApp?.Invoke(c, key, app) ?? Task.FromResult("")) { Owner = Application.Current?.MainWindow }.ShowDialog();
     }
 
     [RelayCommand]

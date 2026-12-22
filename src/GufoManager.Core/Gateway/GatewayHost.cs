@@ -408,7 +408,7 @@ public sealed class GatewayHost : IDisposable
                 connection = ConnectionStore.Find(Connections, Keys.Sent(head["authorization"], head["x-api-key"]));
                 if (connection is not null && (connection.Expired(Now()) || !connection.UsableFrom(from is null ? null : address))) connection = null;
                 caller = new GatewayCaller(clientPort, from, connection);
-                var refusal = from is null ? Refusal(head, Port) ?? (connection is null ? null : ConnectionRefusal(connection)) : RemoteRefusal(head, Port, address!, Network, connection);
+                var refusal = from is null ? Refusal(head, Port) ?? OldKeyRefusal(head, connection) ?? (connection is null ? null : ConnectionRefusal(connection)) : RemoteRefusal(head, Port, address!, Network, connection);
                 if (from is not null && refusal is not { Status: 403 }) KeyThrottle(from, failed: refusal is { Status: 401 }, ok: refusal is null || refusal.Value.Status != 401);
                 if (refusal is { } r)
                 {
@@ -449,11 +449,16 @@ public sealed class GatewayHost : IDisposable
                 var path = head.Target.Split('?')[0];
                 if (path == "/mcp")
                 {
-                    // 0.62.0: only other devices come here (RemoteRefusal let it through); programs on this PC have the MCP endpoint itself.
-                    if (from is null || Mcp is null)
+                    // 0.62.0: other devices (RemoteRefusal let them through) and connections; other programs here have the MCP endpoint itself.
+                    if ((from is null && connection is null) || Mcp is null)
                     {
-                        await WriteErrorAsync(stream, 404, "Not found: programs on this PC use Gufo Manager's MCP endpoint (Connect apps, Agent tools).", call.Token);
-                        Record(caller, head, "", null, 404, clock, null, "MCP is for other devices here");
+                        await WriteErrorAsync(stream, 404, "Not found: without a connection's key, programs on this PC use Gufo Manager's MCP endpoint (Connect, On this PC).", call.Token);
+                        Record(caller, head, "", null, 404, clock, null, "MCP here needs a connection's key");
+                        return;
+                    }
+                    if (head.Method != "POST")
+                    {
+                        await WriteErrorAsync(stream, 405, "Method not allowed: send MCP requests with POST", call.Token);
                         return;
                     }
                     var text = Encoding.UTF8.GetString(body);
@@ -614,10 +619,22 @@ public sealed class GatewayHost : IDisposable
         var path = h.Target.Split('?')[0];
         if (!McpHttpHost.IsLocalHost(h["host"], port)) return (403, "Forbidden: wrong Host");
         if (h["origin"] is { } origin && !McpHttpHost.IsLocalOrigin(origin)) return (403, "Forbidden: requests from web pages aren't allowed");
-        if (path != "/models" && !path.StartsWith("/v1/", StringComparison.Ordinal))
+        if (path != "/models" && path != "/mcp" && !path.StartsWith("/v1/", StringComparison.Ordinal))
             return (404, "Not found: Gufo Manager's Gateway answers under /v1 (for example /v1/chat/completions)");
         return null;
     }
+
+    /// <summary>Hash of the shared key ("Existing devices"); programs here may still send it.</summary>
+    public string? SharedKeyHash { get; set; }
+
+    /// <summary>
+    /// A program on this PC that sends one of Gufo Manager's keys nobody has any more: a removed connection. Without this
+    /// it would go on as a program without a key.
+    /// </summary>
+    private (int Status, string Text)? OldKeyRefusal(McpHttpHost.Head h, Connection? connection) =>
+        connection is null && Keys.Sent(h["authorization"], h["x-api-key"]) is { } sent && sent.StartsWith("gm-", StringComparison.Ordinal)
+            && !Keys.Matches(sent, SharedKeyHash) && !Keys.Matches(sent, Network?.KeyHash)
+            ? (401, "Unauthorized: this key isn't in use any more. Make a new one on Gufo Manager's Connect page.") : null;
 
     /// <summary>
     /// 0.61.0: the same checks for a request from another device: its address must be in an allowed network, the key

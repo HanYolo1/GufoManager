@@ -68,6 +68,7 @@ public sealed partial class MainViewModel
             if (r.ServerId is { } used) _lastRequest[used] = DateTime.Now;
             if (r.ServerId is { } id && _gatewayStarted.ContainsKey(id)) _gatewayStarted[id] = DateTime.Now;
         };
+        Gateway.SetUpApp = SetUpAppAsync;
         _gatewayIdleTimer.Tick += async (_, _) => await GatewayIdleStopAsync();
         _gatewayIdleTimer.Start();
     }

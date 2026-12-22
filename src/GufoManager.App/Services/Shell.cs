@@ -69,7 +69,7 @@ public static class Shell
     public static bool ConfirmConnect(string title, string intro, string path, string entryLabel, string entry, string? oldLabel, string? oldEntry, string outro, string okText)
     {
         var w = new ConnectWindow(title, intro, path, entryLabel, entry, oldLabel, oldEntry, outro, okText);
-        if (Application.Current?.MainWindow is { IsVisible: true } owner) w.Owner = owner;
+        if (InFront is { } owner) w.Owner = owner;
         else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         return w.ShowDialog() == true;
     }
@@ -84,8 +84,12 @@ public static class Shell
     public static bool ConfirmRisky(string text, string title = "Gufo Manager") =>
         Show(text, title, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
 
+    /// <summary>The window in use: an open dialog, else the main window; null when none shows.</summary>
+    private static Window? InFront =>
+        Application.Current?.Windows.OfType<Window>().LastOrDefault(w => w is { IsVisible: true, IsActive: true }) ?? (Application.Current?.MainWindow is { IsVisible: true } m ? m : null);
+
     private static MessageBoxResult Show(string text, string title, MessageBoxButton buttons, MessageBoxImage image) =>
-        Application.Current?.MainWindow is { IsVisible: true } w
+        InFront is { } w
             ? MessageBox.Show(w, text, title, buttons, image)
             : MessageBox.Show(text, title, buttons, image);
 

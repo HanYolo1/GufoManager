@@ -60,15 +60,17 @@ public partial class App : Application
         {
             var store = new SettingsStore();
             var servers = store.ServersJsonPath;
-            var fallback = new GufoManager.Core.Mcp.McpServer(new GufoManager.Core.Mcp.DirectoryFileTools(servers),
+            var key = Environment.GetEnvironmentVariable(GufoManager.Core.Mcp.McpBridge.KeyVariable) is { Length: > 0 } k ? k.Trim() : null;
+            var fallback = new GufoManager.Core.Mcp.McpServer(key is null ? new GufoManager.Core.Mcp.DirectoryFileTools(servers) : new GufoManager.Core.Mcp.NoGatewayTools(),
                 MainViewModel.AppVersion.Replace("Gufo Manager ", ""), MainViewModel.McpInstructions);
             using var http = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(3), UseProxy = false })
                 { Timeout = TimeSpan.FromMinutes(5) };
             var utf8 = new System.Text.UTF8Encoding(false);
             using var input = new StreamReader(Console.OpenStandardInput(), utf8);
             using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { NewLine = "\n" };
-            var bridge = new GufoManager.Core.Mcp.McpBridge(GufoManager.Core.Mcp.McpBridge.EndpointFrom(store.FilePath), fallback, http,
-                GufoManager.Core.Mcp.McpBridge.TokenFrom(store.FilePath));
+            var bridge = key is null
+                ? new GufoManager.Core.Mcp.McpBridge(GufoManager.Core.Mcp.McpBridge.EndpointFrom(store.FilePath), fallback, http, GufoManager.Core.Mcp.McpBridge.TokenFrom(store.FilePath))
+                : new GufoManager.Core.Mcp.McpBridge(GufoManager.Core.Mcp.McpBridge.GatewayFrom(store.FilePath), fallback, http, key);
             Task.Run(() => bridge.RunAsync(input, output)).GetAwaiter().GetResult();
             return 0;
         }

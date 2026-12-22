@@ -103,4 +103,18 @@ public class RequestMonitorTests
         Assert.Equal("", SpeedTrend.Build(new[] { Day(1, 50, null), Day(0, 90, null) }, Now)[0].Text);
         Assert.Empty(SpeedTrend.Build(new[] { Day(1, 50, null) with { DecodeSeconds = 1 }, Day(60, 50, null) }, Now));
     }
+
+    [Fact]
+    public void Two_apps_that_answered_at_the_same_time_for_as_long_get_no_name()
+    {
+        var m = new RequestMonitor();
+        m.Note(new GatewayAnswer(Now, "a", "Hermes", 5000));
+        m.Note(new GatewayAnswer(Now, "a", "My phone", 5040));
+        Assert.Null(m.GatewayAppFor("a", Now, 5010));
+        m.Clear();
+        m.Note(new GatewayAnswer(Now, "a", "Hermes", 5000));
+        m.Note(new GatewayAnswer(Now, "a", "My phone", 5400));
+        Assert.Equal("My phone", m.GatewayAppFor("a", Now, 5390));
+        Assert.Equal("Hermes", m.GatewayAppFor("a", Now, 4990));
+    }
 }

@@ -11,6 +11,13 @@
                 <TextBlock x:Name="Note" TextWrapping="Wrap" Opacity="0.85" Margin="0,0,0,12"/>
                 <Image x:Name="Qr" Width="220" Height="220" HorizontalAlignment="Center" Margin="0,0,0,12" Visibility="Collapsed"
                        AutomationProperties.Name="QR code with the address and the key" RenderOptions.EdgeMode="Aliased"/>
+                <StackPanel x:Name="SetUpPanel" Margin="0,0,0,16">
+                    <TextBlock Text="Set up" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <DockPanel>
+                        <Button x:Name="SetUpButton" DockPanel.Dock="Right" Content="Set up..." Click="SetUp_Click" Margin="8,0,0,0" ToolTip="Shows the exact change first"/>
+                        <ComboBox x:Name="AppBox" AutomationProperties.Name="App to set up" HorizontalAlignment="Stretch"/>
+                    </DockPanel>
+                </StackPanel>
                 <TextBlock x:Name="AddressLabel" Text="Address (base URL)" FontWeight="SemiBold" Margin="0,0,0,4"/>
                 <DockPanel x:Name="AddressRow">
                     <Button DockPanel.Dock="Right" Content="Copy" Click="CopyAddress_Click" Margin="8,0,0,0" AutomationProperties.Name="Copy the address"/>

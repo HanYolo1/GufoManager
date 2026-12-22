@@ -28,13 +28,17 @@ public static class McpAppFiles
     public static string ContinueHome => Path.Combine(McpClientConfig.Home, ".continue");
     public static string ContinueConfigPath => Path.Combine(ContinueHome, "config.yaml");
 
-    /// <summary>The settings Gufo Manager writes in its LM Studio entry; others in it are kept.</summary>
-    private static readonly string[] JsonOwned = { "url", "command", "args", "headers" };
+    /// <summary>The settings Gufo Manager writes in its JSON entry; others in it are kept.</summary>
+    private static readonly string[] JsonOwned = { "type", "url", "command", "args", "headers" };
 
     /// <summary>LM Studio's mcp.json with Gufo Manager's entry added or brought up to date. Comments are allowed in the file but not kept.</summary>
-    public static McpClientConfig.McpFilePlan PlanLmStudio(string? existing, McpConnection c)
+    public static McpClientConfig.McpFilePlan PlanLmStudio(string? existing, McpConnection c) => PlanJson(existing, McpClientConfig.LmStudioEntry(c));
+
+    /// <summary>GitHub Copilot's mcp-config.json (VS Code, the Copilot app and Copilot CLI), the same way.</summary>
+    public static McpClientConfig.McpFilePlan PlanCopilot(string? existing, McpConnection c) => PlanJson(existing, McpClientConfig.CopilotEntry(c));
+
+    private static McpClientConfig.McpFilePlan PlanJson(string? existing, JsonObject mine)
     {
-        var mine = McpClientConfig.LmStudioEntry(c);
         var newEntry = McpClientConfig.HideTokens(mine.ToJsonString(McpJson.Indented));
         JsonObject root;
         if (string.IsNullOrWhiteSpace(existing)) root = new JsonObject();
@@ -69,8 +73,6 @@ public static class McpAppFiles
         return new(McpClientConfig.HermesChange.Updated, root.ToJsonString(McpJson.Indented), oldEntry, McpClientConfig.HideTokens(after.ToJsonString(McpJson.Indented)));
     }
 
-    private static readonly Regex SectionLine = new(@"^mcpServers\s*:\s*(#.*)?$");
-    private static readonly Regex AnySection = new(@"^mcpServers\s*:", RegexOptions.Multiline);
     private static readonly string[] YamlOwned = { "name", "type", "url", "command", "args", "requestOptions" };
 
     /// <summary>Gufo Manager's item for Continue's mcpServers list, indented by 2 ("  - name: ..."), from <see cref="McpClientConfig.Continue"/>.</summary>
@@ -88,22 +90,41 @@ public static class McpAppFiles
     /// of the list (or a new list at the end of the file), or brought up to date, keeping the item's other settings
     /// (such as env or connectionTimeout). Written on one line, indented with tabs, or not a list: CantMerge.
     /// </summary>
-    public static McpClientConfig.McpFilePlan PlanContinue(string existing, McpConnection c)
+    public static McpClientConfig.McpFilePlan PlanContinue(string existing, McpConnection c) =>
+        PlanContinueList(existing, "mcpServers", "Gufo Manager", ContinueItem(c), YamlOwned);
+
+    /// <summary>The name of the model Gufo Manager adds to Continue, for a connection.</summary>
+    public const string ContinueModelName = "Gufo Manager";
+    private static readonly string[] ModelOwned = { "name", "provider", "model", "apiBase", "apiKey" };
+
+    /// <summary>The same for its models list: a model named "Gufo Manager" that asks the Gateway with a connection's key.</summary>
+    public static McpClientConfig.McpFilePlan PlanContinueModel(string existing, string baseUrl, string model, string key)
     {
+        static string Q(string s) => "'" + s.Replace("'", "''") + "'";
+        return PlanContinueList(existing, "models", ContinueModelName, new List<string>
+        {
+            $"  - name: {ContinueModelName}", "    provider: openai", $"    model: {Q(model)}", $"    apiBase: {Q(baseUrl)}", $"    apiKey: {Q(key)}",
+        }, ModelOwned);
+    }
+
+    private static McpClientConfig.McpFilePlan PlanContinueList(string existing, string section, string itemName, List<string> item, string[] ownedKeys)
+    {
+        var sectionLine = new Regex($@"^{section}\s*:\s*(#.*)?$");
+        var anySection = new Regex($@"^{section}\s*:", RegexOptions.Multiline);
+        var nameLine = new Regex($@"^name\s*:\s*['""]?{Regex.Escape(itemName)}['""]?\s*(#.*)?$");
         var nl = existing.Contains("\r\n") ? "\r\n" : "\n";
-        var item = ContinueItem(c);
         string Show(IEnumerable<string> ls, int d) => McpClientConfig.HideTokens(string.Join("\n", ls.Select(l => l.Length >= d ? l[d..] : l.TrimStart())));
         var newEntry = Show(item, 2);
         McpClientConfig.McpFilePlan Cant(string? old = null) => new(McpClientConfig.HermesChange.CantMerge, null, old, newEntry);
 
-        if (!AnySection.IsMatch(existing))
+        if (!anySection.IsMatch(existing))
         {
             var start = existing.Length == 0 || existing.EndsWith('\n') ? "" : nl;
-            return new(McpClientConfig.HermesChange.Added, existing + start + "mcpServers:" + nl + string.Join(nl, item) + nl, null, newEntry);
+            return new(McpClientConfig.HermesChange.Added, existing + start + section + ":" + nl + string.Join(nl, item) + nl, null, newEntry);
         }
         var lines = existing.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
-        int at = lines.FindIndex(l => SectionLine.IsMatch(l));
-        if (at < 0 || lines.Count(l => AnySection.IsMatch(l)) > 1) return Cant();
+        int at = lines.FindIndex(l => sectionLine.IsMatch(l));
+        if (at < 0 || lines.Count(l => anySection.IsMatch(l)) > 1) return Cant();
         int end = at + 1;
         while (end < lines.Count && (lines[end].Length == 0 || lines[end][0] is ' ' or '\t' or '#' || lines[end].StartsWith('-'))) end++;
         while (end > at + 1 && lines[end - 1].Trim().Length == 0) end--;
@@ -122,7 +143,7 @@ public static class McpAppFiles
             int stop = i + 1;
             while (stop < end && !IsItemStart(stop) && (Blank(lines[stop]) || Depth(lines[stop]) > d)) stop++;
             while (stop > i + 1 && lines[stop - 1].Trim().Length == 0) stop--;
-            if (Enumerable.Range(i, stop - i).Any(k => Regex.IsMatch(lines[k].Trim().TrimStart('-').Trim(), @"^name\s*:\s*['""]?Gufo Manager['""]?\s*(#.*)?$"))) { s = i; e = stop; break; }
+            if (Enumerable.Range(i, stop - i).Any(k => nameLine.IsMatch(lines[k].Trim().TrimStart('-').Trim()))) { s = i; e = stop; break; }
         }
         if (s < 0)
         {
@@ -142,7 +163,7 @@ public static class McpAppFiles
             {
                 var m = Regex.Match(l.Trim(), @"^['""]?([A-Za-z_]+)['""]?\s*:");
                 if (!m.Success) return Cant(oldEntry);
-                inOwned = YamlOwned.Contains(m.Groups[1].Value);
+                inOwned = ownedKeys.Contains(m.Groups[1].Value);
             }
             (inOwned ? owned : kept).Add(l);
         }

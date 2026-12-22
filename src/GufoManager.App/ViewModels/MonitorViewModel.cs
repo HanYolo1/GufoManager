@@ -115,9 +115,10 @@ public sealed partial class MonitorViewModel(AppHost host) : ObservableObject
     {
         if (r.ServerId is { } id && r.Status < 400) { _monitor.Note(new GatewayAnswer(r.Time, id, app, r.Milliseconds)); return; }
         // Looking at the model list, and strangers (counted on Connect), aren't requests to a model.
-        if (r.Error is null || r.Asked.Length == 0 || r.Method != "POST" || r.Status is 401 or 403) return;
-        if (r.ServerId is { } served) { _monitor.Note(new GatewayAnswer(r.Time, served, app, r.Milliseconds)); return; }   // its log has the failure
-        _monitor.Add(new MonitoredRequest(r.Time, null, r.Asked, app, "", new FinishedRequest(null, r.Path, null, null, r.Milliseconds) { Ok = false, Status = r.Status }, r.Error));
+        if (r.Error is null || r.Asked.Length == 0 || r.Method != "POST" || r.Status is 401 or 403 || r.Path == "/mcp" || r.Path.StartsWith("/gufo/", StringComparison.Ordinal)) return;
+        // The model answered, so its log has the failure. What the Gateway refused itself is in no log.
+        if (r.ServerId is { } served && r.FirstByteMilliseconds is not null) { _monitor.Note(new GatewayAnswer(r.Time, served, app, r.Milliseconds)); return; }
+        _monitor.Add(new MonitoredRequest(r.Time, r.ServerId, (r.ServerId is { } sid ? host.Settings.FindServer(sid)?.Name : null) ?? r.Asked, app, "", new FinishedRequest(null, r.Path, null, null, r.Milliseconds) { Ok = false, Status = r.Status }, r.Error));
         _changed = true;
     }
 

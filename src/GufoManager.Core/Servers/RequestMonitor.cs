@@ -55,10 +55,12 @@ public sealed class RequestMonitor
         // Gufo logs whole seconds, and the Gateway's time includes its own few milliseconds.
         var best = _gateway.Where(a => a.ServerId == serverId && Math.Abs((a.Ended - ended).TotalSeconds) <= 3
                 && (milliseconds is not { } ms || (a.Milliseconds >= ms - 50 && a.Milliseconds - ms <= Math.Max(1500, ms * 0.1))))
-            .OrderBy(a => milliseconds is { } ms ? Math.Abs(a.Milliseconds - ms) : Math.Abs((a.Ended - ended).TotalMilliseconds)).FirstOrDefault();
-        if (best is null) return null;
-        _gateway.Remove(best);
-        return best.App;
+            .Select(a => (Of: a, Off: milliseconds is { } ms ? Math.Abs(a.Milliseconds - ms) : Math.Abs((a.Ended - ended).TotalMilliseconds)))
+            .OrderBy(a => a.Off).ToList();
+        // Two apps that fit about as well: no name is better than the wrong one.
+        if (best.Count == 0 || best.Any(b => b.Of.App != best[0].Of.App && b.Off - best[0].Off < 100)) return null;
+        _gateway.Remove(best[0].Of);
+        return best[0].Of.App;
     }
 
     /// <summary>When a logged request ended: today at that time, or yesterday when that's still to come.</summary>

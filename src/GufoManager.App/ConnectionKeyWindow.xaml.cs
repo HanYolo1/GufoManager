@@ -11,13 +11,16 @@ public partial class ConnectionKeyWindow : Window
 {
     private readonly string _key;
     private readonly bool _onThisPc;
+    private readonly Func<string, Task<string>> _setUp;
 
-    public ConnectionKeyWindow(string name, IReadOnlyList<string> addresses, string key, bool onThisPc)
+    public ConnectionKeyWindow(string name, IReadOnlyList<string> addresses, string key, bool onThisPc, IReadOnlyList<ViewModels.SetUpChoice> apps, Func<string, Task<string>> setUp)
     {
         InitializeComponent();
-        _key = key; _onThisPc = onThisPc;
+        _key = key; _onThisPc = onThisPc; _setUp = setUp;
+        AppBox.ItemsSource = apps; AppBox.SelectedIndex = 0;
+        if (apps.Count == 0) SetUpPanel.Visibility = Visibility.Collapsed;
         Title = Heading.Text = $"Connect {name}";
-        Note.Text = onThisPc ? "Put these in the app's settings. The key is shown only now."
+        Note.Text = onThisPc ? "Let Gufo Manager set the app up, or put these in its settings yourself. The key is shown only now."
             : "Scan this with the phone's camera, or type both into the app. The key is shown only now and works for an hour until its first use, which you approve here.";
         KeyBox.Text = key;
         AddressBox.ItemsSource = addresses;
@@ -52,5 +55,14 @@ public partial class ConnectionKeyWindow : Window
 
     private void CopyAddress_Click(object sender, RoutedEventArgs e) { Shell.Copy(AddressBox.SelectedItem as string); Copied.Text = "Address copied."; }
     private void CopyKey_Click(object sender, RoutedEventArgs e) { Shell.CopySecret(_key); Copied.Text = "Key copied."; }
+    private async void SetUp_Click(object sender, RoutedEventArgs e)
+    {
+        if (AppBox.SelectedItem is not ViewModels.SetUpChoice app) return;
+        SetUpButton.IsEnabled = false;
+        try { Copied.Text = await _setUp(app.Id); }
+        catch (Exception ex) { App.LogError("Setting up " + app.Name, ex); Copied.Text = "That didn't work: " + ex.Message; }
+        finally { SetUpButton.IsEnabled = true; }
+    }
+
     private void Done_Click(object sender, RoutedEventArgs e) => Close();
 }

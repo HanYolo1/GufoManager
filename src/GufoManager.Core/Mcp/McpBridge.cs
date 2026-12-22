@@ -60,6 +60,16 @@ public static class McpJson
 }
 
 /// <summary>
+/// The tools for a connection's key when the Gateway doesn't answer it: nothing, because servers.json lists every model
+/// and this connection may be limited to some.
+/// </summary>
+public sealed class NoGatewayTools : IMcpTools
+{
+    public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct) => Task.FromResult(McpToolResult.Error(
+        "Gufo Manager didn't accept this. It may be closed, its Gateway may be off, or this connection was paused or removed (Gufo Manager's Connect page)."));
+}
+
+/// <summary>
 /// "GufoManager.exe --mcp": an MCP server on stdin/stdout for harnesses that start their tools as programs. Each
 /// message goes to the running Gufo Manager's endpoint; when that can't be reached, it's answered from servers.json
 /// (read-only). Nothing but MCP messages is written to stdout.
@@ -76,6 +86,23 @@ public sealed class McpBridge(Uri? endpoint, McpServer fallback, HttpClient http
             JsonNode? Get(string key) => s.FirstOrDefault(kv => string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
             if (Get("McpTokenRequired") is not JsonValue r || r.GetValueKind() != JsonValueKind.True) return null;
             return Get("McpToken") is JsonValue t && t.GetValueKind() == JsonValueKind.String && (string?)t is { Length: > 0 } v ? v : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    /// <summary>A connection's key, set in the agent's own entry for "GufoManager.exe --mcp". Then the Gateway answers, held to that connection's groups.</summary>
+    public const string KeyVariable = "GUFO_MANAGER_KEY";
+
+    /// <summary>The Gateway's MCP address from settings.json (null while the Gateway is off).</summary>
+    public static Uri? GatewayFrom(string settingsPath)
+    {
+        try
+        {
+            if (JsonNode.Parse(File.ReadAllText(settingsPath)) is not JsonObject s) return null;
+            JsonNode? Get(string key) => s.FirstOrDefault(kv => string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
+            if (Get(nameof(Settings.AppSettings.GatewayEnabled)) is not JsonValue on || on.GetValueKind() != JsonValueKind.True) return null;
+            var port = Get(nameof(Settings.AppSettings.GatewayPort)) is JsonValue p && p.TryGetValue<int>(out var n) && McpSettings.ValidPort(n) ? n : new Settings.AppSettings().GatewayPort;
+            return new($"http://127.0.0.1:{port}/mcp");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }

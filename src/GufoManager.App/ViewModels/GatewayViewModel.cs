@@ -519,6 +519,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         gw.StartOnDemand = _start;
         gw.Mcp = McpForOthers;
         // A key asked for but none stored refuses every device that isn't a connection.
+        gw.SharedKeyHash = _host.Connections.Data.ExistingKeyHash;
         gw.Connections = _host.Connections.Data.Connections;
         gw.OthersMayStart = s.GatewayStartOnDemand;
         gw.ApprovalNeeded += (c, from) => _ui.BeginInvoke(() => AskApproval(c.Id, from));

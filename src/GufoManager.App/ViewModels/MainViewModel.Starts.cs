@@ -161,6 +161,7 @@ public sealed partial class MainViewModel
                 {
                     if (d.Stop.Count == 0 || await MakeRoomAsync(d.Stop, name, need ?? 0))
                     {
+                        if (ct.IsCancellationRequested) return $"{name} wasn't started: nobody waits for it any more.";
                         if (await StartNowAsync(p) is { } err) return $"{name} didn't start: {err}";
                         NoteStart(p, auto: true);
                         if (group is not null) { _startedGroups.Add(group.Id); _chipsKey = ""; }

@@ -273,4 +273,33 @@ public class ConnectionTests : IDisposable
         Assert.Equal("ab", ConnectionStore.CleanName("a\u202Eb\n"));
         Assert.Equal(40, ConnectionStore.CleanName(new string('x', 90)).Length);
     }
+
+    [Fact]
+    public async Task On_this_pc_an_agent_gets_its_tools_through_the_Gateway_and_a_removed_one_gets_nothing()
+    {
+        var (c, key) = New("Agent", groups: "coding");
+        c.Kind = ConnectionKind.Agent;
+        var asked = new List<string?>();
+        using var gw = new GatewayHost(0, _ => Task.FromResult(Two()))
+        {
+            Connections = new[] { c }, Mcp = (_, by, _, _, _) => { lock (asked) asked.Add(by.Connection?.Name); return Task.FromResult<string?>("{}"); },
+        };
+        gw.Start();
+        async Task<HttpStatusCode> Ask(string? k, string path)
+        {
+            using var http = new HttpClient();
+            if (k is not null) http.DefaultRequestHeaders.Authorization = new("Bearer", k);
+            using var res = await http.PostAsync($"http://127.0.0.1:{gw.Port}{path}", new StringContent("{\"model\":\"nope\"}", Encoding.UTF8, "application/json"));
+            return res.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.OK, await Ask(key, "/mcp"));
+        Assert.Equal(HttpStatusCode.NotFound, await Ask(null, "/mcp"));   // without a key: the MCP endpoint itself
+        Assert.Equal("Agent", Assert.Single(asked));
+        gw.Connections = Array.Empty<Connection>();
+        Assert.Equal(HttpStatusCode.Unauthorized, await Ask(key, "/mcp"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Ask(key, "/v1/chat/completions"));   // not taken as a program without a key
+        Assert.Equal(HttpStatusCode.NotFound, await Ask("none", "/v1/chat/completions"));    // other apps' placeholder keys still pass
+        gw.SharedKeyHash = Keys.Hash(key);
+        Assert.Equal(HttpStatusCode.NotFound, await Ask(key, "/v1/chat/completions"));
+    }
 }
