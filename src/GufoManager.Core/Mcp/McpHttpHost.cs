@@ -162,6 +162,15 @@ public sealed class McpHttpHost : IDisposable
                     var head = await reader.ReadHeadAsync(idle.Token);
                     if (head is null) return;
                     bool close = string.Equals(head["connection"], "close", StringComparison.OrdinalIgnoreCase);
+                    // 0.65.3: Host, Origin, path and method first, so a refused request's body isn't kept.
+                    if (Refusal(head, Port) is { } r)
+                    {
+                        bool hasBody = head["transfer-encoding"] is not null || head["content-length"] is { } l && l.Trim() != "0";
+                        await WriteAsync(stream, r.Status, "text/plain", r.Text, close || hasBody, appCt, r.Status == 405 ? "Allow: POST\r\n" : "");
+                        if (hasBody) await DrainAsync(client, stream);
+                        if (close || hasBody) return;
+                        continue;
+                    }
                     byte[] body;
                     try { body = await reader.ReadBodyAsync(head, idle.Token); }
                     catch (InvalidDataException e)
@@ -170,13 +179,6 @@ public sealed class McpHttpHost : IDisposable
                         await WriteAsync(stream, e.Message == BadChunk ? 400 : 413, "text/plain", e.Message, true, appCt);
                         await DrainAsync(client, stream);
                         return;
-                    }
-
-                    if (Refusal(head, Port) is { } r)
-                    {
-                        await WriteAsync(stream, r.Status, "text/plain", r.Text, close, appCt, r.Status == 405 ? "Allow: POST\r\n" : "");
-                        if (close) return;
-                        continue;
                     }
                     var answer = await _handle(Encoding.UTF8.GetString(body), Authorized(head, _token()), appCt);
                     if (answer is null) await WriteAsync(stream, 202, null, null, close, appCt);
@@ -189,7 +191,7 @@ public sealed class McpHttpHost : IDisposable
     }
 
     /// <summary>
-    /// After refusing a body that's too large: stop sending, then read and drop what the client still sends (a few
+    /// After refusing a request before its body was read (too large, or not allowed): stop sending, then read and drop what the client still sends (a few
     /// seconds at most), so closing doesn't reset the connection before the client has read the refusal.
     /// </summary>
     internal static async Task DrainAsync(TcpClient client, Stream stream)
@@ -223,8 +225,10 @@ public sealed class McpHttpHost : IDisposable
         await s.FlushAsync(ct);
     }
 
-    /// <summary>Reads request heads and bodies (Content-Length or chunked) from a connection.</summary>
-    /// <summary>Reads HTTP/1.1 requests; also used by the Gateway (0.45.0) with a larger body limit.</summary>
+    /// <summary>
+    /// Reads HTTP/1.1 request heads and bodies (Content-Length or chunked) from a connection; also used by the
+    /// Gateway (0.45.0) with a larger body limit.
+    /// </summary>
     public sealed class Reader(Stream s, int maxBody = MaxBody)
     {
         private readonly byte[] _buf = new byte[16384];

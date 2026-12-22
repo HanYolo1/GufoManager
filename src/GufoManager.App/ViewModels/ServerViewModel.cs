@@ -1060,15 +1060,16 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>The server ended without Gufo Manager stopping it: restart it, within limits.</summary>
     private void OnStoppedUnexpectedly()
     {
-        if (_host.PauseAutoRestart) return;
+        var action = _crashGuard.OnStopped(_host.PauseAutoRestart, Profile.RestartOnCrash, DateTime.UtcNow);
+        if (action == CrashGuard.Action.Nothing) return;
         _crashed = true;
         _stopReason = StopReasons.ExplainLog(LogFile, IsOtherEngine ? EngineDef?.Name ?? "The engine" : null);
-        if (!Profile.RestartOnCrash)
+        if (action == CrashGuard.Action.Tell)
         {
             _host.RaiseNotify(ServerNoun + " stopped", $"{Name} stopped by itself. {StopReasons.Describe(_stopReason)}", problem: true, page: Pages.Server);
             return;
         }
-        if (!_crashGuard.TryRestart(DateTime.UtcNow))
+        if (action == CrashGuard.Action.TooMany)
         {
             _host.RaiseNotify(ServerNoun + " keeps stopping",
                 $"{Name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. {StopReasons.Describe(_stopReason)}", problem: true, page: Pages.Server);

@@ -492,6 +492,18 @@ public class CrashGuardTests
         g.Reset();
         Assert.True(g.TryRestart(t0.AddMinutes(5.6)));
     }
+
+    [Fact]
+    public void A_stop_during_a_gufo_update_is_left_to_the_update_and_not_counted()
+    {
+        var g = new CrashGuard();
+        var t = new DateTime(2026, 12, 21, 12, 0, 0);
+        for (int i = 0; i < 10; i++) Assert.Equal(CrashGuard.Action.Nothing, g.OnStopped(paused: true, restartOnCrash: true, t));
+        // Once it's done, a real crash still gets all its restarts.
+        for (int i = 0; i < CrashGuard.MaxRestarts; i++) Assert.Equal(CrashGuard.Action.Restart, g.OnStopped(false, true, t));
+        Assert.Equal(CrashGuard.Action.TooMany, g.OnStopped(false, true, t));
+        Assert.Equal(CrashGuard.Action.Tell, g.OnStopped(false, restartOnCrash: false, t));
+    }
 }
 
 public class LogRotationTests

@@ -8,6 +8,8 @@ namespace GufoManager.Tests;
 internal sealed class FakeValidator : IGufoValidator
 {
     public bool FailInPlace { get; set; }
+    /// <summary>Cancels during the check in place; like the real validator, it then reports a failed check.</summary>
+    public CancellationTokenSource? CancelInPlace { get; set; }
     public List<string> Validated { get; } = new();
 
     public Task<ValidationReport> ValidateAsync(string gufoDir, string? expectedVersion, CancellationToken ct)
@@ -17,6 +19,7 @@ internal sealed class FakeValidator : IGufoValidator
         var v = File.Exists(vf) ? File.ReadAllText(vf).Trim() : null;
         bool inPlace = !gufoDir.EndsWith(".staging", StringComparison.OrdinalIgnoreCase);
         bool ok = v is not null && (expectedVersion is null || v == expectedVersion) && !(FailInPlace && inPlace);
+        if (inPlace && CancelInPlace is { } c) { c.Cancel(); ok = false; }
         return Task.FromResult(new ValidationReport(v, new[] { new CheckResult("version", ok, v ?? "missing") }));
     }
 }
@@ -122,6 +125,32 @@ public class InstallerTests : IDisposable
 
         Assert.Equal("0.39.0", File.ReadAllText(Path.Combine(_s.GufoDir, "version.txt")));
         Assert.Empty(_inst.ListBackups());
+    }
+
+    [Fact]
+    public async Task A_cancel_after_the_switch_puts_the_old_version_back_and_says_so()
+    {
+        InstallOld("0.39.0");
+        await _inst.StageAsync(MakeZip("0.40.0"), null, default);
+        using var cts = new CancellationTokenSource();
+        _v.CancelInPlace = cts;
+
+        // Its own exception, so the page doesn't say "Nothing was changed" (servers were stopped for the switch).
+        await Assert.ThrowsAsync<UpdateUndoneException>(() => _inst.ApplyStagedAsync("0.39.0", "0.40.0", null, cts.Token));
+
+        Assert.Equal("0.39.0", File.ReadAllText(Path.Combine(_s.GufoDir, "version.txt")));
+        Assert.True(File.Exists(Path.Combine(_s.GufoDir, "Gufo-Launcher.ps1")));
+        Assert.Empty(_inst.ListBackups());
+    }
+
+    [Fact]
+    public async Task A_first_install_cancelled_during_its_check_leaves_no_gufo_behind()
+    {
+        await _inst.StageAsync(MakeZip("0.40.0"), null, default);
+        using var cts = new CancellationTokenSource();
+        _v.CancelInPlace = cts;
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _inst.ApplyStagedAsync(null, "0.40.0", null, cts.Token));
+        Assert.False(Directory.Exists(_s.GufoDir));
     }
 
     [Fact]

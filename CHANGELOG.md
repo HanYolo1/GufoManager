@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.65.3
+
+- **Loading a settings file** never changes where Gufo updates come from or which programs your other engines run.
+  Both stay as this PC has them, and the Load window says so. An engine this PC doesn't have is added without its
+  program, for you to pick.
+- **MCP from other devices**: every answer now leaves out this PC's file paths and user name, including benchmark
+  results, start/stop/switch messages and errors. Folder names with spaces are removed whole.
+- **Gateway, other devices**: routing errors no longer name your servers and profiles (Recent requests has the full
+  reason), and one device's right key no longer clears another's wrong tries on the same IPv6 network.
+- **Cancelling a Gufo update late** (after the switch) says that the previous Gufo is back and servers were restarted,
+  instead of reporting a failed check. A cancelled first install leaves no unchecked Gufo behind.
+- The local MCP endpoint refuses a wrong Host or Origin before reading the request, and Gufo Manager's own update
+  takes its checksum only from GitHub.
+
+## 0.65.2
+
+- **Gufo 0.44.0**: NemoChonk Nano 95B-A7B (new in Gufo 0.44.0, reads images too) runs as a text server, instead of
+  showing as a new type to pick a server for. Its quality report is linked, and so is YuE 2's.
+
 ## 0.65.1
 
 - **Sort** the Installed and Get models lists by name, size or type (the suggested order stays the default); the

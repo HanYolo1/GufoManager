@@ -8,7 +8,7 @@ switch between task profiles, download and check models, install Gufo updates sa
 agent tools to it. Unofficial and community-made; not part of Gufo.
 
 **[Download the latest release](https://github.com/HanYolo1/GufoManager/releases/latest)** ·
-**[Read the guide](docs/guide.md)** · Tested with Gufo 0.43.0
+**[Read the guide](docs/guide.md)** · Tested with Gufo 0.44.0
 
 ![The Server page in dark mode: "All good: 3 servers running, 65.0 GB free, no updates" with Stop all beside it; the text server, nicknamed Qwen 27 Main, running with a 128k context and working on a request, with a red Stop; the GPU memory bar at 31.0 of 96.0 GB with the 90% warning line; speech-to-text and embeddings servers running, an image server and a second text server stopped. The sidebar groups the pages under Run, Connect and Insights (sample data in a test copy)](docs/screenshots/overview-dark.png)
 
@@ -94,7 +94,7 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 
 - Windows 11 (x64). The setup also runs on Windows 10 1607 or later.
 - Gufo for Windows and its hardware: an AMD Strix Halo GPU (gfx1151). Gufo Manager checks this on first run.
-- **Tested with Gufo 0.43.0.** Each Gufo release is checked with
+- **Tested with Gufo 0.44.0.** Each Gufo release is checked with
   [docs/gufo-compatibility.md](docs/gufo-compatibility.md).
 
 The setup upgrades an existing copy in place (servers keep running, settings are kept). For a portable copy, unzip

@@ -456,12 +456,14 @@ public sealed partial class OtherServersViewModel : ObservableObject
     /// <summary>A managed server ended without Gufo Manager stopping it: restart it if that's turned on, within limits.</summary>
     private void OnStoppedUnexpectedly(OtherServerRow r)
     {
-        if (_host.PauseAutoRestart || r.Profile is not { } p) return;
+        if (r.Profile is not { } p) return;
+        var action = r.Guard.OnStopped(_host.PauseAutoRestart, p.RestartOnCrash, DateTime.UtcNow);
+        if (action == CrashGuard.Action.Nothing) return;
         var name = p.IsOtherEngine ? $"{p.Name} server (port {r.Port})" : $"{r.Kind.DisplayName()} server (port {r.Port})";
         var noun = p.IsOtherEngine ? "Server" : "Gufo server";   // 0.36.0: another engine's stop isn't Gufo's
         var why = StopReasons.ExplainLog(_host.Settings.LogFileFor(p), p.IsOtherEngine ? Engines.Find(p.Engine)?.Name ?? "The engine" : null);
-        if (!p.RestartOnCrash) { _host.RaiseNotify(noun + " stopped", $"The {name} stopped by itself. {StopReasons.Describe(why)}", problem: true, page: Pages.Server); return; }
-        if (!r.Guard.TryRestart(DateTime.UtcNow))
+        if (action == CrashGuard.Action.Tell) { _host.RaiseNotify(noun + " stopped", $"The {name} stopped by itself. {StopReasons.Describe(why)}", problem: true, page: Pages.Server); return; }
+        if (action == CrashGuard.Action.TooMany)
         {
             _host.RaiseNotify(noun + " keeps stopping",
                 $"The {name} stopped {CrashGuard.MaxRestarts + 1} times in {CrashGuard.Window.TotalMinutes:0} minutes, so it wasn't restarted again. {StopReasons.Describe(why)}", problem: true, page: Pages.Server);
