@@ -4,6 +4,7 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GufoManager.App.Services;
 using GufoManager.Core.Mcp;
+using GufoManager.Core.Models;
 using GufoManager.Core.Servers;
 
 namespace GufoManager.App;
@@ -12,6 +13,8 @@ public sealed partial class TaskAgentChoice(TaskAgent agent, bool include, bool 
 {
     public TaskAgent Agent { get; } = agent;
     public string Name => Agent.Name;
+    /// <summary>The whole command, here and for a device.</summary>
+    public string Command => $"Started here: {System.IO.Path.GetFileName(Path)} {string.Join(" ", TaskRules.ArgsFor(Name, false) ?? Array.Empty<string>())}\nStarted by a device: {System.IO.Path.GetFileName(Path)} {string.Join(" ", TaskRules.ArgsFor(Name, true) ?? Array.Empty<string>())}";
     /// <summary>The program that runs, and whether it's another than the one approved.</summary>
     public string Line => changed ? Path + "\nIt changed since you allowed it, perhaps with an update. Tick it to allow it as it is now." : Path;
     public string Path => Agent.Path;
@@ -47,6 +50,8 @@ public partial class TaskSettingsWindow : Window
     {
         if (Shell.PickFolder("A folder agents may work in", null) is not { } folder) return;
         if (TaskRules.FolderProblem(folder, McpClientConfig.Home, TaskRules.Closed(McpClientConfig.Home)) is { } no) { Shell.Info(no, "Task settings"); return; }
+        if (new[] { "OneDrive", "OneDriveCommercial", "OneDriveConsumer" }.Select(Environment.GetEnvironmentVariable).Any(d => d is { Length: > 0 } && OwnModels.Inside(folder, d))
+            && !Shell.ConfirmRisky("This folder is in OneDrive. Anyone who can change files in it can give an agent instructions, and what an agent writes there is uploaded. Add it?", "Task settings")) return;
         if (!_folders.Contains(folder, StringComparer.OrdinalIgnoreCase)) _folders.Add(folder);
     }
 

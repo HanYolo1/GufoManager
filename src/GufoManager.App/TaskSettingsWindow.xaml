@@ -16,13 +16,13 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel>
-                                <CheckBox Content="{Binding Name}" IsChecked="{Binding Include}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Line}"/>
+                                <CheckBox Content="{Binding Name}" IsChecked="{Binding Include}" ToolTip="{Binding Command}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Line}"/>
                                 <TextBlock Text="{Binding Line}" Style="{StaticResource Hint}" Margin="28,0,0,4"/>
                             </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock x:Name="NoAgents" Text="None found. Gufo Manager can run Claude Code and Codex, once they're installed." Style="{StaticResource Hint}" Visibility="Collapsed"/>
+                <TextBlock x:Name="NoAgents" Text="None found. Gufo Manager can run Claude Code and Codex, installed with their own Windows installers (not npm)." Style="{StaticResource Hint}" Visibility="Collapsed"/>
                 <TextBlock Text="An agent keeps its own permissions and its own choice of model. Codex only reads files unless its own settings allow more." Style="{StaticResource Hint}" Margin="0,4,0,0"/>
                 <TextBlock Text="Folders they work in" FontWeight="SemiBold" Margin="0,16,0,4"/>
                 <ItemsControl x:Name="FolderList" Focusable="False">

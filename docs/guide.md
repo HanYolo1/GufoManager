@@ -466,6 +466,7 @@ them too.
   allow your own network, where the key and the goal travel unencrypted. Turning any of this off, or pausing the
   connection, stops its task. Started by a device, Claude Code gets no tool servers and does only what its own
   settings always allow, and Codex only reads files (it may still use the tool servers in its own settings).
+  Meanwhile apps on this PC without a connection can't start, stop or change anything through the agent tools.
 
 Every start and end is in Activity. Devices use the MCP tools `task_choices`, `start_task`, `list_tasks` and
 `stop_task`, or `GET /gufo/v1/task-choices`, `GET` and `POST /gufo/v1/tasks` and `POST /gufo/v1/tasks/{id}/stop`.

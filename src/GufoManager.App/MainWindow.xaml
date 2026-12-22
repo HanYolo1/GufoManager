@@ -929,8 +929,8 @@
                                       Visibility="{Binding ServerPage, Converter={StaticResource EnumToVisible}, ConverterParameter=Overview}">
                             <StackPanel Margin="28,0,28,20">
                                 <!-- 0.59.2: the status line, with Stop all and the group tools at its right (they had a row of their own) -->
-                                <DockPanel Margin="0,0,0,12">
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,-6,0,0">
+                                <DockPanel Margin="0,0,0,6">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
                                         <Button Content="Stop all..." Command="{Binding StopAllCommand}" Margin="0,0,4,0" VerticalAlignment="Center"
                                                 Visibility="{Binding AnyRunning, Converter={StaticResource BoolToVis}}"
                                                 ToolTip="Stop every server Gufo Manager runs, after one question that lists them; servers other apps started are asked about separately"/>

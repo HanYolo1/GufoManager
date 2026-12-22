@@ -75,6 +75,22 @@ public sealed class AppUnderTest : IDisposable
                 w.Write("GGUF"u8); w.Write(3u); w.Write(0ul); w.Write(1ul);
                 Text("general.architecture"); w.Write(8u); Text("qwen4moe");
             }
+            // The text server's model, with the header its memory and recommended settings are worked out from.
+            var weights = Path.Combine(Root, "models", "qwen27-q8", "Qwen3.8-27B-UD-Q8_K_XL.gguf");
+            Directory.CreateDirectory(Path.GetDirectoryName(weights)!);
+            using (var w = new BinaryWriter(File.Create(weights)))
+            {
+                void Text(string s) { var b = System.Text.Encoding.UTF8.GetBytes(s); w.Write((ulong)b.Length); w.Write(b); }
+                var numbers = new (string Key, uint Value)[] { ("block_count", 64), ("context_length", 262144), ("embedding_length", 5120), ("attention.head_count", 40),
+                    ("attention.head_count_kv", 8), ("attention.key_length", 128), ("attention.value_length", 128), ("full_attention_interval", 4) };
+                w.Write("GGUF"u8); w.Write(3u); w.Write(0ul); w.Write((ulong)numbers.Length + 1);
+                Text("general.architecture"); w.Write(8u); Text("qwen38");
+                foreach (var (key, value) in numbers) { Text("qwen38." + key); w.Write(4u); w.Write(value); }
+            }
+            File.WriteAllText(Path.Combine(Root, "models", "installed.json"),
+                """{"schema":1,"models":[{"id":"qwen27-q8","components":[{"role":"weights","entry":"Qwen3.8-27B-UD-Q8_K_XL.gguf"}]}]}""");
+            settings["MeasuredGpuBytes"] = new Dictionary<string, long> { ["qwen27-q8"] = 33_300_000_000 };
+            settings["MeasuredGpuShapes"] = new Dictionary<string, string> { ["qwen27-q8"] = "32768x1" };
             settings["OwnModels"] = new[] { new Dictionary<string, object?> { ["Id"] = "own1", ["Name"] = "My Qwen4 fine-tune", ["Path"] = own } };
             settings["Servers"] = new[]
             {

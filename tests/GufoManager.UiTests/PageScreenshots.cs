@@ -59,6 +59,9 @@ public class PageScreenshots(AppUnderTest app)
             Open("Run", "Overview");
             if (Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1")
             {
+                Open("Run", "Settings");
+                ScrollTo("Recommended for this PC", "These are the recommended settings for this PC");
+                Save(hwnd, Path.Combine(dir, $"{width}x{height}-{++n:00}-Run-Settings-Recommended.png"));
                 Open("Work", null);
                 TaskPictures(hwnd, title => Path.Combine(dir, $"{width}x{height}-{++n:00}-{title}.png"));
                 Open("Run", "Overview");
@@ -106,6 +109,23 @@ public class PageScreenshots(AppUnderTest app)
         Assert.True(AppUnderTest.Find(heading, "If the model isn't running", ControlType.ComboBox) is not null, "The group's rules don't show");
         Invoke(heading, "Cancel");
         Thread.Sleep(400);
+    }
+
+    /// <summary>Scrolls the page until one of these texts shows (as far as it goes when none does).</summary>
+    private void ScrollTo(params string[] texts)
+    {
+        var text = texts.Select(t => AppUnderTest.Find(app.Window, t, ControlType.Text)).FirstOrDefault(e => e is not null);
+        for (var e = text; e is not null && e != app.Window; e = TreeWalker.ControlViewWalker.GetParent(e))
+            if (e.TryGetCurrentPattern(ScrollPattern.Pattern, out var p) && p is ScrollPattern { Current.VerticallyScrollable: true } scroll)
+            {
+                for (int i = 0; i < 20 && text!.Current.BoundingRectangle is var r && (r.IsEmpty || r.Bottom > e.Current.BoundingRectangle.Bottom - 220); i++)
+                {
+                    scroll.ScrollVertical(ScrollAmount.SmallIncrement); scroll.ScrollVertical(ScrollAmount.SmallIncrement);
+                    Thread.Sleep(60);
+                }
+                break;
+            }
+        Thread.Sleep(300);
     }
 
     /// <summary>A task with its steps open, then the two task windows. Nothing is started or saved.</summary>

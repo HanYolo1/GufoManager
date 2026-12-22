@@ -93,7 +93,11 @@ public sealed partial class MainViewModel
             CallAsync(name, arguments, new McpCaller { Remote = remote }, ct);
 
         public Task<McpToolResult> CallAsync(string name, JsonObject arguments, McpCaller caller, CancellationToken ct) =>
-            ui.InvokeAsync(() => caller.Connection is { } c ? vm.McpForConnectionAsync(name, arguments, c, caller.From) : vm.McpCallAsync(name, arguments, caller.Remote)).Task.Unwrap();
+            ui.InvokeAsync(() => caller.Connection is { } c ? vm.McpForConnectionAsync(name, arguments, c, caller.From) : 
+                // An agent working for a device may know this PC's own endpoint: that gives it no more than its device has.
+                !caller.Remote && McpServer.Tools.Any(t => t.Name == name && t.Control) && vm._host.Tasks.Going.Any(t => t.ConnectionId is not null)
+                    ? Task.FromResult(McpToolResult.Error("Not while a task from another device goes on. Apps with their own connection can, and so can you in Gufo Manager."))
+                    : vm.McpCallAsync(name, arguments, caller.Remote)).Task.Unwrap();
     }
 
     private static McpToolResult Json(JsonNode node) => new(node.ToJsonString(McpJson.Indented));
