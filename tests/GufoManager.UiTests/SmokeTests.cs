@@ -164,7 +164,7 @@ public sealed class AppUnderTest : IDisposable
             File.WriteAllText(Path.Combine(Root, "connections.json"), JsonSerializer.Serialize(new Dictionary<string, object?>
             {
                 ["Format"] = 1, ["ExistingKeyHash"] = new string('9', 64),
-                ["Tasks"] = new { FromDevices = true, Agents = new[] { new { Name = "Codex", Path = Exe } }, Folders = new[] { @"C:\Projects\notes", @"C:\Projects\website" }, ChangeFolders = new[] { @"C:\Projects\notes" } },
+                ["Tasks"] = new { FromDevices = true, Agents = new[] { new { Name = "Codex", Path = Exe } }, Folders = new[] { @"C:\Projects\notes", @"C:\Projects\notes\drafts" }, ChangeFolders = new[] { @"C:\Projects\notes" } },
                 ["Connections"] = new[]
                 {
                     Conn("phone", "My phone", "Device", "Start", new[] { "voice", "coding" }, 1),

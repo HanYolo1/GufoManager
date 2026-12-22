@@ -33,6 +33,8 @@ public sealed partial class TaskFolderChoice(string path, bool change) : Observa
     public string Path { get; } = path;
     /// <summary>A device's task may change files here.</summary>
     [ObservableProperty] private bool _change = change;
+    /// <summary>Said when another folder's tick covers this one too; empty otherwise.</summary>
+    [ObservableProperty] private string _through = "";
 }
 
 /// <summary>The agents and folders tasks may use, and whether devices may start them. Nothing changes until Save.</summary>
@@ -56,6 +58,7 @@ public partial class TaskSettingsWindow : Window
         AgentList.ItemsSource = _agents;
         if (_agents.Count == 0) NoAgents.Visibility = Visibility.Visible;
         FolderList.ItemsSource = _folders = new(now.Folders.Select(f => new TaskFolderChoice(f, now.MayChange(f))));
+        SayThrough();
         DevicesBox.IsChecked = now.FromDevices;
         NetworkBox.IsChecked = now.OwnNetwork;
     }
@@ -67,18 +70,27 @@ public partial class TaskSettingsWindow : Window
         if (TaskRules.SyncedBy(folder) is { } service
             && !Shell.ConfirmRisky($"This folder is in {service}. Anyone who can change files in it can give an agent instructions, and what an agent writes there is uploaded. Add it?", "Task settings")) return;
         if (!_folders.Any(f => f.Path.Equals(folder, StringComparison.OrdinalIgnoreCase))) _folders.Add(new(folder, false));
+        SayThrough();
     }
 
     private void RemoveFolder_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is TaskFolderChoice f) _folders.Remove(f);
+        SayThrough();
     }
 
     private void Change_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is TaskFolderChoice { Change: true } f && !Shell.ConfirmRisky(
-            $"A task your device starts can then change and delete files in {f.Path} and its subfolders without asking, including scripts and programs you run from there. Gufo Manager can't undo that, so keep a copy or use Git. Allow it?", "Task settings"))
+            $"A task your device starts can then change and delete files in {f.Path} and its subfolders without asking, including scripts you run from there and instructions agents follow there, such as CLAUDE.md. Gufo Manager can't undo that, so keep a copy or use Git. Allow it?", "Task settings"))
             f.Change = false;
+        SayThrough();
+    }
+
+    private void SayThrough()
+    {
+        var ticked = _folders.Where(f => f.Change).Select(f => f.Path).ToList();
+        foreach (var f in _folders) f.Through = !f.Change && TaskRules.ChangedThrough(f.Path, ticked) is { } t ? $"Tasks in {t} may change files here too." : "";
     }
 
     private void Network_Click(object sender, RoutedEventArgs e)

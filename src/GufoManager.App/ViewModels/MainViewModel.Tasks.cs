@@ -41,8 +41,7 @@ public sealed partial class MainViewModel
     private void CheckTasks()
     {
         foreach (var t in _host.Tasks.Going.Where(t => t.ConnectionId is not null))
-            if (_host.Connections.Data.Connections.FirstOrDefault(c => c.Id == t.ConnectionId) is not { } c || c.KeyHash != t.Key || TaskRules.Refusal(TaskSettings, c, t.From) is not null
-                || t.ChangesIn is { } folder && !TaskSettings.MayChange(folder))
+            if (!TaskRules.MayGoOn(TaskSettings, _host.Connections.Data.Connections.FirstOrDefault(c => c.Id == t.ConnectionId), t))
                 TaskRunner.Stop(t, "its device may no longer run tasks");
     }
 

@@ -86,6 +86,25 @@ public class AgentTasksTests
     }
 
     [Fact]
+    public void Taking_the_tick_the_key_or_the_connection_away_ends_a_devices_task()
+    {
+        TaskSettings Set(params string[] ticked) => new() { FromDevices = true, Folders = { @"C:\code", @"C:\code\site" }, ChangeFolders = ticked.ToList() };
+        AgentTask Task(string? changes) => new("1", "x", "Claude Code", "code", "", "p", "My phone", "100.64.0.5", "k") { ChangesIn = changes };
+        var phone = Phone(c => c.KeyHash = "k");
+        var may = Task(@"C:\code");
+        Assert.True(TaskRules.MayGoOn(Set(@"C:\code"), phone, may));
+        Assert.False(TaskRules.MayGoOn(Set(), phone, may));
+        Assert.False(TaskRules.MayGoOn(Set(@"C:\code\site"), phone, may));
+        Assert.True(TaskRules.MayGoOn(Set(), phone, Task(null)));   // it never could change files
+        Assert.False(TaskRules.MayGoOn(Set(@"C:\code"), null, may));
+        Assert.False(TaskRules.MayGoOn(Set(@"C:\code"), Phone(c => c.KeyHash = "new"), may));
+        Assert.False(TaskRules.MayGoOn(Set(@"C:\code"), Phone(c => { c.KeyHash = "k"; c.Paused = true; }), may));
+
+        Assert.Equal(@"C:\code", TaskRules.ChangedThrough(@"C:\Code\site", new[] { @"C:\code" }));
+        foreach (var other in new[] { @"C:\code", @"C:\code2", @"C:\" }) Assert.Null(TaskRules.ChangedThrough(other, new[] { @"C:\code" }));
+    }
+
+    [Fact]
     public async Task Only_a_connection_that_may_is_offered_tasks_and_groups()
     {
         var server = new McpServer(new Echo(), "x");

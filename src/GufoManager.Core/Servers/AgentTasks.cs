@@ -136,6 +136,14 @@ public static class TaskRules
         return folders.Select((f, i) => (names.Count(n => n.Equals(names[i], StringComparison.OrdinalIgnoreCase)) > 1 ? $"{names[i]} ({i + 1})" : names[i], f)).ToList();
     }
 
+    /// <summary>Whether a device's task may go on: its connection could still start it, with the same key, and change files there.</summary>
+    public static bool MayGoOn(TaskSettings s, Connection? c, AgentTask t) =>
+        c is not null && c.KeyHash == t.Key && Refusal(s, c, t.From) is null && (t.ChangesIn is null || s.MayChange(t.ChangesIn));
+
+    /// <summary>The ticked folder that holds this one, so a task there may change files here too; null for none.</summary>
+    public static string? ChangedThrough(string folder, IEnumerable<string> ticked) =>
+        ticked.FirstOrDefault(t => !t.Equals(folder, StringComparison.OrdinalIgnoreCase) && Models.OwnModels.Inside(folder, t));
+
     /// <summary>Why this connection can't use tasks now; null when it can.</summary>
     /// <param name="from">Where the request came from; null for this PC.</param>
     public static string? Refusal(TaskSettings s, Connection c, string? from)
