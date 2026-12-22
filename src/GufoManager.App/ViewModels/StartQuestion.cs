@@ -23,8 +23,11 @@ public sealed partial class StartQuestion : ObservableObject
     /// <summary>True or false as answered; null when nobody did in time.</summary>
     public async Task<bool?> WaitAsync(TimeSpan time)
     {
-        await Task.WhenAny(_answer.Task, Task.Delay(time));
-        _answer.TrySetResult(null);
-        return await _answer.Task;
+        try { return await _answer.Task.WaitAsync(time); }
+        catch (TimeoutException)
+        {
+            _answer.TrySetResult(null);   // an answer in this very moment still counts
+            return await _answer.Task;
+        }
     }
 }
