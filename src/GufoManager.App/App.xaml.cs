@@ -375,7 +375,7 @@ public partial class App : Application
         {
             if (ServerManager.FindProcess(p, procs) is not null) continue;
             var err = await Task.Run(() => _host.Servers.Start(p));
-            if (err is not null) _host.RaiseNotify("Couldn't start a Gufo server", $"{p.Name}: {err}", problem: true, page: Pages.Server);
+            if (err is not null) _host.RaiseNotify("Couldn't start a Gufo server", $"{p.DisplayName}: {err}", problem: true, page: Pages.Server);
         }
     }
 

@@ -56,7 +56,7 @@ public sealed partial class ConnectedAppsViewModel : ObservableObject
     }
 
     private string ServerOf(int port) =>
-        _host.Settings.Servers.FirstOrDefault(p => p.Port == port) is { } p ? $"{p.Name} (port {port})" : $"Server on port {port}";
+        _host.Settings.Servers.FirstOrDefault(p => p.Port == port) is { } p ? $"{p.DisplayName} (port {port})" : $"Server on port {port}";
 
     // Only touch the list when it changed, so the page doesn't flicker every 2 seconds.
     private static void Replace(ObservableCollection<AppLine> list, IReadOnlyList<AppLine> lines)

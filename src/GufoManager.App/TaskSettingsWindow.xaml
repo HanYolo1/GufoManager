@@ -14,7 +14,12 @@
                 <TextBlock Text="Agents that may run tasks" FontWeight="SemiBold" Margin="0,0,0,4"/>
                 <ItemsControl x:Name="AgentList" Focusable="False">
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate><CheckBox Content="{Binding Name}" IsChecked="{Binding Include}" ToolTip="{Binding Path}" AutomationProperties.Name="{Binding Name}"/></DataTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <CheckBox Content="{Binding Name}" IsChecked="{Binding Include}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Line}"/>
+                                <TextBlock Text="{Binding Line}" Style="{StaticResource Hint}" Margin="28,0,0,4"/>
+                            </StackPanel>
+                        </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBlock x:Name="NoAgents" Text="None found. Gufo Manager can run Claude Code and Codex, once they're installed." Style="{StaticResource Hint}" Visibility="Collapsed"/>
@@ -34,7 +39,7 @@
                 <Button Content="Add a folder..." Click="AddFolder_Click" HorizontalAlignment="Left" Margin="0,4,0,0"/>
                 <TextBlock Text="From your devices" FontWeight="SemiBold" Margin="0,16,0,4"/>
                 <CheckBox x:Name="DevicesBox" Content="Let devices start tasks"/>
-                <TextBlock Text="Only devices whose connection allows it, with the agents and folders above, one task at a time. Anyone with such a device's key can put these agents to work on this PC."
+                <TextBlock Text="Only devices whose connection allows it, with the agents and folders above, one task at a time. For them, Claude Code gets no tool servers and does only what its settings always allow, and Codex only reads files."
                            Style="{StaticResource Hint}" Margin="28,0,0,4"/>
                 <CheckBox x:Name="NetworkBox" Content="Also without a VPN, from your own network" IsEnabled="{Binding IsChecked, ElementName=DevicesBox}" Click="Network_Click"/>
             </StackPanel>

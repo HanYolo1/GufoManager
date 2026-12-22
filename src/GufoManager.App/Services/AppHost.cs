@@ -224,7 +224,7 @@ public sealed class AppHost
     {
         if (!Settings.OnlyThisDeviceChecked)
         {
-            var asking = Settings.Servers.Where(Core.Servers.ServerArgs.AsksForNetwork).Select(p => p.Name).ToList();
+            var asking = Settings.Servers.Where(Core.Servers.ServerArgs.AsksForNetwork).Select(p => p.DisplayName).ToList();
             if (asking.Count > 0)
             {
                 Settings.OnlyThisDevice = false;

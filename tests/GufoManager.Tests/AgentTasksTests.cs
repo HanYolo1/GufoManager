@@ -36,10 +36,15 @@ public class AgentTasksTests
     {
         var found = TaskRules.Find(@".;bin;C:\Tools;C:\Other", @"C:\Users\me", p => p is @"C:\Other\claude.exe" or @"bin\claude.exe" or @"C:\Users\me\.local\bin\codex.exe");
         Assert.Equal(new[] { @"C:\Other\claude.exe", @"C:\Users\me\.local\bin\codex.exe" }, found.Select(a => a.Path));
-        Assert.Null(TaskRules.ArgsFor("cmd"));
+        Assert.Null(TaskRules.ArgsFor("cmd", false));
         Assert.Equal(new[] { "notes (1)", "code", "Notes (3)" }, TaskRules.FolderNames(new[] { @"C:\a\notes", @"D:\code\", @"D:\b\Notes" }).Select(f => f.Name));
-        foreach (var bad in new[] { @"C:\", @"C:\Users\me\", @"C:\Windows\System32" }) Assert.NotNull(TaskRules.FolderProblem(bad, @"C:\Users\me", @"C:\Windows"));
-        Assert.Null(TaskRules.FolderProblem(@"C:\Users\me\notes", @"C:\Users\me", @"C:\Windows"));
+        var closed = new[] { @"C:\Windows", @"C:\Users\me\AppData", @"C:\Users\me\.claude" };
+        string? Problem(string d) => TaskRules.FolderProblem(d, @"C:\Users\me", closed, x => x == @"C:\link");
+        foreach (var bad in new[] { @"C:\", @"C:\Users\me\", @"C:\Users", @"C:\Windows\System32", @"C:\Users\ME\AppData\Roaming\x", @"C:\Users\me\.claude", @"\\pc\share\x", @"C:\NOPE~1\x", @"C:\link\x", "notes" })
+            Assert.True(Problem(bad) is not null, bad);
+        Assert.Null(Problem(@"C:\Users\me\notes"));
+        Assert.Contains("read-only", TaskRules.ArgsFor("Codex", true)!);
+        Assert.Contains("--strict-mcp-config", TaskRules.ArgsFor("Claude Code", true)!);
     }
 
     [Fact]
@@ -68,6 +73,8 @@ public class AgentTasksTests
     }
 
     private static AgentTask New(string goal, string? connection = null) => new(Guid.NewGuid().ToString("N"), "Sort", "Sort", "temp", goal, connection, "you");
+    private static string? Start(TaskRunner r, AgentTask t, string exe, string[]? args = null, Func<CancellationToken, Task<string?>>? prepare = null, string? hash = null) =>
+        r.Start(t, exe, hash ?? TaskRules.HashOf(exe) ?? "", args ?? Array.Empty<string>(), Path.GetTempPath(), prepare);
     private static string System32(string exe) => Path.Combine(Environment.SystemDirectory, exe);
     private static async Task Ended(AgentTask t) { for (int i = 0; i < 100 && t.Going; i++) await Task.Delay(100); Assert.False(t.Going); }
 
@@ -76,18 +83,65 @@ public class AgentTasksTests
     {
         var r = new TaskRunner();
         var t = New("b\r\n--help & calc\r\na\r\n");
-        Assert.Null(r.Start(t, System32("sort.exe"), Array.Empty<string>(), Path.GetTempPath()));
+        Assert.Null(Start(r, t, System32("sort.exe"), null));
         await Ended(t);
         Assert.Equal((WorkState.Done, ""), (t.State, t.Problem));
-        Assert.Equal(new[] { "--help & calc", "a", "b" }, t.Answer.Split("\r\n").Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { "--help & calc", "Task:", "a", "b" }, t.Answer.Split("\r\n").Order(StringComparer.Ordinal));
         var none = New("x");
-        r.Start(none, @"C:\not\there.exe", Array.Empty<string>(), Path.GetTempPath());
+        Start(r, none, @"C:\not\there.exe", null);
         await Ended(none);
         Assert.Equal(WorkState.Failed, none.State);
         var held = New("x");
-        r.Start(held, System32("sort.exe"), Array.Empty<string>(), Path.GetTempPath(), _ => Task.FromResult<string?>("No room."));
+        Start(r, held, System32("sort.exe"), null, _ => Task.FromResult<string?>("No room."));
         await Ended(held);
         Assert.Equal((WorkState.Failed, "No room."), (held.State, held.Problem));
+    }
+
+    [Fact]
+    public async Task A_changed_program_doesnt_run_and_nothing_is_left_running()
+    {
+        var r = new TaskRunner();
+        var changed = New("x");
+        Start(r, changed, System32("sort.exe"), hash: new string('0', 64));
+        await Ended(changed);
+        Assert.Contains("changed since", changed.Problem);
+
+        // It ends at once and leaves a program behind, which ends with it. Its variables hold nothing of Gufo Manager's.
+        Environment.SetEnvironmentVariable("GUFO_TEST_SECRET", "s3cret");
+        var file = Path.Combine(Path.GetTempPath(), $"task-{Guid.NewGuid():N}.txt");
+        try
+        {
+            var leaves = New("");
+            Start(r, leaves, System32(@"WindowsPowerShell\v1.0\powershell.exe"), new[] { "-NoProfile", "-Command",
+                $"$p = Start-Process ping.exe -ArgumentList '-n 60 127.0.0.1' -WindowStyle Hidden -PassThru; Set-Content '{file}' \"$($p.Id)|$env:GUFO_TEST_SECRET|\"; [Console]::Error.Write('the goal'); exit 3" });
+            for (int i = 0; i < 300 && leaves.Going; i++) await Task.Delay(100);
+            Assert.Equal((WorkState.Failed, "Sort ended with an error (3)."), (leaves.State, leaves.Problem));   // Activity gets this, not the error's text
+            Assert.Contains("the goal", leaves.Error);
+            var said = File.ReadAllText(file).Trim().Split('|');
+            Assert.Equal("", said[1]);
+            var gone = false;
+            for (int i = 0; i < 50 && !gone; i++)
+            {
+                try { using var left = System.Diagnostics.Process.GetProcessById(int.Parse(said[0])); gone = left.HasExited; } catch (ArgumentException) { gone = true; }
+                if (!gone) await Task.Delay(100);
+            }
+            Assert.True(gone, "a program it started still runs");
+        }
+        finally { Environment.SetEnvironmentVariable("GUFO_TEST_SECRET", null); File.Delete(file); }
+    }
+
+    [Fact]
+    public async Task A_device_starts_ten_an_hour_at_most()
+    {
+        var r = new TaskRunner();
+        for (int i = 0; i < TaskRules.PerHour; i++)
+        {
+            var t = New("", "phone");
+            Assert.Null(Start(r, t, System32("sort.exe"), prepare: _ => Task.FromResult<string?>("no")));
+            await Ended(t);
+        }
+        Assert.Contains("an hour", Start(r, New("", "phone"), System32("sort.exe")));
+        Assert.Null(Start(r, New("", "laptop"), System32("sort.exe"), prepare: _ => Task.FromResult<string?>("no")));
     }
 
     [Fact]
@@ -96,15 +150,15 @@ public class AgentTasksTests
         var wait = new[] { "-n", "60", "127.0.0.1" };
         var r = new TaskRunner();
         AgentTask first = New("", "phone"), second = New("", "laptop"), mine = New("");
-        Assert.Null(r.Start(first, System32("ping.exe"), wait, Path.GetTempPath()));
-        Assert.NotNull(r.Start(second, System32("ping.exe"), wait, Path.GetTempPath()));
-        Assert.Null(r.Start(mine, System32("ping.exe"), wait, Path.GetTempPath()));
+        Assert.Null(Start(r, first, System32("ping.exe"), wait));
+        Assert.NotNull(Start(r, second, System32("ping.exe"), wait));
+        Assert.Null(Start(r, mine, System32("ping.exe"), wait));
         r.StopAll("by you");
         await Ended(first); await Ended(mine);
         Assert.Equal((WorkState.Stopped, "by you"), (first.State, first.Problem));
         var slow = new TaskRunner { Limit = TimeSpan.FromSeconds(1) };
         var late = New("");
-        slow.Start(late, System32("ping.exe"), wait, Path.GetTempPath());
+        Start(slow, late, System32("ping.exe"), wait);
         await Ended(late);
         Assert.Equal(WorkState.Failed, late.State);
     }

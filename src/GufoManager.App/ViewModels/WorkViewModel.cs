@@ -34,7 +34,7 @@ public sealed class WorkRow
         Failed = t.State == WorkState.Failed;
         CanStop = running is { Going: true };
         Goal = running?.Goal.Trim() ?? "";
-        Answer = running is null ? "" : string.Join("\n\n", new[] { running.Going ? "" : running.Answer, running.Problem }.Where(x => x.Length > 0));
+        Answer = running is null ? "" : string.Join("\n\n", new[] { running.Going ? "" : running.Answer, running.Problem, running.Error }.Where(x => x.Length > 0));
         var step = t.Steps[^1].Name;
         Line = string.Join("  ·  ", new[]
         {

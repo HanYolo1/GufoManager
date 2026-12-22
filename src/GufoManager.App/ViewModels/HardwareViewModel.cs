@@ -93,7 +93,7 @@ public sealed partial class HardwareViewModel : ObservableObject
     private async Task MeasureModeAsync()
     {
         var text = _text();
-        if (!Shell.Confirm($"Measure {text.Profile.Name} in {Mode} mode?\n\nCheck that Armoury Crate (or Fn+F5) shows {Mode} first: Gufo Manager doesn't change the mode. " +
+        if (!Shell.Confirm($"Measure {text.Profile.DisplayName} in {Mode} mode?\n\nCheck that Armoury Crate (or Fn+F5) shows {Mode} first: Gufo Manager doesn't change the mode. " +
                            "It sends the speed test's short prompt 4 times (about 20 seconds); apps using the server meanwhile get slower answers.", "Measure power mode")) return;
         Measuring = true;
         try
@@ -121,7 +121,7 @@ public sealed partial class HardwareViewModel : ObservableObject
         var text = _text();
         var model = text.ServedModel.Length > 0 ? text.ServedModel : text.Profile.Model;
         var latest = PowerModes.Latest(_host.PowerModes.Load(), model);
-        ModesFor = latest.Count > 0 ? $"Measured with {text.Profile.Name} ({model})." : $"Measures {text.Profile.Name} ({model}).";
+        ModesFor = latest.Count > 0 ? $"Measured with {text.Profile.DisplayName} ({model})." : $"Measures {text.Profile.DisplayName} ({model}).";
         var suggest = PowerModes.Suggest(latest);
         HasResults = latest.Count > 0;
         Rows.Clear();

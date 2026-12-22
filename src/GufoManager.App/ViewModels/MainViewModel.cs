@@ -67,7 +67,7 @@ public sealed partial class MainViewModel : ObservableObject
         return _host.Settings.Servers.Select(p =>
         {
             int? pid = p == TextServer.Profile ? TextServer.Pid : rows.FirstOrDefault(r => r.Profile == p)?.Pid;
-            return new PrivacyServer(p.Name, p.Port, pid, pid is not null, ServerArgs.AsksForNetwork(p));
+            return new PrivacyServer(p.DisplayName, p.Port, pid, pid is not null, ServerArgs.AsksForNetwork(p));
         }).ToList();
     }
 
@@ -78,7 +78,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (p is null) return;
         var vm = p == TextServer.Profile ? TextServer : ExtraServer(p);
         if (vm.RestartCommand.CanExecute(null)) vm.RestartCommand.Execute(null);
-        else Shell.Info($"{p.Name} can't be restarted right now. Stop and start it on the Run page.");
+        else Shell.Info($"{p.DisplayName} can't be restarted right now. Stop and start it on the Run page.");
     }
     /// <summary>0.45.0: Connect > Other devices.</summary>
     public GatewayViewModel Gateway { get; }
@@ -177,7 +177,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var list = new List<CompareTarget>();
         if (TextServer.IsText && TextServer.State == ServerState.Running)
-            list.Add(new CompareTarget(TextServer.Profile.Name, TextServer.BaseUrl, TextServer.ServedModel, TextServer.Profile.Port));
+            list.Add(new CompareTarget(TextServer.Profile.DisplayName, TextServer.BaseUrl, TextServer.ServedModel, TextServer.Profile.Port));
         list.AddRange(OtherServers.Rows.Where(r => r.Kind == ServerKind.Llm && r.IsRunning)
             .Select(r => new CompareTarget(r.Profile?.Name ?? $"Port {r.Port}", r.BaseUrl, r.Model, r.Port)));
         return list;

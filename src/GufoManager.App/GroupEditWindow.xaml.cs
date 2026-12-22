@@ -15,8 +15,8 @@ public sealed partial class SetupRow : ObservableObject
         _include = include;
         Bytes = bytes;
         Group = group ?? "";
-        Name = p.Name;
-        Detail = string.Join("  ·  ", new[] { p.Nickname, bytes is > 0 ? "about " + MemoryPlan.Gb(bytes.Value) : "" }.Where(x => x.Length > 0));
+        Name = p.DisplayName;
+        Detail = string.Join("  ·  ", new[] { p.NicknameChosen ? p.Name : p.Nickname, bytes is > 0 ? "about " + MemoryPlan.Gb(bytes.Value) : "" }.Where(x => x.Length > 0));
     }
     public ServerProfile Setup { get; }
     public string Name { get; }
@@ -49,7 +49,7 @@ public partial class GroupEditWindow : Window
         foreach (var g in setups.GroupBy(p => p.Kind).OrderBy(g => g.Key))
         {
             bool first = true;
-            foreach (var p in g.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
+            foreach (var p in g.OrderBy(p => p.DisplayName, StringComparer.CurrentCultureIgnoreCase))
             {
                 var row = new SetupRow(p, included.Contains(p.Id), estimate(p), first ? g.Key.DisplayName() : null);
                 first = false;

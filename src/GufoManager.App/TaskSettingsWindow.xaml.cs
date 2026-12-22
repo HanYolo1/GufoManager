@@ -8,10 +8,12 @@ using GufoManager.Core.Servers;
 
 namespace GufoManager.App;
 
-public sealed partial class TaskAgentChoice(TaskAgent agent, bool include) : ObservableObject
+public sealed partial class TaskAgentChoice(TaskAgent agent, bool include, bool changed = false) : ObservableObject
 {
     public TaskAgent Agent { get; } = agent;
     public string Name => Agent.Name;
+    /// <summary>The program that runs, and whether it's another than the one approved.</summary>
+    public string Line => changed ? Path + "\nIt changed since you allowed it, perhaps with an update. Tick it to allow it as it is now." : Path;
     public string Path => Agent.Path;
     [ObservableProperty] private bool _include = include;
 }
@@ -23,12 +25,16 @@ public partial class TaskSettingsWindow : Window
     private readonly ObservableCollection<string> _folders;
     public TaskSettings Result { get; }
 
-    public TaskSettingsWindow(TaskSettings now, IReadOnlyList<TaskAgent> found)
+    public TaskSettingsWindow(TaskSettings now, IReadOnlyList<TaskAgent> found, IReadOnlyDictionary<string, string> hashes)
     {
         InitializeComponent();
         Result = now;
         // One approved before stays as it was approved, even if another copy of it is found first now.
-        _agents = now.Agents.Where(a => File.Exists(a.Path)).Select(a => new TaskAgentChoice(a, true))
+        _agents = now.Agents.Where(a => File.Exists(a.Path)).Select(a =>
+            {
+                bool same = a.Sha256.Length > 0 && a.Sha256.Equals(hashes[a.Path], StringComparison.OrdinalIgnoreCase);
+                return new TaskAgentChoice(new TaskAgent { Name = a.Name, Path = a.Path, Sha256 = hashes[a.Path] }, same, !same);
+            })
             .Concat(found.Where(f => !now.Agents.Any(a => a.Name == f.Name && File.Exists(a.Path))).Select(f => new TaskAgentChoice(f, false))).ToList();
         AgentList.ItemsSource = _agents;
         if (_agents.Count == 0) NoAgents.Visibility = Visibility.Visible;
@@ -40,7 +46,7 @@ public partial class TaskSettingsWindow : Window
     private void AddFolder_Click(object sender, RoutedEventArgs e)
     {
         if (Shell.PickFolder("A folder agents may work in", null) is not { } folder) return;
-        if (TaskRules.FolderProblem(folder, McpClientConfig.Home, Environment.GetFolderPath(Environment.SpecialFolder.Windows)) is { } no) { Shell.Info(no, "Task settings"); return; }
+        if (TaskRules.FolderProblem(folder, McpClientConfig.Home, TaskRules.Closed(McpClientConfig.Home)) is { } no) { Shell.Info(no, "Task settings"); return; }
         if (!_folders.Contains(folder, StringComparer.OrdinalIgnoreCase)) _folders.Add(folder);
     }
 

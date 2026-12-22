@@ -41,26 +41,28 @@ public sealed partial class MainViewModel
     private void CheckTasks()
     {
         foreach (var t in _host.Tasks.Going.Where(t => t.ConnectionId is not null))
-            if (!TaskSettings.FromDevices || _host.Connections.Data.Connections.FirstOrDefault(c => c.Id == t.ConnectionId) is not { Approved: true, Paused: false, Tasks: true })
+            if (_host.Connections.Data.Connections.FirstOrDefault(c => c.Id == t.ConnectionId) is not { } c || c.KeyHash != t.Key || TaskRules.Refusal(TaskSettings, c, t.From) is not null)
                 TaskRunner.Stop(t, "its device may no longer run tasks");
     }
 
     /// <summary>Starts a task with an approved agent and folder (by the names devices see). Returns why not, or null.</summary>
-    private string? BeginTask(string agent, string folder, string goal, string? name, ModelGroup? group, Connection? by, out AgentTask? task)
+    private string? BeginTask(string agent, string folder, string goal, string? name, ModelGroup? group, Connection? by, string? from, out AgentTask? task)
     {
         task = null;
-        if (TaskSettings.Agents.FirstOrDefault(a => a.Name.Equals(agent, StringComparison.OrdinalIgnoreCase)) is not { } a || TaskRules.ArgsFor(a.Name) is not { } args)
+        if (TaskSettings.Agents.FirstOrDefault(a => a.Name.Equals(agent, StringComparison.OrdinalIgnoreCase)) is not { } a || TaskRules.ArgsFor(a.Name, by is not null) is not { } args)
             return $"No agent called \"{SafeText.Line(agent)}\" is approved for tasks.";
         if (!File.Exists(a.Path)) return $"{a.Name} isn't where it was any more. The user can approve it again in Task settings.";
         var place = TaskRules.FolderNames(TaskSettings.Folders).FirstOrDefault(f => f.Name.Equals(folder, StringComparison.OrdinalIgnoreCase));
         if (place.Path is null) return $"No folder called \"{SafeText.Line(folder)}\" is approved for tasks.";
         if (!Directory.Exists(place.Path)) return $"The folder {place.Name} isn't there any more.";
+        if (TaskRules.FolderProblem(place.Path, McpClientConfig.Home, TaskRules.Closed(McpClientConfig.Home)) is not null)
+            return $"The folder {place.Name} can't be used any more. The user can choose it again in Task settings.";
         if (goal.Trim().Length == 0) return "Say what to do.";
         if (goal.Length > TaskRules.MaxGoal) return $"The goal is too long: at most {TaskRules.MaxGoal:N0} characters.";
         var who = by?.Name ?? "you";
-        var t = new AgentTask(Guid.NewGuid().ToString("N"), SafeText.Line(string.IsNullOrWhiteSpace(name) ? $"Task for {a.Name}" : name.Trim(), WorkBook.MaxName), a.Name, place.Name, goal, by?.Id, who);
+        var t = new AgentTask(Guid.NewGuid().ToString("N"), SafeText.Line(string.IsNullOrWhiteSpace(name) ? $"Task for {a.Name}" : name.Trim(), WorkBook.MaxName), a.Name, place.Name, goal, by?.Id, who, from, by?.KeyHash ?? "");
         var ids = group?.Models.ToList();
-        if (_host.Tasks.Start(t, a.Path, args, place.Path, ids is null ? null
+        if (_host.Tasks.Start(t, a.Path, a.Sha256, args, place.Path, ids is null ? null
                 : ct => _gatewayUi.InvokeAsync(() => StartForTaskAsync(ids, $"the task {t.Name}", by, ct)).Task.Unwrap()) is { } no) return no;
         task = t;
         return null;
@@ -104,33 +106,37 @@ public sealed partial class MainViewModel
                     group = scope.Groups.FirstOrDefault(g => g.Id == which || g.Name.Equals(which, StringComparison.OrdinalIgnoreCase));
                     if (group is null) return NotYours(which);
                 }
-                if (BeginTask(McpServer.Arg(args, "agent") ?? "", McpServer.Arg(args, "folder") ?? "", McpServer.Arg(args, "goal") ?? "", McpServer.Arg(args, "name"), group, c, out var task) is { } why)
+                if (BeginTask(McpServer.Arg(args, "agent") ?? "", McpServer.Arg(args, "folder") ?? "", McpServer.Arg(args, "goal") ?? "", McpServer.Arg(args, "name"), group, c, from, out var task) is { } why)
                     return McpToolResult.Error(why);
                 return Json(new JsonObject { ["id"] = task!.Id, ["name"] = task.Name, ["message"] = "Started. list_tasks has its state, and its answer once it's done." });
         }
     }
 
     [RelayCommand]
-    private void StartTask()
+    private async Task StartTaskAsync()
     {
         if (TaskSettings.Agents.Count == 0 || TaskSettings.Folders.Count == 0)
         {
             if (!Shell.Confirm("First choose which agents may run tasks, and in which folders. Open Task settings?", "Start a task")) return;
-            EditTaskSettings();
+            await EditTaskSettingsAsync();
             if (TaskSettings.Agents.Count == 0 || TaskSettings.Folders.Count == 0) return;
         }
         var w = new StartTaskWindow(TaskSettings.Agents.Select(a => a.Name).ToList(), TaskRules.FolderNames(TaskSettings.Folders).Select(f => f.Name).ToList(), _host.Settings.Groups,
-            (agent, folder, goal, name, group) => BeginTask(agent, folder, goal, name, group, null, out _)) { Owner = Shell.InFront };
+            (agent, folder, goal, name, group) => BeginTask(agent, folder, goal, name, group, null, null, out _)) { Owner = Shell.InFront };
         w.ShowDialog();
     }
 
     /// <summary>Which agents and folders tasks may use, and whether devices may start them.</summary>
     [RelayCommand]
-    private void EditTaskSettings()
+    private async Task EditTaskSettingsAsync()
     {
         if (_host.Connections.Problem is { } problem) { Shell.Error(problem); return; }
         var found = TaskRules.Find(Environment.GetEnvironmentVariable("PATH"), McpClientConfig.Home, File.Exists);
-        var w = new TaskSettingsWindow(TaskSettings.Copy(), found) { Owner = Shell.InFront };
+        // What each program is now: approving it means this one.
+        var paths = found.Concat(TaskSettings.Agents).Select(a => a.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var hashes = await Task.Run(() => paths.ToDictionary(p => p, p => TaskRules.HashOf(p) ?? "", StringComparer.OrdinalIgnoreCase));
+        foreach (var a in found) a.Sha256 = hashes[a.Path];
+        var w = new TaskSettingsWindow(TaskSettings.Copy(), found, hashes) { Owner = Shell.InFront };
         if (w.ShowDialog() != true) return;
         var before = Say(TaskSettings);
         _host.Connections.Data.Tasks = w.Result;
@@ -180,6 +186,8 @@ public sealed partial class MainViewModel
         if (McpServer.Arg(args, "group") is not { } which) return McpToolResult.Error("Give the group's name or id (from list_groups).");
         if ((scope.Groups.FirstOrDefault(g => g.Id == which) ?? scope.Groups.FirstOrDefault(g => g.Name.Equals(which, StringComparison.OrdinalIgnoreCase))) is not { } group) return NotYours(which);
         args["group"] = group.Id;
+        if ((name == "delete_group" || McpServer.Arg(args, "name") is not null) && _host.Connections.Data.Connections.Any(o => o.Id != c.Id && !o.AllModels && o.Groups.Contains(group.Id)))
+            return McpToolResult.Error("Another connection uses this group, so only the user can rename or delete it.");
         if (name == "delete_group") return McpDeleteGroup(args, how);
         var added = ids.Except(group.Models).ToList();
         if (_host.Connections.Data.Connections.Any(o => o.Id != c.Id && !o.AllModels && o.Groups.Contains(group.Id) && !added.All(ScopeOf(o).Models.Contains)))

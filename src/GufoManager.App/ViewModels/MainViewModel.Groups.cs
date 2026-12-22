@@ -62,7 +62,7 @@ public sealed partial class MainViewModel
             p.Models.Count == 0 ? "Runs no Gufo Manager servers" : "Runs: " + string.Join(", ",
                 p.Models.Select(id => now.FirstOrDefault(x => x.Id == id)?.Name).OfType<string>().DefaultIfEmpty("(its servers were removed)")))).ToList();
         var key = string.Join("|", groups.Select(g => $"{g.Id}:{g.Name}:{ModelGroups.StateText(g, now)}:{string.Join(",", g.Models)}")) + "|" + string.Join(",", now.Where(x => x.Running).Select(x => x.Id))
-                  + $"|{_memory?.Total}|{_host.Settings.StartupGroupId}";
+                  + "|" + string.Join(",", _host.Settings.Servers.Select(x => x.DisplayName)) + $"|{_memory?.Total}|{_host.Settings.StartupGroupId}";
         if (key == _chipsKey) return;
         _chipsKey = key;
         GroupChips.Clear();

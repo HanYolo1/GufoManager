@@ -456,14 +456,16 @@ them too.
 **Task settings...** (the "..." menu) has what tasks may use:
 
 - **Agents**: Claude Code and Codex, when their own Windows programs (`claude.exe`, `codex.exe`) are found. They
+  are allowed as they are then: one that changed since, such as by an update, runs again once you tick it again. They
   use their own permissions and their own choice of model. Codex only reads files unless its settings allow more.
 - **Folders**: add only ones you trust. Claude Code runs the hooks and tool servers a folder's own settings name,
   without asking.
 - **Let devices start tasks** (off by default): then a device whose connection has **Run tasks with your agents**
-  can start one, one at a time, choosing from the agents and folders above by name. It can't send a program, an
+  can start one, one at a time and ten an hour at most, choosing from the agents and folders above by name. It can't send a program, an
   option or a path. It works over a VPN (100.64.0.0/10, which NetBird and Tailscale use) only, unless you also
   allow your own network, where the key and the goal travel unencrypted. Turning any of this off, or pausing the
-  connection, stops its task.
+  connection, stops its task. Started by a device, Claude Code gets no tool servers and does only what its own
+  settings always allow, and Codex only reads files (it may still use the tool servers in its own settings).
 
 Every start and end is in Activity. Devices use the MCP tools `task_choices`, `start_task`, `list_tasks` and
 `stop_task`, or `GET /gufo/v1/task-choices`, `GET` and `POST /gufo/v1/tasks` and `POST /gufo/v1/tasks/{id}/stop`.

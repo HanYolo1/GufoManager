@@ -134,9 +134,9 @@ public sealed partial class MonitorViewModel(AppHost host, WorkViewModel work) :
         int open = GufoLog.OpenRequests(lines).Count, atOnce = GufoLog.LastLoad(lines)?.Sessions ?? p.Sessions;
         int waiting = atOnce > 0 ? Math.Max(0, open - atOnce) : 0;
         var last = GufoLog.LastFinished(lines);
-        _live[p.Id] = new LiveRow(p.Name,
+        _live[p.Id] = new LiveRow(p.DisplayName,
             lines.Count == 0 ? "Running" : open == 0 ? "Idle" : $"Answering {open - waiting}" + (waiting > 0 ? $", {waiting} waiting" : ""),
-            last?.DecodeTps is > 0 and var tps ? $"{tps:0} tokens/s in its last answer" : lines.Count == 0 ? "Started elsewhere, so its requests aren't known" : last is null ? "No request yet" : "",
+            last?.DecodeTps is > 0 and var tps ? $"{tps:0} tokens/s in its last answer" : lines.Count == 0 ? "Started elsewhere, so its requests aren't known" : last is null ? open > 0 ? "None finished yet" : "No request yet" : "",
             apps.Count == 0 ? "" : "Used by " + string.Join(", ", apps.Select(AppNames.Display).Order(StringComparer.CurrentCultureIgnoreCase)));
     }
 
