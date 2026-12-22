@@ -780,6 +780,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (added) { _host.UsageBook.Save(now); Usage.Refresh(); }
         Monitor.Refresh(Showing(Pages.Live) || Showing(Pages.Requests) || Showing(Pages.Benchmarks));
+        CheckTasks();
         Work.Refresh(Showing(Pages.Work), now);
     }
 

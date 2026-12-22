@@ -115,7 +115,6 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <!-- Redesign: this setup first, in one row: its name, the Default badge, then its actions beside them -->
-                            <TextBlock Text="These settings" Style="{StaticResource Group}" Margin="0,0,0,8"/>
                             <WrapPanel Margin="0,0,0,4">
                                 <TextBlock Text="{Binding SetupName}" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" Margin="0,0,10,4"
                                            TextTrimming="CharacterEllipsis" MaxWidth="420" ToolTip="{Binding SetupLine}"/>
@@ -2087,8 +2086,21 @@
                 <Grid Margin="{StaticResource PageMargin}">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
                     <DockPanel Margin="0,0,0,8">
-                        <Button DockPanel.Dock="Right" Content="Clear..." Command="{Binding ClearWorkCommand}" AutomationProperties.Name="Clear tasks"
-                                Visibility="{Binding HasAny, Converter={StaticResource BoolToVis}}"/>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Stop all" Style="{StaticResource DangerQuiet}" Margin="0,0,8,0" AutomationProperties.Name="Stop all tasks" ToolTip="Stops every task started in Gufo Manager, from here or a device"
+                                    Visibility="{Binding AnyGoing, Converter={StaticResource BoolToVis}}" Command="{Binding DataContext.StopAllTasksCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            <Button Content="Start a task..." Command="{Binding DataContext.StartTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            <Button Style="{StaticResource More}" MinWidth="40" Margin="4,0,0,0" ToolTip="More" ui:MenuButton.IsEnabled="True" AutomationProperties.Name="More for tasks"
+                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Task settings..." Command="{Binding PlacementTarget.Tag.EditTaskSettingsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                        <Separator/>
+                                        <MenuItem Header="Clear the list..." Command="{Binding PlacementTarget.Tag.Work.ClearWorkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </StackPanel>
                         <WrapPanel VerticalAlignment="Center">
                             <TextBlock Text="What your agents do" Style="{StaticResource Section}" VerticalAlignment="Center" Margin="0"/>
                             <Button Style="{StaticResource Info}" AutomationProperties.Name="About agents' tasks" Margin="4,-8,0,-8"
@@ -2130,7 +2142,17 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <Button Content="Show its app's requests" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                        <StackPanel Visibility="{Binding Goal, Converter={StaticResource TextToVisible}}">
+                                            <TextBlock Text="Goal" Style="{StaticResource Hint}" Margin="0,4,0,0"/>
+                                            <TextBlock Text="{Binding Goal}" TextWrapping="Wrap" MaxHeight="120" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <StackPanel Visibility="{Binding Answer, Converter={StaticResource TextToVisible}}">
+                                            <TextBlock Text="Answer" Style="{StaticResource Hint}" Margin="0,8,0,0"/>
+                                            <TextBox Text="{Binding Answer, Mode=OneTime}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="260" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Answer"/>
+                                        </StackPanel>
+                                        <Button Content="Stop" Style="{StaticResource DangerQuiet}" HorizontalAlignment="Left" MinWidth="76" Margin="0,8,0,0" Visibility="{Binding CanStop, Converter={StaticResource BoolToVis}}"
+                                                Command="{Binding DataContext.StopTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                        <Button Content="Show its app's requests" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="{Binding HasRequests, Converter={StaticResource BoolToVis}}"
                                                 Command="{Binding DataContext.OpenWorkRequestsCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
                                     </StackPanel>
                                 </StackPanel>

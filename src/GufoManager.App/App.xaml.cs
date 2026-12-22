@@ -553,7 +553,13 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _host?.Work.Save(DateTime.Now, always: true);
+        if (_host is not null)
+        {
+            foreach (var t in _host.Tasks.Going) TaskRunner.Stop(t, "Gufo Manager closed");
+            // Stopping takes a moment; an agent isn't left working with nobody to stop it.
+            for (int i = 0; i < 30 && _host.Tasks.Going.Count > 0; i++) Thread.Sleep(100);
+            _host.Work.Save(DateTime.Now, always: true);
+        }
         _tray?.Dispose();
         _showEvent?.Dispose();
         _quitEvent?.Dispose();

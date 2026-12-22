@@ -59,6 +59,9 @@ public class PageScreenshots(AppUnderTest app)
             Open("Run", "Overview");
             if (Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1")
             {
+                Open("Work", null);
+                TaskPictures(hwnd, title => Path.Combine(dir, $"{width}x{height}-{++n:00}-{title}.png"));
+                Open("Run", "Overview");
                 Question(hwnd, Path.Combine(dir, $"{width}x{height}-{++n:00}-Run-Question.png"), start: width > 1280);
                 Open("Monitor", "Requests");
                 Thread.Sleep(2500);   // its next look at the logs
@@ -102,6 +105,32 @@ public class PageScreenshots(AppUnderTest app)
         Save(new IntPtr(heading!.Current.NativeWindowHandle), path);
         Assert.True(AppUnderTest.Find(heading, "If the model isn't running", ControlType.ComboBox) is not null, "The group's rules don't show");
         Invoke(heading, "Cancel");
+        Thread.Sleep(400);
+    }
+
+    /// <summary>A task with its steps open, then the two task windows. Nothing is started or saved.</summary>
+    private void TaskPictures(IntPtr hwnd, Func<string, string> path)
+    {
+        var list = Wait(() => AppUnderTest.Find(app.Window, "Agents' tasks", ControlType.List));
+        Assert.True(list is not null, "The tasks aren't on the Work page. " + app.ErrorLog());
+        var first = Wait(() => list!.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem)));
+        ((SelectionItemPattern)first!.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        Thread.Sleep(400);
+        Save(hwnd, path("Work-Task"));
+        Dialog("Start a task...", "Start a task", path("Start-a-task"));
+        Invoke(app.Window, "More for tasks");
+        Dialog("Task settings...", "Task settings", path("Task-settings"), AutomationElement.RootElement);
+    }
+
+    private void Dialog(string button, string title, string path, AutomationElement? from = null)
+    {
+        Invoke(from ?? app.Window, button);
+        var w = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Descendants, new AndCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Window), new PropertyCondition(AutomationElement.NameProperty, title))));
+        Assert.True(w is not null, $"{title} didn't open. " + app.ErrorLog());
+        Thread.Sleep(400);
+        Save(new IntPtr(w!.Current.NativeWindowHandle), path);
+        Invoke(w, "Cancel");
         Thread.Sleep(400);
     }
 

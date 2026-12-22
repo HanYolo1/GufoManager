@@ -685,7 +685,8 @@ public sealed class GatewayHost : IDisposable
     /// The REST API (for other devices), each route an MCP tool: GET /gufo/v1/models and /gufo/v1/groups; POST
     /// /gufo/v1/models/{name}/start and /stop; POST /gufo/v1/groups/{name}/switch; and, behind their own switch, POST
     /// /gufo/v1/groups, PATCH and DELETE /gufo/v1/groups/{name}, POST /gufo/v1/setups, PATCH and DELETE
-    /// /gufo/v1/setups/{name}, POST /gufo/v1/setups/{name}/default. A name is one path segment, percent-decoded (a setup's
+    /// /gufo/v1/setups/{name}, POST /gufo/v1/setups/{name}/default; and for connections that may run tasks, GET and POST
+    /// /gufo/v1/tasks, GET /gufo/v1/task-choices, POST /gufo/v1/tasks/{id}/stop. A name is one path segment, percent-decoded (a setup's
     /// name, a model's name, or a group's name or id: the same rule as MCP). Body: the tool's other arguments (JSON).
     /// </summary>
     private static List<(string Method, string Tool, JsonObject Arguments, bool Body)> RestRoutes(string path)
@@ -698,6 +699,8 @@ public sealed class GatewayHost : IDisposable
             if (parts[3] == "models") routes.Add(("GET", "list_models", new(), false));
             if (parts[3] == "groups") { routes.Add(("GET", "list_groups", new(), false)); routes.Add(("POST", "create_group", new(), true)); }
             if (parts[3] == "setups") routes.Add(("POST", "add_setup", new(), true));
+            if (parts[3] == "tasks") { routes.Add(("GET", "list_tasks", new(), false)); routes.Add(("POST", "start_task", new(), true)); }
+            if (parts[3] == "task-choices") routes.Add(("GET", "task_choices", new(), false));
             return routes;
         }
         if (parts.Length is not (5 or 6)) return routes;
@@ -714,6 +717,7 @@ public sealed class GatewayHost : IDisposable
         }
         switch (parts[3], parts[5])
         {
+            case ("tasks", "stop"): routes.Add(("POST", "stop_task", One("id"), false)); break;
             case ("models", "start"): routes.Add(("POST", "start_model", One("name"), false)); break;
             case ("models", "stop"): routes.Add(("POST", "stop_model", One("name"), false)); break;
             case ("groups", "switch"): routes.Add(("POST", "switch_group", One("group"), false)); break;

@@ -16,6 +16,8 @@ public enum ConnectionLevel
     Use = 1,
     /// <summary>Also start its groups' models (by each group's rules).</summary>
     Start = 2,
+    /// <summary>Also make, change and delete groups (with the models it may use itself).</summary>
+    Edit = 3,
 }
 
 /// <summary>Something the user trusts: a phone, an app or an agent, with its own key and its own groups.</summary>
@@ -28,6 +30,8 @@ public sealed class Connection
     public string Name { get; set; } = "";
     public ConnectionKind Kind { get; set; }
     public ConnectionLevel Level { get; set; } = ConnectionLevel.Use;
+    /// <summary>A device that may start tasks with the agents and folders approved on this PC (while that's on).</summary>
+    public bool Tasks { get; set; }
     /// <summary>It may use every model; otherwise only those of <see cref="Groups"/>.</summary>
     public bool AllModels { get; set; }
     /// <summary>Ids of the groups it may use.</summary>
@@ -52,6 +56,7 @@ public sealed class Connection
         address is null || (!OnThisPc && (string.IsNullOrWhiteSpace(OnlyFrom) || (IpRange.TryParse(OnlyFrom, out var r, out _) && r!.Contains(address))));
 
     [JsonIgnore] public bool MayStart => Level >= ConnectionLevel.Start;
+    [JsonIgnore] public bool MayEdit => Level >= ConnectionLevel.Edit;
     public bool Expired(DateTime utcNow) => !Approved && utcNow - KeyMade > FirstUseWithin;
 
     /// <summary>Gives it a new key, which must be used and approved again; returns the key, the only time it's known.</summary>
@@ -65,7 +70,7 @@ public sealed class Connection
     public Connection Copy() => new()
     {
         Id = Id, Name = Name, Kind = Kind, Level = Level, AllModels = AllModels, Groups = Groups.ToList(), KeyHash = KeyHash,
-        KeyMade = KeyMade, Approved = Approved, Paused = Paused, LastSeen = LastSeen, OnlyFrom = OnlyFrom,
+        KeyMade = KeyMade, Approved = Approved, Paused = Paused, LastSeen = LastSeen, OnlyFrom = OnlyFrom, Tasks = Tasks,
     };
 }
 
@@ -104,6 +109,8 @@ public sealed class ConnectionFile
     /// <summary>Hash of the one key used before connections ("Existing devices"); null once it's removed.</summary>
     public string? ExistingKeyHash { get; set; }
     public List<Connection> Connections { get; set; } = new();
+    /// <summary>What tasks may use, and whether devices may start them.</summary>
+    public Servers.TaskSettings Tasks { get; set; } = new();
 }
 
 /// <summary>
@@ -133,6 +140,7 @@ public sealed class ConnectionStore(string path)
             var f = JsonSerializer.Deserialize<ConnectionFile>(File.ReadAllText(Path), Json) ?? throw new JsonException("empty");
             if (f.Format > ConnectionFile.CurrentFormat) throw new JsonException("made by a newer Gufo Manager");
             f.Connections = (f.Connections ?? new()).Where(c => c is { Id.Length: > 0, KeyHash.Length: 64 }).DistinctBy(c => c.Id).ToList();
+            f.Tasks ??= new(); f.Tasks.Agents ??= new(); f.Tasks.Folders ??= new();
             foreach (var c in f.Connections) { c.Groups ??= new(); c.Name = CleanName(c.Name) is { Length: > 0 } n ? n : "Connection"; }
             Data = f;
         }

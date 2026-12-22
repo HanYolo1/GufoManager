@@ -49,7 +49,7 @@ public sealed partial class MainViewModel
                 return McpServer.Error(null, -32601, "Gufo Manager's MCP tools are turned off in its Settings.").ToJsonString(McpJson.Compact);
             // 0.62.0 review: each control call is written to Activity with its own result, from the dispatch path itself.
             // Redesign: creating, editing and deleting only while that's in effect (read live, like control).
-            bool manage = control && by.Connection is null && Gateway.AccessNow.ManageInEffect && _host.Settings.McpControl;
+            bool manage = control && by.Connection is { } its ? its.MayEdit : control && Gateway.AccessNow.ManageInEffect && _host.Settings.McpControl;
             var caller = McpCaller.OtherDevice(control, (tool, arg, r, outcome) => _ = ui.BeginInvoke(() =>
                 _host.Activity.Record($"Gateway: {by.Label} used {via} {tool} {arg}".TrimEnd() + outcome switch
                 {
@@ -57,7 +57,7 @@ public sealed partial class MainViewModel
                     McpOutcome.Cancelled => " (cancelled by the device after it started; it may have completed)",
                     McpOutcome.Failed => $" (failed: {Short(r.Text)})",
                     _ => $" (refused: {Short(r.Text)})",
-                }, outcome != McpOutcome.Done)), manage, by.Connection);
+                }, outcome != McpOutcome.Done)), manage, by.Connection, by.From);
             return await mcp.HandleTextAsync(text, caller, ct);
 
             static string Short(string s) => SafeText.Line(s, 120);
@@ -69,6 +69,7 @@ public sealed partial class MainViewModel
             if (r.ServerId is { } id && _gatewayStarted.ContainsKey(id)) _gatewayStarted[id] = DateTime.Now;
         };
         Gateway.SetUpApp = SetUpAppAsync;
+        WireTasks();
         _gatewayIdleTimer.Tick += async (_, _) => await GatewayIdleStopAsync();
         _gatewayIdleTimer.Start();
     }

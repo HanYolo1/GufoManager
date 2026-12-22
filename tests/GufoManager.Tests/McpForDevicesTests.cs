@@ -14,6 +14,9 @@ namespace GufoManager.Tests;
 /// <summary>0.62.0: other devices reading Gufo Manager's MCP tools through the Gateway, never the control ones.</summary>
 public class McpForDevicesTests
 {
+    /// <summary>Tools only a connection with its own key gets.</summary>
+    private static bool ForConnections(string tool) => tool == McpServer.ReportTool || GufoManager.Core.Servers.TaskRules.Tools.Contains(tool);
+
     private sealed class FakeTools : IMcpTools
     {
         public List<string> Calls { get; } = new();
@@ -40,9 +43,9 @@ public class McpForDevicesTests
         var tools = new FakeTools();
         var server = new McpServer(tools, "test");
         var names = JsonNode.Parse((await server.HandleTextAsync(List, McpCaller.OtherDevice(false, null)))!)!["result"]!["tools"]!.AsArray().Select(t => (string)t!["name"]!).ToList();
-        Assert.Equal(McpServer.Tools.Where(t => !t.Control && t.Name != McpServer.ReportTool).Select(t => t.Name), names);
+        Assert.Equal(McpServer.Tools.Where(t => !t.Control && !ForConnections(t.Name)).Select(t => t.Name), names);
         Assert.DoesNotContain("start_model", names);
-        foreach (var control in McpServer.Tools.Where(t => t.Control).Select(t => t.Name))
+        foreach (var control in McpServer.Tools.Where(t => t.Control && !ForConnections(t.Name)).Select(t => t.Name))
         {
             var answer = JsonNode.Parse((await server.HandleTextAsync(Call(control), new McpCaller { Authorized = true, ReadOnly = true }))!)!["result"]!;
             Assert.True((bool)answer["isError"]!);
@@ -53,8 +56,8 @@ public class McpForDevicesTests
         Assert.False((bool)read["isError"]!);
         Assert.Equal(new[] { "list_models" }, tools.Calls);
         // On this PC, unchanged: every tool is listed (the group and setup ones with their setting on).
-        Assert.Equal(McpServer.Tools.Count - 1, JsonNode.Parse((await server.HandleTextAsync(List, new McpCaller { Authorized = true, CanManage = true }))!)!["result"]!["tools"]!.AsArray().Count);
-        Assert.Equal(McpServer.Tools.Count(t => !t.Manage) - 1, JsonNode.Parse((await server.HandleTextAsync(List, true))!)!["result"]!["tools"]!.AsArray().Count);
+        Assert.Equal(McpServer.Tools.Count(t => !ForConnections(t.Name)), JsonNode.Parse((await server.HandleTextAsync(List, new McpCaller { Authorized = true, CanManage = true }))!)!["result"]!["tools"]!.AsArray().Count);
+        Assert.Equal(McpServer.Tools.Count(t => !t.Manage && !ForConnections(t.Name)), JsonNode.Parse((await server.HandleTextAsync(List, true))!)!["result"]!["tools"]!.AsArray().Count);
     }
 
     [Fact]
@@ -203,7 +206,7 @@ public class McpForDevicesTests
     {
         var server = new McpServer(new LeakyTools(), "test");
         var reported = new List<string>();
-        foreach (var tool in McpServer.Tools.Select(t => t.Name).Where(n => n != McpServer.ReportTool))
+        foreach (var tool in McpServer.Tools.Select(t => t.Name).Where(n => !ForConnections(n)))
         {
             string TextOf(string? answer) => (string)JsonNode.Parse(answer!)!["result"]!["content"]![0]!["text"]!;
             var remote = TextOf(await server.HandleTextAsync(Call(tool), McpCaller.OtherDevice(true, (_, _, r, _) => reported.Add(r.Text), manage: true)));
@@ -214,7 +217,7 @@ public class McpForDevicesTests
             Assert.Contains("John Smith", TextOf(await server.HandleTextAsync(Call(tool), new McpCaller { Authorized = true, CanManage = true })));
         }
         // Activity on this PC keeps the full reason of each control call.
-        Assert.Equal(McpServer.Tools.Count(t => t.Control), reported.Count);
+        Assert.Equal(McpServer.Tools.Count(t => t.Control && !ForConnections(t.Name)), reported.Count);
         Assert.All(reported, r => Assert.Contains("John Smith", r));
         var numbers = JsonNode.Parse(McpRedact.Answer("{\"runs\":[{\"tokensPerSecond\":61.4,\"imported\":true}]}"))!["runs"]![0]!;
         Assert.Equal(61.4, (double)numbers["tokensPerSecond"]!);

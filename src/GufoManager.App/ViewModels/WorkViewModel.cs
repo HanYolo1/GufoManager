@@ -15,7 +15,7 @@ public sealed record WorkStepRow(string Name, string Took, IReadOnlyList<string>
 /// <summary>A task on the Work page: one line, and its steps when it's picked.</summary>
 public sealed class WorkRow
 {
-    public WorkRow(WorkTask t, DateTime now)
+    public WorkRow(WorkTask t, DateTime now, AgentTask? running = null)
     {
         Of = t;
         bool quiet = t.Quiet(now);
@@ -26,20 +26,24 @@ public sealed class WorkRow
         {
             WorkState.Done => "Done",
             WorkState.Failed => "Failed",
+            WorkState.Stopped => "Stopped",
             _ when !quiet => "Working",
             _ => t.Reported ? "No word since " + Clock(t.Last) : "",
         };
         Working = State == "Working";
         Failed = t.State == WorkState.Failed;
+        CanStop = running is { Going: true };
+        Goal = running?.Goal.Trim() ?? "";
+        Answer = running is null ? "" : string.Join("\n\n", new[] { running.Going ? "" : running.Answer, running.Problem }.Where(x => x.Length > 0));
         var step = t.Steps[^1].Name;
         Line = string.Join("  ·  ", new[]
         {
             t.App, Clock(t.Started), GufoLog.Elapsed((Working ? now : t.Ended ?? t.Last) - t.Started),
-            requests == 0 ? "no requests yet" : $"{requests:N0} request{(requests == 1 ? "" : "s")}" + (failed == 0 ? "" : $", {failed:N0} failed"),
+            requests == 0 ? t.By.Length > 0 ? "" : "no requests yet" : $"{requests:N0} request{(requests == 1 ? "" : "s")}" + (failed == 0 ? "" : $", {failed:N0} failed"),
             tokens == 0 ? "" : $"{tokens:N0} tokens",
             Working && step.Length > 0 ? step : "",
         }.Where(x => x.Length > 0));
-        Steps = t.Steps.Where(s => s.Name.Length > 0 || s.Models.Count > 0).Select((s, i) =>
+        Steps = t.Steps.Where(s => s.Name.Length > 0 || s.Models.Count > 0).Select(s =>
         {
             int at = t.Steps.IndexOf(s);
             var end = at + 1 < t.Steps.Count ? t.Steps[at + 1].Started : Working ? now : t.Ended ?? t.Last;
@@ -54,7 +58,13 @@ public sealed class WorkRow
     public bool Working { get; }
     public bool Failed { get; }
     public IReadOnlyList<WorkStepRow> Steps { get; }
-    public string About => Of.Reported ? "" : $"{Of.App} didn't say what it was doing, so its requests are grouped by time.";
+    public bool CanStop { get; }
+    /// <summary>What was asked and answered, for a task started in Gufo Manager: only while it stays open.</summary>
+    public string Goal { get; }
+    public string Answer { get; }
+    /// <summary>Its requests are its app's; Gufo Manager's own tasks don't know theirs.</summary>
+    public bool HasRequests => Of.By.Length == 0;
+    public string About => Of.By.Length > 0 ? Of.By + "." : Of.Reported ? "" : $"{Of.App} didn't say what it was doing, so its requests are grouped by time.";
     public override string ToString() => $"{Title}, {State}, {Line}";
 
     private static string Clock(DateTime t) => t.ToString(t.Date == DateTime.Today ? "HH:mm" : "d MMM HH:mm", CultureInfo.CurrentCulture);
@@ -71,11 +81,13 @@ public sealed partial class WorkViewModel(AppHost host) : ObservableObject
 
     public ObservableCollection<WorkRow> Rows { get; } = new();
     [ObservableProperty] private WorkRow? _picked;
+    /// <summary>A task Gufo Manager can stop goes on.</summary>
+    [ObservableProperty] private bool _anyGoing;
     public bool HasAny => host.Work.Tasks.Count > 0;
     public bool HasAgent => host.Connections.Data.Connections.Any(c => c.Kind == ConnectionKind.Agent);
     public string EmptyText => HasAgent
         ? "Nothing yet. Tasks show here once an agent uses your models through its connection."
-        : "Connect an agent, and what it does shows here: its tasks and steps, the models each step used, and how long it took.";
+        : "Connect an agent, and what it does shows here: its tasks and steps, the models each step used, and how long it took. Or start a task with an agent you have.";
     /// <summary>On the sidebar's Work: how many tasks go on now.</summary>
     [ObservableProperty] private string _navBadge = "";
     public string NavBadgeTip => NavBadge.Length == 0 ? "" : "An agent is working";
@@ -97,7 +109,9 @@ public sealed partial class WorkViewModel(AppHost host) : ObservableObject
         _shown = host.Work.Version; _at = now;
         var picked = Picked?.Of.Id;
         Rows.Clear();
-        foreach (var t in host.Work.Tasks) Rows.Add(new WorkRow(t, now));
+        var going = host.Tasks.All.ToDictionary(t => t.Id);
+        foreach (var t in host.Work.Tasks) Rows.Add(new WorkRow(t, now, going.GetValueOrDefault(t.Id)));
+        AnyGoing = going.Values.Any(t => t.Going);
         Picked = picked is null ? null : Rows.FirstOrDefault(r => r.Of.Id == picked);
         foreach (var n in new[] { nameof(HasAny), nameof(HasAgent), nameof(EmptyText) }) OnPropertyChanged(n);
     }

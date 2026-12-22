@@ -5,7 +5,7 @@ using GufoManager.Core.Util;
 
 namespace GufoManager.Core.Servers;
 
-public enum WorkState { Working, Done, Failed }
+public enum WorkState { Working, Done, Failed, Stopped }
 
 /// <summary>What one model did in a step: counts only.</summary>
 public sealed class WorkModel
@@ -39,12 +39,14 @@ public sealed class WorkTask
     public DateTime? Ended { get; set; }
     public WorkState State { get; set; }
     public List<WorkStep> Steps { get; set; } = new();
+    /// <summary>For a task started in Gufo Manager: who started it, and the folder's name; empty for one an agent reported.</summary>
+    public string By { get; set; } = "";
 
     [JsonIgnore] public bool Reported => Name.Length > 0;
     [JsonIgnore] public IEnumerable<WorkModel> Models => Steps.SelectMany(s => s.Models);
 
     /// <summary>Nothing heard for a while: it may be done, or stuck. Work that was never reported simply ended.</summary>
-    public bool Quiet(DateTime now) => Ended is null && now - Last > (Reported ? WorkBook.QuietAfter : WorkBook.Gap);
+    public bool Quiet(DateTime now) => Ended is null && By.Length == 0 && now - Last > (Reported ? WorkBook.QuietAfter : WorkBook.Gap);
 }
 
 /// <summary>
@@ -87,6 +89,9 @@ public sealed class WorkBook(string path)
                 t.Steps = (t.Steps ?? new()).Where(s => s is not null).Take(MaxSteps).ToList();
                 foreach (var s in t.Steps) { s.Name = Clean(s.Name); s.Models = (s.Models ?? new()).Where(m => m?.Model is not null).ToList(); }
                 if (t.Steps.Count == 0) t.Steps.Add(new WorkStep { Started = t.Started });
+                t.By = Clean(t.By);
+                // Gufo Manager ended while it went on, and the task with it.
+                if (t.By.Length > 0 && t.Ended is null) { t.Ended = t.Last; t.State = WorkState.Stopped; }
                 _tasks.Add(t);
             }
         }
@@ -123,6 +128,19 @@ public sealed class WorkBook(string path)
         t.Ended = state == WorkState.Working ? null : now;
         Changed();
         return t;
+    }
+
+    /// <summary>A task Gufo Manager runs started or ended. Its goal and answer aren't kept.</summary>
+    public void Note(AgentTask task, DateTime now)
+    {
+        var t = _tasks.FirstOrDefault(x => x.Id == task.Id);
+        if (t is null)
+        {
+            Add(t = New("", task.Agent, task.Started));
+            t.Id = task.Id; t.Name = Clean(task.Name); t.By = Clean($"Started by {task.By} in {task.Folder}");
+        }
+        t.State = task.State; t.Last = now; t.Ended = task.Going ? null : now;
+        Changed();
     }
 
     /// <summary>A request through the Gateway from a connection. One that isn't an agent only counts while it reports a task.</summary>

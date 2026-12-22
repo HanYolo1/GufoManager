@@ -28,13 +28,19 @@ public sealed partial class MainViewModel
 
     private static McpToolResult NotYours(string name) => McpToolResult.Error($"No model or group here is called \"{SafeText.Line(name)}\". list_models and list_groups give the names.");
 
-    private async Task<McpToolResult> McpForConnectionAsync(string name, JsonObject args, Connection c)
+    private async Task<McpToolResult> McpForConnectionAsync(string name, JsonObject args, Connection c, string? from)
     {
         // Read again now: it may have been removed or changed while this call waited for its turn.
         if (_host.Connections.Data.Connections.FirstOrDefault(x => x.Id == c.Id) is not { Approved: true, Paused: false } now || now.KeyHash != c.KeyHash)
             return McpToolResult.Error("This connection no longer has access.");
         if (name == McpServer.ReportTool) return ReportWork(args, now);
+        if (TaskRules.Tools.Contains(name)) return TaskTool(name, args, now, from);
         var scope = ScopeOf(now);
+        if (name is "create_group" or "edit_group" or "delete_group")
+        {
+            if (!now.MayEdit) return McpToolResult.Error("This connection may not change groups.");
+            return Trimmed(GroupTool(name, args, now), now);
+        }
         if (name is not ("start_model" or "stop_model" or "switch_group"))
             return McpServer.Tools.First(t => t.Name == name).Control ? McpToolResult.Error("Not for this connection.")
                 : await McpCallAsync(name, args, remote: true, now.AllModels ? null : scope);
@@ -67,9 +73,11 @@ public sealed partial class MainViewModel
             }
         }
         // An answer that would name a model or group it can't use says less; Activity has the whole of it.
-        return now.AllModels || !NamesOthers(result.Text, scope) ? result
-            : result with { Text = result.IsError ? "Gufo Manager didn't do that. On the PC, Monitor > Activity says why." : "Done. list_models shows what runs." };
+        return Trimmed(result, now);
     }
+
+    private McpToolResult Trimmed(McpToolResult result, Connection c) => c.AllModels || !NamesOthers(result.Text, ScopeOf(c)) ? result
+        : result with { Text = result.IsError ? "Gufo Manager didn't do that. On the PC, Monitor > Activity says why." : "Done. list_models and list_groups show what there is." };
 
     private McpToolResult ReportWork(JsonObject args, Connection c)
     {

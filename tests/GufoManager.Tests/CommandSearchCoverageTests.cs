@@ -23,6 +23,7 @@ public class CommandSearchCoverageTests
         ["CopySetup"] = "a server page's Setup... menu (per setup)",
         ["DeleteSetup"] = "a server page's Setup... menu (per setup)",
         ["AutoPortSetup"] = "a server page's Reset to automatic link (per setup)",
+        ["StopTask"] = "a button on a task on the Work page; Stop all tasks is listed",
         ["OpenWorkRequests"] = "a button on a task on the Work page",
         ["Answer"] = "the buttons of a question on the Run page",
         ["ToggleStartupGroup"] = "a group card's menu",

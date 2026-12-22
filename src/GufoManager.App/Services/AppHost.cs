@@ -31,6 +31,8 @@ public sealed class AppHost
     public UsageTracker Usage { get; } = new();
     /// <summary>What agents did (work.json): names and counts.</summary>
     public WorkBook Work { get; }
+    /// <summary>Agents' tasks that Gufo Manager runs.</summary>
+    public TaskRunner Tasks { get; } = new();
     /// <summary>Requests and tokens per program and day (usage.json).</summary>
     public UsageBook UsageBook { get; }
     /// <summary>Speed measurements (speed-history.jsonl in the app's data folder).</summary>

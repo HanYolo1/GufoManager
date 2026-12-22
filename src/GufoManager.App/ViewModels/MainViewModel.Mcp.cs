@@ -93,7 +93,7 @@ public sealed partial class MainViewModel
             CallAsync(name, arguments, new McpCaller { Remote = remote }, ct);
 
         public Task<McpToolResult> CallAsync(string name, JsonObject arguments, McpCaller caller, CancellationToken ct) =>
-            ui.InvokeAsync(() => caller.Connection is { } c ? vm.McpForConnectionAsync(name, arguments, c) : vm.McpCallAsync(name, arguments, caller.Remote)).Task.Unwrap();
+            ui.InvokeAsync(() => caller.Connection is { } c ? vm.McpForConnectionAsync(name, arguments, c, caller.From) : vm.McpCallAsync(name, arguments, caller.Remote)).Task.Unwrap();
     }
 
     private static McpToolResult Json(JsonNode node) => new(node.ToJsonString(McpJson.Indented));

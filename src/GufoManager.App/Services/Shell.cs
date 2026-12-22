@@ -85,7 +85,7 @@ public static class Shell
         Show(text, title, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
 
     /// <summary>The window in use: an open dialog, else the main window; null when none shows.</summary>
-    private static Window? InFront =>
+    internal static Window? InFront =>
         Application.Current?.Windows.OfType<Window>().LastOrDefault(w => w is { IsVisible: true, IsActive: true }) ?? (Application.Current?.MainWindow is { IsVisible: true } m ? m : null);
 
     private static MessageBoxResult Show(string text, string title, MessageBoxButton buttons, MessageBoxImage image) =>

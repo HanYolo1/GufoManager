@@ -1,3 +1,4 @@
+using GufoManager.Core.Servers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -40,6 +41,8 @@ public sealed class McpCaller
     public bool Remote { get; init; }
     /// <summary>The connection whose key was sent; null for programs on this PC and "Existing devices".</summary>
     public Gateway.Connection? Connection { get; init; }
+    /// <summary>The other device's address; null for this PC.</summary>
+    public string? From { get; init; }
     public int MaxBatch { get; init; } = int.MaxValue;
     public int MaxControlCalls { get; init; } = int.MaxValue;
     /// <summary>Redesign: whether the create, edit and delete tools are listed and may run (the app checks its own setting
@@ -58,12 +61,17 @@ public sealed class McpCaller
     /// </summary>
     private static readonly HashSet<string> ForGroups = new(StringComparer.Ordinal)
         { McpServer.ReportTool, "list_models", "list_groups", "recent_errors", "settings_advice", "start_model", "stop_model", "switch_group" };
-    public bool Has(string tool) => Connection is null ? tool != McpServer.ReportTool : Connection.AllModels || ForGroups.Contains(tool);
+    public bool Has(string tool) => Connection is null ? tool != McpServer.ReportTool && !TaskRules.Tools.Contains(tool)
+        : TaskRules.Tools.Contains(tool) ? Connection.Tasks
+        : GroupTools.Contains(tool) ? Connection.MayEdit
+        // Model settings are the user's: no connection changes them.
+        : McpServer.Tools.All(t => t.Name != tool || !t.Manage) && (Connection.AllModels || ForGroups.Contains(tool));
+    private static readonly HashSet<string> GroupTools = new(StringComparer.Ordinal) { "create_group", "edit_group", "delete_group" };
 
     /// <summary>Limits for another device: 20 messages a batch, 3 control calls a request.</summary>
-    public static McpCaller OtherDevice(bool control, Action<string, string, McpToolResult, McpOutcome>? onControl, bool manage = false, Gateway.Connection? connection = null) => new()
+    public static McpCaller OtherDevice(bool control, Action<string, string, McpToolResult, McpOutcome>? onControl, bool manage = false, Gateway.Connection? connection = null, string? from = null) => new()
     {
-        Authorized = control, ReadOnly = !control, Remote = true, MaxBatch = 20, MaxControlCalls = 3, OnControl = onControl, CanManage = control && manage, Connection = connection,
+        Authorized = control, ReadOnly = !control, Remote = true, MaxBatch = 20, MaxControlCalls = 3, OnControl = onControl, CanManage = control && manage, Connection = connection, From = from,
     };
 }
 
@@ -216,6 +224,18 @@ public sealed class McpServer
             "characters): never the user's own words, personal details or secrets. It changes nothing else.",
             Props(1, ("task", Prop("string", "A short name for the task, such as Tidy the notes.")), ("step", Prop("string", "A short name for the step you begin now.")),
                 ("status", new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("working", "done", "failed"), ["description"] = "working (the default), done or failed." })), false),
+        // Tasks: only for a device's connection that may (its own tick), with what the user approved on the PC.
+        new McpTool("task_choices", "What tasks can use",
+            "The agents, folders and groups the user approved for tasks on this PC, by name. start_task takes these names only.", NoArgs(), false),
+        new McpTool("list_tasks", "Your tasks",
+            "The tasks this connection started since Gufo Manager opened: their state, and the agent's answer once done.", NoArgs(), false),
+        new McpTool("start_task", "Start a task",
+            "Starts an agent on this PC with a goal, in a folder. One at a time, for at most an hour. It works with the agent's own permissions. " +
+            "Returns the task's id at once; list_tasks has the answer once it's done.",
+            Props(3, ("agent", Prop("string", "An agent, from task_choices.")), ("folder", Prop("string", "A folder, from task_choices.")),
+                ("goal", Prop("string", "What to do, in your words. It isn't kept.")), ("name", Prop("string", "A short name to show for it. It's kept in the list of tasks.")),
+                ("group", Prop("string", "A group whose models to start first, from task_choices."))), true),
+        new McpTool("stop_task", "Stop a task", "Stops a task this connection started.", OneArg("id", "The task's id, from start_task or list_tasks."), true),
     };
 
     /// <summary>Handles one JSON-RPC message (or a batch); null when there's nothing to send back (a notification or a response).</summary>
@@ -295,7 +315,7 @@ public sealed class McpServer
                 return Result(id, new JsonObject());
             case "tools/list":
                 var list = new JsonArray();
-                foreach (var t in Tools.Where(t => (!caller.ReadOnly || !t.Control) && (!t.Manage || caller.CanManage) && caller.Has(t.Name)))
+                foreach (var t in Tools.Where(t => (!caller.ReadOnly || !t.Control || TaskRules.Tools.Contains(t.Name)) && (!t.Manage || caller.CanManage) && caller.Has(t.Name)))
                     list.Add(new JsonObject
                     {
                         ["name"] = t.Name,
@@ -317,17 +337,18 @@ public sealed class McpServer
                 if (name is null || Tools.All(t => t.Name != name)) return Error(id, -32602, $"Unknown tool: {SafeText.Line(name)}");
                 var args = p["arguments"] as JsonObject ?? new JsonObject();
                 var tool = Tools.First(t => t.Name == name);
-                bool control = tool.Control;
+                // Tasks have their own permission, apart from starting models.
+                bool control = tool.Control, own = TaskRules.Tools.Contains(name);
                 McpToolResult r = McpToolResult.Error("Cancelled after it started; it may have completed. Check list_models.");
                 var outcome = McpOutcome.Cancelled;
                 try
                 {
                     if (!caller.Has(name)) (r, outcome) = (McpToolResult.Error(caller.Connection is null ? "Only for apps and agents with their own key (Gufo Manager's Connect page)."
-                        : "Not for this connection: it may use only some of the user's groups."), McpOutcome.Refused);
-                    else if (control && caller.ReadOnly && caller.Connection is not null)
+                        : "Not for this connection. The user decides what it may do on Gufo Manager's Connect page."), McpOutcome.Refused);
+                    else if (control && !own && caller.ReadOnly && caller.Connection is not null)
                         (r, outcome) = (McpToolResult.Error("This connection may only use models that run. The user can let it start models on Gufo Manager's Connect page."), McpOutcome.Refused);
-                    else if (control && caller.ReadOnly) (r, outcome) = (McpToolResult.Error(NotFromOtherDevices), McpOutcome.Refused);
-                    else if (control && !caller.Authorized) (r, outcome) = (McpToolResult.Error(NeedsToken), McpOutcome.Refused);
+                    else if (control && !own && caller.ReadOnly) (r, outcome) = (McpToolResult.Error(NotFromOtherDevices), McpOutcome.Refused);
+                    else if (control && !own && !caller.Authorized) (r, outcome) = (McpToolResult.Error(NeedsToken), McpOutcome.Refused);
                     else if (tool.Manage && !caller.CanManage) (r, outcome) = (McpToolResult.Error(ManageOff), McpOutcome.Refused);
                     else if (tool.Manage && ++caller.ManageCalls > caller.MaxManageCalls)
                         (r, outcome) = (McpToolResult.Error($"At most {caller.MaxManageCalls} creates, edits or deletes in one request. Send the rest separately."), McpOutcome.Refused);
@@ -347,7 +368,7 @@ public sealed class McpServer
                     // 0.62.0 review: every control call is reported with its own result, refused, failed or cancelled included.
                     if (control && caller.OnControl is { } report)
                     {
-                        var arg = Arg(args, "group") ?? Arg(args, "setup") ?? Arg(args, "name") ?? "";
+                        var arg = Arg(args, "group") ?? Arg(args, "setup") ?? Arg(args, "name") ?? Arg(args, "id") ?? "";
                         try { report(name, SafeText.Line(arg), r, outcome); } catch (Exception) { }
                     }
                 }

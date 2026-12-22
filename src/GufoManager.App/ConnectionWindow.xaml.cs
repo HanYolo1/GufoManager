@@ -33,7 +33,8 @@ public partial class ConnectionWindow : Window
             KindPanel.Visibility = Visibility.Collapsed;
             (editing.Kind switch { ConnectionKind.Device => KindDevice, ConnectionKind.Agent => KindAgent, _ => KindApp }).IsChecked = true;
             NameBox.Text = editing.Name;
-            (editing.MayStart ? LevelStart : LevelUse).IsChecked = true;
+            (editing.MayEdit ? LevelEdit : editing.MayStart ? LevelStart : LevelUse).IsChecked = true;
+            TasksBox.IsChecked = editing.Tasks;
             (editing.AllModels ? AllModels : SomeGroups).IsChecked = true;
             FromBox.Text = editing.OnlyFrom ?? "";
         }
@@ -47,7 +48,8 @@ public partial class ConnectionWindow : Window
     {
         c.Name = ConnectionStore.CleanName(NameBox.Text);
         c.Kind = Kind;
-        c.Level = LevelStart.IsChecked == true ? ConnectionLevel.Start : ConnectionLevel.Use;
+        c.Level = LevelEdit.IsChecked == true ? ConnectionLevel.Edit : LevelStart.IsChecked == true ? ConnectionLevel.Start : ConnectionLevel.Use;
+        c.Tasks = Kind == ConnectionKind.Device && TasksBox.IsChecked == true;
         c.AllModels = AllModels.IsChecked == true;
         c.Groups = c.AllModels ? new() : _groups.Where(g => g.Include).Select(g => g.Id).ToList();
         c.OnlyFrom = From;

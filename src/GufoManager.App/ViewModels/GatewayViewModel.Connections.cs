@@ -70,7 +70,7 @@ public sealed partial class GatewayViewModel
     {
         var groups = _host.Settings.Groups.Where(g => c.Groups.Contains(g.Id)).Select(g => g.Name).ToList();
         return (c.AllModels ? "All models" : groups.Count == 0 ? "No groups, so no models" : string.Join(", ", groups)) +
-            (c.MayStart ? "  ·  use and start" : "  ·  use what runs") + (c.OnlyFrom is { Length: > 0 } f ? $"  ·  only from {f}" : "");
+            (c.MayEdit ? "  ·  use, start and edit groups" : c.MayStart ? "  ·  use and start" : "  ·  use what runs") + (c.Tasks ? _host.Connections.Data.Tasks.FromDevices ? "  ·  run tasks" : "  ·  run tasks (off)" : "") + (c.OnlyFrom is { Length: > 0 } f ? $"  ·  only from {f}" : "");
     }
 
     /// <summary>Saves the list and gives it to the running Gateway, which ends what a removed or narrowed connection still receives.</summary>
@@ -108,6 +108,14 @@ public sealed partial class GatewayViewModel
         if (!c.OnThisPc && !NetworkOn) NetworkOn = true;   // asks first
         RefreshConnections();
         ShowKeyOnce(c, key);
+    }
+
+    /// <summary>A group a connection made is one it may use.</summary>
+    public void AddGroupTo(Connection c, string groupId)
+    {
+        if (Saved.FirstOrDefault(x => x.Id == c.Id) is not { AllModels: false } saved || saved.Groups.Contains(groupId)) return;
+        saved.Groups.Add(groupId);
+        SaveConnections();
     }
 
     private void SaveQuietly()

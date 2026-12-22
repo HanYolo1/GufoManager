@@ -28,6 +28,9 @@ public sealed partial class MainViewModel
         list.Add(new("Go to Connect: on this PC", "Page: set up apps on this PC", () => { ConnectOnPc = true; SelectedTab = Pages.Connect; }));
         Go("Connect: other devices (Gateway)", Pages.Gateway); Go("Settings: privacy", Pages.Privacy);
         Go("Work", Pages.Work, "Page: what your agents do, task by task");
+        Cmd("Start a task...", "Work: a goal for an agent on this PC", Pages.Work, StartTaskCommand);
+        Cmd("Task settings...", "Work: which agents and folders, and whether devices may start tasks", Pages.Work, EditTaskSettingsCommand);
+        Cmd("Stop all tasks", "Work", Pages.Work, StopAllTasksCommand);
         Cmd("Clear the list of agents' tasks...", "Work, asks first", Pages.Work, Work.ClearWorkCommand);
         Go("Monitor: live", Pages.Live); Go("Monitor: requests", Pages.Requests); Go("Monitor: speed and benchmarks", Pages.Benchmarks);
         Go("Monitor: usage", Pages.Usage); Go("Monitor: hardware", Pages.Hardware); Go("Monitor: activity", Pages.Activity);
