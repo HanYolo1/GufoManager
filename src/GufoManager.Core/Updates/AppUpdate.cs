@@ -48,6 +48,8 @@ public static class AppUpdate
                 else if (name.EndsWith("-setup.exe.sha256", StringComparison.OrdinalIgnoreCase) && name.StartsWith("GufoManager-", StringComparison.OrdinalIgnoreCase)) sum = asset;
             }
         if (setup is null || !setup.Url.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase)) return null;
+        // 0.65.3: the checksum too; without one, the download is refused (ExpectedSha256).
+        if (sum is not null && !sum.Url.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase)) sum = null;
         var tag = r.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
         if (GufoCli.ParseVersionNumber(tag) is null) return null;
         return new AppRelease(tag,

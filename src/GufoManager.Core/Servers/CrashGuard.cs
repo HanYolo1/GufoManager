@@ -6,6 +6,16 @@
 /// </summary>
 public sealed class CrashGuard
 {
+    /// <summary>What to do about a server that stopped by itself.</summary>
+    public enum Action { Nothing, Tell, TooMany, Restart }
+
+    /// <summary>
+    /// 0.65.3: decides it in one place. While a Gufo update runs (<paramref name="paused"/>) nothing is done or counted:
+    /// the update stops the servers and starts them again itself.
+    /// </summary>
+    public Action OnStopped(bool paused, bool restartOnCrash, DateTime now) =>
+        paused ? Action.Nothing : !restartOnCrash ? Action.Tell : TryRestart(now) ? Action.Restart : Action.TooMany;
+
     public const int MaxRestarts = 3;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(5);
 

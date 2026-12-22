@@ -123,6 +123,97 @@ public class McpForDevicesTests
     }
 
     [Fact]
+    public void Folders_with_spaces_leave_nothing_behind()
+    {
+        Assert.Equal("can't open <path>/x.gguf: no such file", McpRedact.Text(@"can't open D:\My Models\Secret Project\x.gguf: no such file", null, null));
+        Assert.Equal("<path>/a.gguf and <path>/b.gguf", McpRedact.Text(@"D:\m\a.gguf and E:\My Models\b.gguf", null, null));
+        Assert.Equal("<path>/x.gguf", McpRedact.Text(@"C:\Users\Someone Else\My Models\x.gguf", null, null));
+    }
+
+    [Fact]
+    public void Text_made_to_be_slow_is_redacted_quickly()
+    {
+        McpRedact.Text(@"warm up C:\a b\c gufo serve", null, null);
+        foreach (var slow in new[]
+        {
+            @"C:\a" + string.Concat(Enumerable.Repeat(" b", 80_000)) + @"\",      // took 66 s
+            @"C:\a" + string.Concat(Enumerable.Repeat(" b", 80_000)),
+            string.Concat(Enumerable.Repeat("a.", 80_000)),                        // one long word
+            string.Concat(Enumerable.Repeat("C:", 80_000)),
+            string.Concat(Enumerable.Repeat(@"\\a", 53_000)),
+            string.Concat(Enumerable.Repeat("/home", 32_000)),
+            string.Concat(Enumerable.Repeat("gufo ", 32_000)),
+            "gufo" + new string(' ', 160_000),
+            new string(' ', 160_000) + @"\",
+        })
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var clean = McpRedact.Text(slow, null, null);
+            clock.Stop();
+            Assert.NotEqual(McpRedact.Withheld, clean);   // quick by itself, not cut short by the time limit
+            Assert.True(clock.ElapsedMilliseconds < 200, $"{slow[..12]}... took {clock.ElapsedMilliseconds} ms");
+        }
+    }
+
+    [Fact]
+    public void Paths_relative_to_a_drive_and_quoted_command_lines_are_redacted_too()
+    {
+        Assert.Equal("open <path>/x.gguf", McpRedact.Text(@"open D:secret\My Models\x.gguf", null, null));
+        Assert.Equal("ran <command line>", McpRedact.Text(@"ran C:\Gufo\gufo.exe serve llm --model x", null, null));
+        Assert.Equal("ratio a:b, 10:30", McpRedact.Text("ratio a:b, 10:30", null, null));
+    }
+
+    [Fact]
+    public async Task What_the_caller_sent_comes_back_cut_short()
+    {
+        var server = new McpServer(new FakeTools(), "test");
+        var big = new string('x', 100_000);
+        Assert.True((await server.HandleTextAsync(Call(big), McpCaller.OtherDevice(true, null)))!.Length < 400);
+        Assert.True((await server.HandleTextAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + big + "\"}", McpCaller.OtherDevice(true, null)))!.Length < 400);
+        Assert.True(GatewayHost.ErrorFor("192.168.1.31", big, GatewayRoute.Fail("x", 404)).Length < 400);
+        Assert.True(GatewayHost.ErrorFor("192.168.1.31", big, GatewayRoute.Fail("x", 503)).Length < 400);
+    }
+
+    private sealed class LeakyTools : IMcpTools
+    {
+        public const string Path = @"C:\Users\John Smith\models\secret\m.gguf";
+        public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct) => name switch
+        {
+            "benchmark_results" => Task.FromResult(new McpToolResult(new JsonObject
+            {
+                ["runs"] = new JsonArray(new JsonObject { ["model"] = Path, ["settings"] = "context 64k, --mmproj " + Path, ["tokensPerSecond"] = 61.4 }),
+            }.ToJsonString())),
+            "model_updates" => Task.FromResult(new McpToolResult(new JsonObject { ["aFieldAddedLater"] = "see " + Path }.ToJsonString())),
+            "start_server" => Task.FromResult(McpToolResult.Error("Couldn't create the log folder " + Path)),
+            "stop_server" => Task.FromResult(new McpToolResult("Stopped it; its log is " + Path)),
+            _ => throw new InvalidOperationException("Could not find file '" + Path + "'"),
+        };
+    }
+
+    [Fact]
+    public async Task Every_answer_to_another_device_is_redacted_and_this_pc_gets_the_full_text()
+    {
+        var server = new McpServer(new LeakyTools(), "test");
+        var reported = new List<string>();
+        foreach (var tool in McpServer.Tools.Select(t => t.Name))
+        {
+            string TextOf(string? answer) => (string)JsonNode.Parse(answer!)!["result"]!["content"]![0]!["text"]!;
+            var remote = TextOf(await server.HandleTextAsync(Call(tool), McpCaller.OtherDevice(true, (_, _, r, _) => reported.Add(r.Text))));
+            Assert.DoesNotContain("John", remote);
+            Assert.DoesNotContain("Users", remote);
+            Assert.DoesNotContain("secret", remote);
+            Assert.Contains("m.gguf", remote);   // what it's about still shows
+            Assert.Contains("John Smith", TextOf(await server.HandleTextAsync(Call(tool), true)));
+        }
+        // Activity on this PC keeps the full reason of each control call.
+        Assert.Equal(McpServer.Tools.Count(t => t.Control), reported.Count);
+        Assert.All(reported, r => Assert.Contains("John Smith", r));
+        var numbers = JsonNode.Parse(McpRedact.Answer("{\"runs\":[{\"tokensPerSecond\":61.4,\"imported\":true}]}"))!["runs"]![0]!;
+        Assert.Equal(61.4, (double)numbers["tokensPerSecond"]!);
+        Assert.True((bool)numbers["imported"]!);
+    }
+
+    [Fact]
     public void Error_text_for_other_devices_has_no_paths_or_command_lines()
     {
         var line = @"2026-12-19 [ERROR] failed to load C:\Users\someone\.lmstudio\models\x\model.Q4_K_M.gguf: out of memory";
@@ -216,6 +307,40 @@ public class McpForDevicesTests
         // Filling the table with other addresses doesn't free it.
         for (int i = 0; i < GatewayHost.MaxThrottled + 10; i++) gw.KeyThrottle($"10.{i / 65536 % 256}.{i / 256 % 256}.{i % 256}", failed: true);
         Assert.True(gw.KeyThrottle("2001:db8:1:2::1"));
+    }
+
+    [Fact]
+    public void A_right_key_clears_only_its_own_address_not_the_whole_64()
+    {
+        using var gw = new GatewayHost(0, _ => Task.FromResult(GatewaySnapshot.Empty));
+        const string bad = "2001:db8:1:2::bad", good = "2001:db8:1:2::900d";
+        for (int i = 0; i < GatewayHost.BadKeyLimit - 1; i++) Assert.False(gw.KeyThrottle(bad, failed: true));
+        gw.KeyThrottle(good, ok: true);
+        gw.KeyThrottle(bad, failed: true);
+        Assert.True(gw.KeyThrottle(bad));   // the count went on
+        // A device that mistyped its own key starts over once it gets it right.
+        const string phone = "2001:db8:9:9::1";
+        for (int round = 0; round < 3; round++)
+        {
+            for (int i = 0; i < GatewayHost.BadKeyLimit - 1; i++) Assert.False(gw.KeyThrottle(phone, failed: true));
+            Assert.False(gw.KeyThrottle(phone, ok: true));
+        }
+        Assert.False(gw.KeyThrottle(phone));
+    }
+
+    [Fact]
+    public void Routing_errors_for_other_devices_name_no_servers_or_profiles()
+    {
+        const string full = "Model \"q\" (Main server) isn't running, and it isn't in task profile \"Coding\".";
+        foreach (var status in new[] { 400, 404, 503 })
+        {
+            var route = GatewayRoute.Fail(full, status);
+            Assert.Equal(full, GatewayHost.ErrorFor(null, "q", route));
+            var remote = GatewayHost.ErrorFor("192.168.1.31", "q", route);
+            Assert.DoesNotContain("Main server", remote);
+            Assert.DoesNotContain("Coding", remote);
+        }
+        Assert.Contains("\"q\"", GatewayHost.ErrorFor("192.168.1.31", "q", GatewayRoute.Fail(full, 503)));
     }
 
     [Fact]

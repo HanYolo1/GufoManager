@@ -21,6 +21,12 @@ public interface IGufoValidator
 }
 
 /// <summary>
+/// 0.65.3: the update was cancelled after the versions were switched, so the previous one was put back. Servers were
+/// stopped for the switch; <see cref="UpdateService"/> starts them again.
+/// </summary>
+public sealed class UpdateUndoneException() : OperationCanceledException("The update was cancelled; the previous Gufo is back.");
+
+/// <summary>
 /// Installs and updates Gufo from a release ZIP:
 /// extract to a staging folder next to the Gufo folder, test it there, then swap folders
 /// (the old one becomes a backup), and roll back if the new one doesn't come up.
@@ -140,18 +146,23 @@ public sealed partial class GufoInstaller
             if (backup is not null) CarryOverUserFiles(backup.Path, GufoDir, log);
             log?.Report("Checking the new version in place");
             var report = await _validator.ValidateAsync(GufoDir, expectedVersion, ct).ConfigureAwait(false);
+            // The checks catch a cancel as a failed check (0.65.3): say it was cancelled, not that the new version is bad.
+            if (!report.Passed) ct.ThrowIfCancellationRequested();
             if (!report.Passed)
                 throw new InvalidOperationException("The new version failed its checks in place: " +
                     string.Join("; ", report.Checks.Where(c => !c.Passed).Select(c => $"{c.Name}: {c.Detail}")));
         }
-        catch
+        catch (Exception e)
         {
             if (backup is not null)
             {
                 log?.Report("Putting the previous version back");
-                if (Directory.Exists(GufoDir)) await MoveAsync(GufoDir, StagingDir + ".failed-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)).ConfigureAwait(false);
+                if (Directory.Exists(GufoDir)) await MoveAsync(GufoDir, StagingDir + ".failed-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)).ConfigureAwait(false);
                 await MoveAsync(backup.Path, GufoDir).ConfigureAwait(false);
+                if (e is OperationCanceledException) throw new UpdateUndoneException();
             }
+            // A first install that failed or was cancelled leaves no unchecked Gufo behind (there was none before).
+            else if (Directory.Exists(GufoDir) && !Directory.Exists(StagingDir)) await MoveAsync(GufoDir, StagingDir + ".failed-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)).ConfigureAwait(false);
             throw;
         }
         PruneBackups(_settings().KeepBackups, log);

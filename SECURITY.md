@@ -45,16 +45,22 @@ MCP token, unless **Also let them start, stop and switch profiles** is on too (o
 on). That takes effect only while the Gateway asks for its key and one is set, and MCP control is on in Settings; the
 Gateway's key then stands in for the MCP token. Every control call, refused ones included, is written to Activity
 with the device's address and its own result, from inside the MCP dispatcher, batches included. From other devices
-an MCP request is at most 1 MB (checked while reading), 20 messages a batch and 3 control calls; answers to them
-leave out this PC's paths and user name (`McpRedact`, 0.62.1): `recent_errors` gives error text only, with file
-paths and command lines replaced, and `list_servers` gives a model's file name, not its path. After 5 wrong keys within a minute, the Gateway
+an MCP request is at most 1 MB (checked while reading), 20 messages a batch and 3 control calls; every answer
+to them, refusals and errors included, passes through one filter (`McpRedact`, 0.65.3; before that, only
+`recent_errors` and `list_servers` did): file paths become the file's name, command lines are left out, and so is
+your user name in free text. Ids and names you gave servers and profiles stay, because the device needs them. After 5 wrong keys within a minute, the Gateway
 refuses that address for a minute (429). The MCP endpoint itself stays on 127.0.0.1. The
 Gufo servers themselves keep listening on 127.0.0.1. Other devices get at most 16 connections of their own, and a
 device that isn't allowed is turned away before anything is read. An address blocked on the Gateway page (0.65.0) is refused
 whatever key it sends. Blocking is by exact address: a device can come back with another
 one (a new Wi-Fi or VPN address), so making a new key is the sure way to cut a device off. Blocked addresses aren't
 put in a saved settings file. The wrong-key limit counts IPv6 addresses per /64, so on a home network, where every
-device shares one /64, five wrong keys from one IPv6 device hold back the others for that minute too.
+device shares one /64, five wrong keys from one IPv6 device hold back the others for that minute too. A right key clears the count only when
+all the wrong ones came from that same address (0.65.3). When a request can't be routed, another device is told only
+that the model isn't available, not which servers and profiles there are.
+
+Loading a settings file never changes who may come in, what agent tools may do, where Gufo updates come from or which
+programs other engines run (the last two from 0.65.3): those stay as this PC has them, and the Load window says so.
 
 Each endpoint serves at most 32 connections at once and refuses large requests (MCP 1 MB, Gateway 100 MB),
 so a local program can't tie it up.

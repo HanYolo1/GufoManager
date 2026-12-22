@@ -235,7 +235,7 @@ public sealed class McpServer
                 return Result(id, new JsonObject { ["tools"] = list, ["resultType"] = "complete", ["ttlMs"] = 300000, ["cacheScope"] = "private" });
             case "tools/call":
                 var name = p["name"]?.GetValueKind() == JsonValueKind.String ? (string?)p["name"] : null;
-                if (name is null || Tools.All(t => t.Name != name)) return Error(id, -32602, $"Unknown tool: {name}");
+                if (name is null || Tools.All(t => t.Name != name)) return Error(id, -32602, $"Unknown tool: {SafeText.Line(name)}");
                 var args = p["arguments"] as JsonObject ?? new JsonObject();
                 bool control = Tools.First(t => t.Name == name).Control;
                 McpToolResult r = McpToolResult.Error("Cancelled after it started; it may have completed. Check list_servers.");
@@ -261,9 +261,12 @@ public sealed class McpServer
                     if (control && caller.OnControl is { } report)
                     {
                         var arg = Arg(args, "id") ?? Arg(args, "profile") ?? "";
-                        try { report(name, arg.Length > 100 ? arg[..100] + "…" : arg, r, outcome); } catch (Exception) { }
+                        try { report(name, SafeText.Line(arg), r, outcome); } catch (Exception) { }
                     }
                 }
+                // 0.65.3: every answer to another device, refusals and errors included, leaves here without this PC's paths
+                // and user name. Activity (above) keeps the full text.
+                if (caller.Remote) r = r with { Text = McpRedact.Answer(r.Text) };
                 return Result(id, new JsonObject
                 {
                     ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = r.Text }),
@@ -271,7 +274,7 @@ public sealed class McpServer
                     ["resultType"] = "complete",
                 });
             default:
-                return Error(id, -32601, $"Method not found: {method}");
+                return Error(id, -32601, $"Method not found: {SafeText.Line(method)}");
         }
     }
 
