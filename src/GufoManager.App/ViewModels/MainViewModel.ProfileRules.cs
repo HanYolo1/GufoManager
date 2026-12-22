@@ -65,6 +65,7 @@ public sealed partial class MainViewModel
     private async Task CheckProfileRulesAsync(DateTime now)
     {
         var s = _host.Settings;
+        if (_host.Servers.StartsHeld) return;   // 0.65.4: a Gufo update is swapping versions: look again after it
         if (s.ProfileRules.Count == 0 || !Clock.Due(_rulesAt, now, TimeSpan.FromSeconds(30))) return;
         _rulesAt = now;
         bool? onBattery = PowerState.OnBattery();

@@ -310,6 +310,9 @@ public sealed partial class MainViewModel
     private async Task<McpToolResult> McpStartAsync(string id)
     {
         var t = TextServer;
+        // 0.65.4: refused here, so the agent is told why and no message box opens on this PC.
+        if (_host.Servers.StartsHeld && (id == t.Profile.Id ? t.Profile : OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id)?.Profile) is { IsOtherEngine: false })
+            return McpToolResult.Error(ServerManager.StartsHeldText);
         if (id == t.Profile.Id)
         {
             var what = $"the text server ({t.ModelName})";
@@ -362,6 +365,7 @@ public sealed partial class MainViewModel
         if (profile is null)
             return McpToolResult.Error(profiles.Count == 0 ? "The user has no task profiles." :
                 $"No task profile called \"{SafeText.Line(which)}\". The profiles: {string.Join(", ", profiles.Select(p => p.Name))}.");
+        if (_host.Servers.StartsHeld) return McpToolResult.Error(ServerManager.StartsHeldText);
         FreshMemory();
         var plan = ProfileSwitch.Plan(profile, ServersNow());
         if (plan.NothingToDo) return new McpToolResult($"What runs now is already \"{profile.Name}\".");

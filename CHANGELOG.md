@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.65.4
+
+- **Updating Gufo**: nothing can start a Gufo server while the update or a rollback swaps versions. Before, an app
+  asking through the Gateway, an agent (MCP), a profile rule or a click could start one just then, which could make
+  the update fail. An app's request now waits for the update; the others are told to try again.
+
 ## 0.65.3
 
 - **Loading a settings file** never changes where Gufo updates come from or which programs your other engines run.
