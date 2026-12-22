@@ -84,7 +84,6 @@ public sealed class AppUnderTest : IDisposable
             settings["GatewayPort"] = GatewayPort;
             settings["GatewayNetwork"] = true;
             settings["GatewayRanges"] = new[] { "100.64.0.0/10 NetBird" };
-            settings["GatewayKey"] = "gm-sample-key-for-pictures-0000000000000000";
             Directory.CreateDirectory(local);
             var rows = new List<object>();
             for (int d = 0; d < 7; d++)
@@ -113,6 +112,23 @@ public sealed class AppUnderTest : IDisposable
                 new { Time = now.AddMinutes(-3), Text = "Run: Speech", Problem = false },
             };
             File.WriteAllText(Path.Combine(local, "activity.jsonl"), string.Join("\n", activity.Select(a => JsonSerializer.Serialize(a))) + "\n");
+        }
+        if (Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1")
+        {
+            // Redesign: sample connections (made-up hashes: no key opens them) and the shared key from before
+            Dictionary<string, object?> Conn(string id, string name, string kind, string level, string[] groups, int hash, bool paused = false) => new()
+            { ["Id"] = id, ["Name"] = name, ["Kind"] = kind, ["Level"] = level, ["Groups"] = groups, ["AllModels"] = groups.Length == 0, ["KeyHash"] = new string((char)('0' + hash), 64),
+              ["KeyMade"] = DateTime.UtcNow, ["Approved"] = true, ["Paused"] = paused, ["LastSeen"] = DateTime.UtcNow.AddMinutes(-12) };
+            File.WriteAllText(Path.Combine(Root, "connections.json"), JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["Format"] = 1, ["ExistingKeyHash"] = new string('9', 64),
+                ["Connections"] = new[]
+                {
+                    Conn("phone", "My phone", "Device", "Start", new[] { "voice", "coding" }, 1),
+                    Conn("laptop", "Laptop", "Device", "Use", Array.Empty<string>(), 2, paused: true),
+                    Conn("hermes", "Hermes", "Agent", "Start", new[] { "coding" }, 3),
+                },
+            }));
         }
         File.WriteAllText(Path.Combine(Root, "settings.json"), JsonSerializer.Serialize(settings));
 
@@ -259,6 +275,7 @@ public class SmokeTests(AppUnderTest app)
     /// <summary>Redesign: the views inside a page (Connect's Other devices is the Gateway; Settings' Updates).</summary>
     public static TheoryData<string, string, string> PageViews => new()
     {
+        { "Connect", "Connections", "Add a connection..." },
         { "Connect", "Other devices", "About the Gateway" },
         { "Settings", "Updates", "Check now" },
         { "Connect", "On this PC", "About connected apps" },

@@ -55,7 +55,7 @@ public sealed partial class GatewayViewModel : ObservableObject
 {
     private readonly AppHost _host;
     private readonly Func<GatewaySnapshot> _snapshot;
-    private readonly Func<GatewayServer, int, CancellationToken, Task<string?>> _start;
+    private readonly Func<GatewayServer, GatewayCaller, CancellationToken, Task<string?>> _start;
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private GatewayHost? _gateway;
@@ -74,10 +74,11 @@ public sealed partial class GatewayViewModel : ObservableObject
     /// <summary>Review fix: no names yet (no server running): the page says what to do instead of an empty list.</summary>
     public bool NoNames => Names.Count == 0;
 
-    public GatewayViewModel(AppHost host, Func<GatewaySnapshot> snapshot, Func<GatewayServer, int, CancellationToken, Task<string?>> start)
+    public GatewayViewModel(AppHost host, Func<GatewaySnapshot> snapshot, Func<GatewayServer, GatewayCaller, CancellationToken, Task<string?>> start)
     {
         _host = host; _snapshot = snapshot; _start = start;
-        _timer.Tick += (_, _) => { RefreshNames(); RefreshNetworkStatus(); };
+        _timer.Tick += (_, _) => { RefreshNames(); RefreshNetworkStatus(); RefreshConnections(); };
+        RefreshConnections();
         System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (_, _) => _ui.BeginInvoke(NetworkChanged);
         PortText = host.Settings.GatewayPort.ToString(CultureInfo.InvariantCulture);
         _startOnDemand = host.Settings.GatewayStartOnDemand;
@@ -116,14 +117,13 @@ public sealed partial class GatewayViewModel : ObservableObject
     public bool HasDeviceUrls => DeviceUrls.Count > 0;
     public bool AnyDhcp => DeviceUrls.Any(u => u.Dhcp);
     /// <summary>The sidebar's dot while other devices may use the Gateway.</summary>
-    public string NavBadge => IsOn && NetworkOn ? "•" : "";
-    public string NavBadgeTip => IsOn && NetworkOn ? "Other devices can use your models through the Gateway" : "";
+    public string NavBadge => Waiting > 0 ? Waiting.ToString(CultureInfo.CurrentCulture) : IsOn && NetworkOn ? "•" : "";
+    public string NavBadgeTip => Waiting > 0 ? "A new connection waits for your OK" : IsOn && NetworkOn ? "Other devices can use your models through the Gateway" : "";
     private int _refused;
     private readonly HashSet<string> _refusedFrom = new();
     private DispatcherTimer? _refusedTimer;
     [ObservableProperty] private string _rangeMessage = "";
     [ObservableProperty] private string _ownNetworksText = "";
-    [ObservableProperty] private string _keyText = "";
     public ObservableCollection<GatewayRangeRow> Ranges { get; } = new();
     /// <summary>0.65.0: devices seen since Gufo Manager started, and blocked ones.</summary>
     public ObservableCollection<GatewayDeviceRow> Devices { get; } = new();
@@ -186,12 +186,12 @@ public sealed partial class GatewayViewModel : ObservableObject
     public bool ShowKey => NetworkOn && RequireKey;
 
     /// <summary>Who may come in from other devices, as Settings say; the key only when it's asked for.</summary>
-    public static NetworkAccess Access(Core.Settings.AppSettings s) => new()
+    public static NetworkAccess Access(Core.Settings.AppSettings s, string? existingKeyHash) => new()
     {
         OwnNetwork = s.GatewayOwnNetwork,
         Ranges = s.GatewayRanges.Select(e => IpRange.FromEntry(e).Range).OfType<IpRange>().ToList(),
         Blocked = s.GatewayBlocked.Select(NetworkAccess.BlockKey).OfType<string>().ToHashSet(),
-        Key = s.GatewayKey,
+        KeyHash = existingKeyHash,
         RequireKey = s.GatewayRequireKey,
         Mcp = s.GatewayMcp && s.McpEnabled,
         McpControl = s.GatewayMcpControl && s.McpControl,
@@ -199,8 +199,10 @@ public sealed partial class GatewayViewModel : ObservableObject
         Manage = s.GatewayManage && s.McpManage,
     };
 
+    public NetworkAccess AccessNow => Access(_host.Settings, _host.Connections.Data.ExistingKeyHash);
+
     /// <summary>0.62.0: answers MCP requests from other devices (set by the main view model).</summary>
-    public Func<string, string, bool, string, CancellationToken, Task<string?>>? McpForOthers { get; set; }
+    public Func<string, GatewayCaller, bool, string, CancellationToken, Task<string?>>? McpForOthers { get; set; }
 
     /// <summary>Redesign: the same tools as a REST API at /gufo/v1 (always with the key).</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(RestNote))] private bool _restForDevices;
@@ -314,11 +316,10 @@ public sealed partial class GatewayViewModel : ObservableObject
             _setting = true; NetworkOn = !value; _setting = false;
             return;
         }
-        if (value && RequireKey) EnsureKey();
         _host.Settings.GatewayNetwork = value;
         _host.Save();
         Apply();
-        _host.Activity.Record(value ? $"Gateway: other devices allowed ({Access(_host.Settings).Describe()}{(RequireKey ? ", with the key" : ", no key")})" : "Gateway: other devices no longer allowed");
+        _host.Activity.Record(value ? $"Gateway: other devices allowed ({AccessNow.Describe()}{(RequireKey ? ", with the key" : ", no key")})" : "Gateway: other devices no longer allowed");
     }
 
     partial void OnOwnNetworkChanged(bool value)
@@ -338,16 +339,10 @@ public sealed partial class GatewayViewModel : ObservableObject
             _setting = true; RequireKey = true; _setting = false;
             return;
         }
-        if (value) EnsureKey();
         _host.Settings.GatewayRequireKey = value;
         _host.Save();
         AccessChanged();
         if (NetworkOn) _host.Activity.Record(value ? "Gateway: other devices need the key" : "Gateway: other devices no longer need a key");
-    }
-
-    private void EnsureKey()
-    {
-        if (string.IsNullOrEmpty(_host.Settings.GatewayKey)) { _host.Settings.GatewayKey = "gm-" + Core.Settings.AppSettings.NewMcpToken(); _host.Save(); }
     }
 
     /// <summary>Who's allowed changed: the running Gateway uses it from the next request, and the page's lines follow.</summary>
@@ -360,7 +355,7 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     private void AccessChanged()
     {
-        if (_gateway is { OnNetwork: true }) _gateway.Network = Access(_host.Settings);
+        if (_gateway is { OnNetwork: true }) _gateway.Network = AccessNow;
         RefreshNetworkText();
     }
 
@@ -378,7 +373,7 @@ public sealed partial class GatewayViewModel : ObservableObject
 
         // Only addresses the allow-list accepts: another device using one that's refused would only get an error.
         var port = _host.Settings.GatewayPort;
-        var access = Access(_host.Settings);
+        var access = AccessNow;
         var rows = new List<GatewayAddressRow>();
         if (NetworkOn)
         {
@@ -399,8 +394,7 @@ public sealed partial class GatewayViewModel : ObservableObject
             DeviceUrls.Clear(); foreach (var r in rows) DeviceUrls.Add(r);
             OnPropertyChanged(nameof(HasDeviceUrls)); OnPropertyChanged(nameof(AnyDhcp));
         }
-        var key = _host.Settings.GatewayKey ?? "";
-        KeyText = key.Length <= 10 ? key : key[..7] + new string('•', 12) + key[^4..];
+        OnPropertyChanged(nameof(HasExistingKey)); OnPropertyChanged(nameof(ExistingText));
     }
 
     [RelayCommand]
@@ -432,7 +426,7 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         LocalNetworks.Invalidate();
         RefreshNetworkText();
-        if (_gateway is { OnNetwork: true }) _gateway.Network = Access(_host.Settings);
+        if (_gateway is { OnNetwork: true }) _gateway.Network = AccessNow;
     }
 
     /// <summary>"Listening on your network · 2 devices connected now" (every 2 seconds while the page shows).</summary>
@@ -477,27 +471,6 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (NetworkOn) _host.Activity.Record($"Gateway: devices in {row.Text} no longer allowed");
     }
 
-    [RelayCommand]
-    private void CopyKey()
-    {
-        EnsureKey();
-        Shell.Copy(_host.Settings.GatewayKey!);
-        CopiedText = "Key copied. On the other device, paste it where the app asks for an API key.";
-    }
-
-    [RelayCommand]
-    private void NewKey()
-    {
-        if (!string.IsNullOrEmpty(_host.Settings.GatewayKey) &&
-            !Shell.ConfirmRisky("Devices using the current key stop getting answers until you give them the new one. Make a new key?", "Gateway: other devices"))
-            return;
-        _host.Settings.GatewayKey = "gm-" + Core.Settings.AppSettings.NewMcpToken();
-        _host.Save();
-        AccessChanged();
-        _host.Activity.Record("Gateway: a new key for other devices; the old one no longer works");
-        CopiedText = "New key made. Copy it to the devices you allow.";
-    }
-
     /// <summary>After each request, on the UI thread.</summary>
     public event Action<GatewayRecord>? Served;
 
@@ -513,7 +486,7 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         _host.Settings.GatewayStartOnDemand = value;
         _host.Save();
-        if (_gateway is not null) _gateway.StartOnDemand = value ? _start : null;
+        if (_gateway is not null) _gateway.OthersMayStart = value;
     }
     /// <summary>0.62.0: which stopped servers a request may start.</summary>
     public static readonly string[] StartScopes = { "In the groups in use", "Any of your models" };
@@ -543,12 +516,13 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (!s.GatewayEnabled) { IsOn = false; Status = ""; return; }
         var gw = new GatewayHost(s.GatewayPort, ct => _ui.InvokeAsync(_snapshot, DispatcherPriority.Send, ct).Task);
         gw.Served += r => _ui.BeginInvoke(() => { Add(r); Served?.Invoke(r); });
-        gw.StartOnDemand = s.GatewayStartOnDemand ? _start : null;
+        gw.StartOnDemand = _start;
         gw.Mcp = McpForOthers;
-        // Security review: a key asked for but none stored (a restored or hand-edited file) gets one; until then the
-        // Gateway refuses every other device rather than letting them in without one.
-        if (s.GatewayNetwork && s.GatewayRequireKey) EnsureKey();
-        if (s.GatewayNetwork) gw.Network = Access(s);
+        // A key asked for but none stored refuses every device that isn't a connection.
+        gw.Connections = _host.Connections.Data.Connections;
+        gw.OthersMayStart = s.GatewayStartOnDemand;
+        gw.ApprovalNeeded += (c, from) => _ui.BeginInvoke(() => AskApproval(c.Id, from));
+        if (s.GatewayNetwork) gw.Network = AccessNow;
         try
         {
             gw.Start();
@@ -635,7 +609,8 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     private void Add(GatewayRecord r)
     {
-        var app = r.From is { } from ? "device " + from : AppName(r.ClientPort);
+        var app = r.ConnectionName ?? (r.From is { } from ? "device " + from : AppName(r.ClientPort));
+        if (r.ConnectionId is { } known && r.Status is not (401 or 403)) Seen(known, r.Time);
         if (r.From is { } who && NetworkAccess.BlockKey(who) is { } key && !IsThisPc(key))
         {
             var dev = Devices.FirstOrDefault(d => d.Address == key);

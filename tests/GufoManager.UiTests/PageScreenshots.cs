@@ -54,6 +54,9 @@ public class PageScreenshots(AppUnderTest app)
             }
             Open("Run", "Overview");
             GroupEditor(Path.Combine(dir, $"{width}x{height}-{++n:00}-Group-editor.png"));
+            Open("Connect", "Connections");
+            AddConnection(Path.Combine(dir, $"{width}x{height}-{++n:00}-Connection-add.png"), Path.Combine(dir, $"{width}x{height}-{++n:00}-Connection-key.png"), "Test app " + width);
+            Open("Run", "Overview");
             if (Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1")
                 Question(hwnd, Path.Combine(dir, $"{width}x{height}-{++n:00}-Run-Question.png"), start: width > 1280);
         }
@@ -69,6 +72,7 @@ public class PageScreenshots(AppUnderTest app)
         foreach (var sub in new[] { "Overview", "Settings", "Log", "Benchmarks", "Test chat" }) yield return ("Run", sub);
         // Redesign: the sidebar's pages, and the views inside Connect and Settings
         yield return ("Models", null);
+        yield return ("Connect", "Connections");
         yield return ("Connect", "On this PC");
         yield return ("Connect", "Other devices");
         foreach (var page in new[] { "Privacy", "Usage", "Benchmarks", "Hardware", "Activity" }) yield return (page, null);
@@ -92,6 +96,31 @@ public class PageScreenshots(AppUnderTest app)
         Assert.True(AppUnderTest.Find(heading, "If the model isn't running", ControlType.ComboBox) is not null, "The group's rules don't show");
         Invoke(heading, "Cancel");
         Thread.Sleep(400);
+    }
+
+    /// <summary>Adds an app on this PC: the window, then its key, then its row on the page.</summary>
+    private void AddConnection(string path, string keyPath, string name)
+    {
+        AutomationElement? Open(string title) => Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Descendants, new AndCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Window), new PropertyCondition(AutomationElement.NameProperty, title))));
+        void Pick(AutomationElement w, string radio) =>
+            ((SelectionItemPattern)AppUnderTest.Find(w, radio, ControlType.RadioButton)!.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        Invoke(app.Window, "Add a connection...");
+        var add = Open("Add a connection");
+        Assert.True(add is not null, "Add a connection didn't open. " + app.ErrorLog());
+        ((ValuePattern)AppUnderTest.Find(add!, "Connection name", ControlType.Edit)!.GetCurrentPattern(ValuePattern.Pattern)).SetValue(name);
+        Thread.Sleep(300);
+        Save(new IntPtr(add!.Current.NativeWindowHandle), path);
+        Pick(add, "An app on this PC");
+        Pick(add, "All models");
+        Invoke(add, "Add");
+        var key = Open("Connect " + name);
+        Assert.True(key is not null, "The key didn't show. " + app.ErrorLog());
+        Thread.Sleep(300);
+        Save(new IntPtr(key!.Current.NativeWindowHandle), keyPath);
+        Assert.StartsWith("gm-", ((ValuePattern)AppUnderTest.Find(key, "Key", ControlType.Edit)!.GetCurrentPattern(ValuePattern.Pattern)).Current.Value);
+        Invoke(key, "Done");
+        Assert.True(Wait(() => AppUnderTest.Find(app.Window, "Edit " + name, ControlType.Button)) is not null, "The new connection isn't on the page. " + app.ErrorLog());
     }
 
     /// <summary>An app asks the Gateway for a stopped model whose group asks first: the question shows, and its answer is followed.</summary>

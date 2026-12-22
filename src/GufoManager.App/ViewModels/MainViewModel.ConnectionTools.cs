@@ -1,0 +1,73 @@
+using System.Text.Json.Nodes;
+using GufoManager.Core.Gateway;
+using GufoManager.Core.Mcp;
+using GufoManager.Core.Servers;
+using GufoManager.Core.Util;
+
+namespace GufoManager.App.ViewModels;
+
+/// <summary>What a connection may see and start: its groups, and their models' ids.</summary>
+public sealed record ConnectionScope(List<ModelGroup> Groups, HashSet<string> Models, bool MayStart);
+
+/// <summary>
+/// The agent tools for a connection: the same tools, kept to its groups. Its own permission decides about starting and
+/// stopping (not the switch for programs on this PC), and it never stops what the user started or another group uses.
+/// </summary>
+public sealed partial class MainViewModel
+{
+    private ConnectionScope ScopeOf(Connection c)
+    {
+        var groups = c.AllModels ? _host.Settings.Groups.ToList() : _host.Settings.Groups.Where(g => c.Groups.Contains(g.Id)).ToList();
+        var models = c.AllModels ? _host.Settings.Servers.Select(p => p.Id) : groups.SelectMany(g => g.Models);
+        return new(groups, models.ToHashSet(StringComparer.Ordinal), c.MayStart);
+    }
+
+    private static McpToolResult NotYours(string name) => McpToolResult.Error($"No model or group here is called \"{SafeText.Line(name)}\". list_models and list_groups give the names.");
+
+    private async Task<McpToolResult> McpForConnectionAsync(string name, JsonObject args, Connection c)
+    {
+        // Read again now: it may have been removed or changed while this call waited for its turn.
+        if (_host.Connections.Data.Connections.FirstOrDefault(x => x.Id == c.Id) is not { Approved: true, Paused: false } now || now.KeyHash != c.KeyHash)
+            return McpToolResult.Error("This connection no longer has access.");
+        var scope = ScopeOf(now);
+        if (name is not ("start_model" or "stop_model" or "switch_group"))
+            return McpServer.Tools.First(t => t.Name == name).Control ? McpToolResult.Error("Not for this connection.")
+                : await McpCallAsync(name, args, remote: true, now.AllModels ? null : scope);
+        if (!now.MayStart) return McpToolResult.Error("This connection may only use models that run.");
+        if (_switching) return McpToolResult.Error("A group switch is running in Gufo Manager. Try again once it's done.");
+        var which = McpServer.Arg(args, name == "switch_group" ? "group" : "name");
+        if (which is null) return McpToolResult.Error("Give a name (from list_models or list_groups).");
+
+        McpToolResult result;
+        if (name == "switch_group")
+        {
+            var group = scope.Groups.FirstOrDefault(g => g.Id == which) ?? scope.Groups.FirstOrDefault(g => g.Name.Equals(which, StringComparison.OrdinalIgnoreCase));
+            if (group is null) return NotYours(which);
+            if (!now.AllModels && ModelGroups.Switch(group, ServersNow()).Stop.Any(s => !scope.Models.Contains(s.Id)))
+                return McpToolResult.Error($"Switching to \"{group.Name}\" would stop models this connection can't use, so Gufo Manager didn't switch. Start one of its models instead, or ask the user to switch.");
+            result = await McpSwitchAsync(group.Id, scope.Models);
+        }
+        else
+        {
+            var id = name == "stop_model" ? StopIdFor(which, scope.Models) : SetupIdFor(which);
+            if (id is null || !scope.Models.Contains(id)) return NotYours(which);
+            if (name == "start_model") result = await McpStartAsync(id);
+            else
+            {
+                if (IsUp(id) && !_host.Settings.MayStopHandStarted && !_autoStarted.Contains(id))
+                    return McpToolResult.Error("The user started this model, so Gufo Manager didn't stop it.");
+                if (GroupsInUse(ServersNow(details: false)).Any(g => !scope.Groups.Contains(g) && g.Models.Contains(id)))
+                    return McpToolResult.Error("Something else uses this model, so Gufo Manager didn't stop it.");
+                result = await McpStopAsync(id);
+            }
+        }
+        // An answer that would name a model or group it can't use says less; Activity has the whole of it.
+        return now.AllModels || !NamesOthers(result.Text, scope) ? result
+            : result with { Text = result.IsError ? "Gufo Manager didn't do that. Its Activity page on the PC says why." : "Done. list_models shows what runs." };
+    }
+
+    private bool NamesOthers(string text, ConnectionScope scope) =>
+        _host.Settings.Servers.Where(p => !scope.Models.Contains(p.Id)).SelectMany(p => new[] { p.Name, p.Nickname, p.Model })
+            .Concat(_host.Settings.Groups.Where(g => !scope.Groups.Contains(g)).Select(g => g.Name))
+            .Any(n => n is { Length: > 0 } && text.Contains(n, StringComparison.OrdinalIgnoreCase));
+}

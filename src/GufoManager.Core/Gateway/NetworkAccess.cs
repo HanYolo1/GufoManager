@@ -110,8 +110,10 @@ public sealed class NetworkAccess
         if (a.AddressFamily == AddressFamily.InterNetworkV6 && a.ScopeId != 0) a = new IPAddress(a.GetAddressBytes());
         return a.ToString();
     }
-    /// <summary>The key other devices must send (when <see cref="RequireKey"/>).</summary>
-    public string? Key { get; init; }
+    /// <summary>Sets <see cref="KeyHash"/> from a key.</summary>
+    public string? Key { init => KeyHash = string.IsNullOrEmpty(value) ? null : Keys.Hash(value); }
+    /// <summary>Hash of the key "Existing devices" send (when <see cref="RequireKey"/>).</summary>
+    public string? KeyHash { get; init; }
     /// <summary>A key is asked for. Security review: with none stored, every other device is refused (fails closed).</summary>
     public bool RequireKey { get; init; }
     /// <summary>0.62.0: allowed devices may also use Gufo Manager's MCP tools at /mcp, the reading ones only.</summary>
@@ -119,11 +121,11 @@ public sealed class NetworkAccess
     /// <summary>0.62.0: with <see cref="Mcp"/>, they may also start, stop and switch. Only honoured with a key asked for and set.</summary>
     public bool McpControl { get; init; }
     /// <summary>Whether control through MCP is in effect for other devices: never without a key.</summary>
-    public bool McpControlInEffect => Mcp && McpControl && RequireKey && !string.IsNullOrEmpty(Key);
+    public bool McpControlInEffect => Mcp && McpControl && RequireKey && !string.IsNullOrEmpty(KeyHash);
     /// <summary>Redesign: with <see cref="Mcp"/>, the same tools as a REST API at /gufo/v1 (control as <see cref="McpControlInEffect"/>).</summary>
     public bool Rest { get; init; }
     /// <summary>Whether the REST API is in effect: always with a key, also for reading.</summary>
-    public bool RestInEffect => Mcp && Rest && RequireKey && !string.IsNullOrEmpty(Key);
+    public bool RestInEffect => Mcp && Rest && RequireKey && !string.IsNullOrEmpty(KeyHash);
     /// <summary>Redesign: with control, they may also create, edit and delete groups and setups.</summary>
     public bool Manage { get; init; }
     /// <summary>Only with control in effect (MCP, control, a key asked for and set).</summary>
@@ -141,12 +143,7 @@ public sealed class NetworkAccess
     /// <summary>Whether a request brings the key ("Authorization: Bearer key" or "X-Api-Key: key"); true when none is asked for.</summary>
     public bool KeyOk(string? authorization, string? apiKey)
     {
-        if (!RequireKey) return true;
-        if (string.IsNullOrEmpty(Key)) return false;
-        var sent = apiKey?.Trim();
-        if (string.IsNullOrEmpty(sent) && authorization is { } a && a.TrimStart().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-            sent = a.TrimStart()[7..].Trim();
-        return sent is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(sent), Encoding.UTF8.GetBytes(Key));
+        return !RequireKey || Keys.Matches(Keys.Sent(authorization, apiKey), KeyHash);
     }
 
     /// <summary>The allowed ranges as a list for people: "192.168.1.0/24 (Wi-Fi), 100.64.0.0/10".</summary>

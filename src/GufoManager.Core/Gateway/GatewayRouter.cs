@@ -26,6 +26,22 @@ public sealed record GatewaySnapshot(IReadOnlyList<GatewayServer> Servers, IRead
     /// group in use unless <see cref="StartAny"/>.</summary>
     public bool MayStart(GatewayServer s) => s.Id is not null && (StartAny || InUse.Any(g => g.Models.Contains(s.Id)));
 
+    /// <summary>Whether a request may start a stopped model at all.</summary>
+    public bool StartAllowed { get; init; } = true;
+
+    /// <summary>
+    /// What one connection sees: its groups' models and nothing else, so lists and errors can't tell that others exist.
+    /// Null (a program on this PC, or "Existing devices") sees everything, as before.
+    /// </summary>
+    public GatewaySnapshot For(Connection? c)
+    {
+        if (c is null) return this;
+        var groups = c.AllModels ? AllGroups : AllGroups.Where(g => c.Groups.Contains(g.Id)).ToList();
+        var ids = groups.SelectMany(g => g.Models).ToHashSet(StringComparer.Ordinal);
+        return new GatewaySnapshot(c.AllModels ? Servers : Servers.Where(s => s.Id is { } id && ids.Contains(id)).ToList(),
+            InUse.Where(groups.Contains).ToList(), groups) { StartAny = c.MayStart, StartAllowed = c.MayStart };
+    }
+
     /// <summary>"group Coding", "groups Coding and Voice" or "a group in use", for errors.</summary>
     public string InUseText => InUse.Count == 0 ? "a group in use" : (InUse.Count == 1 ? "group " : "groups ") + GroupSwitch.Join(InUse.Select(g => $"\"{g.Name}\"").ToList());
 

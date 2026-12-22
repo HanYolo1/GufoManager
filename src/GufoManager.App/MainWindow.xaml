@@ -1258,11 +1258,96 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
                 <!-- Redesign: Connect apps and the Gateway in one page -->
                 <StackPanel Orientation="Horizontal" Margin="28,12,28,4">
+                    <RadioButton Content="Connections" Style="{StaticResource Segment}" GroupName="ConnectView" IsChecked="{Binding ConnectList}"
+                                 ToolTip="Phones, other PCs, apps and agents, each with its own key"/>
                     <RadioButton Content="On this PC" Style="{StaticResource Segment}" GroupName="ConnectView" IsChecked="{Binding ConnectOnPc}"
                                  ToolTip="Apps on this PC: set them up to use your models"/>
                     <RadioButton Content="Other devices" Style="{StaticResource Segment}" GroupName="ConnectView" IsChecked="{Binding ConnectOther}"
                                  ToolTip="The Gateway: one address for all your models, for apps here and for other PCs and phones"/>
                 </StackPanel>
+                <!-- Redesign: what may use the models, one row each -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" DataContext="{Binding Gateway}"
+                              Visibility="{Binding DataContext.ConnectList, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource Card}" Margin="{StaticResource PageMargin}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Add a connection..." Style="{StaticResource Primary}" Command="{Binding AddConnectionCommand}" VerticalAlignment="Top"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="What may use your models" Style="{StaticResource Section}" Margin="0"/>
+                                    <Button Style="{StaticResource Info}" AutomationProperties.Name="About connections" Margin="2,-12,0,-12"
+                                            ToolTip="Each phone, PC, app or agent gets its own key and only the groups you choose. Removing one leaves the others working. Keys are shown once; Gufo Manager keeps only a fingerprint of each. Traffic on your network isn't encrypted, so away from home use a VPN such as NetBird, and never open the Gateway's port to the internet."/>
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock Text="Nothing yet. Add your phone, another PC, or an agent: each gets its own key, and only the models you choose." Style="{StaticResource Hint}"
+                                       TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding NoConnections, Converter={StaticResource BoolToVis}}"/>
+                            <WrapPanel Margin="0,8,0,0" Visibility="{Binding ConnectionsNote, Converter={StaticResource TextToVisible}}">
+                                <TextBlock Text="{Binding ConnectionsNote}" Foreground="{DynamicResource SystemFillColorCautionBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <Button Content="Open Other devices" Visibility="{Binding CanLetIn, Converter={StaticResource BoolToVis}}"
+                                        Command="{Binding DataContext.ShowOtherDevicesCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </WrapPanel>
+                            <ItemsControl ItemsSource="{Binding Connections}" Focusable="False" Margin="0,8,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10">
+                                            <DockPanel>
+                                                <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="18" VerticalAlignment="Center" Margin="4,0,14,0"/>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal" Visibility="{Binding Waiting, Converter={StaticResource BoolToVis}}">
+                                                        <Button Content="Allow" Style="{StaticResource Primary}" Margin="8,0,0,0" AutomationProperties.Name="{Binding AllowName}" CommandParameter="{Binding}"
+                                                                Command="{Binding DataContext.AllowConnectionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                                                        <Button Content="Don't allow" Margin="8,0,0,0" AutomationProperties.Name="{Binding RefuseName}" CommandParameter="{Binding}"
+                                                                Command="{Binding DataContext.RefuseConnectionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                                                    </StackPanel>
+                                                    <Button Content="Edit" Margin="8,0,0,0" AutomationProperties.Name="{Binding EditName}" CommandParameter="{Binding}"
+                                                            Command="{Binding DataContext.EditConnectionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                                                    <Button Style="{StaticResource More}" MinWidth="40" Margin="4,0,0,0" ToolTip="More" ui:MenuButton.IsEnabled="True" AutomationProperties.Name="{Binding MoreName}"
+                                                            Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                                        <Button.ContextMenu>
+                                                            <ContextMenu>
+                                                                <MenuItem Header="{Binding PauseText}" CommandParameter="{Binding}" Command="{Binding PlacementTarget.Tag.PauseConnectionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                                                <MenuItem Header="New key..." CommandParameter="{Binding}" Command="{Binding PlacementTarget.Tag.RenewConnectionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                                                <Separator/>
+                                                                <MenuItem Header="Remove..." CommandParameter="{Binding}" Command="{Binding PlacementTarget.Tag.RemoveConnectionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                                            </ContextMenu>
+                                                        </Button.ContextMenu>
+                                                    </Button>
+                                                </StackPanel>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
+                                                    <TextBlock Text="{Binding State}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <!-- the one shared key from before connections -->
+                            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10" Visibility="{Binding HasExistingKey, Converter={StaticResource BoolToVis}}">
+                                <DockPanel>
+                                    <TextBlock Text="&#xE8D7;" Style="{StaticResource Icon}" FontSize="18" VerticalAlignment="Center" Margin="4,0,14,0"/>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="Edit" Margin="8,0,0,0" AutomationProperties.Name="Edit Existing devices"
+                                                Command="{Binding DataContext.ShowOtherDevicesCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                        <Button Style="{StaticResource More}" MinWidth="40" Margin="4,0,0,0" ToolTip="More" ui:MenuButton.IsEnabled="True" AutomationProperties.Name="More for Existing devices">
+                                            <Button.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="New key..." Command="{Binding NewKeyCommand}"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="Remove..." Command="{Binding RemoveExistingKeyCommand}"/>
+                                                </ContextMenu>
+                                            </Button.ContextMenu>
+                                        </Button>
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Existing devices" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding ExistingText}" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" DataContext="{Binding Main}"
                               Visibility="{Binding DataContext.ConnectOnPc, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
                     <StackPanel Margin="{StaticResource PageMargin}">
@@ -1819,11 +1904,11 @@
                                                Visibility="{Binding RangeMessage, Converter={StaticResource TextToVisible}}"/>
                                     <CheckBox IsChecked="{Binding RequireKey}" MinWidth="0" Margin="0,8,0,0" Content="Require a key" AutomationProperties.Name="Require a key from other devices"
                                               ToolTip="Recommended. Devices send the key where their app asks for an API key. Programs on this PC never need it."/>
-                                    <WrapPanel Margin="28,2,0,0" Visibility="{Binding ShowKey, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Text="{Binding KeyText}" FontFamily="{StaticResource Mono}" VerticalAlignment="Center" Margin="0,0,8,4" AutomationProperties.Name="The Gateway's key, partly hidden"/>
-                                        <Button Content="Copy key" Command="{Binding CopyKeyCommand}" Margin="0,0,8,4"/>
-                                        <Button Content="New key..." Command="{Binding NewKeyCommand}" Margin="0,0,0,4"/>
-                                    </WrapPanel>
+                                    <Expander Margin="0,8,0,0" HorizontalAlignment="Stretch" AutomationProperties.Name="What existing devices may do">
+                                        <Expander.Header>
+                                            <TextBlock Text="What existing devices (the shared key) may do" FontWeight="SemiBold"/>
+                                        </Expander.Header>
+                                        <StackPanel>
                                     <CheckBox IsChecked="{Binding McpForDevices}" MinWidth="0" Margin="0,8,0,0" Content="Let them read Gufo Manager's MCP tools"
                                               AutomationProperties.Name="Let other devices read Gufo Manager's MCP tools"
                                               ToolTip="For an app on the other device that speaks MCP: the reading tools (servers, models, GPU memory, groups, errors, benchmarks). Same networks and key as above."/>
@@ -1842,6 +1927,8 @@
                                               ToolTip="For scripts and apps that don't speak MCP: GET /gufo/v1/models, and POST /gufo/v1/models/{name}/start or /stop and /gufo/v1/groups/{name}/switch when starting and stopping is allowed above. Always needs the key."/>
                                     <TextBlock Text="{Binding RestNote}" Style="{StaticResource Hint}" Margin="56,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                                Visibility="{Binding RestNote, Converter={StaticResource TextToVisible}}"/>
+                                        </StackPanel>
+                                    </Expander>
                                     <!-- 0.65.0: devices that used it since Gufo Manager started, and blocked ones -->
                                     <StackPanel Margin="0,10,0,0" Visibility="{Binding HasDevices, Converter={StaticResource BoolToVis}}">
                                         <TextBlock Text="Devices" FontWeight="SemiBold"/>

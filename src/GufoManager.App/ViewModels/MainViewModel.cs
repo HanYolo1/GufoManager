@@ -587,7 +587,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (value == Pages.Usage) Usage.Refresh();
         Hardware.Shown(value == Pages.Hardware);
         Privacy.Shown(value == Pages.Privacy);
-        Gateway.Shown(value == Pages.Connect && ConnectOther);
+        Gateway.Shown(value == Pages.Connect && !ConnectOnPc);
         if (value == Pages.Help) Settings.RefreshEnvironment();
         if (value == Pages.Activity) RefreshActivity();
         if (value == Pages.Benchmarks) TextServer.LoadBenchmarks();

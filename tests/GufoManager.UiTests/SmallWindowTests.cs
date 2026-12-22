@@ -59,6 +59,7 @@ public class SmallWindowTests(AppUnderTest app)
         foreach (var sub in new[] { "Overview", "Settings", "Log", "Benchmarks", "Test chat" }) yield return ("Run", sub);
         // Redesign: the sidebar's pages, and the views inside Connect and Settings
         yield return ("Models", null);
+        yield return ("Connect", "Connections");
         yield return ("Connect", "On this PC");
         yield return ("Connect", "Other devices");
         foreach (var page in new[] { "Privacy", "Usage", "Benchmarks", "Hardware", "Activity" }) yield return (page, null);

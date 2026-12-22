@@ -13,9 +13,19 @@ namespace GufoManager.App.ViewModels;
 public sealed partial class MainViewModel
 {
     // ---- Connect: "On this PC" (connect apps) and "Other devices" (the Gateway)
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ConnectOnPc))] private bool _connectOther;
-    public bool ConnectOnPc { get => !ConnectOther; set { if (value) ConnectOther = false; } }
-    partial void OnConnectOtherChanged(bool value) => Gateway.Shown(SelectedTab == Pages.Connect && value);
+    private enum ConnectView { List, OnPc, Other }
+    private ConnectView _connect;
+    /// <summary>Connect's views: the connections, setting up apps on this PC, and the Gateway.</summary>
+    public bool ConnectList { get => _connect == ConnectView.List; set { if (value) ShowConnect(ConnectView.List); } }
+    public bool ConnectOnPc { get => _connect == ConnectView.OnPc; set { if (value) ShowConnect(ConnectView.OnPc); } }
+    public bool ConnectOther { get => _connect == ConnectView.Other; set { if (value) ShowConnect(ConnectView.Other); } }
+    private void ShowConnect(ConnectView v)
+    {
+        if (_connect == v) return;
+        _connect = v;
+        OnPropertyChanged(nameof(ConnectList)); OnPropertyChanged(nameof(ConnectOnPc)); OnPropertyChanged(nameof(ConnectOther));
+        Gateway.Shown(SelectedTab == Pages.Connect && !ConnectOnPc);
+    }
     /// <summary>The link from On this PC's manual setup to the other devices' addresses (shown on Other devices only).</summary>
     [RelayCommand] private void ShowOtherDevices() => ConnectOther = true;
 

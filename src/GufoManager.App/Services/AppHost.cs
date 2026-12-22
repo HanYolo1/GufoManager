@@ -10,6 +10,8 @@ namespace GufoManager.App.Services;
 public sealed class AppHost
 {
     public SettingsStore Store { get; }
+    /// <summary>What may use the models from outside: in a file of its own, never in backups or saved settings.</summary>
+    public Core.Gateway.ConnectionStore Connections { get; }
     public AppSettings Settings { get; private set; }
     public GufoCli Cli { get; }
     public ServerManager Servers { get; }
@@ -172,6 +174,10 @@ public sealed class AppHost
             if (RedesignBackup is not null && Store.CorruptCopy is null) Store.Save(Settings);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { RedesignBackup = null; App.LogError("Keeping the settings before the redesign", e); }
+        Connections = new Core.Gateway.ConnectionStore(Path.Combine(Path.GetDirectoryName(Store.FilePath)!, Core.Gateway.ConnectionStore.FileName));
+        Connections.Load();
+        try { if (Connections.TakeOver(Settings) && Store.CorruptCopy is null) Store.Save(Settings); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { App.LogError("Moving the Gateway's key", e); }
         var previousVersion = Store.IsNew ? null : Settings.LastVersion;
         try { _historyBase = System.Text.Json.JsonSerializer.Serialize(Settings, SettingsStore.Json); } catch (NotSupportedException) { }
         if (!Store.IsNew && Store.CorruptCopy is null && !backupFailed && Settings.LastVersion != Version) Save();

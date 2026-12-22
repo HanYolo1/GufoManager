@@ -21,6 +21,9 @@ public interface IMcpTools
     /// <summary>0.62.0: the same for a caller on another device (<paramref name="remote"/>), whose answers leave out
     /// what only this PC should see, such as file paths.</summary>
     Task<McpToolResult> CallAsync(string name, JsonObject arguments, bool remote, CancellationToken ct) => CallAsync(name, arguments, ct);
+
+    /// <summary>The same, knowing who asks: a connection sees and starts only its own groups' models.</summary>
+    Task<McpToolResult> CallAsync(string name, JsonObject arguments, McpCaller caller, CancellationToken ct) => CallAsync(name, arguments, caller.Remote, ct);
 }
 
 /// <summary>0.62.1: how a control call ended, for Activity. Cancelled: the caller hung up after it started, so it may have finished.</summary>
@@ -35,6 +38,8 @@ public sealed class McpCaller
     public bool Authorized { get; init; } = true;
     public bool ReadOnly { get; init; }
     public bool Remote { get; init; }
+    /// <summary>The connection whose key was sent; null for programs on this PC and "Existing devices".</summary>
+    public Gateway.Connection? Connection { get; init; }
     public int MaxBatch { get; init; } = int.MaxValue;
     public int MaxControlCalls { get; init; } = int.MaxValue;
     /// <summary>Redesign: whether the create, edit and delete tools are listed and may run (the app checks its own setting
@@ -47,10 +52,18 @@ public sealed class McpCaller
     public Action<string, string, McpToolResult, McpOutcome>? OnControl { get; init; }
     internal int ControlCalls;
 
+    /// <summary>
+    /// The tools a connection limited to some groups gets: those whose answers can be kept to its models. The others
+    /// (benchmarks, updates, GPU memory by server) would name models it can't use.
+    /// </summary>
+    private static readonly HashSet<string> ForGroups = new(StringComparer.Ordinal)
+        { "list_models", "list_groups", "recent_errors", "settings_advice", "start_model", "stop_model", "switch_group" };
+    public bool Has(string tool) => Connection is null || Connection.AllModels || ForGroups.Contains(tool);
+
     /// <summary>Limits for another device: 20 messages a batch, 3 control calls a request.</summary>
-    public static McpCaller OtherDevice(bool control, Action<string, string, McpToolResult, McpOutcome>? onControl, bool manage = false) => new()
+    public static McpCaller OtherDevice(bool control, Action<string, string, McpToolResult, McpOutcome>? onControl, bool manage = false, Gateway.Connection? connection = null) => new()
     {
-        Authorized = control, ReadOnly = !control, Remote = true, MaxBatch = 20, MaxControlCalls = 3, OnControl = onControl, CanManage = control && manage,
+        Authorized = control, ReadOnly = !control, Remote = true, MaxBatch = 20, MaxControlCalls = 3, OnControl = onControl, CanManage = control && manage, Connection = connection,
     };
 }
 
@@ -273,7 +286,7 @@ public sealed class McpServer
                 return Result(id, new JsonObject());
             case "tools/list":
                 var list = new JsonArray();
-                foreach (var t in Tools.Where(t => (!caller.ReadOnly || !t.Control) && (!t.Manage || caller.CanManage)))
+                foreach (var t in Tools.Where(t => (!caller.ReadOnly || !t.Control) && (!t.Manage || caller.CanManage) && caller.Has(t.Name)))
                     list.Add(new JsonObject
                     {
                         ["name"] = t.Name,
@@ -300,7 +313,10 @@ public sealed class McpServer
                 var outcome = McpOutcome.Cancelled;
                 try
                 {
-                    if (control && caller.ReadOnly) (r, outcome) = (McpToolResult.Error(NotFromOtherDevices), McpOutcome.Refused);
+                    if (!caller.Has(name)) (r, outcome) = (McpToolResult.Error("Not for this connection: it may use only some of the user's groups."), McpOutcome.Refused);
+                    else if (control && caller.ReadOnly && caller.Connection is not null)
+                        (r, outcome) = (McpToolResult.Error("This connection may only use models that run. The user can let it start models on Gufo Manager's Connect page."), McpOutcome.Refused);
+                    else if (control && caller.ReadOnly) (r, outcome) = (McpToolResult.Error(NotFromOtherDevices), McpOutcome.Refused);
                     else if (control && !caller.Authorized) (r, outcome) = (McpToolResult.Error(NeedsToken), McpOutcome.Refused);
                     else if (tool.Manage && !caller.CanManage) (r, outcome) = (McpToolResult.Error(ManageOff), McpOutcome.Refused);
                     else if (tool.Manage && ++caller.ManageCalls > caller.MaxManageCalls)
@@ -310,7 +326,7 @@ public sealed class McpServer
                     else
                         try
                         {
-                            r = await _tools.CallAsync(name, (JsonObject)args.DeepClone(), caller.Remote, ct);
+                            r = await _tools.CallAsync(name, (JsonObject)args.DeepClone(), caller, ct);
                             outcome = r.IsError ? McpOutcome.Refused : McpOutcome.Done;
                         }
                         catch (OperationCanceledException) { throw; }

@@ -99,10 +99,12 @@ public sealed partial class MainViewModel
     [RelayCommand] private void CopyContinueRoles() => CopySetup("Continue", HarnessSetup.Continue, r => r.Main is not null || r.Embed is not null || r.Rerank is not null, "text, embeddings or reranker");
 
     /// <summary>servers.json's contents as of now (also MCP's list_models).</summary>
-    private string BuildServerDirectory(bool managerRunning)
+    /// <param name="scope">For a connection limited to some groups: only those, and their models.</param>
+    private string BuildServerDirectory(bool managerRunning, ConnectionScope? scope = null)
     {
         var servers = DirectoryServers();
         var groups = _host.Settings.Groups;
+        if (scope is not null) { servers = servers.Where(s => s.Id is { } id && scope.Models.Contains(id)).ToList(); groups = scope.Groups; }
         var now = groups.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
         var active = groups.FirstOrDefault(p => ModelGroups.State(p, now) == GroupState.Running);
         return ServerDirectory.Build(servers, groups.Select(p => new DirectoryProfile(p.Id, p.Name, p.Models.ToList())),

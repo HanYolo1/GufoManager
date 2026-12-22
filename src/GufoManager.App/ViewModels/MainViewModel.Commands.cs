@@ -23,6 +23,8 @@ public sealed partial class MainViewModel
         var list = new List<PaletteCommand>();
         void Go(string page, int tab, string hint = "Page") => list.Add(new($"Go to {page}", hint, () => SelectedTab = tab));
         Go("Run", Pages.Server); Go("Models", Pages.Models);
+        list.Add(new("Go to Connect: connections", "Page: phones, PCs, apps and agents with their own keys", () => { ConnectList = true; SelectedTab = Pages.Connect; }));
+        Cmd("Add a connection...", "Connect: a phone, another PC, an app or an agent", Pages.Connect, Gateway.AddConnectionCommand);
         list.Add(new("Go to Connect: on this PC", "Page: set up apps on this PC", () => { ConnectOnPc = true; SelectedTab = Pages.Connect; }));
         Go("Connect: other devices (Gateway)", Pages.Gateway); Go("Privacy", Pages.Privacy);
         Go("Usage", Pages.Usage); Go("Benchmarks", Pages.Benchmarks); Go("Hardware", Pages.Hardware); Go("Activity", Pages.Activity);

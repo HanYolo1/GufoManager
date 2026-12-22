@@ -90,25 +90,28 @@ public sealed partial class MainViewModel
         public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct) => CallAsync(name, arguments, false, ct);
 
         public Task<McpToolResult> CallAsync(string name, JsonObject arguments, bool remote, CancellationToken ct) =>
-            ui.InvokeAsync(() => vm.McpCallAsync(name, arguments, remote)).Task.Unwrap();
+            CallAsync(name, arguments, new McpCaller { Remote = remote }, ct);
+
+        public Task<McpToolResult> CallAsync(string name, JsonObject arguments, McpCaller caller, CancellationToken ct) =>
+            ui.InvokeAsync(() => caller.Connection is { } c ? vm.McpForConnectionAsync(name, arguments, c) : vm.McpCallAsync(name, arguments, caller.Remote)).Task.Unwrap();
     }
 
     private static McpToolResult Json(JsonNode node) => new(node.ToJsonString(McpJson.Indented));
 
-    private async Task<McpToolResult> McpCallAsync(string name, JsonObject args, bool remote = false)
+    private async Task<McpToolResult> McpCallAsync(string name, JsonObject args, bool remote = false, ConnectionScope? scope = null)
     {
         switch (name)
         {
             case "list_models":
                 // 0.62.1 review: another device sees model file names, not their paths under this PC's folders.
-                var directory = BuildServerDirectory(managerRunning: true);
+                var directory = BuildServerDirectory(managerRunning: true, scope);
                 return new McpToolResult(remote ? McpRedact.Json(JsonNode.Parse(directory))!.ToJsonString(McpJson.Indented) : directory);
             case "memory_use": return McpMemory();
-            case "list_groups": return McpGroups(remote);
-            case "recent_errors": return await McpRecentErrorsAsync(McpServer.Arg(args, "name") is { } en ? SetupIdFor(en) ?? en : null, remote);
+            case "list_groups": return McpGroups(remote, scope);
+            case "recent_errors": return await McpRecentErrorsAsync(McpServer.Arg(args, "name") is { } en ? SetupIdFor(en) ?? en : null, remote, scope);
             case "benchmark_results": return await McpBenchmarksAsync(McpServer.Arg(args, "model"));
             case "model_updates": return McpModelUpdates();
-            case "settings_advice": return await McpAdviceAsync(McpServer.Arg(args, "name") is { } an ? SetupIdFor(an) ?? an : null);
+            case "settings_advice": return await McpAdviceAsync(McpServer.Arg(args, "name") is { } an ? SetupIdFor(an) ?? an : null, scope);
         }
         if (!_host.Settings.McpControl) return McpToolResult.Error(McpServer.ControlOff);
         if (_switching) return McpToolResult.Error("A group switch is running in Gufo Manager. Try again once it's done.");
@@ -126,9 +129,9 @@ public sealed partial class MainViewModel
     // ---- 0.33.0: read tools for what went wrong, how fast, what's pending, what to change -------------------------
 
     /// <summary>The servers an id picks (all when null), or an error naming the ids there are.</summary>
-    private (List<ServerProfile> Picked, McpToolResult? Error) McpPick(string? id, Func<ServerProfile, bool>? only = null)
+    private (List<ServerProfile> Picked, McpToolResult? Error) McpPick(string? id, Func<ServerProfile, bool>? only = null, ConnectionScope? scope = null)
     {
-        var all = _host.Settings.Servers.Where(p => only?.Invoke(p) ?? true).ToList();
+        var all = _host.Settings.Servers.Where(p => (only?.Invoke(p) ?? true) && (scope is null || scope.Models.Contains(p.Id))).ToList();
         if (id is null) return (all, null);
         var one = all.Where(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).ToList();
         return one.Count > 0 ? (one, null)
@@ -140,9 +143,9 @@ public sealed partial class MainViewModel
 
     /// <param name="remote">0.62.0 review: for another device: no log path, and paths and command lines in the log
     /// lines replaced, so only the error text leaves this PC.</param>
-    private async Task<McpToolResult> McpRecentErrorsAsync(string? id, bool remote = false)
+    private async Task<McpToolResult> McpRecentErrorsAsync(string? id, bool remote = false, ConnectionScope? scope = null)
     {
-        var (picked, err) = McpPick(id);
+        var (picked, err) = McpPick(id, null, scope);
         if (err is not null) return err;
         var procs = await Task.Run(Core.Gufo.GufoProcesses.List);
         var list = new JsonArray();
@@ -221,9 +224,9 @@ public sealed partial class MainViewModel
         });
     }
 
-    private async Task<McpToolResult> McpAdviceAsync(string? id)
+    private async Task<McpToolResult> McpAdviceAsync(string? id, ConnectionScope? scope = null)
     {
-        var (picked, err) = McpPick(id, p => p.Kind == ServerKind.Llm);
+        var (picked, err) = McpPick(id, p => p.Kind == ServerKind.Llm, scope);
         if (err is not null) return err;
         if (picked.Count == 0) return new McpToolResult("There's no text server to advise on.");
         var list = new JsonArray();
@@ -284,10 +287,11 @@ public sealed partial class MainViewModel
     }
 
     /// <param name="remote">For another device: names and text with paths taken out, as for list_models.</param>
-    private McpToolResult McpGroups(bool remote = false)
+    private McpToolResult McpGroups(bool remote = false, ConnectionScope? scope = null)
     {
         var now = ServersNow(details: false);
-        var groups = _host.Settings.Groups;
+        var groups = scope?.Groups ?? _host.Settings.Groups;
+        IEnumerable<string> Names(IEnumerable<ServerNow> all) => all.Select(x => scope is null || scope.Models.Contains(x.Id) ? x.Name : "another model");
         var active = groups.FirstOrDefault(p => ModelGroups.State(p, now) == GroupState.Running);
         var list = new JsonArray();
         foreach (var p in groups)
@@ -310,8 +314,8 @@ public sealed partial class MainViewModel
                 ["id"] = p.Id, ["name"] = p.Name, ["servers"] = servers, ["active"] = p == active,
                 ["startsWithGufoManager"] = p.Id == _host.Settings.StartupGroupId,
                 // Redesign: what a switch now would do, as the switch preview says it
-                ["switchWouldStop"] = new JsonArray(plan.Stop.Select(s => (JsonNode)s.Name).ToArray()),
-                ["switchWouldStart"] = new JsonArray(plan.Start.Select(s => (JsonNode)s.Name).ToArray()),
+                ["switchWouldStop"] = new JsonArray(Names(plan.Stop).Select(s => (JsonNode)s).ToArray()),
+                ["switchWouldStart"] = new JsonArray(Names(plan.Start).Select(s => (JsonNode)s).ToArray()),
                 ["switchTime"] = GroupSwitch.TimeText(plan) is { Length: > 0 } t ? t : null,
             });
         }
@@ -319,7 +323,7 @@ public sealed partial class MainViewModel
         {
             ["activeGroup"] = active?.Name,
             ["groups"] = list,
-            ["controlToolsOn"] = _host.Settings.McpControl,
+            ["controlToolsOn"] = scope?.MayStart ?? _host.Settings.McpControl,
         };
         return Json(remote ? McpRedact.Json(result)! : result);
     }
@@ -349,14 +353,16 @@ public sealed partial class MainViewModel
     private string? SetupIdFor(string name) => Setups.Resolve(_host.Settings, name, Runnable())?.Id;
 
     /// <summary>stop_model: the named setup, or, for a model's name, its setup that runs (the default first).</summary>
-    private async Task<McpToolResult> McpStopNamedAsync(string name)
+    private async Task<McpToolResult> McpStopNamedAsync(string name) =>
+        StopIdFor(name) is { } id ? await McpStopAsync(id) : McpToolResult.Error(NotFound(name));
+
+    private string? StopIdFor(string name, IReadOnlySet<string>? among = null)
     {
         var s = _host.Settings;
         var now = ServersNow(details: false);
         var runningOfModel = Runnable().FirstOrDefault(m => m.Key.Equals(name, StringComparison.OrdinalIgnoreCase) || m.Model.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } model
-            ? Setups.For(s, model).FirstOrDefault(p => now.Any(x => x.Id == p.Id && x.Running)) : null;
-        var id = runningOfModel?.Id ?? SetupIdFor(name);
-        return id is null ? McpToolResult.Error(NotFound(name)) : await McpStopAsync(id);
+            ? Setups.For(s, model).FirstOrDefault(p => (among is null || among.Contains(p.Id)) && now.Any(x => x.Id == p.Id && x.Running)) : null;
+        return runningOfModel?.Id ?? SetupIdFor(name);
     }
 
     private async Task<McpToolResult> McpStartAsync(string id)
@@ -413,7 +419,7 @@ public sealed partial class MainViewModel
         return new McpToolResult($"Stopped {s.Name}.");
     }
 
-    private async Task<McpToolResult> McpSwitchAsync(string which)
+    private async Task<McpToolResult> McpSwitchAsync(string which, IReadOnlySet<string>? mayStop = null)
     {
         var groups = _host.Settings.Groups;
         var group = groups.FirstOrDefault(p => p.Id == which) ?? groups.FirstOrDefault(p => p.Name.Equals(which, StringComparison.OrdinalIgnoreCase));
@@ -424,6 +430,8 @@ public sealed partial class MainViewModel
         using var turn = await _starts.TurnAsync();
         FreshMemory();
         var plan = ModelGroups.Switch(group, ServersNow());
+        // Checked again on the plan that runs: what runs may have changed while this waited for its turn.
+        if (mayStop is not null && plan.Stop.Any(x => !mayStop.Contains(x.Id))) return McpToolResult.Error("That would stop models this connection can't use, so Gufo Manager didn't switch.");
         if (plan.NothingToDo) return new McpToolResult($"What runs now is already \"{group.Name}\".");
         if (plan.CutsSomethingOff)
             return McpToolResult.Error($"Switching to \"{group.Name}\" would stop busy servers ({string.Join("; ", plan.Stop.Where(x => x.Busy is not null).Select(x => $"{x.Name}: {x.Busy}"))}), so Gufo Manager didn't switch.");

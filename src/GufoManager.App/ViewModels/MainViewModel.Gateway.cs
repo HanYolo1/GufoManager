@@ -25,21 +25,21 @@ public sealed partial class MainViewModel
         var mcp = _mcp ??= new McpServer(new LiveMcpTools(this, Dispatcher.CurrentDispatcher), AppVersion.Replace("Gufo Manager ", ""), McpInstructions);
         var ui = Dispatcher.CurrentDispatcher;
         // With control allowed (key asked for and set, MCP control on), the Gateway's key stands in for the MCP token.
-        Gateway.McpForOthers = async (text, from, control, via, ct) =>
+        Gateway.McpForOthers = async (text, by, control, via, ct) =>
         {
             if (!_host.Settings.McpEnabled)
                 return McpServer.Error(null, -32601, "Gufo Manager's MCP tools are turned off in its Settings.").ToJsonString(McpJson.Compact);
             // 0.62.0 review: each control call is written to Activity with its own result, from the dispatch path itself.
             // Redesign: creating, editing and deleting only while that's in effect (read live, like control).
-            bool manage = control && GatewayViewModel.Access(_host.Settings).ManageInEffect && _host.Settings.McpControl;
+            bool manage = control && by.Connection is null && Gateway.AccessNow.ManageInEffect && _host.Settings.McpControl;
             var caller = McpCaller.OtherDevice(control, (tool, arg, r, outcome) => _ = ui.BeginInvoke(() =>
-                _host.Activity.Record($"Gateway: {from} used {via} {tool} {arg}".TrimEnd() + outcome switch
+                _host.Activity.Record($"Gateway: {by.Label} used {via} {tool} {arg}".TrimEnd() + outcome switch
                 {
                     McpOutcome.Done => "",
                     McpOutcome.Cancelled => " (cancelled by the device after it started; it may have completed)",
                     McpOutcome.Failed => $" (failed: {Short(r.Text)})",
                     _ => $" (refused: {Short(r.Text)})",
-                }, outcome != McpOutcome.Done)), manage);
+                }, outcome != McpOutcome.Done)), manage, by.Connection);
             return await mcp.HandleTextAsync(text, caller, ct);
 
             static string Short(string s) => SafeText.Line(s, 120);
@@ -54,14 +54,14 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Called by the Gateway on a worker thread; null when the server answers, else why not.</summary>
-    private Task<string?> GatewayStartAsync(GatewayServer server, int clientPort, CancellationToken ct) =>
-        _gatewayUi.InvokeAsync(() => StartShared(server, clientPort, ct)).Task.Unwrap();
+    private Task<string?> GatewayStartAsync(GatewayServer server, GatewayCaller by, CancellationToken ct) =>
+        _gatewayUi.InvokeAsync(() => StartShared(server, by, ct)).Task.Unwrap();
 
-    private Task<string?> StartShared(GatewayServer server, int clientPort, CancellationToken ct)
+    private Task<string?> StartShared(GatewayServer server, GatewayCaller by, CancellationToken ct)
     {
         if (!_gatewayStarting.TryGetValue(server.Id!, out var task) || task.IsCompleted)
         {
-            task = GatewayStartOnUiAsync(server, Gateway.AppName(clientPort));
+            task = GatewayStartOnUiAsync(server, by.Label ?? Gateway.AppName(by.Port));
             _gatewayStarting[server.Id!] = task;
         }
         return task.WaitAsync(ct);
