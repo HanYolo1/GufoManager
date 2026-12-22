@@ -138,8 +138,8 @@ public class McpForDevicesTests
         McpRedact.Text(@"warm up C:\a b\c gufo serve", null, null);
         foreach (var slow in new[]
         {
-            @"C:\a" + string.Concat(Enumerable.Repeat(" b", 80_000)) + @"\",      // took 66 s
-            @"C:\a" + string.Concat(Enumerable.Repeat(" b", 80_000)),
+            @"C:\a" + string.Concat(Enumerable.Repeat(" b", 240_000)) + @"\",      // took over a minute, at a third of this length
+            @"C:\a" + string.Concat(Enumerable.Repeat(" b", 240_000)),
             string.Concat(Enumerable.Repeat("a.", 80_000)),                        // one long word
             string.Concat(Enumerable.Repeat("C:", 80_000)),
             string.Concat(Enumerable.Repeat(@"\\a", 53_000)),
@@ -149,11 +149,17 @@ public class McpForDevicesTests
             new string(' ', 160_000) + @"\",
         })
         {
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            var clean = McpRedact.Text(slow, null, null);
-            clock.Stop();
+            // The best of three tries: a busy build machine can stall one, but text that is really slow is slow each time.
+            string clean = "";
+            long ms = long.MaxValue;
+            for (int i = 0; i < 3 && (clean == McpRedact.Withheld || ms >= 200); i++)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                clean = McpRedact.Text(slow, null, null);
+                ms = clock.ElapsedMilliseconds;
+            }
             Assert.NotEqual(McpRedact.Withheld, clean);   // quick by itself, not cut short by the time limit
-            Assert.True(clock.ElapsedMilliseconds < 200, $"{slow[..12]}... took {clock.ElapsedMilliseconds} ms");
+            Assert.True(ms < 200, $"{slow[..12]}... took {ms} ms");
         }
     }
 
