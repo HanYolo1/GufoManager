@@ -1,7 +1,7 @@
 <Window x:Class="GufoManager.App.ConnectionWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Add a connection" Width="560" SizeToContent="Height" MaxHeight="700" ResizeMode="NoResize"
+        Title="Add a connection" Width="560" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <DockPanel Margin="24">
         <TextBlock x:Name="Heading" DockPanel.Dock="Top" Text="Add a connection" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
@@ -27,8 +27,6 @@
                              ToolTip="By each group's own rules. It never stops a busy model, one you started yourself (unless you allow that on the Run page), or one another group uses. This counts even when Settings keeps other agents from starting models."/>
                 <RadioButton x:Name="LevelEdit" GroupName="Level" Content="Also make and change groups"
                              ToolTip="Only with the models it may use itself. It never changes a model's settings. Each change is in Activity, with Undo."/>
-                <CheckBox x:Name="TasksBox" Content="Run tasks with your agents" Margin="0,4,0,0" Visibility="{Binding IsChecked, ElementName=KindDevice, Converter={StaticResource BoolToVis}}"
-                          ToolTip="It gives an agent on this PC a goal, with the agents and folders you chose in Work > Task settings. It works once devices may start tasks there, whatever is chosen above. Anyone with this device's key can do it."/>
                 <TextBlock Text="Which models?" FontWeight="SemiBold" Margin="0,16,0,4"/>
                 <RadioButton x:Name="SomeGroups" GroupName="Models" Content="Only these groups" IsChecked="True"/>
                 <ItemsControl x:Name="GroupList" Focusable="False" Margin="28,0,0,4" IsEnabled="{Binding IsChecked, ElementName=SomeGroups}">
@@ -42,6 +40,10 @@
                     <TextBlock Text="Only from (optional)" FontWeight="SemiBold" Margin="0,16,0,4"/>
                     <TextBox x:Name="FromBox" AutomationProperties.Name="Only from this address or network" MinWidth="280" HorizontalAlignment="Left"/>
                     <TextBlock Text="An address or network, such as 192.168.1.31 or 100.64.0.0/10. Empty: any network you allow." Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+                <StackPanel Visibility="{Binding IsChecked, ElementName=KindDevice, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Agent tasks" FontWeight="SemiBold" Margin="0,16,0,4"/>
+                    <CheckBox x:Name="TasksBox" Content="Run tasks with your agents" ToolTip="It gives an agent on this PC a goal, with the agents and folders you chose in Work > Task settings. It works once devices may start tasks there, whatever is chosen above. Anyone with this device's key can do it."/>
                 </StackPanel>
                 <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,12,0,0"
                            Visibility="{Binding IsChecked, ElementName=KindDevice, Converter={StaticResource FalseToVisible}}"

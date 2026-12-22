@@ -117,5 +117,5 @@ public static class SetupEdits
     }
 
     /// <summary>Manage review L2: at most this many groups and setups, made from anywhere.</summary>
-    public const int MaxGroups = 100, MaxSetups = 200;
+    public const int MaxGroups = 100, MaxGroupsEach = 20, MaxSetups = 200;
 }

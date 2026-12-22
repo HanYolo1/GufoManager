@@ -458,8 +458,8 @@ them too.
 - **Agents**: Claude Code and Codex, when their own Windows programs (`claude.exe`, `codex.exe`) are found. They
   are allowed as they are then: one that changed since, such as by an update, runs again once you tick it again. They
   use their own permissions and their own choice of model. Codex only reads files unless its settings allow more.
-- **Folders**: add only ones you trust. Claude Code runs the hooks and tool servers a folder's own settings name,
-  without asking.
+- **Folders**: add only ones you trust. For tasks you start here, Claude Code runs the hooks and tool servers a
+  folder's own settings name, without asking. Folders with Gufo's or Gufo Manager's own files can't be added.
 - **Let devices start tasks** (off by default): then a device whose connection has **Run tasks with your agents**
   can start one, one at a time and ten an hour at most, choosing from the agents and folders above by name. It can't send a program, an
   option or a path. It works over a VPN (100.64.0.0/10, which NetBird and Tailscale use) only, unless you also
@@ -578,18 +578,6 @@ In Test chat, when two text servers run, tick **Blind** next to **Compare**. Bot
 as "Answer A" and "Answer B", in a random order and without names, tokens or time, so only the text can be judged.
 Pick **A**, **B** or **About the same** to see which server gave which; Test chat counts the votes for this
 session. A model that shows its reasoning and one that doesn't can still be told apart by that.
-
-## Group rules
-
-**Group rules...** (the "..." menu beside Stop all on the Run page) sets when a group fits: a time window ("from 9:00 to
-18:00 on weekdays"; "22:00 to 7:00" runs past midnight), on battery, or plugged in. When a rule starts to apply,
-Gufo Manager suggests its group once: a line by the groups with **Switch...** and **Not now**, and a
-notification. Nothing switches unless you say so.
-
-Tick **Switch on its own** on a rule to let it switch without asking. It never stops a server that's answering
-requests or being used, and won't push GPU memory past your warning; then it only suggests, and says why. Each
-switch is in Activity, and the Undo bar runs what ran before again. Untick a rule to pause it. Rules loaded from
-another PC's settings only suggest until switching is allowed again here.
 
 ## Why is it slow?
 

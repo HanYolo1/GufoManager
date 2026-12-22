@@ -20,6 +20,11 @@ public sealed partial class MainViewModel
 
     private TaskSettings TaskSettings => _host.Connections.Data.Tasks;
 
+    /// <summary>Folders tasks never work in, with where this copy of Gufo Manager and its settings are.</summary>
+    private IReadOnlyList<string> ClosedToTasks() => TaskRules.Closed(McpClientConfig.Home,
+        Core.Settings.OwnData.Folders(_host.Store, _host.Settings).Select(f => f.Path)
+            .Append(Path.GetDirectoryName(_host.Connections.Path) ?? "").Append(AppContext.BaseDirectory).Append(_host.Settings.GufoDir));
+
     private void WireTasks()
     {
         _host.Tasks.Changed += t => _gatewayUi.BeginInvoke(() =>
@@ -55,7 +60,7 @@ public sealed partial class MainViewModel
         var place = TaskRules.FolderNames(TaskSettings.Folders).FirstOrDefault(f => f.Name.Equals(folder, StringComparison.OrdinalIgnoreCase));
         if (place.Path is null) return $"No folder called \"{SafeText.Line(folder)}\" is approved for tasks.";
         if (!Directory.Exists(place.Path)) return $"The folder {place.Name} isn't there any more.";
-        if (TaskRules.FolderProblem(place.Path, McpClientConfig.Home, TaskRules.Closed(McpClientConfig.Home)) is not null)
+        if (TaskRules.FolderProblem(place.Path, McpClientConfig.Home, ClosedToTasks()) is not null)
             return $"The folder {place.Name} can't be used any more. The user can choose it again in Task settings.";
         bool changes = by is not null && TaskSettings.MayChange(place.Path);
         var args = TaskRules.ArgsFor(a.Name, by is not null, changes)!;
@@ -139,7 +144,7 @@ public sealed partial class MainViewModel
         var paths = found.Concat(TaskSettings.Agents).Select(a => a.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var hashes = await Task.Run(() => paths.ToDictionary(p => p, p => TaskRules.HashOf(p) ?? "", StringComparer.OrdinalIgnoreCase));
         foreach (var a in found) a.Sha256 = hashes[a.Path];
-        var w = new TaskSettingsWindow(TaskSettings.Copy(), found, hashes) { Owner = Shell.InFront };
+        var w = new TaskSettingsWindow(TaskSettings.Copy(), found, hashes, ClosedToTasks()) { Owner = Shell.InFront };
         if (w.ShowDialog() != true) return;
         var before = Say(TaskSettings);
         _host.Connections.Data.Tasks = w.Result;
@@ -164,6 +169,9 @@ public sealed partial class MainViewModel
 
     // ---- groups, for a connection that may edit them
 
+    /// <summary>How many groups each connection made since Gufo Manager opened, so one can't use up every place.</summary>
+    private readonly Dictionary<string, int> _groupsMade = new();
+
     /// <summary>
     /// A connection makes, changes or deletes a group. It can put in only models it may use itself, and can't give another
     /// connection more than that one has.
@@ -180,8 +188,11 @@ public sealed partial class MainViewModel
         var how = $" (by {c.Name})";
         if (name == "create_group")
         {
+            if (_groupsMade.GetValueOrDefault(c.Id) >= SetupEdits.MaxGroupsEach)
+                return McpToolResult.Error($"This connection made {SetupEdits.MaxGroupsEach} groups since Gufo Manager opened, the most it can. Change one of them, or ask the user.");
             var had = _host.Settings.Groups.Select(g => g.Id).ToHashSet();
             var made = McpCreateGroup(args, how);
+            if (!made.IsError) _groupsMade[c.Id] = _groupsMade.GetValueOrDefault(c.Id) + 1;
             // It may use what it made: every model in it was its own already.
             if (!made.IsError && !c.AllModels && _host.Settings.Groups.FirstOrDefault(g => !had.Contains(g.Id)) is { } g) Gateway.AddGroupTo(c, g.Id);
             return made;

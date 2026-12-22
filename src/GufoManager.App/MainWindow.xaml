@@ -1645,7 +1645,7 @@
                                     </DockPanel>
                                     <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="4,2,4,4">
                                         Settings &gt; Connections &gt; Add Connection &gt; the llama.cpp / OpenAI-compatible server option &gt; the base URL.
-                                        If Unsloth also loads its own model, stop Gufo first: they share the GPU's memory.
+                                        Chat there with the models Gufo runs. Don't load a model in Studio at the same time: both use the GPU's memory.
                                     </TextBlock>
                                 </StackPanel>
                                 <!-- Other agent tools -->

@@ -22,6 +22,7 @@ public partial class ConnectionWindow : Window
     public ConnectionWindow(Connection? editing, IReadOnlyList<Connection> all, IReadOnlyList<ModelGroup> groups)
     {
         InitializeComponent();
+        MaxHeight = Math.Max(500, SystemParameters.WorkArea.Height - 32);
         _editing = editing; _all = all;
         _groups = groups.Select(g => new GroupChoice(g, editing?.Groups.Contains(g.Id) == true)).ToList();
         GroupList.ItemsSource = _groups;

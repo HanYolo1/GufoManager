@@ -110,7 +110,7 @@ public sealed partial class MainViewModel
                 // 0.62.1 review: another device sees model file names, not their paths under this PC's folders.
                 var directory = BuildServerDirectory(managerRunning: true, scope);
                 return new McpToolResult(remote ? McpRedact.Json(JsonNode.Parse(directory))!.ToJsonString(McpJson.Indented) : directory);
-            case "memory_use": return McpMemory();
+            case "memory_use": return await McpMemoryAsync();
             case "list_groups": return McpGroups(remote, scope);
             case "recent_errors": return await McpRecentErrorsAsync(McpServer.Arg(args, "name") is { } en ? SetupIdFor(en) ?? en : null, remote, scope);
             case "benchmark_results": return await McpBenchmarksAsync(McpServer.Arg(args, "model"));
@@ -263,15 +263,9 @@ public sealed partial class MainViewModel
         });
     }
 
-    private void FreshMemory()
+    private async Task<McpToolResult> McpMemoryAsync()
     {
-        if (_memory is null || Clock.Due(_memoryAt, DateTime.Now, TimeSpan.FromSeconds(15)))
-            ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
-    }
-
-    private McpToolResult McpMemory()
-    {
-        FreshMemory();
+        await FreshMemoryAsync();
         if (_memory is not { } m)
             return new McpToolResult("GPU memory isn't known yet: Gufo Manager learns the GPU's size once the text server has loaded a model.");
         var servers = new JsonArray();
@@ -333,10 +327,10 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Why a start would go past the GPU memory warning, or null when it wouldn't (or nothing is known).</summary>
-    private string? McpMemoryRefusal(ServerProfile p, string what)
+    private async Task<string?> McpMemoryRefusalAsync(ServerProfile p, string what)
     {
         if (_host.Settings.GpuTotalBytes <= 0) return null;
-        FreshMemory();
+        await FreshMemoryAsync();
         if (_memory is not { } known) return null;
         var plan = WithPending(known);
         var estimate = EstimateFor(p);
@@ -390,8 +384,8 @@ public sealed partial class MainViewModel
             if (t.Busy) return McpToolResult.Error("The text server is in the middle of starting or stopping. Try again shortly.");
             if (t.ValidationText.Length > 0) return McpToolResult.Error($"The text server's settings need fixing in Gufo Manager first: {t.ValidationText}");
             if (t.FailedLastCheck) return McpToolResult.Error($"{t.ModelName}'s files failed their last check, so Gufo Manager won't start it through MCP. The user can repair it on the Models page.");
-            if (McpMemoryRefusal(t.Profile, what) is { } refusal) return McpToolResult.Error(refusal);
-            await t.StartForSwitchAsync();
+            if (await McpMemoryRefusalAsync(t.Profile, what) is { } refusal) return McpToolResult.Error(refusal);
+            if (await t.StartForSwitchAsync(ask: false) is { } why) return McpToolResult.Error($"{Cap(what)} didn't start: {why}");
             NoteStart(t.Profile, auto: true);
             McpNotify($"started {what}");
             return new McpToolResult($"Starting {what} on port {t.Profile.Port}. It's ready when list_models shows it running.");
@@ -399,8 +393,8 @@ public sealed partial class MainViewModel
         if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id) is not { Profile: { } p } row) return McpToolResult.Error(NotFound(id));
         var name = $"the {p.Kind.DisplayName()} server ({p.Model}, port {row.Port})";
         if (row.IsRunning) return new McpToolResult($"{Cap(name)} is already running.");
-        if (McpMemoryRefusal(p, name) is { } r2) return McpToolResult.Error(r2);
-        if (await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err) return McpToolResult.Error($"{Cap(name)} didn't start: {err}");
+        if (await McpMemoryRefusalAsync(p, name) is { } r2) return McpToolResult.Error(r2);
+        if (await OtherServers.StartForSwitchAsync(row) is { } err) return McpToolResult.Error($"{Cap(name)} didn't start: {err}");
         NoteStart(p, auto: true);
         McpNotify($"started {name}");
         await PollAsync();
@@ -439,7 +433,7 @@ public sealed partial class MainViewModel
         using var turn = await TurnWithinAsync(TimeSpan.FromMinutes(2), default);
         if (turn is null) return McpToolResult.Error(OthersStarting);
         if (still?.Invoke() == false) return McpToolResult.Error(NoAccess);
-        FreshMemory();
+        await FreshMemoryAsync();
         var plan = ModelGroups.Switch(group, ServersNow());
         // Checked again on the plan that runs: what runs may have changed while this waited for its turn.
         if (mayStop is not null && plan.Stop.Any(x => !mayStop.Contains(x.Id))) return McpToolResult.Error("That would stop models this connection can't use, so Gufo Manager didn't switch.");

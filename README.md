@@ -58,7 +58,6 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 - [Context calculator](docs/guide.md#servers): the GPU memory a context and sessions need, before you start.
 - [Groups](docs/guide.md#groups): switch sets of models in one click, after a one-line preview; Help
   me pick suggests your models for each use; export and import without keys or addresses.
-- [Group rules](docs/guide.md#group-rules): suggest a group by time of day or power source.
 - [Benchmarks](docs/guide.md#benchmarks): speed and Gufo's quality check in one table, with run-to-run comparison.
 - [Blind A/B test](docs/guide.md#blind-ab-test): two servers answer the same message; pick the better one unseen.
 - [Why is it slow?](docs/guide.md#why-is-it-slow): heat, power mode, other programs, a full context, in plain words.

@@ -86,6 +86,17 @@ public class AgentTasksTests
     }
 
     [Fact]
+    public void Gufo_Managers_own_folders_cant_be_task_folders()
+    {
+        // A test copy keeps its settings beside the program, not in AppData.
+        var closed = TaskRules.Closed(@"C:\Users\me", new[] { @"C:\Dev\copy\settings", @"C:\Dev\copy\app\", @"C:\Gufo", "" });
+        string? Problem(string d) => TaskRules.FolderProblem(d, @"C:\Users\me", closed, _ => false);
+        foreach (var bad in new[] { @"C:\Dev", @"C:\dev\COPY", @"C:\Dev\copy\settings", @"C:\Dev\copy\settings\x", @"C:\Dev\copy\app", @"C:\Gufo", @"C:\Gufo\models" })
+            Assert.True(Problem(bad) is not null, bad);
+        foreach (var fine in new[] { @"C:\Dev2", @"C:\Projects\notes", @"C:\Users\me\code" }) Assert.Null(Problem(fine));
+    }
+
+    [Fact]
     public void Taking_the_tick_the_key_or_the_connection_away_ends_a_devices_task()
     {
         TaskSettings Set(params string[] ticked) => new() { FromDevices = true, Folders = { @"C:\code", @"C:\code\site" }, ChangeFolders = ticked.ToList() };

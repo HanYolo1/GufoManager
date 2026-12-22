@@ -96,12 +96,16 @@ public static class TaskRules
         return Known.Select(k => new TaskAgent { Name = k.Name, Path = folders.Select(d => Path.Combine(d, k.File)).FirstOrDefault(exists) ?? "" }).Where(a => a.Path.Length > 0).ToList();
     }
 
-    /// <summary>Folders no agent works in, nor in one that holds them: Windows, programs, and apps' settings and keys.</summary>
-    public static IReadOnlyList<string> Closed(string home) => new[]
+    /// <summary>
+    /// Folders no agent works in, nor in one that holds them: Windows, programs, and apps' settings and keys. A task that
+    /// could change Gufo Manager's own could give itself more.
+    /// </summary>
+    /// <param name="own">Where Gufo Manager and Gufo are, and their settings: beside the program in a test copy, so not always in AppData.</param>
+    public static IReadOnlyList<string> Closed(string home, IEnumerable<string> own) => new[]
         {
             Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86,
             Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData,
-        }.Select(Environment.GetFolderPath).Concat(new[] { "AppData", ".claude", ".codex", ".ssh" }.Select(d => Path.Combine(home, d))).Where(d => d.Length > 0).ToList();
+        }.Select(Environment.GetFolderPath).Concat(new[] { "AppData", ".claude", ".codex", ".ssh" }.Select(d => Path.Combine(home, d))).Concat(own).Where(d => !string.IsNullOrWhiteSpace(d)).ToList();
 
     /// <summary>Why a folder can't be one agents work in; null when it can. Checked when it's chosen and at every start.</summary>
     /// <param name="isLink">Whether this folder is a link to another place.</param>
@@ -112,7 +116,7 @@ public static class TaskRules
         if (full.StartsWith(@"\\", StringComparison.Ordinal)) return "Choose a folder on this PC, not on the network.";
         if (string.Equals(Path.GetPathRoot(full), full, StringComparison.OrdinalIgnoreCase)) return "A whole drive is too much. Choose a folder in it.";
         if (Models.OwnModels.Inside(home, full)) return "Your whole user folder is too much. Choose a folder in it.";
-        if (closed.Any(c => Models.OwnModels.Inside(full, c) || Models.OwnModels.Inside(c, full))) return "Windows, programs and apps' own folders can't be one.";
+        if (closed.Any(c => Models.OwnModels.Inside(full, c) || Models.OwnModels.Inside(c, full))) return "Windows, programs and apps' own folders can't be one, nor a folder that holds them.";
         // A short name (PROGRA~1) or a link could stand for any of those.
         isLink ??= d => new DirectoryInfo(d).LinkTarget is not null;
         for (var d = full; Path.GetDirectoryName(d) is { } up; d = up)

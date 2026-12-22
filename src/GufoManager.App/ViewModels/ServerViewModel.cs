@@ -756,15 +756,35 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>For a profile switch (the preview already asked): stop, with no question.</summary>
     public Task StopForSwitchAsync() => IsManagedRunning && !Busy ? StopAsync() : Task.CompletedTask;
 
-    /// <summary>For a profile switch: start without the memory question (the damaged-files one still asks).</summary>
-    public Task StartForSwitchAsync() => State == ServerState.Stopped && !Busy ? StartAsync(askMemory: false) : Task.CompletedTask;
+    /// <summary>
+    /// For a group switch, an app or an agent: starts without the memory question and without a message. Returns why it
+    /// didn't start, null once it starts (or already runs), and "" when the user said no to damaged files.
+    /// </summary>
+    /// <param name="ask">The user is there: damaged files are asked about. Otherwise they're a reason not to start.</param>
+    public async Task<string?> StartForSwitchAsync(bool ask)
+    {
+        if (IsManagedRunning) return null;
+        if (State == ServerState.External) return "a server started outside Gufo Manager is on its port";
+        if (State != ServerState.Stopped || Busy) return "it's in the middle of starting or stopping";
+        Save();
+        if (ValidationText.Length > 0) return ValidationText;
+        if (FailedLastCheck && !ask) return "its model's files failed their last check. Repair them on the Models page";
+        if (ask && !OkToRunModel()) return "";
+        return await StartCoreAsync();
+    }
 
-    private async Task StartAsync(bool askMemory = true)
+    private async Task StartAsync()
     {
         Save();
         if (ValidationText.Length > 0) { Shell.Info(ValidationText); return; }
         if (!OkToRunModel()) return;
-        if (askMemory && !_host.OkToStart(Profile)) return;
+        if (!_host.OkToStart(Profile)) return;
+        if (await StartCoreAsync() is { } err) Shell.Info(err);
+    }
+
+    /// <summary>The start itself; returns why it failed, or null.</summary>
+    private async Task<string?> StartCoreAsync()
+    {
         CanUndo = false;
         Busy = true;
         try
@@ -773,8 +793,8 @@ public sealed partial class ServerViewModel : ObservableObject
             _crashed = false; CrashCheckOffered = false;
             _crashGuard.Reset();
             var err = await Task.Run(() => _host.Servers.Start(Profile));
-            if (err is not null) Shell.Info(err);
-            else { _host.Activity.Record($"Started {Name}: {Profile.Model} on port {Profile.Port}"); ShowStarting("Loading the model..."); }
+            if (err is null) { _host.Activity.Record($"Started {Name}: {Profile.Model} on port {Profile.Port}"); ShowStarting("Loading the model..."); }
+            return err;
         }
         finally { Busy = false; RefreshCommands(); }
     }

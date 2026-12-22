@@ -14,10 +14,41 @@ public sealed record SwitchPlan(IReadOnlyList<ServerNow> Stop, IReadOnlyList<Ser
 {
     public bool NothingToDo => Stop.Count == 0 && Start.Count == 0;
     public bool CutsSomethingOff => Stop.Any(s => s.Busy is not null);
+
+    /// <summary>Whether this plan does nothing the user didn't agree to: no other stop or start, and nobody cut off they didn't know of.</summary>
+    public bool StaysWithin(SwitchPlan agreed) =>
+        Stop.All(s => agreed.Stop.Any(a => a.Id == s.Id && (s.Busy is null || a.Busy is not null))) && Start.All(s => agreed.Start.Any(a => a.Id == s.Id));
 }
 
 public static class GroupSwitch
 {
+    /// <summary>
+    /// The queue's turn for a switch the user agreed to, held until the whole switch is done, so no start for an app is
+    /// decided halfway. What runs may have changed while it waited: a plan that would then do more is asked about again,
+    /// without holding the turn meanwhile. Null when the user says no to that.
+    /// </summary>
+    /// <param name="now">The plan as things are now, and whether it passes the memory warning.</param>
+    /// <param name="ask">Asks about such a plan; true to go on.</param>
+    public static async Task<(IDisposable Turn, SwitchPlan Plan)?> TurnForAsync(StartQueue queue, SwitchPlan agreed, bool agreedPastWarning,
+        Func<Task<(SwitchPlan Plan, bool PastWarning)>> now, Func<SwitchPlan, bool> ask)
+    {
+        while (true)
+        {
+            var turn = await queue.TurnAsync();
+            bool keep = false;
+            SwitchPlan plan; bool past;
+            try
+            {
+                (plan, past) = await now();
+                keep = plan.StaysWithin(agreed) && (agreedPastWarning || !past);
+                if (keep) return (turn, plan);
+            }
+            finally { if (!keep) turn.Dispose(); }
+            if (!ask(plan)) return null;
+            (agreed, agreedPastWarning) = (plan, past);
+        }
+    }
+
     /// <summary>GPU memory in use after the switch: now, less what stops, plus what starts (estimates; unknown counts 0).</summary>
     public static long UsedAfter(SwitchPlan plan, long usedNow) =>
         Math.Max(0, usedNow - plan.Stop.Sum(s => s.GpuBytes) + plan.Start.Sum(s => s.Estimate?.Bytes ?? 0));

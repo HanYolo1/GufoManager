@@ -161,7 +161,7 @@ public sealed partial class MainViewModel
     /// <summary>Stops servers the Gateway started once they've been unused for the minutes the user set.</summary>
     private async Task GatewayIdleStopAsync()
     {
-        if (_gatewayStarted.Count == 0) return;
+        if (_gatewayStarted.Count == 0 || _switching) return;
         int minutes = _host.Settings.GatewayIdleMinutes;
         var now = DateTime.Now;
         var servers = ServersNow();

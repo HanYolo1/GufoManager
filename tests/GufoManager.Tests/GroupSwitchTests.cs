@@ -82,4 +82,67 @@ public class GroupSwitchTests
         var empty = new AppSettings { GufoDir = @"C:\Gufo", ModelsDir = @"C:\m" };
         Assert.Contains("groups: (none) → Art [image embedding]", SettingsTransfer.Differences(empty, back));
     }
+
+    private static ServerNow Now(string id, bool running = false, string? busy = null) => new(id, id, running, busy);
+    private static SwitchPlan Plan(ServerNow[] stop, ServerNow[] start) => new(stop, start, Array.Empty<ServerNow>());
+
+    [Fact]
+    public void A_plan_stays_within_what_was_agreed()
+    {
+        var agreed = Plan(new[] { Now("a", true), Now("b", true, "1 request") }, new[] { Now("c") });
+        Assert.True(agreed.StaysWithin(agreed));
+        Assert.True(Plan(new[] { Now("b", true) }, Array.Empty<ServerNow>()).StaysWithin(agreed));   // less is fine
+        Assert.False(Plan(new[] { Now("a", true, "1 request") }, Array.Empty<ServerNow>()).StaysWithin(agreed));   // it got busy
+        Assert.False(Plan(new[] { Now("d", true) }, Array.Empty<ServerNow>()).StaysWithin(agreed));
+        Assert.False(Plan(Array.Empty<ServerNow>(), new[] { Now("d") }).StaysWithin(agreed));
+    }
+
+    [Fact]
+    public async Task No_start_is_decided_while_a_switch_runs()
+    {
+        var q = new StartQueue();
+        var plan = Plan(new[] { Now("a", true) }, new[] { Now("b") });
+        var go = await GroupSwitch.TurnForAsync(q, plan, false, () => Task.FromResult((plan, false)), _ => throw new InvalidOperationException("asked again"));
+        var app = q.TurnAsync();
+        Assert.False(app.IsCompleted);
+        go!.Value.Turn.Dispose();
+        using (await app.WaitAsync(TimeSpan.FromSeconds(5))) { }
+    }
+
+    [Fact]
+    public async Task A_switch_waits_for_a_start_and_asks_again_only_when_it_would_do_more()
+    {
+        var q = new StartQueue();
+        var plan = Plan(new[] { Now("a", true) }, new[] { Now("b") });
+        var more = Plan(new[] { Now("a", true), Now("phone", true) }, new[] { Now("b") });
+        foreach (var yes in new[] { true, false })
+        {
+            var start = await q.TurnAsync();
+            int asked = 0;
+            var waiting = GroupSwitch.TurnForAsync(q, plan, false, () => Task.FromResult((more, false)), p =>
+            {
+                asked++;
+                Assert.Same(more, p);
+                using var free = q.TurnAsync();   // an open question doesn't hold others up
+                Assert.True(free.IsCompleted);
+                free.Result.Dispose();
+                return yes;
+            });
+            Assert.False(waiting.IsCompleted);
+            Assert.Equal(0, asked);
+            start.Dispose();
+            var go = await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal((1, yes), (asked, go is not null));
+            go?.Turn.Dispose();
+            using (await q.TurnAsync().WaitAsync(TimeSpan.FromSeconds(5))) { }   // a no gives the turn back
+        }
+        // Past the memory warning only now: asked too, but not when that was agreed to.
+        int warned = 0;
+        (await GroupSwitch.TurnForAsync(q, plan, false, () => Task.FromResult((plan, true)), _ => ++warned > 0))!.Value.Turn.Dispose();
+        (await GroupSwitch.TurnForAsync(q, plan, true, () => Task.FromResult((plan, true)), _ => ++warned > 0))!.Value.Turn.Dispose();
+        Assert.Equal(1, warned);
+        // Reading what runs failed: nobody is left waiting.
+        await Assert.ThrowsAsync<IOException>(() => GroupSwitch.TurnForAsync(q, plan, false, () => throw new IOException(), _ => true));
+        using (await q.TurnAsync().WaitAsync(TimeSpan.FromSeconds(5))) { }
+    }
 }

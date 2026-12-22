@@ -56,7 +56,7 @@ public sealed partial class GatewayViewModel
             c.Kind switch { ConnectionKind.Device => "\uE8EA", ConnectionKind.Agent => "\uE99A", _ => "\uE737" },
             Describe(c) + (c is { Approved: true, Paused: false } ? "  ·  " + (c.LastSeen is { } t ? "used " + Ago(t.ToLocalTime()) : "not used yet") : ""),
             // A second line only for what needs a look.
-            _asking.TryGetValue(c.Id, out var from) ? $"Wants to connect from {from}" : c.Paused ? "Paused" : c.Expired(now) ? "Its key wasn't used in time: make a new one"
+            _asking.TryGetValue(c.Id, out var from) ? $"Wants to connect from {from}. Allow it only if that's its address" : c.Paused ? "Paused" : c.Expired(now) ? "Its key wasn't used in time: make a new one"
                 : !c.Approved ? "Waiting for its first use" : "",
             _asking.ContainsKey(c.Id), c.Paused)).ToList();
         if (!rows.SequenceEqual(Connections)) { Connections.Clear(); foreach (var r in rows) Connections.Add(r); }
@@ -208,7 +208,7 @@ public sealed partial class GatewayViewModel
         if (Saved.FirstOrDefault(c => c.Id == id) is not { Approved: false, Paused: false } c || !_asking.TryAdd(id, from)) return;
         RefreshConnections();
         _host.Activity.Record($"{c.Name} wants to connect from {from}");
-        _host.RaiseNotify("Gufo Manager", $"{c.Name} wants to connect from {from}. Allow it on the Connect page.", page: Pages.Connect);
+        _host.RaiseNotify("Gufo Manager", $"{c.Name} wants to connect from {from}. If that's its address, allow it on the Connect page.", page: Pages.Connect);
     }
 
     /// <summary>Last use, saved at most every 5 minutes.</summary>

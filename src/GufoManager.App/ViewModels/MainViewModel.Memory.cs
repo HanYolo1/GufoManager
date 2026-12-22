@@ -22,6 +22,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] private double _memoryWarnFraction = 0.9;
     private MemoryPlan? _memory;
     private DateTime _memoryAt;
+    private long _memoryTick = long.MinValue / 2;
 
     private static readonly System.Windows.Media.Brush[] ServerFills = new[] { "#3B82F6", "#8B5CF6", "#14B8A6", "#F59E0B", "#EC4899", "#22C55E" }
         .Select(c => { var b = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(c)); b.Freeze(); return (System.Windows.Media.Brush)b; }).ToArray();
@@ -99,8 +100,22 @@ public sealed partial class MainViewModel
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
     }
 
+    /// <summary>Reads the GPU's memory now. Windows can take a second to answer, so never on the window's thread.</summary>
+    private async Task ReadMemoryAsync()
+    {
+        var (used, byPid) = await Task.Run(() => (GpuMemory.AdapterUsed(), GpuMemory.ByProcess()));
+        ApplyMemory(used, byPid);
+    }
+
+    /// <summary>The same, when the last numbers are more than 15 seconds old.</summary>
+    private async Task FreshMemoryAsync()
+    {
+        if (_memory is null || Clock.Due(_memoryAt, DateTime.Now, TimeSpan.FromSeconds(15))) await ReadMemoryAsync();
+    }
+
     private void ApplyMemory(long? used, Dictionary<int, long> byPid)
     {
+        _memoryTick = Environment.TickCount64;
         _lastGpu = byPid;
         _memoryAt = DateTime.Now;
         var s = _host.Settings;

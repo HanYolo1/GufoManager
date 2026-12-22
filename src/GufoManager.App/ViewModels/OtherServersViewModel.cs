@@ -415,14 +415,14 @@ public sealed partial class OtherServersViewModel : ObservableObject
         r.Outside is { } o ? GufoProcesses.KillAndWaitAsync(new[] { o.Pid }, new[] { o.ParentPid }) : Task.CompletedTask;
 
     /// <summary>For a group switch: starts a managed server without the memory question; returns an error or null.</summary>
-    public string? StartForSwitch(OtherServerRow r)
+    public async Task<string?> StartForSwitchAsync(OtherServerRow r)
     {
         if (r.Profile is not { } p || r.IsRunning) return null;
         r.StopRequested = false;
         r.CanUndo = false;
         r.Guard.Reset();
         r.IdleNote = null;
-        return _host.Servers.Start(p);
+        return await Task.Run(() => _host.Servers.Start(p));
     }
 
     [RelayCommand]

@@ -305,7 +305,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private static readonly string ElevatedWarning = RunningElevated
+    // Not in the page pictures: their machine always runs as administrator.
+    private static readonly string ElevatedWarning = RunningElevated && !(Core.Settings.SettingsStore.TestRoot is not null && Environment.GetEnvironmentVariable("GUFOMANAGER_SCREENS") is { Length: > 0 })
         ? "Gufo Manager is running as administrator. Close it and start it normally (not \"Run as administrator\"): " +
           "servers it starts now run as administrator, and a normal Gufo Manager or terminal can't see or stop them. Nothing it does needs admin rights."
         : "";

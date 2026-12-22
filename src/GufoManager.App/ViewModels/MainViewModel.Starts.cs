@@ -79,11 +79,12 @@ public sealed partial class MainViewModel
     private MemoryPlan WithPending(MemoryPlan m) =>
         PendingBytes() is > 0 and var more ? new MemoryPlan(m.Total, Math.Max(m.Used, m.ServersBytes) + more, m.Servers, m.WarnPercent) : m;
 
-    /// <summary>GPU memory that may still be used before the warning, from fresh numbers; null when the GPU's size isn't known.</summary>
-    private long? RoomNow()
+    /// <summary>GPU memory that may still be used before the warning, from numbers at most 2 seconds old; null when the GPU's size isn't known.</summary>
+    /// <param name="fresh">Read them again now, such as after a stop.</param>
+    private async Task<long?> RoomNowAsync(bool fresh = false)
     {
         if (_host.Settings.GpuTotalBytes <= 0) return null;
-        ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
+        if (fresh || Environment.TickCount64 - _memoryTick > 2000) await ReadMemoryAsync();
         return _memory is { Total: > 0 } m ? (long)(m.Total * (m.WarnPercent / 100.0)) - Math.Max(m.Used, m.ServersBytes) - PendingBytes() : null;
     }
 
@@ -124,12 +125,14 @@ public sealed partial class MainViewModel
             {
                 if (turn is null) return $"{name} can't start yet. {OthersStarting}";
                 ct.ThrowIfCancellationRequested();
+                // Before the rest is read, so nothing changes between that and the decision.
+                var room = IsUp(p.Id) ? null : await RoomNowAsync();
+                ct.ThrowIfCancellationRequested();
                 // Read again at each turn: the connection may have been removed or changed while this waited.
                 var scope = by is null ? null : ScopeNow(by);
                 if (by is not null && !(scope is { MayStart: true } && scope.Models.Contains(p.Id))) return $"{name} wasn't started: {by.Name} may no longer start it.";
                 if (IsUp(p.Id)) return null;
                 if (!p.IsOtherEngine && _host.Servers.StartsHeld) return $"{name} can't start yet: {ServerManager.StartsHeldText}";
-                var room = RoomNow();
                 var now = ServersNow();
                 var group = ModelGroups.ForStart(p.Id, GroupsInUse(now), scope?.Groups ?? _host.Settings.Groups);
                 rules = group?.Rules ?? _host.Settings.NewGroupRules;
@@ -195,10 +198,9 @@ public sealed partial class MainViewModel
     private async Task<string?> StartNowAsync(ServerProfile p)
     {
         if (p.Id != TextServer.Profile.Id)
-            return OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == p.Id) is { } row ? await Task.Run(() => OtherServers.StartForSwitch(row)) : "it no longer exists in Gufo Manager";
+            return OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == p.Id) is { } row ? await OtherServers.StartForSwitchAsync(row) : "it no longer exists in Gufo Manager";
         for (int i = 0; TextServer.Busy && i < 60; i++) await Task.Delay(500);
-        await TextServer.StartForSwitchAsync();
-        return null;
+        return await TextServer.StartForSwitchAsync(ask: false);
     }
 
     /// <summary>Stops these, each only if it answers nothing at that moment, then waits for Windows to report the memory free.</summary>
@@ -232,7 +234,7 @@ public sealed partial class MainViewModel
         finally { foreach (var id in held) Gateway.Unhold(id, stopped.Contains(id) ? forName : null); }
         for (int i = 0; i < 15; i++)
         {
-            if (RoomNow() is not { } room || room >= need) return true;
+            if (await RoomNowAsync(fresh: true) is not { } room || room >= need) return true;
             await Task.Delay(1000);
         }
         return false;

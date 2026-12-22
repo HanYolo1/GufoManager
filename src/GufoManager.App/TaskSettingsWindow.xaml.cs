@@ -22,8 +22,8 @@ public sealed partial class TaskAgentChoice(TaskAgent agent, bool include, bool 
                 + (TaskRules.ArgsFor(Name, true, true) is { } more ? $"\nWhere it may change files: {Of(more)}" : "");
         }
     }
-    /// <summary>The program that runs, and whether it's another than the one approved.</summary>
-    public string Line => changed ? Path + "\nIt changed since you allowed it, perhaps with an update. Tick it to allow it as it is now." : Path;
+    /// <summary>Said when it's another program than the one approved; empty otherwise.</summary>
+    public string Note => changed ? "It changed since you allowed it, perhaps with an update. Tick it to allow it as it is now." : "";
     public string Path => Agent.Path;
     [ObservableProperty] private bool _include = include;
 }
@@ -42,11 +42,14 @@ public partial class TaskSettingsWindow : Window
 {
     private readonly List<TaskAgentChoice> _agents;
     private readonly ObservableCollection<TaskFolderChoice> _folders;
+    private readonly IReadOnlyList<string> _closed;
     public TaskSettings Result { get; }
 
-    public TaskSettingsWindow(TaskSettings now, IReadOnlyList<TaskAgent> found, IReadOnlyDictionary<string, string> hashes)
+    public TaskSettingsWindow(TaskSettings now, IReadOnlyList<TaskAgent> found, IReadOnlyDictionary<string, string> hashes, IReadOnlyList<string> closed)
     {
         InitializeComponent();
+        MaxHeight = Math.Max(500, SystemParameters.WorkArea.Height - 32);
+        _closed = closed;
         Result = now;
         // One approved before stays as it was approved, even if another copy of it is found first now.
         _agents = now.Agents.Where(a => File.Exists(a.Path)).Select(a =>
@@ -66,7 +69,7 @@ public partial class TaskSettingsWindow : Window
     private void AddFolder_Click(object sender, RoutedEventArgs e)
     {
         if (Shell.PickFolder("A folder agents may work in", null) is not { } folder) return;
-        if (TaskRules.FolderProblem(folder, McpClientConfig.Home, TaskRules.Closed(McpClientConfig.Home)) is { } no) { Shell.Info(no, "Task settings"); return; }
+        if (TaskRules.FolderProblem(folder, McpClientConfig.Home, _closed) is { } no) { Shell.Info(no, "Task settings"); return; }
         if (TaskRules.SyncedBy(folder) is { } service
             && !Shell.ConfirmRisky($"This folder is in {service}. Anyone who can change files in it can give an agent instructions, and what an agent writes there is uploaded. Add it?", "Task settings")) return;
         if (!_folders.Any(f => f.Path.Equals(folder, StringComparison.OrdinalIgnoreCase))) _folders.Add(new(folder, false));

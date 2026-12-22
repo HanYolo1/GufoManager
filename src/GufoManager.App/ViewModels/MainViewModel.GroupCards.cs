@@ -170,7 +170,8 @@ public sealed partial class MainViewModel
     {
         var s = _host.Settings;
         if (s.StartupGroupId is not { } id || s.Groups.FirstOrDefault(p => p.Id == id) is not { } group) return;
-        RefreshMemoryNow();
+        using var turn = await _starts.TurnAsync();
+        await FreshMemoryAsync();
         var plan = ModelGroups.Start(group, ServersNow());
         if (plan.NothingToDo) return;
         if (PastWarning(plan))
@@ -179,7 +180,7 @@ public sealed partial class MainViewModel
             return;
         }
         _host.Activity.Record($"Starting the startup group {group.Name}");
-        var errors = await RunPlanAsync(group, plan, GroupAction.Start);
+        var errors = await RunPlanAsync(group, plan, GroupAction.Start, unattended: true);
         await PollAsync();
         if (errors.Count > 0) _host.RaiseNotify("Startup group", $"Some of \"{group.Name}\" didn't start: {string.Join("; ", errors)}", problem: true, page: Pages.Server);
     }

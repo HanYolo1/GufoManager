@@ -76,16 +76,21 @@ public sealed partial class MainViewModel
         var group = GroupOf(arg);
         if (group is null || _switching) return;
         if (_host.Servers.StartsHeld) { Shell.Info(ServerManager.StartsHeldText); return; }
-        RefreshMemoryNow();
+        await FreshMemoryAsync();
+        if (_switching) return;
         var plan = ModelGroups.Switch(group, ServersNow());
         if (plan.NothingToDo) { Shell.Info($"What runs now is already \"{group.Name}\"."); return; }
-        var question = GroupSwitch.Preview(group.Name, plan, _memory);
-        bool risky = plan.CutsSomethingOff || PastWarning(plan);
         // Redesign: the preview can be turned off; a switch that cuts something off or passes the memory warning still asks.
-        if ((risky || _host.Settings.AskBeforeSwitch) && !(risky ? Shell.ConfirmRisky(question, "Switch group") : Shell.Confirm(question, "Switch group"))) return;
-        if (!risky && !_host.Settings.AskBeforeSwitch) _host.Activity.Record($"Switching to {group.Name} (without asking, as set on the Run page)");
-
-        var errors = await RunPlanAsync(group, plan);
+        bool Ask(SwitchPlan p)
+        {
+            bool risky = p.CutsSomethingOff || PastWarning(p);
+            if (!risky && !_host.Settings.AskBeforeSwitch) { _host.Activity.Record($"Switching to {group.Name} (without asking, as set on the Run page)"); return true; }
+            var question = GroupSwitch.Preview(group.Name, p, _memory);
+            return risky ? Shell.ConfirmRisky(question, "Switch group") : Shell.Confirm(question, "Switch group");
+        }
+        if (!Ask(plan) || await TurnForAsync(plan, () => ModelGroups.Switch(group, ServersNow()), Ask) is not { } go) return;
+        SwitchErrors errors;
+        using (go.Turn) errors = await RunPlanAsync(group, go.Plan);
         await PollAsync();
         if (errors.Cancelled)
         {
@@ -108,11 +113,14 @@ public sealed partial class MainViewModel
     {
         if (GroupOf(arg) is not { } group || _switching) return;
         if (_host.Servers.StartsHeld) { Shell.Info(ServerManager.StartsHeldText); return; }
-        RefreshMemoryNow();
+        await FreshMemoryAsync();
+        if (_switching) return;
         var plan = ModelGroups.Start(group, ServersNow());
         if (plan.NothingToDo) return;
-        if (PastWarning(plan) && !Shell.ConfirmRisky(GroupSwitch.StartPreview(group.Name, plan, _memory), "Start group")) return;
-        var errors = await RunPlanAsync(group, plan, GroupAction.Start);
+        bool Ask(SwitchPlan p) => !PastWarning(p) || Shell.ConfirmRisky(GroupSwitch.StartPreview(group.Name, p, _memory), "Start group");
+        if (!Ask(plan) || await TurnForAsync(plan, () => ModelGroups.Start(group, ServersNow()), Ask) is not { } go) return;
+        SwitchErrors errors;
+        using (go.Turn) errors = await RunPlanAsync(group, go.Plan, GroupAction.Start);
         await PollAsync();
         if (errors.Count > 0) await OfferRetryAsync($"Some of \"{group.Name}\" didn't start", errors);
         else if (errors.StartedIds.Count > 0 && !errors.Cancelled) OtherServers.WatchSwitch(group.Name, errors.StartedIds);
@@ -129,17 +137,29 @@ public sealed partial class MainViewModel
             if (plan.Keep.Count > 0) Shell.Info($"Another running group also uses {GroupSwitch.Join(plan.Keep.Select(k => k.Name).ToList())}, so nothing was stopped. Stop it from its own row instead.", "Stop group");
             return;
         }
-        if (plan.CutsSomethingOff && !Shell.ConfirmRisky(GroupSwitch.StopPreview(group.Name, plan), "Stop group")) return;
-        await RunPlanAsync(group, plan, GroupAction.Stop);
+        bool Ask(SwitchPlan p) => !p.CutsSomethingOff || Shell.ConfirmRisky(GroupSwitch.StopPreview(group.Name, p), "Stop group");
+        if (!Ask(plan) || await TurnForAsync(plan, () => ModelGroups.Stop(group, ServersNow(), _host.Settings.Groups, StartedGroups()), Ask) is not { } go) return;
+        using (go.Turn) await RunPlanAsync(group, go.Plan, GroupAction.Stop);
         await PollAsync();
     }
 
     private static ModelGroup? GroupOf(object? arg) => arg switch { GroupCard c => c.Group, GroupChip c => c.Group, ModelGroup g => g, _ => null };
 
-    private void RefreshMemoryNow()
+    /// <summary>The queue's turn for a plan the user agreed to, asked about again if waiting for it changed what it would do.</summary>
+    private async Task<(IDisposable Turn, SwitchPlan Plan)?> TurnForAsync(SwitchPlan agreed, Func<SwitchPlan> plan, Func<SwitchPlan, bool> ask)
     {
-        if (_memory is null || Clock.Due(_memoryAt, DateTime.Now, TimeSpan.FromSeconds(15)))
-            ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
+        // Other clicks and agents wait meanwhile, but not the start that has the turn now.
+        _switching = true; SwitchText = "Waiting for a start that's under way...";
+        try
+        {
+            return await GroupSwitch.TurnForAsync(_starts, agreed, PastWarning(agreed), async () =>
+            {
+                await FreshMemoryAsync();
+                var now = plan();
+                return (now, PastWarning(now));
+            }, ask);
+        }
+        finally { _switching = false; SwitchText = ""; }
     }
 
     private bool PastWarning(SwitchPlan plan) =>
@@ -154,17 +174,28 @@ public sealed partial class MainViewModel
     {
         if (_switching) return;
         var plan = GroupSwitch.StopAll(ServersNow());
+        IDisposable? turn = null;
         var outside = OtherServers.OutsideRunning();
         var outsideNames = outside.Select(r => $"{r.KindTitle} on port {r.Port} ({r.Model}), {r.StartedBy}").ToList();
         if (plan.Stop.Count == 0 && outside.Count == 0) { Shell.Info("No servers are running."); return; }
         bool stopManaged = false;
         if (plan.Stop.Count > 0)
         {
-            var question = GroupSwitch.StopAllPreview(plan, outsideNames);
-            stopManaged = plan.CutsSomethingOff ? Shell.ConfirmRisky(question, "Stop all") : Shell.Confirm(question, "Stop all");
+            bool Ask(SwitchPlan p)
+            {
+                var question = GroupSwitch.StopAllPreview(p, outsideNames);
+                return p.CutsSomethingOff ? Shell.ConfirmRisky(question, "Stop all") : Shell.Confirm(question, "Stop all");
+            }
+            stopManaged = Ask(plan);
             if (!stopManaged) return;
         }
         bool stopOutside = outside.Count > 0 && Shell.ConfirmRisky(GroupSwitch.StopOutsidePreview(outsideNames), "Stop servers started elsewhere");
+        if (stopManaged)
+        {
+            bool AskAgain(SwitchPlan p) => Shell.ConfirmRisky(GroupSwitch.StopAllPreview(p, outsideNames), "Stop all");
+            if (await TurnForAsync(plan, () => GroupSwitch.StopAll(ServersNow()), AskAgain) is not { } go) return;
+            (turn, plan) = go;
+        }
 
         _host.Activity.Record($"Stop all: {plan.Stop.Count} server(s) Gufo Manager runs" + (stopOutside ? $", {outside.Count} started elsewhere" : ""));
         _switching = true;
@@ -185,7 +216,7 @@ public sealed partial class MainViewModel
                     catch (Exception e) { Shell.Error($"Couldn't stop the {r.KindTitle} server on port {r.Port}: {ErrorHints.Explain(e)}"); }
                 }
         }
-        finally { _switching = false; SwitchText = ""; _chipsKey = ""; }
+        finally { _switching = false; SwitchText = ""; _chipsKey = ""; turn?.Dispose(); }
         await PollAsync();
     }
 
@@ -227,27 +258,29 @@ public sealed partial class MainViewModel
             if (_switching) { Shell.Info("Another switch is running; try again when it's done."); return; }
             var next = new SwitchErrors();
             _switching = true;
+            IDisposable? turn = null;
             try
             {
+                turn = await _starts.TurnAsync();
                 // The rows again, after the question: a poll may have rebuilt the list meanwhile.
                 foreach (var r in Rows())
                 {
                     if (r.IsRunning) continue;
                     SwitchText = $"Starting {r.KindTitle} again...";
-                    var err = await Task.Run(() => OtherServers.StartForSwitch(r));
+                    var err = await OtherServers.StartForSwitchAsync(r);
                     _host.Activity.Record($"Tried again to start {r.KindTitle} on port {r.Port}" + (err is null ? "" : $": {err}"), problem: err is not null);
                     if (err is not null) { next.FailedIds.Add(r.Profile!.Id); next.Add($"{r.KindTitle}: {err}"); }
                 }
             }
-            finally { _switching = false; SwitchText = ""; }
+            finally { _switching = false; SwitchText = ""; turn?.Dispose(); }
             errors = next;
             heading = "Still didn't start";
             await PollAsync();
         }
     }
 
-    /// <summary>Stops and starts what a switch plan says (already agreed to); returns the servers that didn't start.</summary>
-    private async Task<SwitchErrors> RunPlanAsync(ModelGroup group, SwitchPlan plan, GroupAction action = GroupAction.Switch, bool auto = false)
+    /// <summary>Stops and starts what a switch plan says (already agreed to; the caller has the queue's turn); returns the servers that didn't start.</summary>
+    private async Task<SwitchErrors> RunPlanAsync(ModelGroup group, SwitchPlan plan, GroupAction action = GroupAction.Switch, bool auto = false, bool unattended = false)
     {
         var (doing, did) = action switch { GroupAction.Start => ("Starting", "Started"), GroupAction.Stop => ("Stopping", "Stopped"), _ => ("Switching to", "Switched to") };
         _host.Activity.Record($"{did} the group {group.Name}");
@@ -284,9 +317,13 @@ public sealed partial class MainViewModel
                 if (Cancelled()) return errors;
                 SwitchText = $"{doing} {group.Name}, {++step} of {total}: starting {s.Name}...";
                 if (_host.Settings.FindServer(s.Id) is { } starting) NoteStart(starting, auto);
-                if (s.Id == TextServer.Profile.Id) await TextServer.StartForSwitchAsync();
+                if (s.Id == TextServer.Profile.Id)
+                {
+                    // Said once, with whatever else didn't start; "" is the user's own No to damaged files.
+                    if (await TextServer.StartForSwitchAsync(ask: !auto && !unattended) is { Length: > 0 } why) errors.Add($"{s.Name}: {why}");
+                }
                 else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row &&
-                         await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err)
+                         await OtherServers.StartForSwitchAsync(row) is { } err)
                 {
                     errors.Add($"{s.Name}: {err}");
                     errors.FailedIds.Add(s.Id);
