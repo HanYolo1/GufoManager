@@ -172,6 +172,8 @@ public class McpForDevicesTests
         var big = new string('x', 100_000);
         Assert.True((await server.HandleTextAsync(Call(big), McpCaller.OtherDevice(true, null)))!.Length < 400);
         Assert.True((await server.HandleTextAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + big + "\"}", McpCaller.OtherDevice(true, null)))!.Length < 400);
+        Assert.True(GatewayHost.ErrorFor("192.168.1.31", big, GatewayRoute.Fail("x", 404)).Length < 400);
+        Assert.True(GatewayHost.ErrorFor("192.168.1.31", big, GatewayRoute.Fail("x", 503)).Length < 400);
     }
 
     private sealed class LeakyTools : IMcpTools
@@ -307,6 +309,40 @@ public class McpForDevicesTests
         // Filling the table with other addresses doesn't free it.
         for (int i = 0; i < GatewayHost.MaxThrottled + 10; i++) gw.KeyThrottle($"10.{i / 65536 % 256}.{i / 256 % 256}.{i % 256}", failed: true);
         Assert.True(gw.KeyThrottle("2001:db8:1:2::1"));
+    }
+
+    [Fact]
+    public void A_right_key_clears_only_its_own_address_not_the_whole_64()
+    {
+        using var gw = new GatewayHost(0, _ => Task.FromResult(GatewaySnapshot.Empty));
+        const string bad = "2001:db8:1:2::bad", good = "2001:db8:1:2::900d";
+        for (int i = 0; i < GatewayHost.BadKeyLimit - 1; i++) Assert.False(gw.KeyThrottle(bad, failed: true));
+        gw.KeyThrottle(good, ok: true);
+        gw.KeyThrottle(bad, failed: true);
+        Assert.True(gw.KeyThrottle(bad));   // the count went on
+        // A device that mistyped its own key starts over once it gets it right.
+        const string phone = "2001:db8:9:9::1";
+        for (int round = 0; round < 3; round++)
+        {
+            for (int i = 0; i < GatewayHost.BadKeyLimit - 1; i++) Assert.False(gw.KeyThrottle(phone, failed: true));
+            Assert.False(gw.KeyThrottle(phone, ok: true));
+        }
+        Assert.False(gw.KeyThrottle(phone));
+    }
+
+    [Fact]
+    public void Routing_errors_for_other_devices_name_no_servers_or_profiles()
+    {
+        const string full = "Model \"q\" (Main server) isn't running, and it isn't in task profile \"Coding\".";
+        foreach (var status in new[] { 400, 404, 503 })
+        {
+            var route = GatewayRoute.Fail(full, status);
+            Assert.Equal(full, GatewayHost.ErrorFor(null, "q", route));
+            var remote = GatewayHost.ErrorFor("192.168.1.31", "q", route);
+            Assert.DoesNotContain("Main server", remote);
+            Assert.DoesNotContain("Coding", remote);
+        }
+        Assert.Contains("\"q\"", GatewayHost.ErrorFor("192.168.1.31", "q", GatewayRoute.Fail(full, 503)));
     }
 
     [Fact]

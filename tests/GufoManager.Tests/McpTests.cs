@@ -150,6 +150,21 @@ public class McpTests
     }
 
     [Fact]
+    public async Task The_endpoint_refuses_a_wrong_host_before_reading_the_body()
+    {
+        using var host = StartHost(new McpServer(new FakeTools(), "x"));
+        using var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, host.Port);
+        var s = tcp.GetStream();
+        // Only the head is sent: the answer comes without waiting for the body it announces.
+        await s.WriteAsync(Encoding.ASCII.GetBytes("POST /mcp HTTP/1.1\r\nHost: evil.example\r\nContent-Length: 1000\r\n\r\n"));
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var answer = await new StreamReader(s).ReadToEndAsync(cts.Token);
+        Assert.StartsWith("HTTP/1.1 403", answer);
+        Assert.Contains("Connection: close", answer);
+    }
+
+    [Fact]
     public async Task The_endpoint_reads_chunked_bodies_and_refuses_huge_ones()
     {
         using var host = StartHost(new McpServer(new FakeTools(), "x"));

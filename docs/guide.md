@@ -614,6 +614,8 @@ Simple/Advanced switch; 0.59.2 removed it.)
    - **To do by hand**: apps to set up again on Connect, and anything else Gufo Manager can't do for you.
 3. Your current settings are saved first (Settings, Restore a backup... goes back to them), and the load is
    written to Activity. Agent tools (MCP) and agent control keep this PC's switches: a file never turns them on.
+   Where Gufo updates come from and the programs of your other engines stay as they are here too; an engine this PC
+   doesn't have is added without its program, for you to pick in Settings > Other engines.
 
 ## Undo
 

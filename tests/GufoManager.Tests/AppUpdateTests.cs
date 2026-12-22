@@ -8,13 +8,14 @@ public class AppUpdateTests
     private const string Sum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
     private static string Release(string tag = "v0.18.0", bool draft = false, bool pre = false, string? digest = "sha256:" + Sum,
-                                  string setupUrl = "https://github.com/HanYolo1/GufoManager/releases/download/v0.18.0/GufoManager-v0.18.0-setup.exe") => $$"""
+                                  string setupUrl = "https://github.com/HanYolo1/GufoManager/releases/download/v0.18.0/GufoManager-v0.18.0-setup.exe",
+                                  string sumUrl = "https://github.com/x/sum") => $$"""
         {"tag_name":"{{tag}}","name":"{{tag}}: something","draft":{{(draft ? "true" : "false")}},"prerelease":{{(pre ? "true" : "false")}},
          "body":"notes","html_url":"https://github.com/HanYolo1/GufoManager/releases/tag/{{tag}}",
          "assets":[
           {"name":"GufoManager-v0.18.0-win-x64.zip","browser_download_url":"https://github.com/x/zip","size":10,"digest":null},
           {"name":"GufoManager-v0.18.0-setup.exe","browser_download_url":"{{setupUrl}}","size":45000000,"digest":{{(digest is null ? "null" : $"\"{digest}\"")}}},
-          {"name":"GufoManager-v0.18.0-setup.exe.sha256","browser_download_url":"https://github.com/x/sum","size":100}
+          {"name":"GufoManager-v0.18.0-setup.exe.sha256","browser_download_url":"{{sumUrl}}","size":100}
          ]}
         """;
 
@@ -27,6 +28,14 @@ public class AppUpdateTests
         Assert.Equal("GufoManager-v0.18.0-setup.exe", r.Setup.Name);
         Assert.Equal(Sum, r.Setup.Sha256);
         Assert.Equal("GufoManager-v0.18.0-setup.exe.sha256", r.SetupChecksum!.Name);
+    }
+
+    [Fact]
+    public void A_checksum_from_anywhere_but_GitHub_isnt_used()
+    {
+        var r = AppUpdate.ParseLatest(Release(sumUrl: "https://github.com.evil.example/x/sum"))!;
+        Assert.Null(r.SetupChecksum);
+        Assert.Throws<InvalidDataException>(() => AppUpdate.ExpectedSha256(r, null));
     }
 
     [Fact]

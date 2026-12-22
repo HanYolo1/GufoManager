@@ -69,6 +69,7 @@ public sealed partial class UpdateService
         progress.Report(new UpdateProgress("Testing the new version before switching"));
         var report = await Installer.ValidateStagedAsync(expectedVersion, ct).ConfigureAwait(false);
         foreach (var c in report.Checks) progress.Report(new UpdateProgress("Testing the new version before switching", null, $"{(c.Passed ? "OK  " : "FAIL")} {c.Name}: {c.Detail}"));
+        if (!report.Passed) ct.ThrowIfCancellationRequested();   // 0.65.3: a cancel fails the checks; it isn't the new version's fault
         if (!report.Passed) throw new InvalidOperationException("The new version failed its checks, so nothing was changed. Your current Gufo is untouched.");
 
         var old = await _cli.GetVersionAsync(ct).ConfigureAwait(false);
