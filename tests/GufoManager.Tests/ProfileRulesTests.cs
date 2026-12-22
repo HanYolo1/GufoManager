@@ -43,7 +43,7 @@ public sealed class ProfileRulesTests
     public void Loaded_rules_only_suggest_until_allowed_on_this_pc()
     {
         var here = new AppSettings();
-        var other = new AppSettings { ProfileRules = { new ProfileRule { ProfileId = "c", SwitchOnItsOwn = true } } };
+        var other = new AppSettings { Layout = Setups.Layout, ProfileRules = { new ProfileRule { ProfileId = "c", SwitchOnItsOwn = true } } };
         Assert.Single(SettingsTransfer.KeptHere(here, other), l => l.Contains("profile rules", StringComparison.Ordinal));
         SettingsTransfer.ApplyInto(here, other);
         Assert.False(Assert.Single(here.ProfileRules).SwitchOnItsOwn);

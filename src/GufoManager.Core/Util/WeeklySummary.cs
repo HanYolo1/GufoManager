@@ -88,7 +88,7 @@ public static class WeeklySummary
                                                     || e.Text.Contains("couldn't be restarted", StringComparison.Ordinal))).ToList();
         lines.Add(stops.Count == 0
             ? new WeekLine("Stops", "No server stopped unexpectedly.")
-            : new WeekLine("Stops", $"{stops.Count} unexpected stop{(stops.Count == 1 ? "" : "s")}. Activity on the Help page has each one.", true));
+            : new WeekLine("Stops", $"{stops.Count} unexpected stop{(stops.Count == 1 ? "" : "s")}. The Activity page has each one.", true));
 
         // Updates done.
         var updates = inWeek.Where(e => e.Text.StartsWith("Gufo updated:", StringComparison.Ordinal)

@@ -63,15 +63,21 @@ public class PageScreenshots(AppUnderTest app)
     private static IEnumerable<(string Page, string? Sub)> Pages()
     {
         foreach (var sub in new[] { "Overview", "Settings", "Log", "Benchmarks", "Test chat" }) yield return ("Server", sub);
-        foreach (var page in new[] { "Models", "Connect apps", "Gateway", "Privacy", "Usage", "Hardware", "Updates", "Settings", "Help" }) yield return (page, null);
+        // Redesign: the sidebar's pages, and the views inside Connect and Settings
+        yield return ("Profiles", null);
+        yield return ("Models", null);
+        yield return ("Connect", "On this PC");
+        yield return ("Connect", "Other devices");
+        foreach (var page in new[] { "Privacy", "Usage", "Benchmarks", "Hardware", "Activity" }) yield return (page, null);
+        yield return ("Settings", "Options");
+        yield return ("Settings", "Updates");
+        yield return ("Help", null);
     }
 
     private void Open(string page, string? sub)
     {
-        if (page == "Server") { app.OpenServerPage(sub ?? "Overview"); return; }
-        var tab = AppUnderTest.Find(app.Window, page, ControlType.TabItem)!;
-        ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        Thread.Sleep(600);
+        app.OpenPage(page, sub);
+        Thread.Sleep(200);
     }
 
     private static void Save(IntPtr hwnd, string path)

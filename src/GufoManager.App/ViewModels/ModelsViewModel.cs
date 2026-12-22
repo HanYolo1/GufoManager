@@ -114,8 +114,11 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public bool IsTask => ModelBrowse.IsTask(Status);
     public string TaskText => IsTask ? char.ToUpperInvariant(Status[0]) + Status[1..] : "";
 
-    /// <summary>"Used by Text model": the servers set up to run it.</summary>
-    [ObservableProperty] private string _usedBy = "";
+    /// <summary>"In profiles: Coding, Voice chat": the profiles that run it.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(UnusedVisible))] private string _usedBy = "";
+    /// <summary>Redesign: "Last used 5 weeks ago" for an installed model no setup ran for a while; "" otherwise.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(UnusedVisible))] private string _unused = "";
+    public bool UnusedVisible => Unused.Length > 0 && UsedBy.Length == 0;
     /// <summary>A warning when the model is bigger than the GPU's memory.</summary>
     [ObservableProperty] private string? _tooBig;
     /// <summary>0.60.3: the explanation behind "Streams from the SSD", for a model Gufo streams that's bigger than the GPU.</summary>
@@ -218,6 +221,13 @@ public sealed partial class ModelsViewModel : ObservableObject
     };
     public ObservableCollection<string> Kinds { get; } = new() { ModelBrowse.AllKinds };
     [ObservableProperty] private string _kind = ModelBrowse.AllKinds;
+
+    /// <summary>Redesign: "Get one" from Help me pick: the list shows models of this kind (nothing is downloaded).</summary>
+    public void ShowKind(Core.Servers.ServerKind kind)
+    {
+        Search = "";
+        if (Rows.FirstOrDefault(r => r.Model.ServerKind == kind) is { } row && Kinds.Contains(row.Kind)) Kind = row.Kind;
+    }
     partial void OnKindChanged(string value) => FilterCatalog();
     /// <summary>0.41.1: models whose files are missing don't count as installed; the title says how many need files.</summary>
     /// <summary>0.59.2: just the count; the banner and each row's tag say which need files.</summary>
@@ -297,13 +307,12 @@ public sealed partial class ModelsViewModel : ObservableObject
             OnPropertyChanged(nameof(ModelsDir));
             if (cat is null)
             {
-                SelectionText = _host.Cli.Exists ? "Couldn't run gufo to list models." : $"gufo.exe isn't at {_host.Settings.GufoExe}. Install Gufo on the Updates page.";
+                SelectionText = _host.Cli.Exists ? "Couldn't run gufo to list models." : $"gufo.exe isn't at {_host.Settings.GufoExe}. Install Gufo on Settings > Updates.";
                 _emptyReason = SelectionText; OnPropertyChanged(nameof(EmptyText));
                 Split();
                 return;
             }
             SelectionText = "";
-            var servers = _host.Settings.Servers.Select(p => (p.Name, p.Model)).ToList();
             var gpuTotal = GpuRoom?.Invoke()?.Total ?? 0;
             var updates = Core.Gufo.ModelUpdates.Find(cat, manifest, gpuTotal);
             foreach (var m in cat.Models.OrderBy(m => m.IsInstalled ? 0 : m.NeedsExtension ? 2 : 1).ThenBy(m => m.Kind).ThenBy(m => m.Id))
@@ -318,7 +327,8 @@ public sealed partial class ModelsViewModel : ObservableObject
                     m.IsInstalled ? ModelParts.Outdated(m, manifest?.Find(m.Id)) : null, updates.FirstOrDefault(u => u.Id == m.Id));
                 foreach (var part in row.Parts) part.IsChosen = chosen.Contains(m.Id + "+" + part.Role);
                 row.Check = _host.Checks.Get(m.Id);
-                row.UsedBy = ModelBrowse.UsedBy(servers, m.Id);
+                row.UsedBy = ModelBrowse.InProfiles(_host.Settings, p => p.OwnModel is null && p.Model.Trim().Equals(m.Id, StringComparison.OrdinalIgnoreCase));
+                if (m.IsInstalled) row.Unused = Core.Servers.Setups.UnusedText(Core.Servers.Setups.LastUsed(_host.Settings, m.Id), DateTime.Now);
                 if (row.IsNewKind) row.NewKindSeenIn = _host.Settings.NewKindsSeen.GetValueOrDefault(m.Extension) ?? "";
                 row.KindPicked = PickKind;
                 if (!m.IsInstalled) row.TooBig = ModelBrowse.TooBig(m.DefaultBytes, gpuTotal, m.StreamsExperts);
@@ -375,8 +385,11 @@ public sealed partial class ModelsViewModel : ObservableObject
         var updates = InstalledRows.Count(r => r.HasUpdate);
         var broken = InstalledRows.Count(r => r.NeedsRepair);
         var last = _host.Checks.LastFullCheck;
+        var unused = InstalledRows.Where(r => r.UnusedVisible).ToList();
+        long unusedBytes = unused.Sum(r => r.OnDiskBytes ?? r.Model.DefaultBytes);
         InstalledSummary = string.Join(" · ", new[]
         {
+            unused.Count == 0 ? "" : $"{unused.Count} not used for a month or more ({Format.Size(unusedBytes)})",
             updates == 1 ? "1 update" : updates > 1 ? $"{updates} updates" : "",
             broken > 0 && !HasRepairs ? $"{broken} to download again" : "",   // 0.59.2: not when the banner says it
             InstalledRows.Count == 0 ? "" : last is { } t ? $"checked {Format.When(t)}" : "not all checked yet",

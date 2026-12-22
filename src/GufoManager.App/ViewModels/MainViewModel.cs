@@ -15,12 +15,10 @@ public enum ServerPage { Overview, Settings, Log, Benchmarks, Chat }
 /// <summary>The sidebar pages, in their order in MainWindow.xaml.</summary>
 public static class Pages
 {
-    public const int Server = 0, Models = 1, Connect = 2, Gateway = 3, Privacy = 4, Usage = 5, Hardware = 6, Updates = 7, Settings = 8, Help = 9;
+    public const int Server = 0, Profiles = 1, Models = 2, Connect = 3, Privacy = 4, Usage = 5, Benchmarks = 6, Hardware = 7, Activity = 8, Settings = 9, Help = 10;
+    /// <summary>Redesign: places that are now part of a page: Connect's "Other devices", and Settings' "Updates".</summary>
+    public const int Gateway = 100, Updates = 101;
 }
-
-/// <summary>An entry of the "Add a server" menu.</summary>
-/// <param name="Engine">0.36.0: another engine's id, for a server it runs; null for a Gufo server.</param>
-public sealed record AddServerChoice(ServerKind Kind, string Label, bool Enabled, string? Engine = null);
 
 /// <summary>A coloured part of the GPU memory bar: who uses it, and its share of the total.</summary>
 public sealed record MemorySegment(string Label, double Fraction, System.Windows.Media.Brush Fill);
@@ -56,7 +54,7 @@ public sealed partial class MainViewModel : ObservableObject
     public UpdatesViewModel Updates { get; }
     public SettingsViewModel Settings { get; }
     public OtherServersViewModel OtherServers { get; }
-    /// <summary>Requests and tokens per program (Connect apps page).</summary>
+    /// <summary>Requests and tokens per program (Connect page).</summary>
     public UsageViewModel Usage { get; }
     /// <summary>0.43.0: the Hardware page (the GPU now, power modes).</summary>
     public HardwareViewModel Hardware { get; }
@@ -82,12 +80,23 @@ public sealed partial class MainViewModel : ObservableObject
         if (vm.RestartCommand.CanExecute(null)) vm.RestartCommand.Execute(null);
         else Shell.Info($"{p.Name} can't be restarted right now. Stop and start it on the Server page.");
     }
-    /// <summary>0.45.0: the Gateway page.</summary>
+    /// <summary>0.45.0: Connect > Other devices.</summary>
     public GatewayViewModel Gateway { get; }
     public ConnectedAppsViewModel Apps { get; }
     private DateTime _lastGpuLook;
 
-    [ObservableProperty] private int _selectedTab;
+    private int _selectedTab;
+    /// <summary>The sidebar page. <see cref="Pages.Gateway"/> and <see cref="Pages.Updates"/> open the page they're part of.</summary>
+    public int SelectedTab
+    {
+        get => _selectedTab;
+        set
+        {
+            if (value == Pages.Gateway) { ConnectOther = true; value = Pages.Connect; }
+            else if (value == Pages.Updates) { SettingsUpdates = true; value = Pages.Settings; }
+            if (SetProperty(ref _selectedTab, value)) TabChanged(value);
+        }
+    }
     /// <summary>0.41.1: the text server's status line shows above every page but the Server page, whose card says the same.</summary>
 
     // ---- Server page: sub-page, and the server picked on the Overview for Settings and Log
@@ -106,7 +115,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>"Text  ·  Qwen4 35B-A3B" or "Speech to text  ·  port 8081", above Settings and Log.</summary>
     public string SelectedTitle => SelectedOutside?.Title
-        ?? (SelectedServer.ModelName.Length > 0 ? $"{SelectedServer.CardTitle}  ·  {SelectedServer.ModelName}" : SelectedServer.CardTitle);
+        ?? (SelectedServer.SetupName.Length > 0 ? SelectedServer.SetupName : SelectedServer.CardTitle);
     /// <summary>0.59.2: the Server page's large title: "Server" on the list, the server's name on its own page.</summary>
     public string? ServerPageTitle => ServerPage == ServerPage.Overview ? null : SelectedTitle;
     public bool ManagedSelected => SelectedOutside is null;
@@ -191,58 +200,6 @@ public sealed partial class MainViewModel : ObservableObject
                                                      : r.Profile is not null && r.Profile == SelectedServer.Profile;
     }
 
-    /// <summary>The "Add a server" menu: one entry per kind, usable when a model of that kind is installed.</summary>
-    public System.Collections.ObjectModel.ObservableCollection<AddServerChoice> AddChoices { get; } = new();
-
-    public void RefreshAddChoices()
-    {
-        var man = InstalledManifest.Load(_host.Settings.ModelsDir);
-        AddChoices.Clear();
-        foreach (var kind in Enum.GetValues<ServerKind>())
-        {
-            int n = man?.ServableBy(kind).Count() ?? 0;
-            // 0.41.1: a model the Models page lists whose files are gone says so, rather than "no model installed".
-            bool missing = n == 0 && Models.InstalledRows.Any(r => r.Missing.Count > 0 && ModelKinds.ServerKindOf(r.Model.Extension) == kind);
-            AddChoices.Add(new AddServerChoice(kind, n == 0
-                ? $"{kind.DisplayName()}  ({(missing ? "files missing: see Models" : "no model installed")})"
-                : $"{kind.DisplayName()}  ({n} model{(n == 1 ? "" : "s")} installed)", n > 0));
-        }
-        // 0.36.0: a text server on each registered engine, and the way to register one.
-        foreach (var e in _host.Settings.Engines)
-            AddChoices.Add(new AddServerChoice(ServerKind.Llm, $"On {e.Name}  (other engine)", true, e.Id));
-        AddChoices.Add(new AddServerChoice(ServerKind.Llm, "Other engine...  (Settings)", true, ""));
-    }
-
-    /// <summary>
-    /// A new managed server of this kind: the first installed model it can serve, its kind's default port
-    /// (or a free one from 8090), stopped. Its Settings page opens so the model and port can be changed before Start.
-    /// </summary>
-    [RelayCommand]
-    private void AddServer(AddServerChoice choice)
-    {
-        if (choice.Engine is "") { SelectedTab = Pages.Settings; Settings.ShowEngines(); return; }
-        if (choice.Engine is { } engine) { AddEngineServer(engine); return; }
-        var kind = choice.Kind;
-        var s = _host.Settings;
-        var taken = s.Servers.Select(p => p.Port).Concat(OtherServers.Ports);
-        var p = new ServerProfile
-        {
-            Id = ServerProfile.NewId(kind, s.Servers),
-            Name = kind.DisplayName(),
-            Kind = kind,
-            Port = ServerPorts.Suggest(kind, taken, ServerManager.PortInUse),
-        };
-        s.Servers.Add(p);
-        _host.Save();
-        SelectedOutside = null;
-        SelectedServer = ExtraServer(p);   // picks the first installed model and saves it; GPU or NPU is the user's choice on its Settings page
-        ServerPage = ServerPage.Settings;
-        // The kind's usual port held by a program that isn't a Gufo server: say who, so it isn't a mystery.
-        var usual = ServerPorts.Default(kind);
-        if (p.Port != usual && !taken.Contains(usual) && PortHolder.Who(usual) is { } who)
-            Shell.Info($"Port {usual}, the usual one for {kind.DisplayName().ToLowerInvariant()}, is held by {who}, so the new server got port {p.Port}.");
-    }
-
     /// <summary>
     /// 0.40.1: the picked server is stopped, so its Settings page offers Start at the top (a new server opens on its
     /// Settings page; starting it shouldn't need a trip back to the Overview).
@@ -315,60 +272,16 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 0.36.0: a new text server run by another engine, on a spare port, stopped. Its Settings page opens to pick the
-    /// model (a GGUF file or folder, or the engine's own model name).
-    /// </summary>
-    private void AddEngineServer(string engineId)
-    {
-        var s = _host.Settings;
-        if (s.Engines.FirstOrDefault(e => e.Id == engineId) is not { } engine) return;
-        var taken = s.Servers.Select(p => p.Port).Concat(OtherServers.Ports).Append(ServerPorts.Default(ServerKind.Llm)).ToList();
-        var id = Core.Servers.Engines.NewId(engine.Name, Array.Empty<Core.Servers.EngineDef>());
-        for (int n = 2; s.Servers.Any(p => p.Id == id); n++) id = $"{Core.Servers.Engines.NewId(engine.Name, Array.Empty<Core.Servers.EngineDef>())}-{n}";
-        var p = new ServerProfile
-        {
-            Id = id,
-            Name = engine.Name,
-            Kind = ServerKind.Llm,
-            Engine = engine.Id,
-            Port = ServerPorts.Suggest(ServerKind.Llm, taken, ServerManager.PortInUse),
-        };
-        s.Servers.Add(p);
-        _host.Save();
-        _host.Activity.Record($"Added the server {p.Name} on port {p.Port}, run by {engine.Name} (another engine)");
-        SelectedTab = Pages.Server;
-        SelectedOutside = null;
-        SelectedServer = ExtraServer(p);
-        ServerPage = ServerPage.Settings;
-    }
-
-    /// <summary>
-    /// 0.41.0: a new text server for one of the user's own models (Bring your own model), on a spare port, stopped,
-    /// on the model's engine. Its Settings page opens, with Start at the top.
+    /// Redesign: "Run settings" for one of the user's own models (Bring your own model): its setup's own page
+    /// (made with the other setups when the model was added), with Start at the top.
     /// </summary>
     public void AddOwnServer(Core.Models.OwnModel m)
     {
-        var s = _host.Settings;
-        var taken = s.Servers.Select(p => p.Port).Concat(OtherServers.Ports).Append(ServerPorts.Default(ServerKind.Llm)).ToList();
-        var engine = m.Engine is { } id ? s.Engines.FirstOrDefault(e => e.Id == id) : null;
-        var p = new ServerProfile
-        {
-            Id = ServerProfile.NewId(ServerKind.Llm, s.Servers),
-            Name = m.Name,
-            Kind = ServerKind.Llm,
-            Model = m.Path,
-            Engine = engine?.Id,
-            OwnModel = m.Id,
-            Port = ServerPorts.Suggest(ServerKind.Llm, taken, ServerManager.PortInUse),
-            // Another engine would otherwise take the model's whole trained context (a million tokens for Qwen4).
-            Context = engine is not null ? 131072 : 0,
-        };
-        s.Servers.Add(p);
-        _host.Save();
-        _host.Activity.Record($"Added the server {p.Name} on port {p.Port} for your own model {m.Name}" + (engine is null ? "" : $", run by {engine.Name}"));
+        EnsureSetups();
+        if ((_host.Settings.Servers.FirstOrDefault(x => x.OwnModel == m.Id && x.IsDefaultSetup) ?? _host.Settings.Servers.FirstOrDefault(x => x.OwnModel == m.Id)) is not { } p) return;
         SelectedTab = Pages.Server;
         SelectedOutside = null;
-        SelectedServer = ExtraServer(p);
+        SelectedServer = p == TextServer.Profile ? TextServer : ExtraServer(p);
         ServerPage = ServerPage.Settings;
     }
 
@@ -486,9 +399,9 @@ public sealed partial class MainViewModel : ObservableObject
         int running = (TextServer.IsManagedRunning ? 1 : 0) + managed.Count(r => r.IsRunning);
         int elsewhere = OtherServers.Rows.Count(r => !r.IsManaged);
         var servers = total == 1 ? $"Text server {TextServer.StateLabel.ToLowerInvariant()}"
-            : running == total ? $"All {total} servers running"
-            : running == 0 ? $"None of {total} servers running"
-            : $"{running} of {total} servers running";
+            : running == total ? $"All {total} models running"
+            : running == 0 ? $"None of {total} models running"
+            : $"{running} of {total} models running";
         if (elsewhere > 0) servers += $", {elsewhere} started elsewhere";
         ServersSummary = servers;
         AnyRunning = running + elsewhere > 0 || TextServer.State != ServerState.Stopped;
@@ -499,20 +412,27 @@ public sealed partial class MainViewModel : ObservableObject
             : running > 0 ? StatusTone.Good : StatusTone.Off;
     }
 
-    /// <summary>The tray menu's servers: the text server, then the others, each with Start/Stop where Gufo Manager can.</summary>
-    public IReadOnlyList<TrayServer> TrayServers(Action showWindow)
+    /// <summary>
+    /// The tray menu's servers (redesign: what runs, and the main model even when stopped; <paramref name="all"/>, for
+    /// Ctrl+K, every setup), each with Start/Stop where Gufo Manager can.
+    /// </summary>
+    public IReadOnlyList<TrayServer> TrayServers(Action showWindow, bool all = false)
     {
         var list = new List<TrayServer>();
         var t = TextServer;
-        list.Add(new TrayServer($"Text  ·  {t.ModelName}", t.StateLabel, t.StateTone,
-            t.Busy || t.State == ServerState.External ? null : t.ToggleText,
-            () => _ = t.ToggleAsync(), t.BaseUrl, () => { showWindow(); SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; SelectServer(t); }));
+        var main = Main.Profile;
+        static string Title(ServerProfile? p, string fallback) => p is { Nickname.Length: > 0 } ? p.Nickname : fallback;
+        if (all || t.State != ServerState.Stopped || t.Profile == main)
+            list.Add(new TrayServer(Title(t.State == ServerState.External ? null : t.Profile, $"Text  ·  {t.ModelName}"), t.StateLabel, t.StateTone,
+                t.Busy || t.State == ServerState.External ? null : t.ToggleText,
+                () => _ = t.ToggleAsync(), t.BaseUrl, () => { showWindow(); SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; SelectServer(t); }));
         foreach (var r in OtherServers.Rows.ToList())
         {
+            if (!all && !r.IsRunning && r.Profile != main) continue;
             var state = r.IsManaged ? (r.IsRunning ? "Running" : "Stopped") : "Started elsewhere";
             string? toggle = !r.IsManaged ? null : r.IsRunning ? "Stop" : "Start";
             var row = r;
-            list.Add(new TrayServer($"{r.KindTitle}  ·  port {r.Port}", state, r.Tone, toggle,
+            list.Add(new TrayServer(Title(r.Profile, $"{r.KindTitle}  ·  port {r.Port}"), state, r.Tone, toggle,
                 () => { if (row.IsRunning) OtherServers.StopCommand.Execute(row); else OtherServers.StartCommand.Execute(row); },
                 r.BaseUrl, () => { showWindow(); SelectedTab = Pages.Server; ServerPage = ServerPage.Overview; SelectServer(row); }));
         }
@@ -568,6 +488,7 @@ public sealed partial class MainViewModel : ObservableObject
         _host = host;
         TextServer = new ServerViewModel(host, host.Settings.Servers[0]);
         OtherServers = new OtherServersViewModel(host, () => TextServer.Profile);
+        host.Installed = Runnable;
         TextServer.OtherPorts = () => OtherServers.Ports;
         TextServer.CompareSources = RunningTextServers;
         TextServer.Connected = () => _ = RunAppCheckAsync(notify: false);
@@ -591,7 +512,7 @@ public sealed partial class MainViewModel : ObservableObject
         // A required MCP token that's missing (settings.json edited by hand) is made now; until then control is refused.
         if (host.Settings.EnsureMcpToken()) host.Save();
         Services.Backdrop.SetTheme(host.Settings.Theme);
-        host.NicknamesChanged += () => { OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); };
+        host.NicknamesChanged += () => { OnPropertyChanged(nameof(SelectedTitle)); OnPropertyChanged(nameof(ServerPageTitle)); UpdateRunLists(); _chipsKey = ""; RefreshProfileChips(); };
         Settings = new SettingsViewModel(host);
         Settings.LoadEngines();
         // 0.37.0: once Gufo's help says which servers can run on the NPU, the switch shows on their Settings pages.
@@ -605,12 +526,11 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.EnginesChanged += () =>
         {
             _ = LearnGpuSizeFromEnginesAsync();
-            RefreshAddChoices();
             foreach (var vm in _extraServers.Values) vm.EnginesChanged();
             OtherServers.EnginesChanged();
         };
 
-        Models.ModelsChanged += () => { TextServer.FillModelChoices(); RefreshAddChoices(); NotifySelectedStart(); };
+        Models.ModelsChanged += () => { EnsureSetups(); TextServer.FillModelChoices(); NotifySelectedStart(); UpdateRunLists(); };
         TextServer.AddPartRequested += (id, role) => Models.AddPartById(id, role);
         TextServer.CheckModelRequested += id => Models.CheckModel(id);
         Models.CatalogChanged += () => TextServer.CatalogChanged();
@@ -629,8 +549,9 @@ public sealed partial class MainViewModel : ObservableObject
         Models.AddOwnServerFor = AddOwnServer;
         // A server card's note (newer model files, Gufo's own build): the Models page shows it, and offers Update.
         host.ModelNoticeActed += n => { SelectedTab = Pages.Models; Models.ActOn(n); };
-        // Entries can come from the poll's threads; the Help page updates while it shows.
-        host.Activity.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { if (SelectedTab == Pages.Help) RefreshActivity(); });
+        // Entries can come from the poll's threads; the Activity page updates while it shows.
+        host.Activity.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { if (SelectedTab == Pages.Activity) RefreshActivity(); });
+        Updates.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(UpdatesViewModel.UpdateAvailable) or nameof(UpdatesViewModel.AppRelease)) NotifyUpdatesBadge(); };
         host.ConfirmStart = ConfirmStart;
         Models.GpuRoom = () => _memory is { } m ? (m.Total, m.Free) : _host.Settings.GpuTotalBytes > 0 ? (_host.Settings.GpuTotalBytes, Math.Max(0, _host.Settings.GpuTotalBytes - (GpuMemory.AdapterUsed() ?? 0))) : null;
 
@@ -641,35 +562,36 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task StartAsync()
     {
         TextServer.FillModelChoices();
-        RefreshAddChoices();
         await PollAsync();
         _timer.Start();
-        StartMcp();
-        Gateway.Apply();
+        // The first start of the new layout makes the setups before agents and apps can ask for them.
+        bool fresh = _host.RedesignBackup is not null;
+        if (!fresh) { StartMcp(); Gateway.Apply(); }
         await Updates.LoadInstalledAsync();
         await Models.RefreshAsync();
+        if (_host.RedesignBackup is { } backup)
+            _host.Activity.Record(backup.Length > 0
+                ? $"New Server and Profiles layout: started fresh from the installed models; the old settings are kept in {backup}"
+                : "New Server and Profiles layout: one setup per installed model");
+        EnsureSetups();
+        DropOldAliases();
+        if (fresh) { StartMcp(); Gateway.Apply(); }
+        await RunStartupProfileAsync();
         _ = Updates.CheckOptionsAsync(notify: false);
         _ = AppCheckLoopAsync();
     }
 
-    partial void OnSelectedTabChanged(int value)
+    private void TabChanged(int value)
     {
         if (value == Pages.Models && !Models.Jobs.IsBusy) _ = Models.RefreshAsync();
-        if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); TextServer.RefreshInstalledApps(); _ = RunAppCheckAsync(notify: false); }
+        if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); Main.RefreshInstalledApps(); _ = RunAppCheckAsync(notify: false); }
         if (value == Pages.Usage) Usage.Refresh();
         Hardware.Shown(value == Pages.Hardware);
         Privacy.Shown(value == Pages.Privacy);
-        Gateway.Shown(value == Pages.Gateway);
-        if (value == Pages.Help) { Settings.RefreshEnvironment(); RefreshActivity(); }
-    }
-
-    /// <summary>The Help page's activity timeline (the latest 200 entries, newest first).</summary>
-    [ObservableProperty] private string _activityText = "";
-
-    private void RefreshActivity()
-    {
-        var lines = _host.Activity.Recent(200).Select(e => e.Line).ToList();
-        ActivityText = lines.Count == 0 ? "Nothing yet." : string.Join("\n", lines);
+        Gateway.Shown(value == Pages.Connect && ConnectOther);
+        if (value == Pages.Help) Settings.RefreshEnvironment();
+        if (value == Pages.Activity) RefreshActivity();
+        if (value == Pages.Benchmarks) TextServer.LoadBenchmarks();
     }
 
     private readonly DateTime _startedAt = DateTime.Now;
@@ -724,6 +646,8 @@ public sealed partial class MainViewModel : ObservableObject
             OtherServers.Update(procs, gpu);
             NotifySelectedStart();
             if (gpu is not null) ApplyMemory(adapterUsed, gpu);
+            UpdateRunLists();
+            await UpdateMainAsync(procs);
             if (gpu is not null && gpuUse is not null) await ApplyOtherGpuUsersAsync(gpuUse, gpu);
             OtherServers.StopIdle(procs, DateTime.Now);
             var now = DateTime.Now;

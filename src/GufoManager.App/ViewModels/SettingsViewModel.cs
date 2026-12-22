@@ -48,6 +48,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _mcpEnabled = true;
     [ObservableProperty] private int _mcpPort = GufoManager.Core.Mcp.McpSettings.DefaultPort;
     [ObservableProperty] private bool _mcpControl;
+    [ObservableProperty] private bool _mcpManage;
     /// <summary>0.44.0: ask for the MCP token before the control tools act; turned on with them.</summary>
     [ObservableProperty] private bool _mcpTokenRequired;
 
@@ -73,7 +74,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         nameof(StartWithWindows), nameof(LoginStartDelaySeconds), nameof(LoginStartOnlyOnPower), nameof(CloseToTray), nameof(StopServersOnExit),
         nameof(CheckForUpdatesOnStart), nameof(CheckForAppUpdates), nameof(CheckSpeedAfterGufoUpdate), nameof(IncludePrereleases),
         nameof(KeepBackups), nameof(ReleaseRepo), nameof(GpuWarnPercent), nameof(KeepAwakeIndex), nameof(ShowNotifications), nameof(NotifyProblems), nameof(AskBeforeReversible),
-        nameof(McpEnabled), nameof(McpPort), nameof(McpControl), nameof(McpTokenRequired),
+        nameof(McpEnabled), nameof(McpPort), nameof(McpControl), nameof(McpManage), nameof(McpTokenRequired),
     };
     private bool _loading;
     private System.Windows.Threading.DispatcherTimer? _saveTimer;
@@ -102,6 +103,16 @@ public sealed partial class SettingsViewModel : ObservableObject
                 "from Connect apps, so they get the token; until then they can still read but not control.", "Agent control"))
             McpControl = false;
         else McpTokenRequired = true; // 0.44.0: protected by a token from the start; the user may turn it off
+    }
+
+    // Redesign: creating, editing and deleting asks once, when it's switched on.
+    partial void OnMcpManageChanged(bool value)
+    {
+        if (_loading || !value || _host.Settings.McpManage) return;
+        if (!Shell.ConfirmRisky("Let agent tools create, edit and delete your task profiles and setups?\n\n" +
+                "They can change names, context and a few run settings; never engines, extra options, paths, folders or ports, and never a running setup. " +
+                "Each change is written to Activity and can be undone in Gufo Manager.", "Agent control"))
+            McpManage = false;
     }
 
     /// <summary>Review fix: replaces the MCP token, so apps with the old one can no longer control servers.</summary>
@@ -161,7 +172,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         KeepBackups = s.KeepBackups; ReleaseRepo = s.ReleaseRepo;
         GpuWarnPercent = s.GpuWarnPercent; KeepAwakeIndex = (int)s.KeepAwake;
         ShowNotifications = s.ShowNotifications; NotifyProblems = !s.HideProblemNotices; AskBeforeReversible = s.AskBeforeReversible;
-        McpEnabled = s.McpEnabled; McpPort = s.McpPort; McpControl = s.McpControl; McpTokenRequired = s.McpTokenRequired;
+        McpEnabled = s.McpEnabled; McpPort = s.McpPort; McpControl = s.McpControl; McpManage = s.McpManage; McpTokenRequired = s.McpTokenRequired;
         RefreshEnvironment();
         RefreshBackups();
     }
@@ -260,7 +271,9 @@ public sealed partial class SettingsViewModel : ObservableObject
                                              : "Agent control turned off");
         else if (McpControl && s.McpTokenRequired != McpTokenRequired)
             _host.Activity.Record(McpTokenRequired ? "Agent control now asks for the MCP token" : "Agent control no longer asks for the MCP token: any app on this PC can use it");
-        s.McpEnabled = McpEnabled; s.McpPort = McpPort; s.McpControl = McpControl; s.McpTokenRequired = McpTokenRequired;
+        if (s.McpManage != McpManage)
+            _host.Activity.Record(McpManage ? "Agent tools can now create, edit and delete profiles and setups" : "Agent tools can no longer create, edit or delete profiles and setups");
+        s.McpEnabled = McpEnabled; s.McpPort = McpPort; s.McpControl = McpControl; s.McpManage = McpManage; s.McpTokenRequired = McpTokenRequired;
         if (s.McpTokenRequired && string.IsNullOrEmpty(s.McpToken)) s.McpToken = AppSettings.NewMcpToken();
         bool autostartChanged = s.StartWithWindows != StartWithWindows || Autostart.IsEnabled() != StartWithWindows;
         s.StartWithWindows = StartWithWindows;

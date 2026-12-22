@@ -4,7 +4,7 @@ namespace GufoManager.Core.Servers;
 public sealed record AppSeen(string Program, int Port, int Connections, DateTime Since, DateTime LastSeen, bool Now);
 
 /// <summary>
-/// "Connected now" and "Seen recently" for the Connect apps page: which programs have connections open to which
+/// "Connected now" and "Seen recently" for the Connect page: which programs have connections open to which
 /// server, since when, and when each was last seen. Built from the same 2-second samples as "used by" on the
 /// Server page, so a program that connects for a moment between two samples can be missed.
 /// </summary>

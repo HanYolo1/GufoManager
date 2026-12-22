@@ -322,6 +322,9 @@ public sealed class ServerManager
     /// </summary>
     public string? Start(ServerProfile p)
     {
+        // Redesign review: a profile's context only for a profile's start; by hand, an app, MCP or a crash restart: its own.
+        if (!p.ProfileStart) p.RunContext = 0;
+        p.ProfileStart = false;
         if (p.IsOtherEngine) return StartEngine(p);
         if (TryBeginStart() is not { } begun) return StartsHeldText;
         using (begun) return StartGufo(p);
@@ -402,7 +405,7 @@ public sealed class ServerManager
     private string? StartGufo(ServerProfile p)
     {
         var s = _settings();
-        if (!File.Exists(s.GufoExe)) return $"gufo.exe isn't at {s.GufoExe}. Install Gufo on the Updates page, or pick its folder in Settings.";
+        if (!File.Exists(s.GufoExe)) return $"gufo.exe isn't at {s.GufoExe}. Install Gufo on Settings > Updates, or pick its folder in Settings.";
         if (s.HardwareProblem is { } hw) return hw;
         if (string.IsNullOrWhiteSpace(p.Model)) return "Choose a model first.";
         var running = FindProcess(p, GufoProcesses.List());

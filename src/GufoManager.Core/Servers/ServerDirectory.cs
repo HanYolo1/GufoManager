@@ -8,8 +8,11 @@ namespace GufoManager.Core.Servers;
 /// <param name="Kind">Gufo's subcommand: llm, asr, tts, embedding, rerank, image, video or decision.</param>
 /// <param name="Model">The model name to send in requests (what the server reports, else what it was started with).</param>
 /// <param name="Outside">Started outside Gufo Manager: it can't stop, start or change it.</param>
+/// <param name="Nickname">Redesign: the setup's name for apps ("" for a server started elsewhere).</param>
+/// <param name="IsDefault">Redesign: the model's default setup (what the plain model name means).</param>
 public sealed record DirectoryServer(
-    string? Id, string Name, string Kind, string KindName, int Port, string BaseUrl, string Model, bool Running, bool Outside);
+    string? Id, string Name, string Kind, string KindName, int Port, string BaseUrl, string Model, bool Running, bool Outside,
+    string Nickname = "", bool IsDefault = false);
 
 /// <summary>A task profile in servers.json.</summary>
 public sealed record DirectoryProfile(string Id, string Name, IReadOnlyList<string> Servers);

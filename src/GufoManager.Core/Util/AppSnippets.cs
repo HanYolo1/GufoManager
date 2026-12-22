@@ -1,7 +1,7 @@
 namespace GufoManager.Core.Util;
 
 /// <summary>
-/// Ready-to-paste connection settings for the apps on the Connect apps page. Only formats whose
+/// Ready-to-paste connection settings for the apps on the Connect page. Only formats whose
 /// shape is known are written as config (Continue's config.yaml, environment variables); for apps
 /// set up in a dialog (VS Code, Hermes) the values are listed in the order the dialog asks.
 /// </summary>

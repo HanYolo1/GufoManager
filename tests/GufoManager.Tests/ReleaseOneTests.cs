@@ -168,6 +168,7 @@ public class SettingsTransferTests
         var server = current.Servers[0];
 
         var imported = SettingsStore.CreateDefaults();
+        imported.Layout = GufoManager.Core.Servers.Setups.Layout;
         imported.GufoDir = @"D:\Gufo";
         imported.Servers.Add(SettingsStore.DefaultTextServer());
         imported.Servers[0].Sessions = 2;

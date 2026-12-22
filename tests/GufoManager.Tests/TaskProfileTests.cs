@@ -1,3 +1,4 @@
+using GufoManager.Core.Gufo;
 using GufoManager.Core.Servers;
 using GufoManager.Core.Settings;
 using GufoManager.Core.Util;
@@ -51,12 +52,20 @@ public class TaskProfileTests
         var mem = new MemoryPlan(115 * GiB, 43 * GiB, new[] { new MemoryUse("Text server", 39 * GiB) }, 90);
         var text = ProfileSwitch.Preview("Art", ProfileSwitch.Plan(Art, Now()), mem);
         Assert.StartsWith("Switch to \"Art\"?", text);
-        Assert.Contains("Stops:\n   Text server (Qwen4) (1 request in progress (since 12:26:58))", text);
-        Assert.Contains("Starts:\n   Image (flux, port 8085) (about 30.0 GB)", text);
-        Assert.Contains("Keeps running: Embeddings (gemma, port 8083)", text);
+        Assert.Contains("Stops Text server (Qwen4), starts Image (flux, port 8085).", text);
+        Assert.Contains("Text server (Qwen4): 1 request in progress (since 12:26:58).", text);
         Assert.Contains("GPU memory afterwards: about 34.0 GB of 115.0 GB (30%).", text);
-        Assert.Contains("Stopping now cuts off what's marked above.", text);
-        Assert.Contains("Servers started elsewhere are left alone.", text);
+        Assert.Contains("Stopping now cuts that off.", text);
+        Assert.DoesNotContain("Embeddings", text);   // what keeps running isn't listed
+    }
+
+    [Fact]
+    public void Preview_says_how_long_the_starts_take()
+    {
+        var plan = new SwitchPlan(Array.Empty<ServerNow>(), new[] { new ServerNow("a", "Voice", false, LoadSeconds: 25), new ServerNow("b", "Chat", false, LoadSeconds: 50) }, Array.Empty<ServerNow>());
+        Assert.Equal("about 1 minute", ProfileSwitch.TimeText(plan));
+        Assert.Contains("Starts Voice and Chat, about 1 minute.", ProfileSwitch.Preview("X", plan, null));
+        Assert.Equal("", ProfileSwitch.TimeText(plan with { Start = new[] { new ServerNow("a", "Voice", false) } }));
     }
 
     [Fact]
@@ -100,5 +109,41 @@ public class TaskProfileTests
         Assert.Equal("Art", Assert.Single(back.Profiles).Name);
         var empty = new AppSettings { GufoDir = @"C:\Gufo", ModelsDir = @"C:\m" };
         Assert.Contains("Task profiles: (none) → Art [image embedding]", SettingsTransfer.Differences(empty, back));
+    }
+
+    [Fact]
+    public void A_kept_setup_with_another_context_restarts_and_the_preview_says_so()
+    {
+        var profile = new TaskProfile { Name = "Long", Servers = { "a", "b" }, Context = { ["a"] = 131072 } };
+        var now = new[]
+        {
+            new ServerNow("a", "Qwen4 35B", true, Context: 32768, OwnContext: 32768),    // runs with its own: restarts
+            new ServerNow("b", "Qwen4 4B", true, Context: 16384, OwnContext: 16384),     // the profile asks for its own: kept
+        };
+        var plan = ProfileSwitch.Plan(profile, now);
+        Assert.Equal(new[] { "a" }, plan.Stop.Select(s => s.Id));
+        Assert.Equal(new[] { "a" }, plan.Start.Select(s => s.Id));
+        Assert.Equal(new[] { "b" }, plan.Keep.Select(s => s.Id));
+        Assert.False(ProfileSwitch.Matches(profile, now));
+        Assert.Contains("Restarts Qwen4 35B with the profile's context", ProfileSwitch.Preview("Long", plan, null));
+        Assert.DoesNotContain("stops", ProfileSwitch.Preview("Long", plan, null));
+        // Already running with the profile's context: nothing to do. Unknown context (0): never restarted for it.
+        Assert.True(ProfileSwitch.Matches(profile, new[] { now[0] with { Context = 131072 }, now[1] }));
+        Assert.True(ProfileSwitch.Matches(profile, new[] { now[0] with { Context = 0 }, now[1] }));
+    }
+
+    [Fact]
+    public void Only_a_profile_start_keeps_the_profile_context()
+    {
+        var p = new ServerProfile { Context = 32768, RunContext = 131072 };
+        Assert.Equal(131072, p.StartContext);
+        var s = new AppSettings { GufoDir = @"C:\nowhere-gufo-test" };
+        var m = new ServerManager(() => s, new GufoCli(() => s));
+        m.Start(p);   // by hand (fails here: no gufo), so its own context
+        Assert.Equal(32768, p.StartContext);
+        p.RunContext = 131072; p.ProfileStart = true;
+        m.Start(p);
+        Assert.Equal(131072, p.StartContext);
+        Assert.False(p.ProfileStart);
     }
 }

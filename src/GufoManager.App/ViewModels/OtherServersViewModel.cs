@@ -81,7 +81,7 @@ public sealed partial class OtherServerRow : ObservableObject
         : Kind == Core.Servers.ServerKind.Llm ? "Text" : Kind.DisplayName();
     /// <summary>0.36.0: "not a Gufo model" on the card of a server another engine runs.</summary>
     public bool IsOtherEngine => Profile?.IsOtherEngine == true;
-    public void EngineChanged() { OnPropertyChanged(nameof(KindTitle)); OnPropertyChanged(nameof(CardTitle)); OnPropertyChanged(nameof(BaseUrl)); OnPropertyChanged(nameof(CardLine1)); }
+    public void EngineChanged() { OnPropertyChanged(nameof(KindTitle)); OnPropertyChanged(nameof(CardTitle)); OnPropertyChanged(nameof(BaseUrl)); }
     public string Detail => string.Join("  ·  ", new[]
     {
         ModelDisplay,
@@ -99,8 +99,6 @@ public sealed partial class OtherServerRow : ObservableObject
     /// <summary>Card, first line: "qwen3-asr  ·  port 8081  ·  6.4 GB".</summary>
     /// <summary>0.37.0: set to run on the NPU, where the installed Gufo can.</summary>
     public bool OnNpu => Profile is { Npu: true } p && ServerArgs.CanRunOnNpu(p);
-
-    public string CardLine1 => string.Join("  ·  ", new[] { ModelDisplay.Length > 0 ? ModelDisplay : "no model chosen", $"port {Port}", IsOtherEngine ? "not a Gufo model" : "", OnNpu ? "on the NPU" : "", GpuText.Replace(" GPU memory", "") }.Where(x => x.Length > 0));
 
     /// <summary>Card, second line: who uses it, else why it's stopped, else who started it; and whether it answers.</summary>
     public string CardLine2
@@ -138,14 +136,14 @@ public sealed partial class OtherServerRow : ObservableObject
 
     private static string Sentence(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
-    partial void OnModelChanged(string value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(CardLine1)); RefreshModelNote(); }
+    partial void OnModelChanged(string value) { OnPropertyChanged(nameof(Detail)); RefreshModelNote(); }
 
     /// <summary>The note for its model (0.29.0): newer files from Gufo, or Gufo's own build of an experimental model.</summary>
     public Func<string, GufoManager.Core.Gufo.ModelNotice?>? NoticeFor { get; init; }
     /// <summary>0.59.2: the model's nickname, or null.</summary>
     public Func<string, string?>? NicknameFor { get; init; }
     /// <summary>After a nickname changes: the card shows it.</summary>
-    public void NicknameChanged() { OnPropertyChanged(nameof(ModelDisplay)); OnPropertyChanged(nameof(CardLine1)); OnPropertyChanged(nameof(Detail)); }
+    public void NicknameChanged() { OnPropertyChanged(nameof(ModelDisplay)); OnPropertyChanged(nameof(Detail)); }
     public string ModelNote => NoticeFor?.Invoke(Model)?.Brief ?? "";
     public string ModelNoteTip => NoticeFor?.Invoke(Model)?.Text ?? "";
     public bool HasModelNote => ModelNote.Length > 0;
@@ -156,7 +154,7 @@ public sealed partial class OtherServerRow : ObservableObject
         OnPropertyChanged(nameof(Tone)); OnPropertyChanged(nameof(CardLine2)); OnPropertyChanged(nameof(ShowUndo)); OnPropertyChanged(nameof(ShowStart));
         if (value is null) Activity = "";
     }
-    partial void OnGpuTextChanged(string value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(CardLine1)); }
+    partial void OnGpuTextChanged(string value) { OnPropertyChanged(nameof(Detail)); }
     partial void OnLogPathChanged(string? value) => OnPropertyChanged(nameof(HasLog));
     partial void OnStartedByChanged(string value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(CardLine2)); OnPropertyChanged(nameof(Tip)); }
     partial void OnIdleNoteChanged(string? value) { OnPropertyChanged(nameof(Detail)); OnPropertyChanged(nameof(CardLine2)); }
@@ -532,8 +530,8 @@ public sealed partial class OtherServersViewModel : ObservableObject
                            "Gufo Manager no longer starts or stops it here; it then shows as started elsewhere.", "Stop managing")) return;
         var servers = _host.Settings.Servers;
         int at = servers.IndexOf(p);
-        // What Forget takes out of the profiles (memberships and aliases), to put back on Undo.
-        var before = _host.Settings.Profiles.Select(t => (t, Servers: t.Servers.ToList(), Aliases: new Dictionary<string, string>(t.Aliases, StringComparer.OrdinalIgnoreCase))).ToList();
+        // What Forget takes out of the profiles (memberships), to put back on Undo.
+        var before = _host.Settings.Profiles.Select(t => (t, Servers: t.Servers.ToList())).ToList();
         servers.Remove(p);
         ProfileSwitch.Forget(_host.Settings.Profiles, p.Id);
         _host.Save();
@@ -541,12 +539,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         UndoBar.Instance.Offer($"Gufo Manager no longer manages the {r.Kind.DisplayName()} server on port {r.Port}.", () =>
         {
             if (!servers.Contains(p)) servers.Insert(Math.Clamp(at, 0, servers.Count), p);
-            foreach (var (t, s, a) in before)
-            {
-                t.Servers = s;
-                t.Aliases.Clear();
-                foreach (var kv in a) t.Aliases[kv.Key] = kv.Value;
-            }
+            foreach (var (t, s) in before) t.Servers = s;
             _host.Save();
             _key = "";
         });

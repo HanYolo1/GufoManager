@@ -14,17 +14,27 @@ public sealed class TaskProfile
     /// <summary>Ids of the managed servers (<see cref="ServerProfile.Id"/>) that run in this profile.</summary>
     public List<string> Servers { get; set; } = new();
     /// <summary>
-    /// 0.45.0: names apps can send to the Gateway instead of a model ("code", "fast"), each the id of a server in this
-    /// profile. Used only while this profile is the active one.
+    /// The Gateway aliases of 0.45.0 to the redesign, read from older settings only so they can be dropped with a note
+    /// in Activity (setup names are the only names apps use now). Never written.
     /// </summary>
-    public Dictionary<string, string> Aliases { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    [System.Text.Json.Serialization.JsonPropertyName("Aliases")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? OldAliases { get; set; }
+    /// <summary>Redesign: context tokens per setup id while this profile runs it (0 or missing: the setup's own).</summary>
+    public Dictionary<string, int> Context { get; set; } = new();
+    /// <summary>Redesign: how it was made ("builder" with these uses, "copy", "empty"), for the card's line.</summary>
+    public List<string> Uses { get; set; } = new();
 }
 
 /// <summary>A managed server as it is now, for planning a switch.</summary>
 /// <param name="Busy">What a stop would cut off ("1 request in progress", "used by Hermes"), or null.</param>
 /// <param name="GpuBytes">GPU memory it uses now (0 when stopped or unknown).</param>
 /// <param name="Estimate">What it's expected to take when started (null: unknown).</param>
-public sealed record ServerNow(string Id, string Name, bool Running, string? Busy = null, long GpuBytes = 0, MemoryEstimate? Estimate = null);
+/// <param name="LoadSeconds">Redesign: how long its last load took (0: not measured).</param>
+/// <param name="Context">Redesign: a text setup's context now (while running, what it started with); 0: not compared.</param>
+/// <param name="OwnContext">Its own context setting, used when a profile asks for none.</param>
+public sealed record ServerNow(string Id, string Name, bool Running, string? Busy = null, long GpuBytes = 0, MemoryEstimate? Estimate = null, int LoadSeconds = 0,
+    int Context = 0, int OwnContext = 0);
 
 /// <summary>What a switch does: servers to stop, to start, and ones that keep running.</summary>
 public sealed record SwitchPlan(IReadOnlyList<ServerNow> Stop, IReadOnlyList<ServerNow> Start, IReadOnlyList<ServerNow> Keep)
@@ -39,10 +49,12 @@ public static class ProfileSwitch
     {
         var wanted = profile.Servers.ToHashSet(StringComparer.Ordinal);
         var list = servers.ToList();
+        // Redesign review: a running setup with another context than the profile asks for restarts (stops, then starts).
+        bool otherContext(ServerNow s) => s.Context > 0 && (profile.Context.GetValueOrDefault(s.Id) is > 0 and var c ? c : s.OwnContext) is > 0 and var want && want != s.Context;
         return new SwitchPlan(
-            list.Where(s => s.Running && !wanted.Contains(s.Id)).ToList(),
-            list.Where(s => !s.Running && wanted.Contains(s.Id)).ToList(),
-            list.Where(s => s.Running && wanted.Contains(s.Id)).ToList());
+            list.Where(s => s.Running && (!wanted.Contains(s.Id) || otherContext(s))).ToList(),
+            list.Where(s => wanted.Contains(s.Id) && (!s.Running || otherContext(s))).ToList(),
+            list.Where(s => s.Running && wanted.Contains(s.Id) && !otherContext(s)).ToList());
     }
 
     /// <summary>Whether what runs now is exactly this profile (servers it names that no longer exist don't count).</summary>
@@ -53,16 +65,34 @@ public static class ProfileSwitch
         Math.Max(0, usedNow - plan.Stop.Sum(s => s.GpuBytes) + plan.Start.Sum(s => s.Estimate?.Bytes ?? 0));
 
     /// <summary>The question before a switch: what stops (and what that cuts off), what starts, and GPU memory afterwards.</summary>
+    /// <summary>"and"-joined names: "A", "A and B", "A, B and C".</summary>
+    public static string Join(IReadOnlyList<string> names) => names.Count switch
+    {
+        0 => "",
+        1 => names[0],
+        _ => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1],
+    };
+
+    /// <summary>"about 40 seconds", "about 2 minutes": the loads of what starts, one after another; "" when none was measured.</summary>
+    public static string TimeText(SwitchPlan plan)
+    {
+        int secs = plan.Start.Sum(s => s.LoadSeconds);
+        if (secs <= 0) return "";
+        return secs < 60 ? $"about {Math.Max(5, (secs + 4) / 5 * 5)} seconds" : (secs + 30) / 60 is var min && min <= 1 ? "about 1 minute" : $"about {min} minutes";
+    }
+
+    /// <summary>Redesign: the short question before a switch: one line of what stops and starts (and how long), then what matters.</summary>
     public static string Preview(string name, SwitchPlan plan, MemoryPlan? memory)
     {
         var lines = new List<string>();
-        if (plan.Stop.Count > 0)
-            lines.Add("Stops:\n" + string.Join("\n", plan.Stop.Select(s => "   " + s.Name + (s.Busy is null ? "" : $" ({s.Busy})"))));
-        if (plan.Start.Count > 0)
-            lines.Add("Starts:\n" + string.Join("\n", plan.Start.Select(s => "   " + s.Name +
-                (s.Estimate is { } e ? $" (about {MemoryPlan.Gb(e.Bytes)})" : ""))));
-        if (plan.Keep.Count > 0)
-            lines.Add("Keeps running: " + string.Join(", ", plan.Keep.Select(s => s.Name)));
+        var what = new List<string>();
+        var again = plan.Stop.Select(s => s.Id).Intersect(plan.Start.Select(s => s.Id)).ToHashSet();
+        if (plan.Stop.Any(s => !again.Contains(s.Id))) what.Add("stops " + Join(plan.Stop.Where(s => !again.Contains(s.Id)).Select(s => s.Name).ToList()));
+        if (again.Count > 0) what.Add("restarts " + Join(plan.Start.Where(s => again.Contains(s.Id)).Select(s => s.Name).ToList()) + " with the profile's context");
+        if (plan.Start.Any(s => !again.Contains(s.Id))) what.Add("starts " + Join(plan.Start.Where(s => !again.Contains(s.Id)).Select(s => s.Name).ToList()));
+        if (TimeText(plan) is { Length: > 0 } time) what.Add(time);
+        if (what.Count > 0) lines.Add(char.ToUpperInvariant(what[0][0]) + string.Join(", ", what)[1..] + ".");
+        foreach (var busy in plan.Stop.Where(s => s.Busy is not null)) lines.Add($"{busy.Name}: {busy.Busy}.");
         if (memory is { Total: > 0 } m)
         {
             var after = UsedAfter(plan, Math.Max(m.Used, m.ServersBytes));
@@ -72,9 +102,8 @@ public static class ProfileSwitch
             if (plan.Start.Any(s => s.Estimate is null)) line += " (not counting servers whose size isn't known)";
             lines.Add(line + ".");
         }
-        if (plan.CutsSomethingOff) lines.Add("Stopping now cuts off what's marked above.");
-        return $"Switch to \"{name}\"?\n\n" + string.Join("\n\n", lines) +
-               "\n\nServers started elsewhere are left alone. Stops go first, so their memory is free before the starts.";
+        if (plan.CutsSomethingOff) lines.Add("Stopping now cuts that off.");
+        return $"Switch to \"{name}\"?\n\n" + string.Join("\n", lines);
     }
 
     /// <summary>"Stop all": the managed servers that run now, as a plan that starts nothing.</summary>
@@ -110,6 +139,14 @@ public static class ProfileSwitch
         Servers = servers.Where(s => s.Running).Select(s => s.Id).ToList(),
     };
 
+    /// <summary>"Coding", else "Coding 2", "Coding 3"...: a name no other profile has.</summary>
+    public static string UniqueName(string name, IEnumerable<TaskProfile> profiles)
+    {
+        var names = profiles.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!names.Contains(name)) return name;
+        for (int i = 2; ; i++) if (!names.Contains($"{name} {i}")) return $"{name} {i}";
+    }
+
     /// <summary>"coding", "coding-2"...: lower-case letters and digits from the name.</summary>
     public static string NewId(string name, IEnumerable<TaskProfile> existing)
     {
@@ -126,7 +163,6 @@ public static class ProfileSwitch
         foreach (var p in profiles)
         {
             p.Servers.RemoveAll(id => id == serverId);
-            foreach (var alias in p.Aliases.Where(kv => kv.Value == serverId).Select(kv => kv.Key).ToList()) p.Aliases.Remove(alias);
         }
     }
 }
