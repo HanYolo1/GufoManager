@@ -150,6 +150,10 @@ public class GroupSwitchTests
             Assert.Null(await gone.WaitAsync(TimeSpan.FromSeconds(5)));
         }
         busy.Dispose();
+        // Cancelled just as its turn came, while it reads what runs: that counts too, and the turn is free again.
+        using (var late = new CancellationTokenSource())
+            Assert.Null(await GroupSwitch.TurnForAsync(q, plan, false, () => { late.Cancel(); return Task.FromResult((plan, false)); }, _ => true, late.Token));
+        using (await q.TurnAsync().WaitAsync(TimeSpan.FromSeconds(5))) { }
         // Reading what runs failed: nobody is left waiting.
         await Assert.ThrowsAsync<IOException>(() => GroupSwitch.TurnForAsync(q, plan, false, () => throw new IOException(), _ => true));
         using (await q.TurnAsync().WaitAsync(TimeSpan.FromSeconds(5))) { }

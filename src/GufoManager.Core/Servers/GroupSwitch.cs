@@ -42,6 +42,7 @@ public static class GroupSwitch
             try
             {
                 (plan, past) = await now();
+                if (ct.IsCancellationRequested) return null;   // cancelled just as its turn came
                 keep = plan.StaysWithin(agreed) && (agreedPastWarning || !past);
                 if (keep) return (turn, plan);
             }
