@@ -1,0 +1,92 @@
+using GufoManager.Core.Servers;
+
+namespace GufoManager.Tests;
+
+public class ModelGroupsTests
+{
+    private static ServerNow S(string id, bool running, long gpu = 0) =>
+        new(id, id.ToUpperInvariant(), running, null, gpu, null);
+    private static ModelGroup G(string name, params string[] models) => new() { Id = name.ToLowerInvariant(), Name = name, Models = models.ToList() };
+    private static string Ids(IEnumerable<ServerNow> s) => string.Join(",", s.Select(x => x.Id));
+
+    [Fact]
+    public void Start_leaves_everything_else_running()
+    {
+        var plan = ModelGroups.Start(G("Coding", "a", "b"), new[] { S("a", true), S("b", false), S("other", true) });
+        Assert.Empty(plan.Stop);
+        Assert.Equal("b", Ids(plan.Start));
+        Assert.Equal("a", Ids(plan.Keep));
+    }
+
+    [Fact]
+    public void Switch_stops_what_isnt_in_the_group()
+    {
+        var plan = ModelGroups.Switch(G("Coding", "a", "b"), new[] { S("a", true), S("b", false), S("other", true), S("idle", false) });
+        Assert.Equal("other", Ids(plan.Stop));
+        Assert.Equal("b", Ids(plan.Start));
+        Assert.Equal("a", Ids(plan.Keep));
+    }
+
+    [Fact]
+    public void Stop_keeps_a_model_another_running_group_uses()
+    {
+        var coding = G("Coding", "a", "b"); var voice = G("Voice", "b", "c");
+        var servers = new[] { S("a", true), S("b", true), S("c", true) };
+        var plan = ModelGroups.Stop(coding, servers, new[] { coding, voice });
+        Assert.Equal("a", Ids(plan.Stop));
+        Assert.Equal("b", Ids(plan.Keep));
+        Assert.Equal("Voice", Assert.Single(ModelGroups.SharedWith("b", coding, servers, new[] { coding, voice })).Name);
+    }
+
+    [Fact]
+    public void Stop_isnt_held_back_by_a_group_that_doesnt_fully_run_or_only_repeats_its_models()
+    {
+        var coding = G("Coding", "a", "b"); var voice = G("Voice", "b", "c"); var small = G("Small", "b");
+        var plan = ModelGroups.Stop(coding, new[] { S("a", true), S("b", true), S("c", false) }, new[] { coding, voice, small });
+        Assert.Equal("a,b", Ids(plan.Stop));
+        Assert.Empty(plan.Keep);
+    }
+
+    [Theory]
+    [InlineData(false, false, GroupState.Stopped, "Stopped")]
+    [InlineData(true, false, GroupState.Partly, "1 of 2 running")]
+    [InlineData(true, true, GroupState.Running, "Running")]
+    public void State_says_how_much_runs(bool a, bool b, GroupState state, string text)
+    {
+        var servers = new[] { S("a", a), S("b", b), S("other", true) };
+        Assert.Equal(state, ModelGroups.State(G("Coding", "a", "b", "deleted"), servers));
+        Assert.Equal(text, ModelGroups.StateText(G("Coding", "a", "b", "deleted"), servers));
+    }
+
+    [Fact]
+    public void A_group_with_no_models_left_starts_and_stops_nothing()
+    {
+        var g = G("Old", "deleted"); var servers = new[] { S("a", true) };
+        Assert.Equal(GroupState.Empty, ModelGroups.State(g, servers));
+        Assert.True(ModelGroups.Start(g, servers).NothingToDo);
+        Assert.True(ModelGroups.Stop(g, servers, new[] { g }).NothingToDo);
+    }
+
+    [Fact]
+    public void Names_are_unique_and_ids_survive()
+    {
+        var groups = new List<ModelGroup> { G("Coding") };
+        Assert.NotNull(ModelGroups.NameProblem(" coding ", groups));
+        Assert.Null(ModelGroups.NameProblem("coding", groups, groups[0]));
+        Assert.NotNull(ModelGroups.NameProblem(" ", groups));
+        Assert.NotNull(ModelGroups.NameProblem("a\nb", groups));
+        Assert.NotNull(ModelGroups.NameProblem(new string('x', ModelGroups.MaxName + 1), groups));
+        Assert.Equal("coding-2", ModelGroups.NewId("Coding", groups));
+        Assert.Equal("group", ModelGroups.NewId("!!", groups));
+    }
+
+    [Fact]
+    public void Deleted_settings_leave_every_group_and_say_where_they_were()
+    {
+        var a = G("A", "x", "y"); var b = G("B", "z"); var c = G("C", "y");
+        var had = ModelGroups.Forget(new[] { a, b, c }, "y");
+        Assert.Equal(new[] { (a, 1), (c, 0) }, had);
+        Assert.Equal(new[] { "x" }, a.Models);
+        Assert.Empty(c.Models);
+    }
+}
