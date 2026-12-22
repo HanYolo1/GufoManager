@@ -44,11 +44,11 @@ public static class ModelBrowse
     public static bool CantRun(long bytes, long gpuTotal, bool streams) => !streams && TooBig(bytes, gpuTotal) is not null;
 
     /// <summary>"Used by Text model, Embeddings": the servers set up to run this model, or "" for none.</summary>
-    /// <summary>Redesign: "In profiles: Coding, Voice chat": the profiles that run any setup of the model ("" for none).</summary>
-    public static string InProfiles(Settings.AppSettings s, Func<Servers.ServerProfile, bool> ofModel)
+    /// <summary>Redesign: "In groups: Coding, Voice chat": the groups that run any setup of the model ("" for none).</summary>
+    public static string InGroups(Settings.AppSettings s, Func<Servers.ServerProfile, bool> ofModel)
     {
         var ids = s.Servers.Where(ofModel).Select(p => p.Id).ToHashSet();
-        var names = s.Profiles.Where(t => t.Servers.Any(ids.Contains)).Select(t => t.Name).ToList();
-        return names.Count == 0 ? "" : (names.Count == 1 ? "In profile: " : "In profiles: ") + string.Join(", ", names);
+        var names = s.Groups.Where(t => t.Models.Any(ids.Contains)).Select(t => t.Name).ToList();
+        return names.Count == 0 ? "" : (names.Count == 1 ? "In group: " : "In groups: ") + string.Join(", ", names);
     }
 }

@@ -7,7 +7,7 @@ namespace GufoManager.Core.Util;
 public sealed record GpuUser(string Name, double Percent, long Bytes);
 
 /// <summary>
-/// 0.39.0: how busy each process keeps the GPU, from Windows' "GPU Engine" counters, so the Server page can say which
+/// 0.39.0: how busy each process keeps the GPU, from Windows' "GPU Engine" counters, so the Run page can say which
 /// other programs compete with the servers. Answers are limited by memory bandwidth, which every GPU user shares.
 /// </summary>
 public static partial class GpuUse

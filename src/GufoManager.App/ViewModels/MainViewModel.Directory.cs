@@ -38,7 +38,7 @@ public sealed partial class MainViewModel
         return servers;
     }
 
-    /// <summary>0.45.0: what the Gateway may use now (on the UI thread): the servers, and the active task profile.</summary>
+    /// <summary>0.45.0: what the Gateway may use now (on the UI thread): the servers, and the active group.</summary>
     private Core.Gateway.GatewaySnapshot GatewayNow()
     {
         var t = TextServer;
@@ -55,22 +55,22 @@ public sealed partial class MainViewModel
                 // 0.61.0: a managed server's served name comes from the server itself (Gufo's own naming), not its settings.
                 r.BaseUrl, r.Profile is null ? r.Model : r.IsRunning ? r.ServedModel : "", r.Profile?.Model ?? "", r.IsRunning, !r.IsRunning && r.Profile is { } rp && Models.Missing(rp.Model),
                 r.Profile?.Nickname ?? "", r.Profile?.IsDefaultSetup == true));
-        var profiles = _host.Settings.Profiles;
-        var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
-        var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now))
-                     ?? profiles.FirstOrDefault(p => p.Id == _host.Settings.LastProfileId);
-        return new Core.Gateway.GatewaySnapshot(servers, active, profiles.ToList()) { StartAny = _host.Settings.GatewayStartAny };
+        var groups = _host.Settings.Groups;
+        var now = groups.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
+        var active = groups.FirstOrDefault(p => ModelGroups.State(p, now) == GroupState.Running)
+                     ?? groups.FirstOrDefault(p => p.Id == _host.Settings.LastGroupId);
+        return new Core.Gateway.GatewaySnapshot(servers, active, groups.ToList()) { StartAny = _host.Settings.GatewayStartAny };
     }
 
-    // ---- Per-harness setup (Connect apps): role-to-model settings from the running servers or a task profile
+    // ---- Per-harness setup (Connect apps): role-to-model settings from the running servers or a group
     public const string RunningNow = "Servers running now";
-    /// <summary>"Servers running now", then each task profile's name.</summary>
+    /// <summary>"Servers running now", then each group's name.</summary>
     public System.Collections.ObjectModel.ObservableCollection<string> SetupSources { get; } = new() { RunningNow };
     [ObservableProperty] private string _setupSource = RunningNow;
 
     private void RefreshSetupSources()
     {
-        var names = new[] { RunningNow }.Concat(_host.Settings.Profiles.Select(p => p.Name)).ToList();
+        var names = new[] { RunningNow }.Concat(_host.Settings.Groups.Select(p => p.Name)).ToList();
         if (names.SequenceEqual(SetupSources)) return;
         var keep = SetupSource;
         SetupSources.Clear();
@@ -81,15 +81,15 @@ public sealed partial class MainViewModel
     private (HarnessRoles Roles, string Source) SetupRoles()
     {
         var all = DirectoryServers();
-        var profile = _host.Settings.Profiles.FirstOrDefault(p => p.Name == SetupSource);
-        var chosen = profile is null ? all.Where(s => s.Running) : all.Where(s => s.Id is not null && profile.Servers.Contains(s.Id));
-        return (HarnessRoles.Pick(chosen, TextServer.Profile.Id), profile is null ? "servers running now" : $"task profile \"{profile.Name}\"");
+        var group = _host.Settings.Groups.FirstOrDefault(p => p.Name == SetupSource);
+        var chosen = group is null ? all.Where(s => s.Running) : all.Where(s => s.Id is not null && group.Models.Contains(s.Id));
+        return (HarnessRoles.Pick(chosen, TextServer.Profile.Id), group is null ? "servers running now" : $"group \"{group.Name}\"");
     }
 
     private void CopySetup(string app, Func<HarnessRoles, string, string> build, Func<HarnessRoles, bool> fits, string roleNames)
     {
         var (roles, source) = SetupRoles();
-        if (roles.IsEmpty) { TextServer.CopiedText = $"No Gufo servers in {source}: start one, or pick a task profile."; return; }
+        if (roles.IsEmpty) { TextServer.CopiedText = $"No Gufo servers in {source}: start one, or pick a group."; return; }
         if (!fits(roles)) { TextServer.CopiedText = $"None of the servers in {source} has a {app} role ({roleNames}). Nothing copied."; return; }
         Shell.Copy(build(roles, source));
         var parts = new[] { roles.Main is null ? null : "main model", roles.Second is null ? null : "second text model",
@@ -104,10 +104,10 @@ public sealed partial class MainViewModel
     private string BuildServerDirectory(bool managerRunning)
     {
         var servers = DirectoryServers();
-        var profiles = _host.Settings.Profiles;
-        var now = profiles.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
-        var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now));
-        return ServerDirectory.Build(servers, profiles.Select(p => new DirectoryProfile(p.Id, p.Name, p.Servers.ToList())),
+        var groups = _host.Settings.Groups;
+        var now = groups.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
+        var active = groups.FirstOrDefault(p => ModelGroups.State(p, now) == GroupState.Running);
+        return ServerDirectory.Build(servers, groups.Select(p => new DirectoryProfile(p.Id, p.Name, p.Models.ToList())),
             active?.Id, managerRunning, AppVersion, DateTimeOffset.Now);
     }
 

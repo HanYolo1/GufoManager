@@ -52,7 +52,7 @@ public class McpForDevicesTests
         var read = JsonNode.Parse((await server.HandleTextAsync(Call("list_models"), McpCaller.OtherDevice(false, null)))!)!["result"]!;
         Assert.False((bool)read["isError"]!);
         Assert.Equal(new[] { "list_models" }, tools.Calls);
-        // On this PC, unchanged: every tool is listed (the profile and setup ones with their setting on).
+        // On this PC, unchanged: every tool is listed (the group and setup ones with their setting on).
         Assert.Equal(McpServer.Tools.Count, JsonNode.Parse((await server.HandleTextAsync(List, new McpCaller { Authorized = true, CanManage = true }))!)!["result"]!["tools"]!.AsArray().Count);
         Assert.Equal(McpServer.Tools.Count(t => !t.Manage), JsonNode.Parse((await server.HandleTextAsync(List, true))!)!["result"]!["tools"]!.AsArray().Count);
     }
@@ -262,9 +262,9 @@ public class McpForDevicesTests
         {
             var json = new JsonObject
             {
-                ["activeProfile"] = new JsonObject { ["id"] = "qwen-main", ["name"] = "Coding" },
+                ["activeGroup"] = new JsonObject { ["id"] = "qwen-main", ["name"] = "Coding" },
                 ["servers"] = new JsonArray(new JsonObject { ["id"] = "qwen-main", ["kind"] = "llm", ["baseUrl"] = "http://127.0.0.1:8092/v1", ["model"] = "qwen4-35b-a3b-q8" }),
-                ["profiles"] = new JsonArray(new JsonObject { ["id"] = "p1", ["servers"] = new JsonArray("qwen-main", "llm-2") }),
+                ["groups"] = new JsonArray(new JsonObject { ["id"] = "p1", ["servers"] = new JsonArray("qwen-main", "llm-2") }),
             };
             var before = json.ToJsonString();
             Assert.Equal(before, McpRedact.Json(json.DeepClone())!.ToJsonString());
@@ -337,9 +337,9 @@ public class McpForDevicesTests
     }
 
     [Fact]
-    public void Routing_errors_for_other_devices_name_no_servers_or_profiles()
+    public void Routing_errors_for_other_devices_name_no_servers_or_groups()
     {
-        const string full = "Model \"q\" (Main server) isn't running, and it isn't in task profile \"Coding\".";
+        const string full = "Model \"q\" (Main server) isn't running, and it isn't in group \"Coding\".";
         foreach (var status in new[] { 400, 404, 503 })
         {
             var route = GatewayRoute.Fail(full, status);
@@ -452,13 +452,13 @@ public class McpForDevicesTests
         var start = GatewayHost.RestTool("POST", "/gufo/v1/models/Long%20chat/start")!.Value;
         Assert.Equal(("start_model", "Long chat"), (start.Tool, (string?)start.Arguments["name"]));
         Assert.Equal("stop_model", GatewayHost.RestTool("POST", "/gufo/v1/models/qwen4-35b/stop")!.Value.Tool);
-        var sw = GatewayHost.RestTool("POST", "/gufo/v1/profiles/Coding/switch")!.Value;
-        Assert.Equal(("switch_profile", "Coding"), (sw.Tool, (string?)sw.Arguments["profile"]));
+        var sw = GatewayHost.RestTool("POST", "/gufo/v1/groups/Coding/switch")!.Value;
+        Assert.Equal(("switch_group", "Coding"), (sw.Tool, (string?)sw.Arguments["group"]));
         // Creating, editing and deleting: one path, a method each; a body only where it carries settings.
-        Assert.Equal(("list_profiles", false), GatewayHost.RestTool("GET", "/gufo/v1/profiles") is { } lp ? (lp.Tool, lp.Body) : default);
-        Assert.Equal(("create_profile", true), GatewayHost.RestTool("POST", "/gufo/v1/profiles") is { } cp ? (cp.Tool, cp.Body) : default);
-        Assert.Equal("edit_profile", GatewayHost.RestTool("PATCH", "/gufo/v1/profiles/Coding")!.Value.Tool);
-        Assert.Equal("delete_profile", GatewayHost.RestTool("DELETE", "/gufo/v1/profiles/Coding")!.Value.Tool);
+        Assert.Equal(("list_groups", false), GatewayHost.RestTool("GET", "/gufo/v1/groups") is { } lp ? (lp.Tool, lp.Body) : default);
+        Assert.Equal(("create_group", true), GatewayHost.RestTool("POST", "/gufo/v1/groups") is { } cp ? (cp.Tool, cp.Body) : default);
+        Assert.Equal("edit_group", GatewayHost.RestTool("PATCH", "/gufo/v1/groups/Coding")!.Value.Tool);
+        Assert.Equal("delete_group", GatewayHost.RestTool("DELETE", "/gufo/v1/groups/Coding")!.Value.Tool);
         Assert.Equal("add_setup", GatewayHost.RestTool("POST", "/gufo/v1/setups")!.Value.Tool);
         var es = GatewayHost.RestTool("PATCH", "/gufo/v1/setups/long")!.Value;
         Assert.Equal(("edit_setup", "long", true), (es.Tool, (string?)es.Arguments["setup"], es.Body));
@@ -467,8 +467,8 @@ public class McpForDevicesTests
         Assert.Equal(new[] { "PATCH", "DELETE" }, GatewayHost.RestMethods("/gufo/v1/setups/long"));
         Assert.Null(GatewayHost.RestTool("GET", "/gufo/v1/models/x/start"));
         foreach (var bad in new[] { "/gufo/v1", "/gufo/v1/models/x", "/gufo/v1/models/x/delete", "/gufo/v2/models", "/gufo/v1/models//start",
-                     "/gufo/v1/models/a/b/start", "/gufo/v1/profiles/x/start", "/gufo/v1/models/%00/start", "/gufo/v1/models/" + new string('a', 201) + "/start",
-                     "/gufo/v1/models/a%E2%80%AEb/start", "/gufo/v1/setups/a%E2%80%A8b", "/gufo/v1/profiles/a%E2%80%8Bb/switch" })
+                     "/gufo/v1/models/a/b/start", "/gufo/v1/groups/x/start", "/gufo/v1/models/%00/start", "/gufo/v1/models/" + new string('a', 201) + "/start",
+                     "/gufo/v1/models/a%E2%80%AEb/start", "/gufo/v1/setups/a%E2%80%A8b", "/gufo/v1/groups/a%E2%80%8Bb/switch" })
             Assert.Empty(GatewayHost.RestMethods(bad));
         // The body adds settings; it can't replace the name in the path.
         var args = GatewayHost.RestArguments(es.Arguments, true, Encoding.UTF8.GetBytes("{\"setup\":\"other\",\"context\":65536}"), out var err)!;
@@ -476,7 +476,7 @@ public class McpForDevicesTests
         Assert.Equal(("long", 65536), ((string?)args["setup"], (int)args["context"]!));
         Assert.Null(GatewayHost.RestArguments(es.Arguments, true, Encoding.UTF8.GetBytes("[1]"), out err));
         Assert.NotNull(err);
-        Assert.Single(GatewayHost.RestArguments(sw.Arguments, false, Encoding.UTF8.GetBytes("{\"profile\":\"x\",\"more\":1}"), out _)!);
+        Assert.Single(GatewayHost.RestArguments(sw.Arguments, false, Encoding.UTF8.GetBytes("{\"group\":\"x\",\"more\":1}"), out _)!);
     }
 
     [Fact]
@@ -562,7 +562,7 @@ public class McpForDevicesTests
         var server = new McpServer(tools, "test");
         string Call(string tool, int id = 2) => "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool + "\",\"arguments\":{\"setup\":\"long\"}}}";
         var manage = McpServer.Tools.Where(t => t.Manage).Select(t => t.Name).ToList();
-        Assert.Equal(new[] { "create_profile", "edit_profile", "delete_profile", "add_setup", "edit_setup", "delete_setup", "set_default_setup" }, manage);
+        Assert.Equal(new[] { "create_group", "edit_group", "delete_group", "add_setup", "edit_setup", "delete_setup", "set_default_setup" }, manage);
         Assert.All(McpServer.Tools.Where(t => t.Manage), t => Assert.True(t.Control));
         // Another device with control but without the switch: not listed, refused, reported, nothing run.
         var reported = new List<(string, McpOutcome)>();
@@ -632,8 +632,6 @@ public class McpForDevicesTests
         Assert.NotNull(e1);
         SetupEdits.Names(new JsonObject { ["setups"] = new JsonArray("ok", "b\u2029") }, "setups", out var e2);
         Assert.NotNull(e2);
-        SetupEdits.Contexts(new JsonObject { ["context"] = new JsonObject { ["x\u0007"] = 1 } }, "context", out var e3);
-        Assert.NotNull(e3);
         Assert.False(SetupEdits.ApplySafe(new ServerProfile(), new JsonObject { ["port\u202E"] = 1 }, new[] { "setup" })!.Contains('\u202E'));
     }
 }

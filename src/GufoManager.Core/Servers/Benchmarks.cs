@@ -169,7 +169,7 @@ public static class Benchmarks
             .OrderByDescending(r => r.Time).ThenBy(r => r.Kind).ToList();
 
     /// <summary>
-    /// Redesign: a model's latest measured speed and quality, for the profile builder: "52 tok/s, 41/50 questions",
+    /// Redesign: a model's latest measured speed and quality, for the group builder: "52 tok/s, 41/50 questions",
     /// "52 tok/s", or "" when it was never measured on this PC.
     /// </summary>
     public static string MeasuredText(IEnumerable<BenchmarkRun> runs, string model)

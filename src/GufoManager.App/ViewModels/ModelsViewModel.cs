@@ -114,7 +114,7 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public bool IsTask => ModelBrowse.IsTask(Status);
     public string TaskText => IsTask ? char.ToUpperInvariant(Status[0]) + Status[1..] : "";
 
-    /// <summary>"In profiles: Coding, Voice chat": the profiles that run it.</summary>
+    /// <summary>"In groups: Coding, Voice chat": the groups that run it.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(UnusedVisible))] private string _usedBy = "";
     /// <summary>Redesign: "Last used 5 weeks ago" for an installed model no setup ran for a while; "" otherwise.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(UnusedVisible))] private string _unused = "";
@@ -327,7 +327,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                     m.IsInstalled ? ModelParts.Outdated(m, manifest?.Find(m.Id)) : null, updates.FirstOrDefault(u => u.Id == m.Id));
                 foreach (var part in row.Parts) part.IsChosen = chosen.Contains(m.Id + "+" + part.Role);
                 row.Check = _host.Checks.Get(m.Id);
-                row.UsedBy = ModelBrowse.InProfiles(_host.Settings, p => p.OwnModel is null && p.Model.Trim().Equals(m.Id, StringComparison.OrdinalIgnoreCase));
+                row.UsedBy = ModelBrowse.InGroups(_host.Settings, p => p.OwnModel is null && p.Model.Trim().Equals(m.Id, StringComparison.OrdinalIgnoreCase));
                 if (m.IsInstalled) row.Unused = Core.Servers.Setups.UnusedText(Core.Servers.Setups.LastUsed(_host.Settings, m.Id), DateTime.Now);
                 if (row.IsNewKind) row.NewKindSeenIn = _host.Settings.NewKindsSeen.GetValueOrDefault(m.Extension) ?? "";
                 row.KindPicked = PickKind;
@@ -498,7 +498,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         var serving = _host.Settings.Servers.Where(p => p.Model == row.Id && Core.Servers.ServerManager.FindProcess(p, procs) is not null).ToList();
         if (serving.Count > 0)
         {
-            if (!Shell.Confirm($"{string.Join(", ", serving.Select(s => s.Name))} is using {row.Name}, and updating replaces its files. Stop it first?\n\nStart it again from the Server page afterwards.")) return;
+            if (!Shell.Confirm($"{string.Join(", ", serving.Select(s => s.Name))} is using {row.Name}, and updating replaces its files. Stop it first?\n\nStart it again from the Run page afterwards.")) return;
             foreach (var p in serving) await _host.Servers.StopAsync(p);
         }
         Jobs.Enqueue(new GufoJob($"Updating {row.Id}", new[] { "model", "update", row.Id }, row.Id));
@@ -618,12 +618,12 @@ public sealed partial class ModelsViewModel : ObservableObject
         var row = part.Row;
         if (Jobs.Current?.ModelId == row.Id || Jobs.Pending.Any(j => j.ModelId == row.Id)) { Shell.Info($"{row.Name} already has a task queued; try again when it's done."); return; }
         if (!Shell.Confirm($"Download this optional part of {row.Name}?\n\n   {part.Label} ({part.Size})\n\n" +
-            "Running servers keep running. A server that can use it switches to it at its next restart; the Server page offers to restart.")) return;
+            "Running servers keep running. A server that can use it switches to it at its next restart; the Run page offers to restart.")) return;
         Jobs.Enqueue(new GufoJob($"Downloading {row.Id}: {part.Label}", ModelParts.InstallArgs(row.Id, new[] { part.Role }), row.Id));
         row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
     }
 
-    /// <summary>Adds an optional part by model id and role (from the Server page).</summary>
+    /// <summary>Adds an optional part by model id and role (from the Run page).</summary>
     public void AddPartById(string modelId, string role) =>
         AddPart(Rows.FirstOrDefault(r => r.Id == modelId)?.Parts.FirstOrDefault(p => p.Role.Equals(role, StringComparison.OrdinalIgnoreCase)));
 

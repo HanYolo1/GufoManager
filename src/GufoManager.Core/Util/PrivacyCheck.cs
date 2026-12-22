@@ -89,10 +89,10 @@ public static class PrivacyCheck
                 $"Gateway: open to {s.GatewayNetworks} · {(s.GatewayKey ? "key required" : "no key")}",
                 $"Devices on those networks can use your running models through port {s.GatewayPort}" +
                 (s.GatewayKey ? " when they send the Gateway's key." : ". Anyone on those networks can, since no key is asked for.") +
-                (s.GatewayMcpControl ? " They can also use Gufo Manager's MCP tools: start servers, switch profiles, and stop servers, even ones programs on this PC are using."
+                (s.GatewayMcpControl ? " They can also use Gufo Manager's MCP tools: start servers, switch groups, and stop servers, even ones programs on this PC are using."
                     : s.GatewayMcp ? " They can also read Gufo Manager's MCP tools (servers, models, GPU memory, errors), never start or stop anything" +
                         (s.GatewayKey ? "." : "; with no key asked for, anyone on those networks can read them.") : "") +
-                (s.GatewayManage ? " They can also create, edit and delete your profiles and setups (not their engine, options, paths or ports)." : "") +
+                (s.GatewayManage ? " They can also create, edit and delete your groups and model settings (not their engine, options, paths or ports)." : "") +
                 (s.GatewayRest ? " The same tools answer as a REST API at /gufo/v1, with the key only." : "") +
                 " Your servers themselves still listen on this PC only.", PrivacyAction.OpenGateway, "Gateway settings"));
         else if (s.GatewayOn) own.Add($"the Gateway (port {s.GatewayPort})");
@@ -101,8 +101,8 @@ public static class PrivacyCheck
             items.Add(new PrivacyItem(PrivacyTone.Good, "Gufo Manager's own addresses: this PC only",
                 $"{Capital(string.Join(" and ", own))} listen on 127.0.0.1, whatever the switch above says. The Gateway keeps no request text."));
         if (s.McpOn && s.McpControl && s.McpManage)
-            items.Add(new PrivacyItem(PrivacyTone.Note, "Agent tools can change your profiles and setups",
-                "They can create, edit and delete profiles and setups (names, context and a few run settings; never engines, options, paths or ports). " +
+            items.Add(new PrivacyItem(PrivacyTone.Note, "Agent tools can change your groups and model settings",
+                "They can create, edit and delete groups and model settings (names, context and a few run settings; never engines, options, paths or ports). " +
                 "Each change is in Activity and can be undone.", PrivacyAction.OpenAgentTools, "Agent tools settings"));
         if (s.McpOn && s.McpControl && !s.McpToken)
             items.Add(new PrivacyItem(PrivacyTone.Note, "Agent tools can start and stop servers without a token",

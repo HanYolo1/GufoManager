@@ -16,11 +16,11 @@ public class GatewayTests
     private static GatewayServer Small(bool running = true) =>
         new("text-2", "Small text", "llm", "http://127.0.0.1:8090/v1", running ? "Qwen4-4B" : "", "qwen4-4b-q4", running, false, "fast");
 
-    private static TaskProfile Coding() => new() { Id = "coding", Name = "Coding", Servers = { "text", "text-2" } };
+    private static ModelGroup Coding() => new() { Id = "coding", Name = "Coding", Models = { "text", "text-2" } };
 
-    private static GatewaySnapshot Now(TaskProfile? active, params GatewayServer[] servers)
+    private static GatewaySnapshot Now(ModelGroup? active, params GatewayServer[] servers)
     {
-        var voice = new TaskProfile { Id = "voice", Name = "Voice" };
+        var voice = new ModelGroup { Id = "voice", Name = "Voice" };
         return new GatewaySnapshot(servers, active, active is null ? new[] { voice } : new[] { active, voice });
     }
 
@@ -53,7 +53,7 @@ public class GatewayTests
 
         Assert.Contains("isn't running", GatewayRouter.Resolve("qwen4-4b-q4", Now(null, Text(), Small(running: false))).Error);
         Assert.Equal(404, GatewayRouter.Resolve("voice", Now(Coding(), Text())).Status);   // old aliases mean nothing now
-        // A setup's name works without an active profile too.
+        // A setup's name works without an active group too.
         Assert.True(GatewayRouter.Resolve("best", Now(null, Text())).Ok);
         Assert.Contains("No Gufo servers are running", GatewayRouter.Resolve("x", Now(null, Text(running: false))).Error);
     }
@@ -79,20 +79,20 @@ public class GatewayTests
         // Each listed stopped name is one a request may start.
         Assert.NotNull(GatewayRouter.Resolve("fast", now).Startable);
         Assert.NotNull(GatewayRouter.Resolve("qwen4-4b-q4", now).Startable);
-        // A stopped server outside the task profile isn't listed.
+        // A stopped server outside the group isn't listed.
         var other = new GatewayServer("img", "Images", "image", "http://127.0.0.1:8100/v1", "", "flux-q4", false);
         var ids = JsonNode.Parse(GatewayRouter.ModelList(Now(Coding(), Text(), other), startable: true))!["data"]!.AsArray().Select(d => (string?)d!["id"]);
         Assert.DoesNotContain("flux-q4", ids);
-        // Without an active task profile, nothing stopped.
+        // Without an active group, nothing stopped.
         Assert.Single(JsonNode.Parse(GatewayRouter.ModelList(Now(null, Text(), Small(running: false)), startable: true))!["data"]!.AsArray());
     }
 
     [Fact]
-    public void A_removed_server_leaves_its_profiles()
+    public void A_removed_server_leaves_its_groups()
     {
         var p = Coding();
-        ProfileSwitch.Forget(new[] { p }, "text-2");
-        Assert.Equal(new[] { "text" }, p.Servers);
+        ModelGroups.Forget(new[] { p }, "text-2");
+        Assert.Equal(new[] { "text" }, p.Models);
     }
 
     private static McpHttpHost.Head H(string type, string method = "POST", string target = "/v1/chat/completions", string? host = "127.0.0.1:41100", string? origin = null)
@@ -274,17 +274,17 @@ public class GatewayTests
     }
 
     [Fact]
-    public void Only_a_stopped_server_of_the_task_profile_may_be_started()
+    public void Only_a_stopped_server_of_the_task_group_may_be_started()
     {
         var stopped = GatewayRouter.Resolve("fast", Now(Coding(), Text(), Small(running: false)));
         Assert.Equal("text-2", stopped.Startable?.Id);
         Assert.Equal("text-2", GatewayRouter.Resolve("qwen4-4b-q4", Now(Coding(), Text(), Small(running: false))).Startable?.Id);
-        var notInProfile = new TaskProfile { Id = "c", Name = "Chat", Servers = { "text" } };
-        Assert.Null(GatewayRouter.Resolve("qwen4-4b-q4", Now(notInProfile, Text(), Small(running: false))).Startable);
+        var notInGroup = new ModelGroup { Id = "c", Name = "Chat", Models = { "text" } };
+        Assert.Null(GatewayRouter.Resolve("qwen4-4b-q4", Now(notInGroup, Text(), Small(running: false))).Startable);
         Assert.Null(GatewayRouter.Resolve("qwen4-4b-q4", Now(null, Text(), Small(running: false))).Startable);
     }
 
-    /// <summary>Another server of the same model as Text, outside the Coding profile, listed before it (as on the user's PC).</summary>
+    /// <summary>Another server of the same model as Text, outside the Coding group, listed before it (as on the user's PC).</summary>
     private static GatewayServer Rag() => new("rag", "Search/RAG text", "llm", "http://127.0.0.1:8095/v1", "", "qwen4-35b-a3b-q4", false);
 
     [Fact]
@@ -303,12 +303,12 @@ public class GatewayTests
                 var route = GatewayRouter.Resolve(name, now);
                 Assert.True(route.Ok || route.Startable is not null, $"{name}: {route.Error}");
             }
-        // The profile's server is the one started, not the other server of that model.
+        // The group's server is the one started, not the other server of that model.
         Assert.Equal("text", GatewayRouter.Resolve("qwen4-35b-a3b-q4", snapshots[0]).Startable?.Id);
-        // Asked for by a model only a server outside the profile has: says why it won't start.
+        // Asked for by a model only a server outside the group has: says why it won't start.
         var outside = GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(Coding(), Rag()));
         Assert.Null(outside.Startable);
-        Assert.Contains("isn't in task profile \"Coding\"", outside.Error);
+        Assert.Contains("isn't in group \"Coding\"", outside.Error);
     }
 
     [Fact]
@@ -326,17 +326,17 @@ public class GatewayTests
             Assert.Null(route.Startable);
             Assert.Contains("isn't installed", route.Error);
         }
-        // Another server of that model in the profile that is installed wins.
-        var both = new TaskProfile { Id = "c", Name = "Coding", Servers = { "text", "rag" } };
+        // Another server of that model in the group that is installed wins.
+        var both = new ModelGroup { Id = "c", Name = "Coding", Models = { "text", "rag" } };
         Assert.Equal("rag", GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(both, missing, Rag())).Startable?.Id);
     }
 
     [Fact]
-    public void Any_of_your_servers_lists_and_starts_those_outside_the_profile_too()
+    public void Any_of_your_servers_lists_and_starts_those_outside_the_group_too()
     {
         // Rag isn't in Coding: listed and startable only with "Any of your servers".
-        var profileOnly = Now(Coding(), Text(running: true), Rag());
-        Assert.DoesNotContain("qwen4-35b-a3b-q4", GatewayRouter.Names(profileOnly, startable: true).Where(n => !n.Server.Running).Select(n => n.Name));
+        var groupOnly = Now(Coding(), Text(running: true), Rag());
+        Assert.DoesNotContain("qwen4-35b-a3b-q4", GatewayRouter.Names(groupOnly, startable: true).Where(n => !n.Server.Running).Select(n => n.Name));
         Assert.Null(GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(Coding(), Rag())).Startable);
         var any = Now(Coding(), Rag()) with { StartAny = true };
         Assert.Contains("qwen4-35b-a3b-q4", GatewayRouter.Names(any, startable: true).Select(n => n.Name));
@@ -369,7 +369,7 @@ public class GatewayTests
     }
 
     [Fact]
-    public async Task A_stopped_profile_server_is_started_and_a_streaming_app_gets_keep_alive_lines_meanwhile()
+    public async Task A_stopped_group_server_is_started_and_a_streaming_app_gets_keep_alive_lines_meanwhile()
     {
         using var gufo = new FakeGufo();
         var (gw, starts) = StartingGateway(gufo);

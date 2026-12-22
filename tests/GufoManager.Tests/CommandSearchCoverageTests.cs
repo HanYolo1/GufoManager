@@ -17,18 +17,19 @@ public class CommandSearchCoverageTests
     {
         ["BackToServers"] = "the back link on a server's own page; Go to Server opens the list",
         ["ShowOtherDevices"] = "a link on Connect > On this PC; Ctrl+K has Connect: other devices",
-        // Redesign: per row or per card; Ctrl+K lists the pages, the profiles (Switch to) and New profile.
-        ["DuplicateProfile"] = "a profile card's menu",
+        // Redesign: per row or per card; Ctrl+K lists the pages, the groups (Switch to) and New group.
+        ["DuplicateGroup"] = "a group card's menu",
         ["MakeDefaultSetup"] = "a server page's Setup... menu (per setup)",
         ["CopySetup"] = "a server page's Setup... menu (per setup)",
         ["DeleteSetup"] = "a server page's Setup... menu (per setup)",
         ["AutoPortSetup"] = "a server page's Reset to automatic link (per setup)",
-        ["RenameProfile"] = "a profile card's menu",
-        ["DeleteProfile"] = "a profile card's menu (with Undo)",
-        ["EditProfile"] = "a profile card's Edit button",
-        ["MoveProfileUp"] = "a profile card's menu",
-        ["MoveProfileDown"] = "a profile card's menu",
-        ["ExportProfile"] = "a profile card's menu",
+        ["ToggleStartupGroup"] = "a group card's menu",
+        ["RenameGroup"] = "a group card's menu",
+        ["DeleteGroup"] = "a group card's menu (with Undo)",
+        ["EditGroup"] = "a group card's Edit button",
+        ["MoveGroupUp"] = "a group card's menu",
+        ["MoveGroupDown"] = "a group card's menu",
+        ["ExportGroup"] = "a group card's menu",
         ["ClearActivity"] = "the Activity page's Clear button, which asks first",
         ["OpenBenchmarks"] = "a server's Benchmarks tab (Go to Benchmarks is listed)",
         ["OpenSetup"] = "a Ready to run row's settings arrow",
@@ -36,10 +37,10 @@ public class CommandSearchCoverageTests
         ["StopCard"] = "a Running card's Stop button",
         ["OpenRunning"] = "a Running row's \"...\" menu (test chat, settings, log, copy...)",
         ["ShowAllReady"] = "the \"Show all N\" link under Ready to run",
-        ["GetModels"] = "the Server page's empty state; Go to Models is listed",
+        ["GetModels"] = "the Run page's empty state; Go to Models is listed",
         // Rows, cards and items.
         ["NewMcpToken"] = "replaces the MCP token, cutting off connected apps: kept to its own button beside Copy token on purpose",
-        ["OpenServers"] = "the Gateway's empty state button; Ctrl+K already lists the Server page",
+        ["OpenServers"] = "the Gateway's empty state button; Ctrl+K already lists the Run page",
         ["StartText"] = "the Start button beside \"Start the text server to measure\" on the Hardware page; the server starts from its card too",
         ["RenameModel"] = Row + " (a model's nickname: its ... menu on Models, or Nickname beside Model in a server's Settings)", ["RenameOwn"] = Row,
         ["StartFromSettings"] = "the picked server's Start on its Settings page; the Overview cards start servers",
@@ -76,8 +77,7 @@ public class CommandSearchCoverageTests
         ["ResetContext"] = InPage, ["ResetSessions"] = InPage, ["ToggleMemoryTable"] = InPage, ["Act"] = InPage, ["UseMemoryCell"] = InPage, ["ResetSpeedUp"] = InPage, ["ResetToGufoDefaults"] = InPage,
         ["QualityCancel"] = InPage, ["QualityCopyData"] = InPage, ["QualityShowRaw"] = Row, ["QualityDelete"] = Row,
         ["OpenQuestion"] = Row,
-        ["DownloadMtpFile"] = InPage, ["CheckModelFiles"] = InPage, ["ActOnModelNotice"] = InPage, ["ForgetKind"] = Row, ["DismissChanges"] = InPage, ["OpenModelQuality"] = InPage, ["OpenStopGuide"] = InPage, ["AcceptRuleSuggestion"] = InPage, ["VoteBlind"] = InPage, ["FixAppFinding"] = Row, ["DismissRuleSuggestion"] = InPage,
-        ["ResetToDefaults"] = "resets every setting: kept to its own button on the Settings page on purpose",
+        ["DownloadMtpFile"] = InPage, ["CheckModelFiles"] = InPage, ["ActOnModelNotice"] = InPage, ["ForgetKind"] = Row, ["DismissChanges"] = InPage, ["OpenModelQuality"] = InPage, ["OpenStopGuide"] = InPage, ["VoteBlind"] = InPage, ["FixAppFinding"] = Row,         ["ResetToDefaults"] = "resets every setting: kept to its own button on the Settings page on purpose",
         ["FixEnvironment"] = "changes the user's environment variables: kept to its own button on the Help page on purpose",
     };
 
@@ -91,7 +91,7 @@ public class CommandSearchCoverageTests
         throw new DirectoryNotFoundException("src/GufoManager.App/ViewModels not found above the test output");
     }
 
-    /// <summary>The names the toolkit gives the commands: the method's name without "Async", as in SaveProfile.</summary>
+    /// <summary>The names the toolkit gives the commands: the method's name without "Async", as in SaveGroup.</summary>
     internal static SortedSet<string> CommandNames(string source)
     {
         var names = new SortedSet<string>(StringComparer.Ordinal);

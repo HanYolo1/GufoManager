@@ -37,11 +37,11 @@ public sealed class DirectoryFileTools(string serversJsonPath) : IMcpTools
         }
         var note = $"{NotRunning}. This is the list it last wrote ({(string?)doc["updated"] ?? "time unknown"}); " +
                    "servers shown as running may have stopped since.";
-        if (name == "list_profiles")
+        if (name == "list_groups")
             return new McpToolResult(note + "\n\n" + new JsonObject
             {
-                ["activeProfile"] = doc["activeProfile"]?.DeepClone(),
-                ["profiles"] = doc["profiles"]?.DeepClone() ?? new JsonArray(),
+                ["activeGroup"] = doc["activeGroup"]?.DeepClone(),
+                ["groups"] = doc["groups"]?.DeepClone() ?? new JsonArray(),
             }.ToJsonString(McpJson.Indented));
         return new McpToolResult(note + "\n\n" + text);
     }

@@ -236,7 +236,7 @@ public partial class App : Application
         _tray.NotificationClicked += () => { ShowWindow(); if (_notifyPage is int page) _vm.SelectedTab = page; };
         _tray.IconFailed += e => WriteErrorLog("Couldn't draw the tray icon's status dot (showing the plain owl):\r\n" + e);
         _tray.Servers = () => _vm.TrayServers(ShowWindow);
-        _tray.Profiles = () => _vm.TrayProfiles();
+        _tray.Groups = () => _vm.TrayGroups();
         _tray.CheckUpdatesRequested += async () => { ShowWindow(); _vm.SelectedTab = Pages.Updates; await _vm.Updates.CheckForUpdatesAsync(quiet: false); };
         _tray.StopAllRequested += async () => { ShowWindow(); await _vm.StopAllCommand.ExecuteAsync(null); };
         _tray.QuitRequested += async () => await QuitAsync();
@@ -272,7 +272,6 @@ public partial class App : Application
         if (typeof(App).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
                 .OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "ReleaseTag")?.Value is { Length: > 0 } tag)
             Core.Servers.StopReasons.GuideRef = tag;
-        _vm.EditRules = (rules, profiles) => new ProfileRulesWindow(rules, profiles) { Owner = _window } is var w && w.ShowDialog() == true ? w.Result : null;
         _vm.ShowSlow = (name, report, again, open) => new SlowWindow(name, report, again, open) { Owner = _window }.ShowDialog();
         _vm.Settings.ShowLoad = (imported, name, extra) =>
         {

@@ -91,22 +91,22 @@ public class SetupsTests
     }
 
     [Fact]
-    public void Fresh_start_backs_up_once_and_forgets_servers_and_profiles_only()
+    public void Fresh_start_backs_up_once_and_forgets_servers_and_groups_only()
     {
         var dir = Directory.CreateTempSubdirectory("gm-redesign").FullName;
         try
         {
             var file = Path.Combine(dir, "settings.json");
             File.WriteAllText(file, "{\"old\":true}");
-            var s = new AppSettings { GatewayEnabled = true, ModelsDir = @"C:\llm\gufo", LastProfileId = "p" };
+            var s = new AppSettings { GatewayEnabled = true, ModelsDir = @"C:\llm\gufo", LastGroupId = "p" };
             s.Servers.Add(new ServerProfile { Id = "old", Port = 9000 });
-            s.Profiles.Add(new TaskProfile { Id = "p", Name = "Old" });
+            s.Groups.Add(new ModelGroup { Id = "p", Name = "Old" });
             var backup = Setups.FreshStart(s, file, now: new DateTime(2026, 12, 20, 9, 5, 0));
             Assert.Equal(Path.Combine(dir, "settings.before-redesign-20261220-090500.json"), backup);
             Assert.Equal("{\"old\":true}", File.ReadAllText(backup!));
             Assert.Single(s.Servers);
-            Assert.Empty(s.Profiles);
-            Assert.Null(s.LastProfileId);
+            Assert.Empty(s.Groups);
+            Assert.Null(s.LastGroupId);
             Assert.True(s.GatewayEnabled);
             Assert.Equal(@"C:\llm\gufo", s.ModelsDir);
             Assert.Null(Setups.FreshStart(s, file));   // once only
@@ -146,7 +146,7 @@ public class SetupsTests
         Assert.Same(longer, Setups.Resolve(s, longer.Nickname, new[] { Qwen }));
         // The Gateway, by the same rule
         GufoManager.Core.Gateway.GatewayServer G(ServerProfile p) => new(p.Id, p.Name, "llm", "http://127.0.0.1/v1", "qwen4-35b-a3b", p.Model, true, false, p.Nickname, p.IsDefaultSetup);
-        var now = new GufoManager.Core.Gateway.GatewaySnapshot(new[] { G(first), G(longer) }, null, Array.Empty<TaskProfile>());
+        var now = new GufoManager.Core.Gateway.GatewaySnapshot(new[] { G(first), G(longer) }, null, Array.Empty<ModelGroup>());
         Assert.Equal(longer.Id, GufoManager.Core.Gateway.GatewayRouter.Resolve("qwen4-35b-a3b", now).Server!.Id);
     }
 
@@ -170,34 +170,26 @@ public class SetupsTests
     {
         var here = Fresh();
         Setups.Ensure(here, new[] { Qwen });
-        var old = new AppSettings { GufoDir = @"D:\Gufo", StartupProfileId = "p", Layout = 0 };
+        var old = new AppSettings { GufoDir = @"D:\Gufo", StartupGroupId = "p", Layout = 0 };
         old.Servers.Add(new ServerProfile { Id = "x", Model = "m", Port = 9000 });
-        old.Profiles.Add(new TaskProfile { Id = "p", Name = "Old" });
-        Assert.Contains(SettingsTransfer.KeptHere(here, old), l => l.Contains("before the new Server", StringComparison.Ordinal));
+        old.Groups.Add(new ModelGroup { Id = "p", Name = "Old" });
+        Assert.Contains(SettingsTransfer.KeptHere(here, old), l => l.Contains("before the new Run page", StringComparison.Ordinal));
         SettingsTransfer.ApplyInto(here, old);
         Assert.Equal(Setups.Layout, here.Layout);
-        Assert.Null(here.StartupProfileId);
-        Assert.Empty(here.Profiles);
+        Assert.Null(here.StartupGroupId);
+        Assert.Empty(here.Groups);
         Assert.Single(here.Servers);                                   // an old file's servers aren't loaded
         Assert.Equal(@"D:\Gufo", here.GufoDir);
 
-        var now = new AppSettings { Layout = Setups.Layout, StartupProfileId = "p" };
+        var now = new AppSettings { Layout = Setups.Layout, StartupGroupId = "p" };
         var mine = Setups.For(here, Qwen).Single();
         now.Servers.Add(new ServerProfile { Id = "dup", Model = "qwen3.8-coder", Nickname = mine.Nickname, Port = mine.Port });
         SettingsTransfer.ApplyInto(here, now);
-        Assert.Null(here.StartupProfileId);
+        Assert.Null(here.StartupGroupId);
         Assert.Equal(2, here.Servers.Select(p => p.Nickname.ToLowerInvariant()).Distinct().Count());
         Assert.Equal(2, here.Servers.Select(p => p.Port).Distinct().Count());
     }
 
-    [Fact]
-    public void Old_aliases_are_read_to_be_dropped_and_never_written()
-    {
-        var t = System.Text.Json.JsonSerializer.Deserialize<TaskProfile>("{\"Aliases\":{\"code\":\"a\"}}", SettingsStore.Json)!;
-        Assert.Equal("a", t.OldAliases!["code"]);
-        t.OldAliases = null;
-        Assert.DoesNotContain("Aliases", System.Text.Json.JsonSerializer.Serialize(t, SettingsStore.Json));
-    }
     [Fact]
     public void A_deleted_setups_port_isnt_handed_out_again_soon()
     {

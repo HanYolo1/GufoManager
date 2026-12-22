@@ -33,20 +33,20 @@ public class SettingsHistoryTests
     }
 
     [Fact]
-    public void App_options_servers_and_profiles_are_listed()
+    public void App_options_servers_and_groups_are_listed()
     {
         var a = Make(); var b = Copy(a);
         b.GpuWarnPercent = 80; b.McpControl = true; b.PinnedGufoVersion = "0.41.0";
         b.Servers.RemoveAt(1);
         b.Servers.Add(new ServerProfile { Id = "asr", Name = "Speech to text", Model = "qwen3-asr", Port = 39284 });
-        b.Profiles.Add(new TaskProfile { Id = "code", Name = "Coding", Servers = { "text" } });
+        b.Groups.Add(new ModelGroup { Id = "code", Name = "Coding", Models = { "text" } });
         var c = SettingsHistory.Changes(a, b);
         Assert.Contains("GPU memory warning (%) 90 → 80", c);
         Assert.Contains("agent tools can start and stop servers off → on", c);
         Assert.Contains("stay on Gufo version not set → 0.41.0", c);
-        Assert.Contains("added setup Speech to text", c);
-        Assert.Contains("removed setup Embeddings", c);
-        Assert.Contains("added profile Coding", c);
+        Assert.Contains("added model settings Speech to text", c);
+        Assert.Contains("removed model settings Embeddings", c);
+        Assert.Contains("added group Coding", c);
     }
 
     [Fact]

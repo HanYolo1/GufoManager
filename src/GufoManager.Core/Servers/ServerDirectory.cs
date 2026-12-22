@@ -14,7 +14,7 @@ public sealed record DirectoryServer(
     string? Id, string Name, string Kind, string KindName, int Port, string BaseUrl, string Model, bool Running, bool Outside,
     string Nickname = "", bool IsDefault = false);
 
-/// <summary>A task profile in servers.json.</summary>
+/// <summary>A group in servers.json.</summary>
 public sealed record DirectoryProfile(string Id, string Name, IReadOnlyList<string> Servers);
 
 /// <summary>
@@ -40,11 +40,11 @@ public static class ServerDirectory
     public static string BaseUrl(int port) => $"http://127.0.0.1:{port}/v1";
 
     /// <summary>The file's contents. <paramref name="updated"/> is left out of <see cref="SameExceptTime"/>.</summary>
-    public static string Build(IEnumerable<DirectoryServer> servers, IEnumerable<DirectoryProfile> profiles,
-        string? activeProfileId, bool managerRunning, string writtenBy, DateTimeOffset updated)
+    public static string Build(IEnumerable<DirectoryServer> servers, IEnumerable<DirectoryProfile> groups,
+        string? activeGroupId, bool managerRunning, string writtenBy, DateTimeOffset updated)
     {
-        var list = profiles.ToList();
-        var active = list.FirstOrDefault(p => p.Id == activeProfileId);
+        var list = groups.ToList();
+        var active = list.FirstOrDefault(p => p.Id == activeGroupId);
         var doc = new
         {
             format = FormatVersion,
@@ -53,9 +53,9 @@ public static class ServerDirectory
             writtenBy,
             updated = updated.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture),
             managerRunning,
-            activeProfile = active is null ? null : new { id = active.Id, name = active.Name },
+            activeGroup = active is null ? null : new { id = active.Id, name = active.Name },
             servers = servers.OrderBy(s => s.Port).ToList(),
-            profiles = list,
+            groups = list,
         };
         return JsonSerializer.Serialize(doc, Json);
     }

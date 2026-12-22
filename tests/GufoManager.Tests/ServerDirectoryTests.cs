@@ -19,14 +19,14 @@ public class ServerDirectoryTests
         "voice", true, "Gufo Manager 0.10.0", when);
 
     [Fact]
-    public void The_file_lists_servers_by_port_with_the_active_profile_and_a_format_number()
+    public void The_file_lists_servers_by_port_with_the_active_group_and_a_format_number()
     {
         using var doc = JsonDocument.Parse(Sample(T0));
         var root = doc.RootElement;
         Assert.Equal(ServerDirectory.FormatVersion, root.GetProperty("format").GetInt32());
         Assert.Equal("2026-12-06T18:00:00-05:00", root.GetProperty("updated").GetString());
         Assert.True(root.GetProperty("managerRunning").GetBoolean());
-        Assert.Equal("voice", root.GetProperty("activeProfile").GetProperty("id").GetString());
+        Assert.Equal("voice", root.GetProperty("activeGroup").GetProperty("id").GetString());
         var servers = root.GetProperty("servers").EnumerateArray().ToList();
         Assert.Equal(new[] { 8080, 8081, 8082 }, servers.Select(s => s.GetProperty("port").GetInt32()));
         Assert.Equal("http://127.0.0.1:8080/v1", servers[0].GetProperty("baseUrl").GetString());
@@ -34,15 +34,15 @@ public class ServerDirectoryTests
         Assert.Equal("llm", servers[0].GetProperty("kind").GetString());
         Assert.True(servers[2].GetProperty("outside").GetBoolean());
         Assert.Equal(JsonValueKind.Null, servers[2].GetProperty("id").ValueKind);
-        Assert.Equal(2, root.GetProperty("profiles").GetArrayLength());
+        Assert.Equal(2, root.GetProperty("groups").GetArrayLength());
     }
 
     [Fact]
-    public void No_active_profile_is_null()
+    public void No_active_group_is_null()
     {
         var json = ServerDirectory.Build(Array.Empty<DirectoryServer>(), Array.Empty<DirectoryProfile>(), null, false, "x", T0);
         using var doc = JsonDocument.Parse(json);
-        Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("activeProfile").ValueKind);
+        Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("activeGroup").ValueKind);
         Assert.False(doc.RootElement.GetProperty("managerRunning").GetBoolean());
     }
 

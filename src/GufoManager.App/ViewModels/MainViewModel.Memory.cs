@@ -8,10 +8,10 @@ using GufoManager.Core.Settings;
 using GufoManager.Core.Util;
 
 namespace GufoManager.App.ViewModels;
-/// <summary>The GPU memory planner on the Server page, and the check before a start.</summary>
+/// <summary>The GPU memory planner on the Run page, and the check before a start.</summary>
 public sealed partial class MainViewModel
 {
-    // ---- GPU memory planner (Server page) and the check before a start
+    // ---- GPU memory planner (Run page) and the check before a start
     /// <summary>The bar's coloured parts: one per Gufo server using GPU memory, then other programs.</summary>
     public System.Collections.ObjectModel.ObservableCollection<MemorySegment> MemorySegments { get; } = new();
     [ObservableProperty] private bool _hasMemory;

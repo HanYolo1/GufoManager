@@ -186,7 +186,7 @@ public static partial class ServerArgs
                 if (own.Mmproj.Length > 0 && !Typed("--mmproj") && !SameFolder(own.Mmproj, p.Model)) { a.Add("--mmproj"); a.Add(own.Mmproj); }
             }
             if (p.Sessions > 0) { a.Add("--sessions"); a.Add(p.Sessions.ToString(CultureInfo.InvariantCulture)); }
-            if (p.StartContext > 0) { a.Add("--context"); a.Add(p.StartContext.ToString(CultureInfo.InvariantCulture)); }
+            if (p.Context > 0) { a.Add("--context"); a.Add(p.Context.ToString(CultureInfo.InvariantCulture)); }
             if (p.StallTimeout && !Typed("--stall-timeout-ms"))
             {
                 a.Add("--stall-timeout-ms");

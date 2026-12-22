@@ -124,7 +124,7 @@ public sealed class NetworkAccess
     public bool Rest { get; init; }
     /// <summary>Whether the REST API is in effect: always with a key, also for reading.</summary>
     public bool RestInEffect => Mcp && Rest && RequireKey && !string.IsNullOrEmpty(Key);
-    /// <summary>Redesign: with control, they may also create, edit and delete profiles and setups.</summary>
+    /// <summary>Redesign: with control, they may also create, edit and delete groups and setups.</summary>
     public bool Manage { get; init; }
     /// <summary>Only with control in effect (MCP, control, a key asked for and set).</summary>
     public bool ManageInEffect => McpControlInEffect && Manage;

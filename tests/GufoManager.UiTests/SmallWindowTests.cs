@@ -49,16 +49,15 @@ public class SmallWindowTests(AppUnderTest app)
         finally
         {
             SetWindowPos(hwnd, IntPtr.Zero, before.Left, before.Top, before.Right - before.Left, before.Bottom - before.Top, 0x0014);
-            Open("Server", null);
+            Open("Run", null);
         }
         Assert.True(problems.Count == 0, $"At {width}x{height}:\n" + string.Join("\n", problems));
     }
 
     private static IEnumerable<(string Page, string? Sub)> AllPages()
     {
-        foreach (var sub in new[] { "Overview", "Settings", "Log", "Benchmarks", "Test chat" }) yield return ("Server", sub);
+        foreach (var sub in new[] { "Overview", "Settings", "Log", "Benchmarks", "Test chat" }) yield return ("Run", sub);
         // Redesign: the sidebar's pages, and the views inside Connect and Settings
-        yield return ("Profiles", null);
         yield return ("Models", null);
         yield return ("Connect", "On this PC");
         yield return ("Connect", "Other devices");

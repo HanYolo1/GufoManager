@@ -71,12 +71,6 @@ public partial class MainWindow : Window
         {
             if (Vm is not { } vm) return;
             vm.ShowCommandSearch = OpenCommandSearch;
-            // A profile rule's suggestion is announced as it appears.
-            vm.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName == nameof(MainViewModel.RuleSuggestion) && vm.HasRuleSuggestion)
-                    Dispatcher.BeginInvoke(() => Announce(RuleSuggestionText), System.Windows.Threading.DispatcherPriority.Background);
-            };
         };
         // 0.55.0: screen readers are told when the Undo bar shows or changes.
         Services.UndoBar.Instance.PropertyChanged += (_, e) =>

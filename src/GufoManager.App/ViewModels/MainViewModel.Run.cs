@@ -7,7 +7,7 @@ using GufoManager.Core.Util;
 
 namespace GufoManager.App.ViewModels;
 
-/// <summary>Redesign: an installed model on the Server page's "Ready to run" list, with the setups it can run as.</summary>
+/// <summary>Redesign: an installed model on the Run page's "Ready to run" list, with the setups it can run as.</summary>
 public sealed partial class ReadyRow : ObservableObject
 {
     public ReadyRow(RunnableModel model, IReadOnlyList<ServerProfile> setups)
@@ -99,8 +99,8 @@ public sealed partial class MainViewModel
         var added = Setups.Ensure(_host.Settings, Runnable(), OtherServers.Ports, ServerManager.PortInUse);
         // The old model nicknames become their default setups' names (one name per setup).
         var moved = Core.Settings.ModelNicknames.Migrate(_host.Settings, Runnable(), out var dropped);
-        if (moved.Count > 0) _host.Activity.Record($"Model nicknames are now setup names: {string.Join(", ", moved)}");
-        if (dropped.Count > 0) _host.Activity.Record($"Old model nicknames not kept (taken by another name, or not allowed in a name apps send): {string.Join(", ", dropped)}. Give the setup a name with Name... on its page.");
+        if (moved.Count > 0) _host.Activity.Record($"Model nicknames are now the names of their settings: {string.Join(", ", moved)}");
+        if (dropped.Count > 0) _host.Activity.Record($"Old model nicknames not kept (taken by another name, or not allowed in a name apps send): {string.Join(", ", dropped)}. Give the model settings a name with Name... on its page.");
         if (moved.Count + dropped.Count > 0) _host.SaveRecorded();
         if (added.Count == 0) return;
         _host.SaveRecorded();
@@ -204,15 +204,15 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// The first-run step after finding Gufo and checking the PC (redesign: the starter profiles are gone): the Models
-    /// page, where any model can be got; it then shows on the Server page under Ready to run. Nothing downloads by itself.
+    /// The first-run step after finding Gufo and checking the PC (redesign: the starter groups are gone): the Models
+    /// page, where any model can be got; it then shows on the Run page under Ready to run. Nothing downloads by itself.
     /// </summary>
     public void PickFirstUse()
     {
         SelectedTab = Pages.Models;
         Models.View = ModelsView.Catalog;
-        Shell.Info("Gufo Manager runs the models you install. Get one on this page (its size shows first). It then shows on the Server page " +
-                   "under Ready to run, and Profiles > New profile > Help me pick makes a set of them for chatting, coding, voice and more.", "Get started");
+        Shell.Info("Gufo Manager runs the models you install. Get one on this page (its size shows first). It then shows on the Run page " +
+                   "under Ready to run, and Groups > New group > Help me pick makes a set of them for chatting, coding, voice and more.", "Get started");
     }
 
     /// <summary>Redesign: Run on a "Ready to run" row starts its chosen setup (made automatically; nothing to set up by hand).</summary>

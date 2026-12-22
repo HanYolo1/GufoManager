@@ -96,7 +96,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnMcpControlChanged(bool value)
     {
         if (_loading || !value || _host.Settings.McpControl) return;
-        if (!Shell.ConfirmRisky("Let agent tools connected through MCP start and stop Gufo servers and switch task profiles?\n\n" +
+        if (!Shell.ConfirmRisky("Let agent tools connected through MCP start and stop Gufo servers and switch groups?\n\n" +
                 "Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would take GPU memory past your warning. " +
                 "Each time an agent does one of these, a notification says so (when notifications are on).\n\n" +
                 "Only apps with the MCP token can do this (you can turn that off). Apps you set up before need setting up again " +
@@ -109,8 +109,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnMcpManageChanged(bool value)
     {
         if (_loading || !value || _host.Settings.McpManage) return;
-        if (!Shell.ConfirmRisky("Let agent tools create, edit and delete your task profiles and setups?\n\n" +
-                "They can change names, context and a few run settings; never engines, extra options, paths, folders or ports, and never a running setup. " +
+        if (!Shell.ConfirmRisky("Let agent tools create, edit and delete your groups and model settings?\n\n" +
+                "They can change names, context and a few run settings; never engines, extra options, paths, folders or ports, and never a running model. " +
                 "Each change is written to Activity and can be undone in Gufo Manager.", "Agent control"))
             McpManage = false;
     }
@@ -267,12 +267,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         bool mcpChanged = s.McpEnabled != McpEnabled || s.McpPort != McpPort || s.McpControl != McpControl || s.McpTokenRequired != McpTokenRequired;
         // Transparency: switching agent control or its token is written to Activity in words, with who may control.
         if (s.McpControl != McpControl)
-            _host.Activity.Record(McpControl ? "Agent control turned on (start, stop and profile switches through MCP" + (McpTokenRequired ? ", for apps with the token)" : ")")
+            _host.Activity.Record(McpControl ? "Agent control turned on (start, stop and group switches through MCP" + (McpTokenRequired ? ", for apps with the token)" : ")")
                                              : "Agent control turned off");
         else if (McpControl && s.McpTokenRequired != McpTokenRequired)
             _host.Activity.Record(McpTokenRequired ? "Agent control now asks for the MCP token" : "Agent control no longer asks for the MCP token: any app on this PC can use it");
         if (s.McpManage != McpManage)
-            _host.Activity.Record(McpManage ? "Agent tools can now create, edit and delete profiles and setups" : "Agent tools can no longer create, edit or delete profiles and setups");
+            _host.Activity.Record(McpManage ? "Agent tools can now create, edit and delete groups and model settings" : "Agent tools can no longer create, edit or delete groups and model settings");
         s.McpEnabled = McpEnabled; s.McpPort = McpPort; s.McpControl = McpControl; s.McpManage = McpManage; s.McpTokenRequired = McpTokenRequired;
         if (s.McpTokenRequired && string.IsNullOrEmpty(s.McpToken)) s.McpToken = AppSettings.NewMcpToken();
         bool autostartChanged = s.StartWithWindows != StartWithWindows || Autostart.IsEnabled() != StartWithWindows;

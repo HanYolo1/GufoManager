@@ -247,7 +247,7 @@ public sealed class SettingsStore
         Id = "text",
         Name = "Text model",
         Kind = ServerKind.Llm,
-        Model = "",          // the first installed text model is picked when the Server page lists them
+        Model = "",          // the first installed text model is picked when the Run page lists them
         Port = 8080,
         // Context, sessions and the speed-up are left to Gufo (its recommended setup).
     };

@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace GufoManager.Core.Mcp;
 
 /// <summary>A tool an agent can call. <paramref name="Control"/> tools change what runs and are off until turned on in Settings.</summary>
-/// <param name="Manage">Redesign: creates, edits or deletes profiles and setups; a control tool behind its own switch too.</param>
+/// <param name="Manage">Redesign: creates, edits or deletes groups and setups; a control tool behind its own switch too.</param>
 public sealed record McpTool(string Name, string Title, string Description, JsonObject InputSchema, bool Control, bool Manage = false);
 
 /// <summary>A tool's answer: text for the agent (JSON or a sentence), and whether it's a refusal or failure.</summary>
@@ -43,7 +43,7 @@ public sealed class McpCaller
     /// <summary>At most this many creates, edits and deletes in one request, from anywhere.</summary>
     public int MaxManageCalls { get; init; } = 3;
     internal int ManageCalls;
-    /// <summary>tool, its id or profile argument (at most 100 characters), result, and how it ended.</summary>
+    /// <summary>tool, its id or group argument (at most 100 characters), result, and how it ended.</summary>
     public Action<string, string, McpToolResult, McpOutcome>? OnControl { get; init; }
     internal int ControlCalls;
 
@@ -104,13 +104,7 @@ public sealed class McpServer
     }
 
     private static JsonObject NameList(string description) => new() { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = description };
-    private static JsonObject ContextMap() => new()
-    {
-        ["type"] = "object", ["additionalProperties"] = new JsonObject { ["type"] = "integer" },
-        ["description"] = "Context tokens per setup name while this profile runs it (0: the setup's own).",
-    };
-
-    public const string ManageOff = "Turned off: creating, editing and deleting profiles and setups through MCP or the REST API is off until the user " +
+    public const string ManageOff = "Turned off: creating, editing and deleting groups and setups through MCP or the REST API is off until the user " +
         "turns it on in Gufo Manager's Settings (and, for other devices, on Connect > Other devices).";
 
     private static JsonObject OptionalArg(string name, string description) => new()
@@ -120,7 +114,7 @@ public sealed class McpServer
         ["additionalProperties"] = false,
     };
 
-    public const string ControlOff = "Turned off: start, stop and profile switching through MCP are off until the user turns them on in Gufo Manager's Settings.";
+    public const string ControlOff = "Turned off: start, stop and group switching through MCP are off until the user turns them on in Gufo Manager's Settings.";
 
     public static readonly IReadOnlyList<McpTool> Tools = new[]
     {
@@ -128,16 +122,16 @@ public sealed class McpServer
             "Every installed model Gufo Manager can run, as setups (one per model, or more when the user made more): the " +
             "setup's nickname (the name to use), whether it is the model's default setup, kind (llm, embedding, rerank, asr, " +
             "tts, image), port, OpenAI-style base URL, model, whether it runs, and servers started outside Gufo Manager. Also " +
-            "the profiles and which one matches what runs now. Use a running setup's baseUrl and model to send it requests.",
+            "the groups and which one matches what runs now. Use a running setup's baseUrl and model to send it requests.",
             NoArgs(), false),
         new McpTool("memory_use", "GPU memory use",
             "GPU memory now: total, used, free, what each Gufo server uses, and the user's warning level (Gufo Manager " +
             "won't start a server through MCP if that would go past it).",
             NoArgs(), false),
-        new McpTool("list_profiles", "List task profiles",
-            "The user's task profiles (named sets of setups, such as Coding or Voice): the setups in each with their nickname, " +
-            "whether they run, memory and load time; which profile matches what runs now and which starts with Gufo Manager; " +
-            "and what switch_profile would stop and start now, and about how long it takes.",
+        new McpTool("list_groups", "List groups",
+            "The user's groups (named sets of setups, such as Coding or Voice): the setups in each with their nickname, " +
+            "whether they run, memory and load time; which group matches what runs now and which starts with Gufo Manager; " +
+            "and what switch_group would stop and start now, and about how long it takes.",
             NoArgs(), false),
         new McpTool("recent_errors", "Why a server stopped, and recent errors",
             "For each of Gufo Manager's servers (or one, by id): whether it runs; if it stopped by itself, why, in plain " +
@@ -166,23 +160,23 @@ public sealed class McpServer
             "Stops a running setup, by its nickname (or a model by its name). Refuses servers started outside Gufo Manager and " +
             "setups that are busy (a request in progress, or a program connected). " + ControlOff,
             OneArg("name", "A setup's nickname or a model's name, from list_models."), true),
-        new McpTool("switch_profile", "Switch task profile",
-            "Switches to a task profile (by name or id, from list_profiles): stops the servers not in it and starts the ones " +
+        new McpTool("switch_group", "Switch group",
+            "Switches to a group (by name or id, from list_groups): stops the servers not in it and starts the ones " +
             "that are. Refuses when a server it would stop is busy, or when the switch would take GPU memory past the user's " +
             "warning. " + ControlOff,
-            OneArg("profile", "The profile's name or id, from list_profiles."), true),
-        // Redesign: creating, editing and deleting profiles and setups (Manage tools: their own switch, 3 a request, Undo in the app)
-        new McpTool("create_profile", "Create a task profile",
-            "Creates a task profile (never starts anything): a name, the setups it runs (setup or model names, from list_models) and " +
-            "optionally a context per setup. Names: letters, digits, spaces, . - _, at most 40. " + ManageOff,
-            Props(1, ("name", Prop("string", "The new profile's name.")), ("setups", NameList("Setup or model names, from list_models.")), ("context", ContextMap())), true, true),
-        new McpTool("edit_profile", "Edit a task profile",
-            "Renames a task profile, replaces its setups, or its context per setup. Anything left out stays. " + ManageOff,
-            Props(1, ("profile", Prop("string", "The profile's name or id, from list_profiles.")), ("name", Prop("string", "A new name.")),
-                ("setups", NameList("The setups it runs now (replaces the list).")), ("context", ContextMap())), true, true),
-        new McpTool("delete_profile", "Delete a task profile",
-            "Deletes a task profile and its rules. Its setups and models stay. The user can undo it in Gufo Manager. " + ManageOff,
-            OneArg("profile", "The profile's name or id, from list_profiles."), true, true),
+            OneArg("group", "The group's name or id, from list_groups."), true),
+        // Redesign: creating, editing and deleting groups and setups (Manage tools: their own switch, 3 a request, Undo in the app)
+        new McpTool("create_group", "Create a group",
+            "Creates a group (never starts anything): a name, the setups it runs (setup or model names, from list_models) and " +
+            "Names: letters, digits, spaces, . - _, at most 40. " + ManageOff,
+            Props(1, ("name", Prop("string", "The new group's name.")), ("setups", NameList("Setup or model names, from list_models."))), true, true),
+        new McpTool("edit_group", "Edit a group",
+            "Renames a group, or replaces its setups. Anything left out stays. " + ManageOff,
+            Props(1, ("group", Prop("string", "The group's name or id, from list_groups.")), ("name", Prop("string", "A new name.")),
+                ("setups", NameList("The setups it runs now (replaces the list)."))), true, true),
+        new McpTool("delete_group", "Delete a group",
+            "Deletes a group. Its setups and models stay. The user can undo it in Gufo Manager. " + ManageOff,
+            OneArg("group", "The group's name or id, from list_groups."), true, true),
         new McpTool("add_setup", "Add another setup of a model",
             "Adds another setup of an installed model, a copy of the setup named (or of the model's default setup), with its own name " +
             "and an automatic port. It isn't started. " + ManageOff,
@@ -195,7 +189,7 @@ public sealed class McpServer
                 ("mtp", Prop("boolean", "Use the draft (MTP) model.")), ("npu", Prop("boolean", "Use the NPU where it can.")),
                 ("restartOnCrash", Prop("boolean", "Start it again if it stops by itself.")), ("stopWhenIdleMinutes", Prop("integer", "Stop it after this many idle minutes (0: never)."))), true, true),
         new McpTool("delete_setup", "Delete a setup",
-            "Deletes a stopped setup that isn't its model's only one. Profiles that use it lose it. The user can undo it in Gufo Manager. " + ManageOff,
+            "Deletes a stopped setup that isn't its model's only one. Groups that use it lose it. The user can undo it in Gufo Manager. " + ManageOff,
             OneArg("setup", "The setup's name, from list_models."), true, true),
         new McpTool("set_default_setup", "Make a setup its model's default",
             "Makes this setup the one an app gets when it names the model itself. " + ManageOff,
@@ -243,11 +237,11 @@ public sealed class McpServer
     }
 
     /// <summary>0.44.0: what a control tool says when the token is asked for and wasn't sent.</summary>
-    public const string NeedsToken = "This needs Gufo Manager's MCP token: starting, stopping and profile switches are protected by one. " +
+    public const string NeedsToken = "This needs Gufo Manager's MCP token: starting, stopping and group switches are protected by one. " +
         "Set this app up again from Gufo Manager's Connect page (Agent tools), which adds the token; reading tools work without it.";
 
     /// <summary>0.62.0: what a control tool says when another device calls it.</summary>
-    public const string NotFromOtherDevices = "Not from other devices: starting, stopping and profile switches through MCP are off for other devices. " +
+    public const string NotFromOtherDevices = "Not from other devices: starting, stopping and group switches through MCP are off for other devices. " +
         "The user can turn them on on Gufo Manager's Connect > Other devices. Reading works.";
 
     private async Task<JsonNode?> HandleOneAsync(JsonNode? message, McpCaller caller, CancellationToken ct)
@@ -289,7 +283,7 @@ public sealed class McpServer
                         ["annotations"] = new JsonObject
                         {
                             ["readOnlyHint"] = !t.Control,
-                            ["destructiveHint"] = t.Control && t.Name is not ("start_model" or "create_profile" or "add_setup"),
+                            ["destructiveHint"] = t.Control && t.Name is not ("start_model" or "create_group" or "add_setup"),
                             ["idempotentHint"] = true,
                             ["openWorldHint"] = false,
                         },
@@ -327,7 +321,7 @@ public sealed class McpServer
                     // 0.62.0 review: every control call is reported with its own result, refused, failed or cancelled included.
                     if (control && caller.OnControl is { } report)
                     {
-                        var arg = Arg(args, "profile") ?? Arg(args, "setup") ?? Arg(args, "name") ?? "";
+                        var arg = Arg(args, "group") ?? Arg(args, "setup") ?? Arg(args, "name") ?? "";
                         try { report(name, SafeText.Line(arg), r, outcome); } catch (Exception) { }
                     }
                 }

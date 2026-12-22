@@ -27,10 +27,10 @@ public static class SetupSummary
             new("Servers running now", f.RunningServers.Count > 0
                 ? string.Join("\n", f.RunningServers)
                 : "None."),
-            new("Text server", f.TextServerSetup + (f.TextServerRunning ? "" : "\nIt isn't running: Start is on the Server page.")),
+            new("Text server", f.TextServerSetup + (f.TextServerRunning ? "" : "\nIt isn't running: Start is on the Run page.")),
             new("Where things are", $"Settings: {f.SettingsFile}\nServer logs: {f.LogDir}"),
             new("Next", "Connect apps gives each app its base URL and model name. Settings can start Gufo Manager with Windows and " +
-                        "start the text server with it. Task profiles on the Server page switch between sets of servers."),
+                        "start the text server with it. Groups on the Run page switch between sets of servers."),
         };
         return list;
     }

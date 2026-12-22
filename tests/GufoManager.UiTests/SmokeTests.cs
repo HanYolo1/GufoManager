@@ -56,7 +56,7 @@ public sealed class AppUnderTest : IDisposable
             ["ShowNotifications"] = false,
             ["HideProblemNotices"] = true,
             ["McpEnabled"] = false,
-            // Redesign: settings already in the setups layout, so the first start keeps these servers and profiles
+            // Redesign: settings already in the setups layout, so the first start keeps these servers and groups
             ["Layout"] = 2,
             ["Servers"] = new[] { new Dictionary<string, object?> { ["Id"] = "text", ["Name"] = "Test text", ["Kind"] = "Llm", ["Model"] = "qwen27-q8", ["Port"] = 39281 } },
         };
@@ -92,11 +92,11 @@ public sealed class AppUnderTest : IDisposable
                 rows.Add(new { Day = day, Server = "Embeddings: embeddinggemma-2", Client = "Code", Requests = 400 + 9 * d, PromptTokens = 160_000L, GeneratedTokens = 0L, DecodeSeconds = 0.0, TimedTokens = 0L });
             }
             File.WriteAllText(Path.Combine(local, "usage.json"), JsonSerializer.Serialize(rows));
-            // Redesign: two profiles and some activity, for the Profiles and Activity pages
-            settings["Profiles"] = new[]
+            // Redesign: two groups and some activity, for the Run and Activity pages
+            settings["Groups"] = new[]
             {
-                new Dictionary<string, object?> { ["Id"] = "voice", ["Name"] = "Voice chat", ["Servers"] = new[] { "text", "asr" } },
-                new Dictionary<string, object?> { ["Id"] = "coding", ["Name"] = "Coding", ["Servers"] = new[] { "text", "embed" } },
+                new Dictionary<string, object?> { ["Id"] = "voice", ["Name"] = "Voice chat", ["Models"] = new[] { "text", "asr" } },
+                new Dictionary<string, object?> { ["Id"] = "coding", ["Name"] = "Coding", ["Models"] = new[] { "text", "embed" } },
             };
             var now = DateTime.Now;
             var activity = new[]
@@ -128,7 +128,7 @@ public sealed class AppUnderTest : IDisposable
             {
                 var w = AutomationElement.FromHandle(Process.MainWindowHandle);
                 // The main window, not a dialog in front of it.
-                if (w.Current.Name == "Gufo Manager" && Find(w, "Server", ControlType.TabItem) is not null) return w;
+                if (w.Current.Name == "Gufo Manager" && Find(w, "Run", ControlType.TabItem) is not null) return w;
             }
             Thread.Sleep(500);
         }
@@ -149,7 +149,7 @@ public sealed class AppUnderTest : IDisposable
     }
 
     /// <summary>
-    /// 0.59.0: the Server page is a list; each server opens its own page (Settings, Log, Benchmarks, Test chat) with a
+    /// 0.59.0: the Run page is a list; each server opens its own page (Settings, Log, Benchmarks, Test chat) with a
     /// way back. "Overview" goes back to the list; any other name opens the test server's page on that tab.
     /// </summary>
     /// <summary>
@@ -158,7 +158,7 @@ public sealed class AppUnderTest : IDisposable
     /// </summary>
     public void OpenPage(string page, string? sub = null)
     {
-        if (page == "Server") { OpenServerPage(sub ?? "Overview"); return; }
+        if (page == "Run") { OpenServerPage(sub ?? "Overview"); return; }
         var tab = Find(Window, page, ControlType.TabItem)!;
         ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Thread.Sleep(400);
@@ -168,7 +168,7 @@ public sealed class AppUnderTest : IDisposable
         Thread.Sleep(400);
     }
 
-    /// <summary>Redesign: a text model's settings button on the Server page (a "Ready to run" row's ›).</summary>
+    /// <summary>Redesign: a text model's settings button on the Run page (a "Ready to run" row's ›).</summary>
     private AutomationElement? TextModelButton()
     {
         var buttons = Window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))
@@ -178,7 +178,7 @@ public sealed class AppUnderTest : IDisposable
 
     public void OpenServerPage(string sub)
     {
-        var tab = Find(Window, "Server", ControlType.TabItem)!;
+        var tab = Find(Window, "Run", ControlType.TabItem)!;
         ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Thread.Sleep(400);
         if (sub == "Overview")
@@ -236,8 +236,8 @@ public class SmokeTests(AppUnderTest app)
     /// <summary>Each page, and a control that's always on it.</summary>
     public static TheoryData<string, string> Pages => new()
     {
-        { "Server", "Search installed models" },
-        { "Profiles", "New profile" },
+        { "Run", "Search installed models" },
+        { "Run", "New group" },
         { "Models", "Get models" },
         { "Connect", "About connected apps" },
         { "Usage", "Clear..." },
@@ -276,7 +276,7 @@ public class SmokeTests(AppUnderTest app)
     [Theory, MemberData(nameof(Pages))]
     public void EveryPageOpens(string page, string control)
     {
-        if (page == "Server") app.OpenServerPage("Overview");
+        if (page == "Run") app.OpenServerPage("Overview");
         var tab = AppUnderTest.Find(app.Window, page, ControlType.TabItem);
         Assert.NotNull(tab);
         app.OpenPage(page);
@@ -292,7 +292,7 @@ public class SmokeTests(AppUnderTest app)
         Assert.True(((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected);
     }
 
-    /// <summary>The Server page's sub-pages, and a control on each (0.28.0: Benchmarks and Test chat).</summary>
+    /// <summary>The Run page's sub-pages, and a control on each (0.28.0: Benchmarks and Test chat).</summary>
     public static TheoryData<string, string> ServerPages => new()
     {
         { "Benchmarks", "Measure speed" },

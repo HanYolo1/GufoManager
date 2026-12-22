@@ -10,24 +10,13 @@ namespace GufoManager.App.ViewModels;
 /// </summary>
 public sealed partial class MainViewModel
 {
-    /// <summary>Gateway aliases are gone (setup names are the only names apps use): old ones are dropped once, with a note.</summary>
-    private void DropOldAliases()
-    {
-        var old = _host.Settings.Profiles.Where(t => t.OldAliases is { Count: > 0 })
-            .Select(t => $"{t.Name}: {string.Join(", ", t.OldAliases!.Keys)}").ToList();
-        foreach (var t in _host.Settings.Profiles) t.OldAliases = null;
-        if (old.Count == 0) return;
-        _host.Save();
-        _host.Activity.Record($"Gateway aliases are no longer used; apps use setup names (rename a setup with Name... on its page). Dropped: {string.Join("; ", old)}");
-    }
-
     private RunnableModel? ModelOf(ServerProfile p) => Runnable().FirstOrDefault(m => Setups.Runs(p, m));
 
     private void SetupsChanged(ServerViewModel? open = null)
     {
         _host.Save();
         OtherServers.Rebuild();
-        _chipsKey = ""; RefreshProfileChips();
+        _chipsKey = ""; RefreshGroupChips();
         UpdateRunLists();
         foreach (var vm in _extraServers.Values.Append(TextServer)) vm.SetupChanged();
         if (open is not null) { SelectedOutside = null; SelectedServer = open; ServerPage = ServerPage.Settings; }
@@ -48,12 +37,12 @@ public sealed partial class MainViewModel
         var before = _host.Settings.Servers.FirstOrDefault(x => x != p && x.IsDefaultSetup && x.Model == p.Model && x.OwnModel == p.OwnModel && x.Kind == p.Kind);
         Setups.MakeDefault(_host.Settings, p);
         SetupsChanged();
-        _host.Activity.Record($"Default setup for {modelName}: {p.DisplayName}{how}");
+        _host.Activity.Record($"Default settings for {modelName}: {p.DisplayName}{how}");
         UndoBar.Instance.Offer($"Apps asking for {modelName} now get \"{p.DisplayName}\".", () =>
         {
             if (before is not null && _host.Settings.Servers.Contains(before)) Setups.MakeDefault(_host.Settings, before);
             SetupsChanged();
-            _host.Activity.Record($"Undid the default setup for {modelName}");
+            _host.Activity.Record($"Undid the default settings for {modelName}");
         });
     }
 
@@ -62,20 +51,20 @@ public sealed partial class MainViewModel
     private void CopySetup(ServerViewModel? vm)
     {
         if (vm is null) return;
-        if (ModelOf(vm.Profile) is not { } m) { Shell.Info($"{vm.FullModelName} isn't installed, so it can't have another setup."); return; }
+        if (ModelOf(vm.Profile) is not { } m) { Shell.Info($"{vm.FullModelName} isn't installed, so it can't have more settings."); return; }
         var copy = Setups.AddCopy(_host.Settings, vm.Profile, m, "2", OtherServers.Ports, ServerManager.PortInUse, Runnable());
         var page = ExtraServer(copy);
         SetupsChanged(page);
-        _host.Activity.Record($"New setup {copy.Nickname} of {m.Display} (port {copy.Port})");
-        UndoBar.Instance.Offer($"Made the setup \"{copy.Nickname}\".", () =>
+        _host.Activity.Record($"New model settings {copy.Nickname} of {m.Display} (port {copy.Port})");
+        UndoBar.Instance.Offer($"Made the model settings \"{copy.Nickname}\".", () =>
         {
             if (page.IsRunning) { Shell.Info("Stop it first, then undo."); return false; }
             _host.Settings.Servers.Remove(copy);
-            ProfileSwitch.Forget(_host.Settings.Profiles, copy.Id);
+            ModelGroups.Forget(_host.Settings.Groups, copy.Id);
             _extraServers.Remove(copy);
             if (SelectedServer == page) SelectedServer = vm;
             SetupsChanged();
-            _host.Activity.Record($"Undid the new setup {copy.Nickname}");
+            _host.Activity.Record($"Undid the new model settings {copy.Nickname}");
             return true;
         });
     }
@@ -92,10 +81,10 @@ public sealed partial class MainViewModel
         var p = vm.Profile;
         if (!CanDeleteSetup(vm))
         {
-            Shell.Info(vm.IsRunning ? "Stop it first, then delete it." : "Every installed model keeps one setup, so this one stays. Change its settings instead.");
+            Shell.Info(vm.IsRunning ? "Stop it first, then delete it." : "Every installed model keeps one set of settings, so these stay. Change them instead.");
             return;
         }
-        if (!UndoBar.Instance.Proceed($"Delete the setup \"{p.DisplayName}\"? Profiles that use it lose it. Undo brings it back.", "Delete setup")) return;
+        if (!UndoBar.Instance.Proceed($"Delete the model settings \"{p.DisplayName}\"? Groups that use them lose them. Undo brings them back.", "Delete model settings")) return;
         DeleteSetupCore(p, "", navigate: true);
     }
 
@@ -104,14 +93,12 @@ public sealed partial class MainViewModel
     {
         var servers = _host.Settings.Servers;
         int at = servers.IndexOf(p);
-        var before = _host.Settings.Profiles.Select(t => (t, Servers: t.Servers.ToList(), Context: new Dictionary<string, int>(t.Context))).ToList();
         ServerProfile? newDefault = null;
         bool wasMain = _host.Settings.MainSetupId == p.Id;
         servers.Remove(p);
         Setups.Retire(_host.Settings, p.Port);
         if (wasMain) _host.Settings.MainSetupId = null;
-        ProfileSwitch.Forget(_host.Settings.Profiles, p.Id);
-        foreach (var t in _host.Settings.Profiles) t.Context.Remove(p.Id);
+        var had = ModelGroups.Forget(_host.Settings.Groups, p.Id);
         if (p.IsDefaultSetup && servers.FirstOrDefault(x => x.Model == p.Model && x.OwnModel == p.OwnModel && x.Kind == p.Kind) is { } next)
         {
             Setups.MakeDefault(_host.Settings, next);
@@ -122,8 +109,8 @@ public sealed partial class MainViewModel
         if (navigate) { SelectedServer = TextServer; SelectedTab = Pages.Server; }
         else if (wasOpen) SelectedServer = TextServer;
         SetupsChanged();
-        _host.Activity.Record($"Deleted the setup {p.DisplayName}{how}" + (newDefault is null ? "" : $"; {newDefault.DisplayName} is now the default"));
-        UndoBar.Instance.Offer($"Deleted the setup \"{p.DisplayName}\".", () =>
+        _host.Activity.Record($"Deleted the model settings {p.DisplayName}{how}" + (newDefault is null ? "" : $"; {newDefault.DisplayName} is now the default"));
+        UndoBar.Instance.Offer($"Deleted the model settings \"{p.DisplayName}\".", () =>
         {
             if (!servers.Contains(p)) servers.Insert(Math.Clamp(at, 0, servers.Count), p);
             _host.Settings.RetiredPorts.Remove(p.Port);
@@ -137,13 +124,9 @@ public sealed partial class MainViewModel
             }
             if (wasMain) _host.Settings.MainSetupId = p.Id;
             if (p.IsDefaultSetup) Setups.MakeDefault(_host.Settings, p);
-            foreach (var (t, s, c) in before)
-            {
-                t.Servers = s;
-                t.Context.Clear(); foreach (var kv in c) t.Context[kv.Key] = kv.Value;
-            }
+            ModelGroups.PutBack(had, p.Id);
             SetupsChanged();
-            _host.Activity.Record($"Undid deleting the setup {p.DisplayName}");
+            _host.Activity.Record($"Undid deleting the model settings {p.DisplayName}");
         });
     }
 

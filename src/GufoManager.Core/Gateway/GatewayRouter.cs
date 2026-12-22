@@ -14,23 +14,23 @@ namespace GufoManager.Core.Gateway;
 public sealed record GatewayServer(string? Id, string Name, string Kind, string BaseUrl, string ServedModel, string ConfiguredModel, bool Running, bool Missing = false,
     string Nickname = "", bool IsDefault = false);
 
-/// <summary>What the Gateway may use now: the servers, and the active task profile (whose setups may start on demand).</summary>
-/// <param name="ActiveProfile">The task profile that matches what runs now, or null.</param>
-/// <param name="AllProfiles">Every profile.</param>
-public sealed record GatewaySnapshot(IReadOnlyList<GatewayServer> Servers, TaskProfile? ActiveProfile, IReadOnlyList<TaskProfile> AllProfiles)
+/// <summary>What the Gateway may use now: the servers, and the active group (whose setups may start on demand).</summary>
+/// <param name="ActiveGroup">The group that matches what runs now, or null.</param>
+/// <param name="AllGroups">Every group.</param>
+public sealed record GatewaySnapshot(IReadOnlyList<GatewayServer> Servers, ModelGroup? ActiveGroup, IReadOnlyList<ModelGroup> AllGroups)
 {
-    /// <summary>0.62.0: apps may start any of Gufo Manager's servers, not only the active task profile's.</summary>
+    /// <summary>0.62.0: apps may start any of Gufo Manager's servers, not only the active group's.</summary>
     public bool StartAny { get; init; }
 
     /// <summary>Whether a request may start this stopped server (start on demand on): one of Gufo Manager's, in the
-    /// active task profile unless <see cref="StartAny"/>.</summary>
-    public bool MayStart(GatewayServer s) => s.Id is not null && (StartAny || ActiveProfile?.Servers.Contains(s.Id) == true);
+    /// active group unless <see cref="StartAny"/>.</summary>
+    public bool MayStart(GatewayServer s) => s.Id is not null && (StartAny || ActiveGroup?.Models.Contains(s.Id) == true);
 
-    public static readonly GatewaySnapshot Empty = new(Array.Empty<GatewayServer>(), null, Array.Empty<TaskProfile>());
+    public static readonly GatewaySnapshot Empty = new(Array.Empty<GatewayServer>(), null, Array.Empty<ModelGroup>());
 }
 
 /// <summary>Where a request goes: the server and the model name to send it (the served name), or an error.</summary>
-/// <param name="Startable">0.46.0: when refused because a server of the task profile is stopped, that server (it may be started on demand).</param>
+/// <param name="Startable">0.46.0: when refused because a server of the group is stopped, that server (it may be started on demand).</param>
 public sealed record GatewayRoute(GatewayServer? Server, string? Model, string? Error, int Status = 200, GatewayServer? Startable = null)
 {
     public bool Ok => Server is not null;
@@ -52,15 +52,15 @@ public static class GatewayRouter
         // Redesign: the same rule as MCP (Setups.Pick): a model's name means its default setup, else a setup's nickname.
         var setups = now.Servers.Where(s => s.Id is not null).ToList();
         // A model's default setup that is stopped and may not be started gives way to the rules below (another server of
-        // that model that runs, or one of the profile's), which also say why nothing could be used.
+        // that model that runs, or one of the group's), which also say why nothing could be used.
         if (Setups.Pick(model, setups, s => s.Nickname, s => new[] { s.ConfiguredModel, s.ServedModel }, s => s.IsDefault, anyOfModel: false) is { } setup
             && (setup.Running || now.MayStart(setup) || Same(setup.Nickname, model)))
         {
             if (setup.Running) return new GatewayRoute(setup, SendAs(setup), null);
             if (setup.Missing) return GatewayRoute.Fail(MissingText($"\"{model}\"", setup), 503);
             return GatewayRoute.Fail(now.MayStart(setup)
-                    ? $"\"{model}\" ({setup.Name}) isn't running. Start it in Gufo Manager, or switch to a profile that runs it."
-                    : $"\"{model}\" ({setup.Name}) isn't running, and apps may start only {(now.ActiveProfile is { } ap ? $"the models of profile \"{ap.Name}\"" : "models of the active profile")}. Start it in Gufo Manager.",
+                    ? $"\"{model}\" ({setup.Name}) isn't running. Start it in Gufo Manager, or switch to a group that runs it."
+                    : $"\"{model}\" ({setup.Name}) isn't running, and apps may start only {(now.ActiveGroup is { } ap ? $"the models of group \"{ap.Name}\"" : "models of the active group")}. Start it in Gufo Manager.",
                 503, now.MayStart(setup) ? setup : null);
         }
 
@@ -70,19 +70,19 @@ public static class GatewayRouter
         if (byName is not null) return new GatewayRoute(byName, SendAs(byName), null);
 
         // 3. Not here: say why.
-        // 0.61.0: several servers may use one model; the task profile's own comes first, as the model list names it (a
-        // phone picked a listed model and got another server of that model, outside the profile, which can't start).
+        // 0.61.0: several servers may use one model; the group's own comes first, as the model list names it (a
+        // phone picked a listed model and got another server of that model, outside the group, which can't start).
         // 0.62.0: or any of Gufo Manager's servers, when the user lets apps start any.
-        bool inProfile(GatewayServer s) => now.MayStart(s);
+        bool inGroup(GatewayServer s) => now.MayStart(s);
         var matches = now.Servers.Where(s => !s.Running && (Same(s.ServedModel, model) || Same(s.ConfiguredModel, model))).OrderByDescending(s => s.IsDefault).ToList();
-        var stopped = matches.FirstOrDefault(s => inProfile(s) && !s.Missing) ?? matches.FirstOrDefault(inProfile) ?? matches.FirstOrDefault();
+        var stopped = matches.FirstOrDefault(s => inGroup(s) && !s.Missing) ?? matches.FirstOrDefault(inGroup) ?? matches.FirstOrDefault();
         if (stopped is { Missing: true })
             return GatewayRoute.Fail(MissingText($"Model \"{model}\"", stopped), 503);
         if (stopped is not null)
-            return GatewayRoute.Fail(inProfile(stopped) || now.ActiveProfile is null
-                    ? $"Model \"{model}\" ({stopped.Name}) isn't running. Start it in Gufo Manager, or switch to a task profile that runs it."
-                    : $"Model \"{model}\" ({stopped.Name}) isn't running, and it isn't in task profile \"{now.ActiveProfile.Name}\", the only one whose servers start when an app asks. Start it in Gufo Manager, or switch to a task profile that runs it.",
-                503, inProfile(stopped) ? stopped : null);
+            return GatewayRoute.Fail(inGroup(stopped) || now.ActiveGroup is null
+                    ? $"Model \"{model}\" ({stopped.Name}) isn't running. Start it in Gufo Manager, or switch to a group that runs it."
+                    : $"Model \"{model}\" ({stopped.Name}) isn't running, and it isn't in group \"{now.ActiveGroup.Name}\", the only one whose servers start when an app asks. Start it in Gufo Manager, or switch to a group that runs it.",
+                503, inGroup(stopped) ? stopped : null);
         return GatewayRoute.Fail($"No Gufo server here answers to \"{model}\". " + Available(now));
     }
 
@@ -99,7 +99,7 @@ public static class GatewayRouter
 
     /// <summary>
     /// The names an app can use now (for errors and /v1/models). With <paramref name="startable"/> (0.61.0, "Start it
-    /// when an app asks for it" on), also the stopped servers of the task profile, which a request would start.
+    /// when an app asks for it" on), also the stopped servers of the group, which a request would start.
     /// </summary>
     public static IReadOnlyList<(string Name, GatewayServer Server)> Names(GatewaySnapshot now, bool startable = false)
     {
@@ -120,7 +120,7 @@ public static class GatewayRouter
     }
 
     /// <summary>GET /v1/models: the names available now, OpenAI style; each says which server and model answer it.</summary>
-    /// <param name="startable">Also list stopped servers of the task profile, marked "gufo_running": false (start on demand is on).</param>
+    /// <param name="startable">Also list stopped servers of the group, marked "gufo_running": false (start on demand is on).</param>
     public static string ModelList(GatewaySnapshot now, bool startable = false)
     {
         var data = new JsonArray();

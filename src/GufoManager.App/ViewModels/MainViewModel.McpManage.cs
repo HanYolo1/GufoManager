@@ -6,13 +6,13 @@ using GufoManager.Core.Servers;
 namespace GufoManager.App.ViewModels;
 
 /// <summary>
-/// Redesign: agents (MCP) and other devices (the REST API) creating, editing and deleting profiles and setups. Behind
+/// Redesign: agents (MCP) and other devices (the REST API) creating, editing and deleting groups and setups. Behind
 /// their own setting (Settings, and Connect > Other devices for other devices), with the same name rules as the app,
 /// a setup's safe settings only (<see cref="SetupEdits"/>), never a running setup, and each change in Activity with Undo.
 /// </summary>
 public sealed partial class MainViewModel
 {
-    private static readonly HashSet<string> ManageTools = new() { "create_profile", "edit_profile", "delete_profile", "add_setup", "edit_setup", "delete_setup", "set_default_setup" };
+    private static readonly HashSet<string> ManageTools = new() { "create_group", "edit_group", "delete_group", "add_setup", "edit_setup", "delete_setup", "set_default_setup" };
 
     private McpToolResult McpManage(string name, JsonObject args, bool remote)
     {
@@ -20,9 +20,9 @@ public sealed partial class MainViewModel
         var how = remote ? " (from another device)" : " (by an agent, through MCP)";
         return name switch
         {
-            "create_profile" => McpCreateProfile(args, how),
-            "edit_profile" => McpEditProfile(args, how),
-            "delete_profile" => McpDeleteProfile(args, how),
+            "create_group" => McpCreateGroup(args, how),
+            "edit_group" => McpEditGroup(args, how),
+            "delete_group" => McpDeleteGroup(args, how),
             "add_setup" => McpAddSetup(args, how),
             "edit_setup" => McpEditSetup(args, how),
             "delete_setup" => McpDeleteSetup(args, how),
@@ -31,8 +31,8 @@ public sealed partial class MainViewModel
         };
     }
 
-    private TaskProfile? ProfileNamed(string which) =>
-        _host.Settings.Profiles.FirstOrDefault(p => p.Id == which) ?? _host.Settings.Profiles.FirstOrDefault(p => p.Name.Equals(which, StringComparison.OrdinalIgnoreCase));
+    private ModelGroup? GroupNamed(string which) =>
+        _host.Settings.Groups.FirstOrDefault(p => p.Id == which) ?? _host.Settings.Groups.FirstOrDefault(p => p.Name.Equals(which, StringComparison.OrdinalIgnoreCase));
 
     private ServerProfile? SetupNamed(string name) => SetupIdFor(name) is { } id ? _host.Settings.FindServer(id) : null;
 
@@ -53,76 +53,51 @@ public sealed partial class MainViewModel
         return (ids, null);
     }
 
-    /// <summary>Context per setup id from context per setup name; each must be one of the profile's setups.</summary>
-    private (Dictionary<string, int>? Context, string? Error) ContextIds(Dictionary<string, int> byName, IReadOnlyCollection<string> setups)
+    private McpToolResult McpCreateGroup(JsonObject args, string how)
     {
-        var map = new Dictionary<string, int>();
-        foreach (var (n, tokens) in byName)
-        {
-            if (SetupNamed(n) is not { } p) return (null, NotFound(n));
-            if (!setups.Contains(p.Id)) return (null, $"\"{SafeText.Line(n)}\" isn't one of the profile's setups, so it can't have a context there.");
-            if (tokens > 0) map[p.Id] = tokens;
-        }
-        return (map, null);
-    }
-
-    private McpToolResult McpCreateProfile(JsonObject args, string how)
-    {
-        if (Unknown(args, "name", "setups", "context") is { } u) return McpToolResult.Error(u);
+        if (Unknown(args, "name", "setups") is { } u) return McpToolResult.Error(u);
         var name = SetupEdits.Text(args, "name", out var e1);
         var names = SetupEdits.Names(args, "setups", out var e2) ?? new List<string>();
-        var context = SetupEdits.Contexts(args, "context", out var e3) ?? new Dictionary<string, int>();
-        if ((e1 ?? e2 ?? e3) is { } bad) return McpToolResult.Error(bad);
-        if (SetupEdits.ProfileNameProblem(_host.Settings, name) is { } problem) return McpToolResult.Error(problem);
-        if (_host.Settings.Profiles.Count >= SetupEdits.MaxProfiles)
-            return McpToolResult.Error($"There are already {SetupEdits.MaxProfiles} task profiles, the most agents and other devices can make. Delete one first.");
+        if ((e1 ?? e2) is { } bad) return McpToolResult.Error(bad);
+        if (SetupEdits.GroupNameProblem(_host.Settings, name) is { } problem) return McpToolResult.Error(problem);
+        if (_host.Settings.Groups.Count >= SetupEdits.MaxGroups)
+            return McpToolResult.Error($"There are already {SetupEdits.MaxGroups} groups, the most agents and other devices can make. Delete one first.");
         var (ids, err) = SetupIds(names);
         if (err is not null) return McpToolResult.Error(err);
-        var (ctx, err2) = ContextIds(context, ids!);
-        if (err2 is not null) return McpToolResult.Error(err2);
-        var p = AddProfile(name!, ids!, ctx!, new[] { "agent" }, how);
-        return new McpToolResult($"Created the profile \"{p.Name}\": {Describe(p)}. Nothing was started; switch_profile runs it.");
+        var p = AddGroup(name!, ids!, how);
+        return new McpToolResult($"Created the group \"{p.Name}\": {Describe(p)}. Nothing was started; switch_group runs it.");
     }
 
-    private McpToolResult McpEditProfile(JsonObject args, string how)
+    private McpToolResult McpEditGroup(JsonObject args, string how)
     {
-        if (Unknown(args, "profile", "name", "setups", "context") is { } u) return McpToolResult.Error(u);
-        var which = SetupEdits.Text(args, "profile", out var e0);
-        if (e0 is not null || string.IsNullOrEmpty(which)) return McpToolResult.Error(e0 ?? "Give the profile's name or id (from list_profiles).");
-        if (ProfileNamed(which) is not { } p) return McpToolResult.Error($"No task profile called \"{SafeText.Line(which)}\".");
+        if (Unknown(args, "group", "name", "setups") is { } u) return McpToolResult.Error(u);
+        var which = SetupEdits.Text(args, "group", out var e0);
+        if (e0 is not null || string.IsNullOrEmpty(which)) return McpToolResult.Error(e0 ?? "Give the group's name or id (from list_groups).");
+        if (GroupNamed(which) is not { } p) return McpToolResult.Error($"No group called \"{SafeText.Line(which)}\".");
         var name = SetupEdits.Text(args, "name", out var e1);
         var names = SetupEdits.Names(args, "setups", out var e2);
-        var context = SetupEdits.Contexts(args, "context", out var e3);
-        if ((e1 ?? e2 ?? e3) is { } bad) return McpToolResult.Error(bad);
-        if (name is not null && SetupEdits.ProfileNameProblem(_host.Settings, name, p) is { } problem) return McpToolResult.Error(problem);
-        var ids = p.Servers.ToList();
+        if ((e1 ?? e2) is { } bad) return McpToolResult.Error(bad);
+        if (name is not null && SetupEdits.GroupNameProblem(_host.Settings, name, p) is { } problem) return McpToolResult.Error(problem);
+        var ids = p.Models.ToList();
         if (names is not null)
         {
             var (picked, err) = SetupIds(names);
             if (err is not null) return McpToolResult.Error(err);
             ids = picked!;
         }
-        // A new list keeps the context of the setups still in it, unless a new context map is given.
-        var ctx = p.Context.Where(kv => ids.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
-        if (context is not null)
-        {
-            var (byId, err2) = ContextIds(context, ids);
-            if (err2 is not null) return McpToolResult.Error(err2);
-            ctx = byId!;
-        }
-        if (name is null && names is null && context is null) return McpToolResult.Error("Nothing to change: give a new name, setups or context.");
-        EditProfileCore(p, name ?? p.Name, ids, ctx, how);
-        return new McpToolResult($"Saved the profile \"{p.Name}\": {Describe(p)}. What runs now didn't change.");
+        if (name is null && names is null) return McpToolResult.Error("Nothing to change: give a new name or setups.");
+        EditGroupCore(p, name ?? p.Name, ids, how);
+        return new McpToolResult($"Saved the group \"{p.Name}\": {Describe(p)}. What runs now didn't change.");
     }
 
-    private McpToolResult McpDeleteProfile(JsonObject args, string how)
+    private McpToolResult McpDeleteGroup(JsonObject args, string how)
     {
-        if (Unknown(args, "profile") is { } u) return McpToolResult.Error(u);
-        var which = SetupEdits.Text(args, "profile", out var e0);
-        if (e0 is not null || string.IsNullOrEmpty(which)) return McpToolResult.Error(e0 ?? "Give the profile's name or id (from list_profiles).");
-        if (ProfileNamed(which) is not { } p) return McpToolResult.Error($"No task profile called \"{SafeText.Line(which)}\".");
-        DeleteProfileCore(p, how);
-        return new McpToolResult($"Deleted the profile \"{p.Name}\". Its setups and models stay; the user can undo it in Gufo Manager.");
+        if (Unknown(args, "group") is { } u) return McpToolResult.Error(u);
+        var which = SetupEdits.Text(args, "group", out var e0);
+        if (e0 is not null || string.IsNullOrEmpty(which)) return McpToolResult.Error(e0 ?? "Give the group's name or id (from list_groups).");
+        if (GroupNamed(which) is not { } p) return McpToolResult.Error($"No group called \"{SafeText.Line(which)}\".");
+        DeleteGroupCore(p, how);
+        return new McpToolResult($"Deleted the group \"{p.Name}\". Its setups and models stay; the user can undo it in Gufo Manager.");
     }
 
     private McpToolResult McpAddSetup(JsonObject args, string how)
@@ -151,8 +126,7 @@ public sealed partial class MainViewModel
         {
             if (page.IsRunning) { Shell.Info("Stop it first, then undo."); return false; }
             _host.Settings.Servers.Remove(copy);
-            ProfileSwitch.Forget(_host.Settings.Profiles, copy.Id);
-            foreach (var t in _host.Settings.Profiles) t.Context.Remove(copy.Id);
+            ModelGroups.Forget(_host.Settings.Groups, copy.Id);
             if (SelectedServer == page) SelectedServer = TextServer;
             _extraServers.Remove(copy);
             SetupsChanged();
@@ -214,7 +188,7 @@ public sealed partial class MainViewModel
             return McpToolResult.Error($"{p.DisplayName} stays: every installed model keeps one setup, and the text server's place isn't deleted. Change it instead (edit_setup).");
         var shown = p.DisplayName;
         DeleteSetupCore(p, how, navigate: false);
-        return new McpToolResult($"Deleted the setup \"{shown}\". Profiles that used it lost it; the user can undo it in Gufo Manager.");
+        return new McpToolResult($"Deleted the setup \"{shown}\". Groups that used it lost it; the user can undo it in Gufo Manager.");
     }
 
     private McpToolResult McpDefaultSetup(JsonObject args, string how)

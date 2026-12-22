@@ -12,7 +12,7 @@ public sealed record MainChoice(ServerProfile? Setup, string Label)
 
 /// <summary>
 /// Redesign: the "main" model, the one Connect apps, the tray and the sidebar's foot show: the setup the user pinned,
-/// else the active profile's chat model, else the first chat model running, else the first chat setup.
+/// else the active group's chat model, else the first chat model running, else the first chat setup.
 /// </summary>
 public sealed partial class MainViewModel
 {
@@ -25,8 +25,8 @@ public sealed partial class MainViewModel
         bool chat(ServerProfile p) => p.Kind == ServerKind.Llm && p.Model.Length > 0;
         if (s.MainSetupId is { } pin && s.FindServer(pin) is { } pinned && chat(pinned)) return pinned;
         var now = ServersNow(details: false);
-        var active = s.Profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now));
-        if (active?.Servers.Select(s.FindServer).OfType<ServerProfile>().FirstOrDefault(chat) is { } fromProfile) return fromProfile;
+        var active = s.Groups.FirstOrDefault(p => p.Models.Count > 0 && ModelGroups.State(p, now) == GroupState.Running);
+        if (active?.Models.Select(s.FindServer).OfType<ServerProfile>().FirstOrDefault(chat) is { } fromProfile) return fromProfile;
         var running = now.Where(x => x.Running).Select(x => s.FindServer(x.Id)).OfType<ServerProfile>().FirstOrDefault(chat);
         return running ?? s.Servers.FirstOrDefault(chat);
     }
@@ -82,11 +82,11 @@ public sealed partial class MainViewModel
         s.MainSetupId = value.Setup?.Id;
         if (before == s.MainSetupId) return;
         _host.Save();
-        _host.Activity.Record(value.Setup is null ? "Model for apps: automatic (the active profile's chat model)" : $"Model for apps: {value.Label}");
+        _host.Activity.Record(value.Setup is null ? "Model for apps: automatic (the active group's chat model)" : $"Model for apps: {value.Label}");
         _lastMain = null;
         OnPropertyChanged(nameof(Main));
         RefreshMainChoices();
-        UndoBar.Instance.Offer($"Apps now use {(value.Setup is null ? "the active profile's chat model" : value.Label)}.", () =>
+        UndoBar.Instance.Offer($"Apps now use {(value.Setup is null ? "the active group's chat model" : value.Label)}.", () =>
         {
             s.MainSetupId = before; _host.Save(); _lastMain = null; OnPropertyChanged(nameof(Main)); RefreshMainChoices();
         });

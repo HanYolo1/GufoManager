@@ -11,9 +11,9 @@ using GufoManager.Core.Util;
 namespace GufoManager.App.ViewModels;
 
 /// <summary>
-/// 0.13.0: Gufo Manager's MCP server. Agents read what runs (list_models, memory_use, list_profiles); with the
-/// user's OK in Settings they can also start and stop servers and switch task profiles, within the same limits as
-/// a profile switch: never a server started elsewhere, never one that's busy, never past the GPU memory warning.
+/// 0.13.0: Gufo Manager's MCP server. Agents read what runs (list_models, memory_use, list_groups); with the
+/// user's OK in Settings they can also start and stop servers and switch groups, within the same limits as
+/// a group switch: never a server started elsewhere, never one that's busy, never past the GPU memory warning.
 /// </summary>
 public sealed partial class MainViewModel
 {
@@ -39,9 +39,9 @@ public sealed partial class MainViewModel
         StopMcp();
         var s = _host.Settings;
         _mcp ??= new McpServer(new LiveMcpTools(this, Dispatcher.CurrentDispatcher), AppVersion.Replace("Gufo Manager ", ""), McpInstructions);
-        var control = !s.McpControl ? "Starting, stopping and profile switches are off (turn them on in Settings)."
-            : s.McpTokenAsked ? "Starting, stopping and profile switches are on, for apps with the token."
-            : "Starting, stopping and profile switches are on.";
+        var control = !s.McpControl ? "Starting, stopping and group switches are off (turn them on in Settings)."
+            : s.McpTokenAsked ? "Starting, stopping and group switches are on, for apps with the token."
+            : "Starting, stopping and group switches are on.";
         if (!s.McpEnabled)
         {
             McpOn = false;
@@ -104,21 +104,21 @@ public sealed partial class MainViewModel
                 var directory = BuildServerDirectory(managerRunning: true);
                 return new McpToolResult(remote ? McpRedact.Json(JsonNode.Parse(directory))!.ToJsonString(McpJson.Indented) : directory);
             case "memory_use": return McpMemory();
-            case "list_profiles": return McpProfiles(remote);
+            case "list_groups": return McpGroups(remote);
             case "recent_errors": return await McpRecentErrorsAsync(McpServer.Arg(args, "name") is { } en ? SetupIdFor(en) ?? en : null, remote);
             case "benchmark_results": return await McpBenchmarksAsync(McpServer.Arg(args, "model"));
             case "model_updates": return McpModelUpdates();
             case "settings_advice": return await McpAdviceAsync(McpServer.Arg(args, "name") is { } an ? SetupIdFor(an) ?? an : null);
         }
         if (!_host.Settings.McpControl) return McpToolResult.Error(McpServer.ControlOff);
-        if (_switching) return McpToolResult.Error("A profile switch is running in Gufo Manager. Try again once it's done.");
+        if (_switching) return McpToolResult.Error("A group switch is running in Gufo Manager. Try again once it's done.");
         if (ManageTools.Contains(name)) return McpManage(name, args, remote);
         return name switch
         {
             "start_model" => McpServer.Arg(args, "name") is { } n ? (SetupIdFor(n) is { } id ? await McpStartAsync(id) : McpToolResult.Error(NotFound(n)))
                 : McpToolResult.Error("Give a setup's nickname or a model's name (from list_models)."),
             "stop_model" => McpServer.Arg(args, "name") is { } n ? await McpStopNamedAsync(n) : McpToolResult.Error("Give a setup's nickname or a model's name (from list_models)."),
-            "switch_profile" => McpServer.Arg(args, "profile") is { } p ? await McpSwitchAsync(p) : McpToolResult.Error("Give the profile's name or id (from list_profiles)."),
+            "switch_group" => McpServer.Arg(args, "group") is { } p ? await McpSwitchAsync(p) : McpToolResult.Error("Give the group's name or id (from list_groups)."),
             _ => McpToolResult.Error($"Unknown tool: {name}"),
         };
     }
@@ -177,7 +177,7 @@ public sealed partial class MainViewModel
         var shown = runs.Where(r => model is null || r.Model.Contains(model, StringComparison.OrdinalIgnoreCase) || r.ModelWithQuant.Contains(model, StringComparison.OrdinalIgnoreCase))
                         .OrderByDescending(r => r.Time).Take(20).ToList();
         if (shown.Count == 0)
-            return new McpToolResult(model is null ? "No benchmarks yet: run a speed measurement or a quality check on the Server page's Benchmarks tab."
+            return new McpToolResult(model is null ? "No benchmarks yet: run a speed measurement or a quality check on the Run page's Benchmarks tab."
                                                     : $"No benchmarks of a model matching \"{SafeText.Line(model)}\".");
         var list = new JsonArray();
         foreach (var r in shown)
@@ -284,16 +284,16 @@ public sealed partial class MainViewModel
     }
 
     /// <param name="remote">For another device: names and text with paths taken out, as for list_models.</param>
-    private McpToolResult McpProfiles(bool remote = false)
+    private McpToolResult McpGroups(bool remote = false)
     {
         var now = ServersNow(details: false);
-        var profiles = _host.Settings.Profiles;
-        var active = profiles.FirstOrDefault(p => p.Servers.Count > 0 && ProfileSwitch.Matches(p, now));
+        var groups = _host.Settings.Groups;
+        var active = groups.FirstOrDefault(p => ModelGroups.State(p, now) == GroupState.Running);
         var list = new JsonArray();
-        foreach (var p in profiles)
+        foreach (var p in groups)
         {
             var servers = new JsonArray();
-            foreach (var id in p.Servers)
+            foreach (var id in p.Models)
                 if (now.FirstOrDefault(x => x.Id == id) is { } x)
                 {
                     var setup = _host.Settings.FindServer(id);
@@ -304,21 +304,21 @@ public sealed partial class MainViewModel
                         ["loadSeconds"] = x.LoadSeconds > 0 ? x.LoadSeconds : null,
                     });
                 }
-            var plan = ProfileSwitch.Plan(p, now);
+            var plan = ModelGroups.Switch(p, now);
             list.Add(new JsonObject
             {
                 ["id"] = p.Id, ["name"] = p.Name, ["servers"] = servers, ["active"] = p == active,
-                ["startsWithGufoManager"] = p.Id == _host.Settings.StartupProfileId,
+                ["startsWithGufoManager"] = p.Id == _host.Settings.StartupGroupId,
                 // Redesign: what a switch now would do, as the switch preview says it
                 ["switchWouldStop"] = new JsonArray(plan.Stop.Select(s => (JsonNode)s.Name).ToArray()),
                 ["switchWouldStart"] = new JsonArray(plan.Start.Select(s => (JsonNode)s.Name).ToArray()),
-                ["switchTime"] = ProfileSwitch.TimeText(plan) is { Length: > 0 } t ? t : null,
+                ["switchTime"] = GroupSwitch.TimeText(plan) is { Length: > 0 } t ? t : null,
             });
         }
         var result = new JsonObject
         {
-            ["activeProfile"] = active?.Name,
-            ["profiles"] = list,
+            ["activeGroup"] = active?.Name,
+            ["groups"] = list,
             ["controlToolsOn"] = _host.Settings.McpControl,
         };
         return Json(remote ? McpRedact.Json(result)! : result);
@@ -411,27 +411,27 @@ public sealed partial class MainViewModel
 
     private async Task<McpToolResult> McpSwitchAsync(string which)
     {
-        var profiles = _host.Settings.Profiles;
-        var profile = profiles.FirstOrDefault(p => p.Id == which) ?? profiles.FirstOrDefault(p => p.Name.Equals(which, StringComparison.OrdinalIgnoreCase));
-        if (profile is null)
-            return McpToolResult.Error(profiles.Count == 0 ? "The user has no task profiles." :
-                $"No task profile called \"{SafeText.Line(which)}\". The profiles: {string.Join(", ", profiles.Select(p => p.Name))}.");
+        var groups = _host.Settings.Groups;
+        var group = groups.FirstOrDefault(p => p.Id == which) ?? groups.FirstOrDefault(p => p.Name.Equals(which, StringComparison.OrdinalIgnoreCase));
+        if (group is null)
+            return McpToolResult.Error(groups.Count == 0 ? "The user has no groups." :
+                $"No group called \"{SafeText.Line(which)}\". The groups: {string.Join(", ", groups.Select(p => p.Name))}.");
         if (_host.Servers.StartsHeld) return McpToolResult.Error(ServerManager.StartsHeldText);
         FreshMemory();
-        var plan = ProfileSwitch.Plan(profile, ServersNow());
-        if (plan.NothingToDo) return new McpToolResult($"What runs now is already \"{profile.Name}\".");
+        var plan = ModelGroups.Switch(group, ServersNow());
+        if (plan.NothingToDo) return new McpToolResult($"What runs now is already \"{group.Name}\".");
         if (plan.CutsSomethingOff)
-            return McpToolResult.Error($"Switching to \"{profile.Name}\" would stop busy servers ({string.Join("; ", plan.Stop.Where(x => x.Busy is not null).Select(x => $"{x.Name}: {x.Busy}"))}), so Gufo Manager didn't switch.");
-        if (_memory is { Total: > 0 } m && ProfileSwitch.UsedAfter(plan, Math.Max(m.Used, m.ServersBytes)) * 100.0 / m.Total >= m.WarnPercent)
-            return McpToolResult.Error($"Switching to \"{profile.Name}\" would take GPU memory past the user's {m.WarnPercent}% warning, so Gufo Manager didn't switch. The user can switch in Gufo Manager if they want to.");
-        var errors = await RunSwitchAsync(profile, plan);
-        McpNotify($"switched to the \"{profile.Name}\" profile");
+            return McpToolResult.Error($"Switching to \"{group.Name}\" would stop busy servers ({string.Join("; ", plan.Stop.Where(x => x.Busy is not null).Select(x => $"{x.Name}: {x.Busy}"))}), so Gufo Manager didn't switch.");
+        if (_memory is { Total: > 0 } m && GroupSwitch.UsedAfter(plan, Math.Max(m.Used, m.ServersBytes)) * 100.0 / m.Total >= m.WarnPercent)
+            return McpToolResult.Error($"Switching to \"{group.Name}\" would take GPU memory past the user's {m.WarnPercent}% warning, so Gufo Manager didn't switch. The user can switch in Gufo Manager if they want to.");
+        var errors = await RunPlanAsync(group, plan);
+        McpNotify($"switched to the \"{group.Name}\" group");
         await PollAsync();
         var parts = new List<string>();
         if (plan.Stop.Count > 0) parts.Add("stopped " + string.Join(", ", plan.Stop.Select(x => x.Name)));
         if (plan.Start.Count > 0) parts.Add("started " + string.Join(", ", plan.Start.Select(x => x.Name)));
-        var text = errors.Cancelled ? $"The user cancelled switching to \"{profile.Name}\" in Gufo Manager {errors.CancelledNote}; what already stopped or started stays so."
-            : $"Switched to \"{profile.Name}\": {string.Join("; ", parts)}.";
+        var text = errors.Cancelled ? $"The user cancelled switching to \"{group.Name}\" in Gufo Manager {errors.CancelledNote}; what already stopped or started stays so."
+            : $"Switched to \"{group.Name}\": {string.Join("; ", parts)}.";
         return errors.Count == 0 ? new McpToolResult(text + " Servers that are starting are ready when list_models shows them running.")
                                  : McpToolResult.Error(text + " These didn't start: " + string.Join("; ", errors));
     }

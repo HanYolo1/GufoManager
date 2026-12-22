@@ -4,25 +4,25 @@ using GufoManager.Core.Settings;
 
 namespace GufoManager.Core.Servers;
 
-/// <summary>What an import did: the profile, the setups it made, and the models it skipped (not installed here).</summary>
-public sealed record ProfileImport(TaskProfile Profile, IReadOnlyList<ServerProfile> Added, IReadOnlyList<string> Skipped);
+/// <summary>What an import did: the group, the setups it made, and the models it skipped (not installed here).</summary>
+public sealed record GroupImport(ModelGroup Group, IReadOnlyList<ServerProfile> Added, IReadOnlyList<string> Skipped);
 
 /// <summary>
-/// Redesign: a profile as a file, to keep or move to another PC. It carries the profile's name, context per setup and
+/// Redesign: a group as a file, to keep or move to another PC. It carries the group's name, context per setup and
 /// each setup's model and run settings; never keys, tokens, addresses, ports, engines, folders or extra arguments
 /// (these can hold secrets or only make sense on this PC). Importing makes setups only for models installed here.
 /// </summary>
-public static class ProfileFiles
+public static class GroupFiles
 {
-    public const string Kind = "gufo-manager-profile";
+    public const string Kind = "gufo-manager-group";
     public const int Format = 1;
-    public const string Extension = ".gufoprofile";
+    public const string Extension = ".gufogroup";
     private const int MaxBytes = 256 * 1024;
 
-    public static string Export(TaskProfile profile, AppSettings s)
+    public static string Export(ModelGroup group, AppSettings s)
     {
         var setups = new JsonArray();
-        foreach (var p in profile.Servers.Select(s.FindServer).OfType<ServerProfile>())
+        foreach (var p in group.Models.Select(s.FindServer).OfType<ServerProfile>())
         {
             if (p.OwnModel is not null || p.IsOtherEngine) continue;   // a path on this PC, or another engine: not portable
             setups.Add(new JsonObject
@@ -31,7 +31,7 @@ public static class ProfileFiles
                 ["kind"] = p.Kind.ToString(),
                 ["nickname"] = p.Nickname,
                 ["label"] = p.IsDefaultSetup ? "" : Label(p),
-                ["context"] = profile.Context.GetValueOrDefault(p.Id) is > 0 and var c ? c : p.Context,
+                ["context"] = p.Context,
                 ["sessions"] = p.Sessions,
                 ["mtp"] = p.Mtp,
                 ["useSeparateMtpFile"] = p.UseSeparateMtpFile,
@@ -40,48 +40,48 @@ public static class ProfileFiles
                 ["stopWhenIdleMinutes"] = p.StopWhenIdleMinutes,
             });
         }
-        var doc = new JsonObject { ["kind"] = Kind, ["format"] = Format, ["name"] = profile.Name, ["setups"] = setups };
+        var doc = new JsonObject { ["kind"] = Kind, ["format"] = Format, ["name"] = group.Name, ["setups"] = setups };
         return doc.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 
     /// <summary>"long" from "Qwen4 35B · long": the label a second setup was made with.</summary>
     private static string Label(ServerProfile p) => p.Name.LastIndexOf(" · ", StringComparison.Ordinal) is var i and >= 0 ? p.Name[(i + 3)..] : p.Nickname;
 
-    /// <summary>Reads a profile file, refusing one larger than a profile can be before reading it.</summary>
+    /// <summary>Reads a group file, refusing one larger than a group can be before reading it.</summary>
     public static string ReadFile(string path)
     {
-        if (new FileInfo(path).Length > MaxBytes) throw new FormatException("That file is too large to be a profile.");
+        if (new FileInfo(path).Length > MaxBytes) throw new FormatException("That file is too large to be a group.");
         return File.ReadAllText(path);
     }
 
     /// <summary>
-    /// Reads a profile file and adds it (setups for installed models only); throws <see cref="FormatException"/> with a
+    /// Reads a group file and adds it (setups for installed models only); throws <see cref="FormatException"/> with a
     /// plain reason. All or nothing: on any problem the settings are as they were.
     /// </summary>
-    public static ProfileImport Import(string json, AppSettings s, IReadOnlyList<RunnableModel> installed, IEnumerable<int>? alsoTaken = null, Func<int, bool>? inUse = null)
+    public static GroupImport Import(string json, AppSettings s, IReadOnlyList<RunnableModel> installed, IEnumerable<int>? alsoTaken = null, Func<int, bool>? inUse = null)
     {
-        if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxBytes) throw new FormatException("That file is too large to be a profile.");
+        if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxBytes) throw new FormatException("That file is too large to be a group.");
         var servers = s.Servers.ToList();
-        var profiles = s.Profiles.ToList();
+        var groups = s.Groups.ToList();
         try { return Read(json, s, installed, alsoTaken, inUse); }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             s.Servers.Clear(); s.Servers.AddRange(servers);
-            s.Profiles.Clear(); s.Profiles.AddRange(profiles);
-            throw e as FormatException ?? new FormatException("That file isn't a Gufo Manager profile.");
+            s.Groups.Clear(); s.Groups.AddRange(groups);
+            throw e as FormatException ?? new FormatException("That file isn't a Gufo Manager group.");
         }
     }
 
-    private static ProfileImport Read(string json, AppSettings s, IReadOnlyList<RunnableModel> installed, IEnumerable<int>? alsoTaken, Func<int, bool>? inUse)
+    private static GroupImport Read(string json, AppSettings s, IReadOnlyList<RunnableModel> installed, IEnumerable<int>? alsoTaken, Func<int, bool>? inUse)
     {
         JsonObject doc;
-        try { doc = JsonNode.Parse(json) as JsonObject ?? throw new FormatException("That file isn't a Gufo Manager profile."); }
-        catch (JsonException) { throw new FormatException("That file isn't a Gufo Manager profile."); }
-        if (Str(doc["kind"]) != Kind) throw new FormatException("That file isn't a Gufo Manager profile.");
-        if (Int(doc["format"], 0, int.MaxValue) is not { } f || f > Format) throw new FormatException("That profile was made by a newer Gufo Manager.");
-        var name = Str(doc["name"])?.Trim() is { Length: > 0 and <= 60 } n ? n : "Imported profile";
-        var profile = new TaskProfile { Name = ProfileSwitch.UniqueName(name, s.Profiles), Uses = { "import" } };
-        profile.Id = ProfileSwitch.NewId(profile.Name, s.Profiles);
+        try { doc = JsonNode.Parse(json) as JsonObject ?? throw new FormatException("That file isn't a Gufo Manager group."); }
+        catch (JsonException) { throw new FormatException("That file isn't a Gufo Manager group."); }
+        if (Str(doc["kind"]) != Kind) throw new FormatException("That file isn't a Gufo Manager group.");
+        if (Int(doc["format"], 0, int.MaxValue) is not { } f || f > Format) throw new FormatException("That group was made by a newer Gufo Manager.");
+        var name = Str(doc["name"])?.Trim() is { Length: > 0 and <= 60 } n ? n : "Imported group";
+        var group = new ModelGroup { Name = GroupSwitch.UniqueName(name, s.Groups) };
+        group.Id = ModelGroups.NewId(group.Name, s.Groups);
         var added = new List<ServerProfile>();
         var skipped = new List<string>();
         foreach (var node in (doc["setups"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().Take(32))
@@ -107,10 +107,10 @@ public static class ProfileFiles
                 Apply(wanted, same);
                 added.Add(same);
             }
-            if (!profile.Servers.Contains(same.Id)) profile.Servers.Add(same.Id);
+            if (!group.Models.Contains(same.Id)) group.Models.Add(same.Id);
         }
-        s.Profiles.Add(profile);
-        return new ProfileImport(profile, added, skipped);
+        s.Groups.Add(group);
+        return new GroupImport(group, added, skipped);
     }
 
     private static ServerProfile Settings(JsonObject n, ServerProfile basis)

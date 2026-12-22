@@ -87,7 +87,7 @@ public sealed class AppHost
     public bool AskNickname(string model, string fullName)
     {
         if (Core.Settings.ModelNicknames.SetupFor(Settings, model) is { } p) return AskSetupName(p, fullName);
-        Services.Shell.Info($"{fullName} has no setup yet. It gets one when Gufo Manager next reads the installed models.");
+        Services.Shell.Info($"{fullName} has no settings yet. It gets them when Gufo Manager next reads the installed models.");
         return false;
     }
 
@@ -104,7 +104,7 @@ public sealed class AppHost
         var typed = p.NicknameChosen ? p.Nickname : "";
         while (true)
         {
-            typed = Services.Shell.AskText("Name", $"A name for this setup of {what}. Gufo Manager shows it everywhere, and apps send it as the model name.\n\n" +
+            typed = Services.Shell.AskText("Name", $"A name for these settings of {what}. Gufo Manager shows it everywhere, and apps send it as the model name.\n\n" +
                 "Leave it empty to use the model's own name. The file isn't renamed.", typed)?.Trim();
             if (typed is null) return false;
             if (typed.Length == 0) break;
@@ -116,7 +116,7 @@ public sealed class AppHost
         else { p.Nickname = typed; p.NicknameChosen = true; }
         if (p.Nickname == oldName && p.NicknameChosen == oldChosen) return false;
         Save();
-        Activity.Record($"Renamed the setup {oldName} to {p.Nickname}" + (p.NicknameChosen ? "" : " (the model's own name)"));
+        Activity.Record($"Renamed the model settings {oldName} to {p.Nickname}" + (p.NicknameChosen ? "" : " (the model's own name)"));
         NicknamesChanged?.Invoke();
         return true;
     }
@@ -163,7 +163,7 @@ public sealed class AppHost
             if (restoreFrom is not null) RestoreError = e.Message; else backupFailed = true;
         }
         Settings = Store.Load();
-        // Redesign: the first start of this layout forgets the old servers and profiles (a copy of the file is kept).
+        // Redesign: the first start of this layout forgets the old servers and groups (a copy of the file is kept).
         // A file that didn't parse was kept aside by the store (CorruptCopy) and isn't copied again as this backup.
         try
         {
@@ -315,7 +315,7 @@ public sealed class AppHost
 
     /// <summary>
     /// 0.65.0: a notification for something the user started and may have walked away from (a speed measure, a quality
-    /// check, a profile switch, a model load), only while Gufo Manager isn't the window in front. Activity is written by the caller.
+    /// check, a group switch, a model load), only while Gufo Manager isn't the window in front. Activity is written by the caller.
     /// </summary>
     public void NotifyIfAway(string title, string text, int? page = null)
     {

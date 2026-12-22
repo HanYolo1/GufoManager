@@ -11,7 +11,7 @@ public sealed record ActivityEntry(DateTime Time, string Text, bool Problem = fa
 }
 
 /// <summary>
-/// The activity timeline: starts, stops, crashes, updates, profile switches, restores and apps connecting, one JSON
+/// The activity timeline: starts, stops, crashes, updates, group switches, restores and apps connecting, one JSON
 /// object per line in activity.jsonl. Kept short: past <see cref="Keep"/> entries the oldest are dropped. Not part of
 /// the settings backups, so restoring one doesn't rewrite the history of what happened.
 /// </summary>

@@ -5,9 +5,9 @@ using GufoManager.Core.Settings;
 namespace GufoManager.Core.Servers;
 
 /// <summary>
-/// Redesign: what agents (MCP) and other devices (the REST API) may change about profiles and setups, checked here so
-/// both use the same rules: profile names like setup names, setups by Setups.Pick, and only a setup's safe settings
-/// (the ones a .gufoprofile file carries). Never its engine, extra options, paths, folders, port, keys or network.
+/// Redesign: what agents (MCP) and other devices (the REST API) may change about groups and setups, checked here so
+/// both use the same rules: group names like setup names, setups by Setups.Pick, and only a setup's safe settings
+/// (the ones a .gufogroup file carries). Never its engine, extra options, paths, folders, port, keys or network.
 /// </summary>
 public static class SetupEdits
 {
@@ -17,13 +17,13 @@ public static class SetupEdits
     public const string NotChangeable = "Only a setup's name, context, sessions, MTP, NPU, restart on crash and idle stop can be changed this way; " +
         "its engine, extra options, paths, folders and port stay as the user set them in Gufo Manager.";
 
-    /// <summary>Why a profile name can't be used, or null: the setup-name characters, unique among profiles.</summary>
-    public static string? ProfileNameProblem(AppSettings s, string? name, TaskProfile? except = null)
+    /// <summary>Why a group name can't be used, or null: the setup-name characters, unique among groups.</summary>
+    public static string? GroupNameProblem(AppSettings s, string? name, ModelGroup? except = null)
     {
         var n = (name ?? "").Trim();
-        if (n.Length == 0) return "A profile needs a name.";
+        if (n.Length == 0) return "A group needs a name.";
         if (!Setups.ValidNickname(n)) return $"Use letters, digits, spaces, dots, dashes and underscores, at most {Setups.MaxNickname} characters.";
-        if (s.Profiles.Any(p => p != except && string.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase))) return $"There's already a profile called \"{n}\".";
+        if (s.Groups.Any(p => p != except && string.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase))) return $"There's already a group called \"{n}\".";
         return null;
     }
 
@@ -53,30 +53,6 @@ public static class SetupEdits
             return null;
         }
         return a.Select(x => x!.GetValue<string>().Trim()).ToList();
-    }
-
-    /// <summary>Context per name (0 to 1M tokens), or null when missing; an error when it isn't that.</summary>
-    public static Dictionary<string, int>? Contexts(JsonObject args, string key, out string? error)
-    {
-        error = null;
-        if (args[key] is null) return null;
-        if (args[key] is not JsonObject o || o.Count > 64)
-        {
-            error = $"\"{key}\" must be an object of setup names and context tokens.";
-            return null;
-        }
-        var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (name, value) in o)
-        {
-            if (SafeText.HasHidden(name) || name.Length > 200) { error = $"\"{key}\" has a name with hidden characters, or too long."; return null; }
-            if (value is not JsonValue v || !v.TryGetValue<int>(out var tokens) || tokens < 0 || tokens > 1024 * 1024)
-            {
-                error = $"The context for \"{name}\" must be a whole number of tokens from 0 to 1048576.";
-                return null;
-            }
-            map[name.Trim()] = tokens;
-        }
-        return map;
     }
 
     /// <summary>
@@ -140,6 +116,6 @@ public static class SetupEdits
         if (keys.Contains("name")) { p.Nickname = s.Nickname; p.NicknameChosen = s.Chosen; }
     }
 
-    /// <summary>Manage review L2: at most this many profiles and setups, made from anywhere.</summary>
-    public const int MaxProfiles = 100, MaxSetups = 200;
+    /// <summary>Manage review L2: at most this many groups and setups, made from anywhere.</summary>
+    public const int MaxGroups = 100, MaxSetups = 200;
 }

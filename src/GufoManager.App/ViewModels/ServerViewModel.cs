@@ -182,7 +182,7 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>"Working on 1 request · 45 s · for Hermes (1)" or "Last answer at 16:49: 530 tokens, 68 tokens/s" (from the log).</summary>
     [ObservableProperty] private string _activityText = "";
 
-    /// <summary>Updates the activity line from the log read last (the poll calls it while the Server page shows).</summary>
+    /// <summary>Updates the activity line from the log read last (the poll calls it while the Run page shows).</summary>
     public void UpdateActivity(DateTime now)
     {
         bool running = State == ServerState.Running;
@@ -228,8 +228,8 @@ public sealed partial class ServerViewModel : ObservableObject
     public bool AutoPort => Profile.AutoPort;
     /// <summary>One line under the model: the setup's name for apps and whether the model's own name means it.</summary>
     public string SetupLine => Profile.Nickname.Length == 0 ? ""
-        : Profile.IsDefaultSetup ? $"Apps send \"{Profile.Nickname}\" or the model's own name for this setup. It's the default for this model."
-        : $"Apps send \"{Profile.Nickname}\" for this setup. The model's own name means its default setup.";
+        : Profile.IsDefaultSetup ? $"Apps send \"{Profile.Nickname}\" or the model's own name for these settings. They're the default for this model."
+        : $"Apps send \"{Profile.Nickname}\" for these settings. The model's own name means its default settings.";
     /// <summary>The setup's name, default or port changed elsewhere: redo what shows them.</summary>
     public void SetupChanged()
     {

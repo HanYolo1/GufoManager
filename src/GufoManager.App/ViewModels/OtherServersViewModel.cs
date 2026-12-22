@@ -167,7 +167,7 @@ public sealed partial class OtherServerRow : ObservableObject
 }
 
 /// <summary>
-/// The Server page's list of other gufo servers: ones started by other apps (an agent, a terminal), with
+/// The Run page's list of other gufo servers: ones started by other apps (an agent, a terminal), with
 /// their GPU memory, log, Stop and "Manage this server"; and ones Gufo Manager manages besides the text server.
 /// </summary>
 public sealed partial class OtherServersViewModel : ObservableObject
@@ -184,10 +184,10 @@ public sealed partial class OtherServersViewModel : ObservableObject
     private static readonly TimeSpan SwitchWatchLimit = TimeSpan.FromMinutes(15);
 
     /// <summary>
-    /// 0.65.0: a profile switch started these servers: their "ready" notes become one for the profile, once all have loaded
+    /// 0.65.0: a group switch started these servers: their "ready" notes become one for the group, once all have loaded
     /// (a later switch replaces it; one that stops on its way simply never sends it).
     /// </summary>
-    public void WatchSwitch(string profileName, IEnumerable<string> ids) => _switchWatch = new SwitchWatch(profileName, ids);
+    public void WatchSwitch(string groupName, IEnumerable<string> ids) => _switchWatch = new SwitchWatch(groupName, ids);
 
     /// <summary>
     /// Once per poll: a server the switch started counts as loaded once it answers with its model list (also if that was
@@ -206,7 +206,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         }
         if (sw.Ids.Count > 0) return;
         _switchWatch = null;
-        if (sw.Loaded > 0) _host.NotifyIfAway("Switched profile", $"\"{sw.Name}\" is ready: its servers loaded in {Format.Elapsed(now - sw.Since)}.", Pages.Server);
+        if (sw.Loaded > 0) _host.NotifyIfAway("Switched group", $"\"{sw.Name}\" is ready: its servers loaded in {Format.Elapsed(now - sw.Since)}.", Pages.Server);
     }
     private readonly Func<ServerProfile> _textServer;
 
@@ -273,7 +273,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
             var loadingSince = r.LoadingSince;
             r.TickLoading(before, DateTime.Now);
             // 0.65.0: a model that took a while to load: say so when Gufo Manager isn't in front (the text server does it itself).
-            // Part of a profile switch: one note for the switch instead (CheckSwitchWatch), not one per server.
+            // Part of a group switch: one note for the switch instead (CheckSwitchWatch), not one per server.
             if (r.Profile is { } started && _switchWatch is { } sw && sw.Ids.Contains(started.Id)) { }
             else if (wasLoading && !r.IsLoading && r.IsRunning && loadingSince is { } since && DateTime.Now - since > TimeSpan.FromSeconds(30))
                 _host.NotifyIfAway($"{r.KindTitle} ready", $"{r.ModelDisplay} loaded in {Format.Elapsed(DateTime.Now - since)} and is answering on port {r.Port}.", Pages.Server);
@@ -378,7 +378,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
         if (r?.LogPath is { } path) Shell.OpenFile(path);
     }
 
-    /// <summary>For a profile switch (the preview already asked): stops a managed server, with no question.</summary>
+    /// <summary>For a group switch (the preview already asked): stops a managed server, with no question.</summary>
     public async Task StopForSwitchAsync(OtherServerRow r)
     {
         if (r.Profile is not { } p || !r.IsRunning) return;
@@ -414,7 +414,7 @@ public sealed partial class OtherServersViewModel : ObservableObject
     public Task StopOutsideForAllAsync(OtherServerRow r) =>
         r.Outside is { } o ? GufoProcesses.KillAndWaitAsync(new[] { o.Pid }, new[] { o.ParentPid }) : Task.CompletedTask;
 
-    /// <summary>For a profile switch: starts a managed server without the memory question; returns an error or null.</summary>
+    /// <summary>For a group switch: starts a managed server without the memory question; returns an error or null.</summary>
     public string? StartForSwitch(OtherServerRow r)
     {
         if (r.Profile is not { } p || r.IsRunning) return null;
@@ -530,16 +530,14 @@ public sealed partial class OtherServersViewModel : ObservableObject
                            "Gufo Manager no longer starts or stops it here; it then shows as started elsewhere.", "Stop managing")) return;
         var servers = _host.Settings.Servers;
         int at = servers.IndexOf(p);
-        // What Forget takes out of the profiles (memberships), to put back on Undo.
-        var before = _host.Settings.Profiles.Select(t => (t, Servers: t.Servers.ToList())).ToList();
         servers.Remove(p);
-        ProfileSwitch.Forget(_host.Settings.Profiles, p.Id);
+        var had = ModelGroups.Forget(_host.Settings.Groups, p.Id);
         _host.Save();
         _key = "";
         UndoBar.Instance.Offer($"Gufo Manager no longer manages the {r.Kind.DisplayName()} server on port {r.Port}.", () =>
         {
             if (!servers.Contains(p)) servers.Insert(Math.Clamp(at, 0, servers.Count), p);
-            foreach (var (t, s) in before) t.Servers = s;
+            ModelGroups.PutBack(had, p.Id);
             _host.Save();
             _key = "";
         });

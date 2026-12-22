@@ -1,9 +1,9 @@
 namespace GufoManager.Core.Servers;
 
-/// <summary>Redesign: what a profile is for, in "Help me pick".</summary>
-public enum ProfileUse { Chatting, Coding, Voice, Documents, Images }
+/// <summary>Redesign: what a group is for, in "Help me pick".</summary>
+public enum GroupUse { Chatting, Coding, Voice, Documents, Images }
 
-/// <summary>One thing a profile needs ("Chat model", "Speech to text"), with the installed models that can do it.</summary>
+/// <summary>One thing a group needs ("Chat model", "Speech to text"), with the installed models that can do it.</summary>
 /// <param name="Shares">For coding: the chat model can be shared instead.</param>
 /// <param name="Why">Why the suggestion: the best score in the user's quality checks, or the largest that fits.</param>
 public sealed record BuilderNeed(string Id, string Label, ServerKind Kind, IReadOnlyList<RunnableModel> Choices, RunnableModel? Suggested, bool Shares = false, string Why = "");
@@ -14,25 +14,25 @@ public sealed record BuilderNeed(string Id, string Label, ServerKind Kind, IRead
 /// that fits; with none fitting, the smallest. Choices list the checked ones first, best first. Coding prefers a coding model; Documents also needs the chat model.
 /// It never downloads anything: a need with no installed model has no choices ("Get one" opens Models).
 /// </summary>
-public static class ProfilePicker
+public static class GroupPicker
 {
-    public static string UseName(ProfileUse u) => u switch
+    public static string UseName(GroupUse u) => u switch
     {
-        ProfileUse.Chatting => "Chatting",
-        ProfileUse.Coding => "Coding",
-        ProfileUse.Voice => "Voice",
-        ProfileUse.Documents => "Documents",
-        ProfileUse.Images => "Images",
+        GroupUse.Chatting => "Chatting",
+        GroupUse.Coding => "Coding",
+        GroupUse.Voice => "Voice",
+        GroupUse.Documents => "Documents",
+        GroupUse.Images => "Images",
         _ => u.ToString(),
     };
 
-    public static string UseHint(ProfileUse u) => u switch
+    public static string UseHint(GroupUse u) => u switch
     {
-        ProfileUse.Chatting => "A text model to talk to",
-        ProfileUse.Coding => "A model for writing and fixing code",
-        ProfileUse.Voice => "Talk and listen: speech to text and text to speech",
-        ProfileUse.Documents => "Search your files and ask about them (embeddings, with the chat model)",
-        ProfileUse.Images => "Make pictures from text",
+        GroupUse.Chatting => "A text model to talk to",
+        GroupUse.Coding => "A model for writing and fixing code",
+        GroupUse.Voice => "Talk and listen: speech to text and text to speech",
+        GroupUse.Documents => "Search your files and ask about them (embeddings, with the chat model)",
+        GroupUse.Images => "Make pictures from text",
         _ => "",
     };
 
@@ -45,11 +45,11 @@ public static class ProfilePicker
     }
 
     /// <summary>The needs for these uses, in a fixed order, each with a suggestion.</summary>
-    /// <param name="free">GPU memory free for the profile (0: unknown, then the largest model is suggested).</param>
+    /// <param name="free">GPU memory free for the group (0: unknown, then the largest model is suggested).</param>
     /// <param name="bytesOf">Expected GPU memory of a model (its file size when not measured).</param>
     /// <param name="score">Builder ranking: the share of questions a model passed in the user's latest quality check
     /// (0 to 1), or null when it hasn't been checked.</param>
-    public static List<BuilderNeed> Needs(IReadOnlyCollection<ProfileUse> uses, IReadOnlyList<RunnableModel> installed, long free, Func<RunnableModel, long>? bytesOf = null,
+    public static List<BuilderNeed> Needs(IReadOnlyCollection<GroupUse> uses, IReadOnlyList<RunnableModel> installed, long free, Func<RunnableModel, long>? bytesOf = null,
                                           Func<RunnableModel, double?>? score = null)
     {
         bytesOf ??= m => m.Bytes;
@@ -79,26 +79,26 @@ public static class ProfilePicker
             var (suggested, why) = Pick(preferred.Count > 0 ? preferred : shares ? Array.Empty<RunnableModel>() : all);
             needs.Add(new BuilderNeed(id, label, kind, all, suggested, shares, why));
         }
-        bool chat = uses.Contains(ProfileUse.Chatting) || uses.Contains(ProfileUse.Documents);
+        bool chat = uses.Contains(GroupUse.Chatting) || uses.Contains(GroupUse.Documents);
         if (chat) Add("chat", "Chat model", ServerKind.Llm, m => !IsCoder(m));
-        if (uses.Contains(ProfileUse.Coding)) Add("code", "Coding model", ServerKind.Llm, IsCoder, shares: chat);
-        if (uses.Contains(ProfileUse.Voice)) { Add("asr", "Speech to text", ServerKind.Asr); Add("tts", "Text to speech", ServerKind.Tts); }
-        if (uses.Contains(ProfileUse.Documents))
+        if (uses.Contains(GroupUse.Coding)) Add("code", "Coding model", ServerKind.Llm, IsCoder, shares: chat);
+        if (uses.Contains(GroupUse.Voice)) { Add("asr", "Speech to text", ServerKind.Asr); Add("tts", "Text to speech", ServerKind.Tts); }
+        if (uses.Contains(GroupUse.Documents))
         {
             Add("embed", "Embeddings", ServerKind.Embedding);
             if (installed.Any(m => m.Kind == ServerKind.Rerank)) Add("rerank", "Reranker", ServerKind.Rerank);
         }
-        if (uses.Contains(ProfileUse.Images)) Add("image", "Images", ServerKind.Image);
+        if (uses.Contains(GroupUse.Images)) Add("image", "Images", ServerKind.Image);
         return needs;
     }
 
-    /// <summary>"Chat and Coding", "Voice", "Chat, Coding and Images": the name a new profile starts with.</summary>
-    public static string NameFor(IReadOnlyCollection<ProfileUse> uses)
+    /// <summary>"Chat and Coding", "Voice", "Chat, Coding and Images": the name a new group starts with.</summary>
+    public static string NameFor(IReadOnlyCollection<GroupUse> uses)
     {
-        var names = Enum.GetValues<ProfileUse>().Where(uses.Contains).Select(UseName).ToList();
+        var names = Enum.GetValues<GroupUse>().Where(uses.Contains).Select(UseName).ToList();
         return names.Count switch
         {
-            0 => "New profile",
+            0 => "New group",
             1 => names[0],
             _ => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1],
         };

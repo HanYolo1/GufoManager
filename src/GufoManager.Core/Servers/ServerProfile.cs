@@ -78,19 +78,6 @@ public sealed class ServerProfile
     [System.Text.Json.Serialization.JsonIgnore]
     public string LoadText => LoadSeconds <= 0 ? "" : LoadSeconds < 90 ? $"Loads in about {Math.Max(5, (LoadSeconds + 4) / 5 * 5)} s" : $"Loads in about {(LoadSeconds + 30) / 60} min";
 
-    /// <summary>Redesign: the context a profile asked for when a switch started this setup (0: the setup's own). Kept while
-    /// it runs (so the page doesn't see a pending restart, and a later switch can compare); any start that isn't a
-    /// profile's clears it (<see cref="ServerManager.Start"/>). Not saved.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public int RunContext { get; set; }
-
-    /// <summary>Set by a profile switch just before it starts this setup; the start takes it and clears it.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public bool ProfileStart { get; set; }
-
-    /// <summary>The context it starts with: the profile's, else its own.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public int StartContext => RunContext > 0 ? RunContext : Context;
     public ServerKind Kind { get; set; } = ServerKind.Llm;
 
     /// <summary>An installed model id, a Hugging Face repository, or a path to a GGUF file.</summary>

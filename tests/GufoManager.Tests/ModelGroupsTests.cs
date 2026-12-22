@@ -89,4 +89,33 @@ public class ModelGroupsTests
         Assert.Equal(new[] { "x" }, a.Models);
         Assert.Empty(c.Models);
     }
+
+    [Fact]
+    public void Undo_puts_a_model_back_where_it_was_and_leaves_later_edits_alone()
+    {
+        var a = G("A", "x", "y", "z"); var c = G("C", "y");
+        var had = ModelGroups.Forget(new[] { a, c }, "y");
+        a.Models.Add("new");
+        c.Models.Add("y");   // added again meanwhile
+        ModelGroups.PutBack(had, "y");
+        Assert.Equal(new[] { "x", "y", "z", "new" }, a.Models);
+        Assert.Equal(new[] { "y" }, c.Models);
+    }
+
+    [Fact]
+    public void The_start_question_names_what_starts_and_the_stop_question_what_it_cuts_off()
+    {
+        var servers = new[] { S("a", true) with { Busy = "1 request in progress" }, S("b", false) };
+        var g = G("Coding", "a", "b");
+        Assert.StartsWith("Start \"Coding\"?", GroupSwitch.StartPreview("Coding", ModelGroups.Start(g, servers), null));
+        Assert.Contains("A: 1 request in progress.", GroupSwitch.StopPreview("Coding", ModelGroups.Stop(g, servers, new[] { g })));
+    }
+
+    [Fact]
+    public void Old_profiles_in_a_settings_file_dont_become_groups()
+    {
+        var s = System.Text.Json.JsonSerializer.Deserialize<GufoManager.Core.Settings.AppSettings>(
+            "{\"Profiles\":[{\"Id\":\"coding\",\"Name\":\"Coding\",\"Servers\":[\"text\"]}]}", GufoManager.Core.Settings.SettingsStore.Json)!;
+        Assert.Empty(s.Groups);
+    }
 }

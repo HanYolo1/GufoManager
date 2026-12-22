@@ -22,7 +22,7 @@ public sealed partial class MainViewModel
     {
         var list = new List<PaletteCommand>();
         void Go(string page, int tab, string hint = "Page") => list.Add(new($"Go to {page}", hint, () => SelectedTab = tab));
-        Go("Server", Pages.Server); Go("Profiles", Pages.Profiles); Go("Models", Pages.Models);
+        Go("Run", Pages.Server); Go("Models", Pages.Models);
         list.Add(new("Go to Connect: on this PC", "Page: set up apps on this PC", () => { ConnectOnPc = true; SelectedTab = Pages.Connect; }));
         Go("Connect: other devices (Gateway)", Pages.Gateway); Go("Privacy", Pages.Privacy);
         Go("Usage", Pages.Usage); Go("Benchmarks", Pages.Benchmarks); Go("Hardware", Pages.Hardware); Go("Activity", Pages.Activity);
@@ -35,20 +35,24 @@ public sealed partial class MainViewModel
             if (s.ToggleText is { } toggle) list.Add(new($"{toggle} {s.Title}", s.State, s.Toggle));
             list.Add(new($"Show {s.Title}", s.State, s.Show));
         }
-        foreach (var chip in ProfileChips.ToList())
-            list.Add(new($"Switch to the profile {chip.Name}", chip.IsActive ? "Profile, matches what runs now" : "Profile", () => SwitchProfileCommand.Execute(chip)));
+        foreach (var card in GroupCards.ToList())
+        {
+            if (card.CanStart) list.Add(new($"{card.StartText}: group {card.Name}", card.StateText, () => StartGroupCommand.Execute(card)));
+            if (card.AnyRunning) list.Add(new($"Stop the group {card.Name}", card.StateText, () => StopGroupCommand.Execute(card)));
+            if (card.CanSwitch) list.Add(new($"Switch to the group {card.Name}", "Stops the other models", () => SwitchGroupCommand.Execute(card)));
+        }
 
         void Act(string title, string hint, Action run) => list.Add(new(title, hint, run));
         Act("Stop all servers...", "Asks first", () => StopAllCommand.Execute(null));
         Act("Suggest settings from usage", "Text server, from its log", () => { SelectedTab = Pages.Server; TextServer.SuggestSettingsCommand.Execute(null); });
-        Act("Measure the text server's speed...", "Server page, Benchmarks", () => { SelectedTab = Pages.Server; SelectServer(TextServer); ServerPage = ServerPage.Benchmarks; if (TextServer.MeasureSpeedCommand.CanExecute(null)) TextServer.MeasureSpeedCommand.Execute(null); });
+        Act("Measure the text server's speed...", "Run page, Benchmarks", () => { SelectedTab = Pages.Server; SelectServer(TextServer); ServerPage = ServerPage.Benchmarks; if (TextServer.MeasureSpeedCommand.CanExecute(null)) TextServer.MeasureSpeedCommand.Execute(null); });
         void Quality(string title, string hint, System.Windows.Input.ICommand command) =>
             list.Add(new(title, hint, () => { SelectedTab = Pages.Server; SelectServer(TextServer); ServerPage = ServerPage.Benchmarks; if (command.CanExecute(null)) command.Execute(null); }));
-        list.Add(new("Benchmarks: speed and quality checks", "Server page, the text server's measurements", () => { SelectedTab = Pages.Server; SelectServer(TextServer); ServerPage = ServerPage.Benchmarks; }));
-        list.Add(new("Test chat with the text server", "Server page", () => { SelectedTab = Pages.Server; SelectServer(TextServer); ServerPage = ServerPage.Chat; }));
-        Quality("Run a quality check on the text server...", "Server page, asks first", TextServer.QualityRunCommand);
-        Quality("Import a gufo eval result...", "Server page, Benchmarks", TextServer.QualityImportCommand);
-        Quality("Open the quality check results folder", "Server page, Benchmarks", TextServer.QualityOpenFolderCommand);
+        list.Add(new("Benchmarks: speed and quality checks", "Run page, the text server's measurements", () => { SelectedTab = Pages.Server; SelectServer(TextServer); ServerPage = ServerPage.Benchmarks; }));
+        list.Add(new("Test chat with the text server", "Run page", () => { SelectedTab = Pages.Server; SelectServer(TextServer); ServerPage = ServerPage.Chat; }));
+        Quality("Run a quality check on the text server...", "Run page, asks first", TextServer.QualityRunCommand);
+        Quality("Import a gufo eval result...", "Run page, Benchmarks", TextServer.QualityImportCommand);
+        Quality("Open the quality check results folder", "Run page, Benchmarks", TextServer.QualityOpenFolderCommand);
         Act("Check for Gufo updates", "Settings > Updates", () => { SelectedTab = Pages.Updates; _ = Updates.CheckForUpdatesAsync(quiet: false); });
         Act("Free up disk space...", "Models page", () => FreeUpSpaceCommand.Execute(null));
         foreach (var (id, app) in new[] { ("copilot", "GitHub Copilot"), ("opencode", "OpenCode"), ("cline", "Cline"), ("openclaw", "OpenClaw") })
@@ -71,14 +75,14 @@ public sealed partial class MainViewModel
         // every command of the view models is here or named there with the reason it isn't.
         void Cmd(string title, string hint, int page, System.Windows.Input.ICommand command) =>
             list.Add(new(title, hint, () => { SelectedTab = page; if (command.CanExecute(null)) command.Execute(null); }));
-        Cmd("New profile: help me pick...", "Profiles page", Pages.Profiles, HelpMePickCommand);
-        Cmd("New profile: copy what's running...", "Profiles page", Pages.Profiles, NewProfileFromRunningCommand);
-        Cmd("New profile: start empty...", "Profiles page", Pages.Profiles, NewEmptyProfileCommand);
-        Cmd("Import a profile...", "Profiles page", Pages.Profiles, ImportProfileCommand);
-        Cmd("Restart the text server", "Server page", Pages.Server, TextServer.RestartCommand);
-        Cmd("Open the text server's log", "Server page", Pages.Server, TextServer.OpenLogCommand);
-        Cmd("Open the log folder", "Server page", Pages.Server, TextServer.OpenLogFolderCommand);
-        Cmd("Speed history of the text server", "Server page", Pages.Server, TextServer.OpenSpeedHistoryCommand);
+        Cmd("New group: help me pick...", "Run page", Pages.Server, HelpMePickCommand);
+        Cmd("New group: copy what's running...", "Run page", Pages.Server, NewGroupFromRunningCommand);
+        Cmd("New group: start empty...", "Run page", Pages.Server, NewEmptyGroupCommand);
+        Cmd("Import a group...", "Run page", Pages.Server, ImportGroupCommand);
+        Cmd("Restart the text server", "Run page", Pages.Server, TextServer.RestartCommand);
+        Cmd("Open the text server's log", "Run page", Pages.Server, TextServer.OpenLogCommand);
+        Cmd("Open the log folder", "Run page", Pages.Server, TextServer.OpenLogFolderCommand);
+        Cmd("Speed history of the text server", "Run page", Pages.Server, TextServer.OpenSpeedHistoryCommand);
         Cmd("Copy the text server's address", "Connect apps", Pages.Connect, TextServer.CopyBaseUrlCommand);
         Cmd("Copy the text server's model name", "Connect apps", Pages.Connect, TextServer.CopyModelNameCommand);
         Cmd("Copy the text server's API key", "Connect apps", Pages.Connect, TextServer.CopyApiKeyCommand);
@@ -101,7 +105,6 @@ public sealed partial class MainViewModel
         Cmd("Clear usage counts...", "Usage page, asks first", Pages.Usage, Usage.ClearCommand);
         Cmd("Privacy check", "Privacy page: who can reach your servers, the firewall, what goes over the internet", Pages.Privacy, Privacy.RunCheckCommand);
         Cmd("Measure a power mode...", "Hardware page: speed and power in Silent, Performance or Turbo", Pages.Hardware, Hardware.MeasureModeCommand);
-        Act("Profile rules...", "Suggest or switch profiles by time or power", () => EditProfileRulesCommand.Execute(null));
         Act("Why is it slow?", "The text server: heat, power, other programs on the GPU, memory, context", () => WhySlowCommand.Execute(TextServer));
         Act("Undo the last change", "Ctrl+Z, while the Undo bar shows", () => Services.UndoBar.Instance.UndoNow());
         Cmd("Turn the Gateway on", "Connect > Other devices: one address for every Gufo server", Pages.Gateway, Gateway.TurnOnCommand);

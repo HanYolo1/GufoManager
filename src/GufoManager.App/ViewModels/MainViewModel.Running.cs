@@ -5,7 +5,7 @@ using GufoManager.Core.Util;
 namespace GufoManager.App.ViewModels;
 
 /// <summary>
-/// Redesign: a row of the Server page's "Running" list, the same for the text server's place and every other setup
+/// Redesign: a row of the Run page's "Running" list, the same for the text server's place and every other setup
 /// or outside server: line 1 the name and type, line 2 the key facts (state, memory, who uses it) or a note.
 /// </summary>
 public sealed partial class RunningItem : ObservableObject
@@ -102,7 +102,7 @@ public sealed partial class MainViewModel
     private string SizeFact(ServerProfile p) => ModelOf(p) is { Bytes: > 0 } m ? Format.Size(m.Bytes) : "";
     /// <summary>The context it runs with: what the log says it loaded, else what it was started with (0: the model's own, not known).</summary>
     private static string ContextFact(ServerProfile p, int? loaded = null) =>
-        p.Kind != ServerKind.Llm ? "" : (loaded is > 0 ? loaded.Value : p.StartContext) is > 0 and var c ? Display.ContextShort(c) + " context" : "";
+        p.Kind != ServerKind.Llm ? "" : (loaded is > 0 ? loaded.Value : p.Context) is > 0 and var c ? Display.ContextShort(c) + " context" : "";
 
     private static void Facts(RunningItem it, string? note, params string[] facts)
     {

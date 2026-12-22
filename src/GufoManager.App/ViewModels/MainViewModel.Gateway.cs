@@ -7,7 +7,7 @@ using GufoManager.Core.Util;
 namespace GufoManager.App.ViewModels;
 
 /// <summary>
-/// 0.46.0: the Gateway's start on demand and idle stop. Only servers of the task profile are started, the same checks
+/// 0.46.0: the Gateway's start on demand and idle stop. Only servers of the group are started, the same checks
 /// as a start through MCP apply, a start that would pass the GPU memory warning waits for memory (up to the wait the
 /// user set), and only servers the Gateway started are stopped again when unused. Every start and stop is in Activity.
 /// </summary>
@@ -104,7 +104,7 @@ public sealed partial class MainViewModel
             if (!said) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; waiting for GPU memory to free up"); said = true; }
             if (waited.Elapsed >= wait)
                 return $"Starting {server.Name} would take GPU memory past your warning, and none freed up in {wait.TotalSeconds:0} s. " +
-                       "Stop a server in Gufo Manager, or switch task profile.";
+                       "Stop a server in Gufo Manager, or switch group.";
             await Task.Delay(2000);
         }
         bool running = isText ? t.IsManagedRunning : row!.IsRunning;
@@ -126,13 +126,13 @@ public sealed partial class MainViewModel
             await PollAsync();
             // 0.61.0: another server is ready once it answers with its model list (not when its process starts: it's still loading).
             if (isText ? t.State == ServerState.Running && t.ServedModel.Length > 0 : row!.IsRunning && (row.ServedModel.Length > 0 || await OtherServers.ProbeServedAsync(row))) return null;
-            if (isText && t.State == ServerState.Stopped) return $"{server.Name} stopped while starting. Its log on the Server page says why.";
+            if (isText && t.State == ServerState.Stopped) return $"{server.Name} stopped while starting. Its log on the Run page says why.";
             // 0.61.0: another server whose process ended (Gufo refused the model, the port was taken...): say so now, with Gufo's reason.
             if (!isText && !row!.IsRunning && waited.Elapsed > TimeSpan.FromSeconds(3))
             {
                 var reason = LastLogError(profile);
                 _host.Activity.Record($"Gateway: {server.Name} stopped while starting for {app}{(reason is null ? "" : ": " + reason)}", problem: true);
-                return $"{server.Name} stopped while starting{(reason is null ? "" : ": " + reason)}. Its log on the Server page says more.";
+                return $"{server.Name} stopped while starting{(reason is null ? "" : ": " + reason)}. Its log on the Run page says more.";
             }
             await Task.Delay(1000);
         }

@@ -15,7 +15,7 @@ public class GatewaySetupTests
     {
         var main = S("a", "qwen4-35b", true, true, 8080);
         var longer = S("b", "qwen4-35b-long", false, true, 8081);
-        var now = new GatewaySnapshot(new[] { longer, main }, null, Array.Empty<TaskProfile>());
+        var now = new GatewaySnapshot(new[] { longer, main }, null, Array.Empty<ModelGroup>());
         Assert.Same(longer, GatewayRouter.Resolve("qwen4-35b-long", now).Server);
         Assert.Same(main, GatewayRouter.Resolve("QWEN4-35B", now).Server);
         Assert.Equal("qwen4-35b", GatewayRouter.Resolve("qwen4-35b-long", now).Model);   // sent upstream as the served name
@@ -26,10 +26,10 @@ public class GatewaySetupTests
     public void A_stopped_setup_may_be_started_only_when_allowed()
     {
         var longer = S("b", "qwen4-35b-long", false, false, 8081);
-        var p = new TaskProfile { Id = "p", Name = "Long", Servers = { "b" } };
-        var inProfile = new GatewaySnapshot(new[] { longer }, p, new[] { p });
-        Assert.Same(longer, GatewayRouter.Resolve("qwen4-35b-long", inProfile).Startable);
-        var notIn = new GatewaySnapshot(new[] { longer }, new TaskProfile { Id = "q", Name = "Other" }, Array.Empty<TaskProfile>());
+        var p = new ModelGroup { Id = "p", Name = "Long", Models = { "b" } };
+        var inGroup = new GatewaySnapshot(new[] { longer }, p, new[] { p });
+        Assert.Same(longer, GatewayRouter.Resolve("qwen4-35b-long", inGroup).Startable);
+        var notIn = new GatewaySnapshot(new[] { longer }, new ModelGroup { Id = "q", Name = "Other" }, Array.Empty<ModelGroup>());
         var r = GatewayRouter.Resolve("qwen4-35b-long", notIn);
         Assert.Null(r.Startable);
         Assert.Equal(503, r.Status);

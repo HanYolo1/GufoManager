@@ -3,7 +3,7 @@ using Xunit;
 
 namespace GufoManager.Tests;
 
-public class ProfilePickerTests
+public class GroupPickerTests
 {
     private static readonly RunnableModel Big = new("qwen4-35b", "Qwen4 35B", ServerKind.Llm, "qwen4-35b", 20L << 30);
     private static readonly RunnableModel Small = new("qwen4-8b", "Qwen4 8B", ServerKind.Llm, "qwen4-8b", 6L << 30);
@@ -16,7 +16,7 @@ public class ProfilePickerTests
     public void Picks_the_largest_that_fits_what_is_left()
     {
         var all = new[] { Big, Small, Coder, Asr, Tts };
-        var needs = ProfilePicker.Needs(new[] { ProfileUse.Chatting, ProfileUse.Coding }, all, 24L << 30);
+        var needs = GroupPicker.Needs(new[] { GroupUse.Chatting, GroupUse.Coding }, all, 24L << 30);
         Assert.Equal(new[] { "chat", "code" }, needs.Select(n => n.Id));
         Assert.Same(Big, needs[0].Suggested);           // 20 of 24 GB
         Assert.Same(Coder, needs[1].Suggested);         // the only coder; doesn't fit, still the coding model
@@ -27,7 +27,7 @@ public class ProfilePickerTests
     [Fact]
     public void Documents_bring_the_chat_model_and_voice_needs_two()
     {
-        var needs = ProfilePicker.Needs(new[] { ProfileUse.Documents, ProfileUse.Voice }, new[] { Small, Asr, Tts, Embed }, 0);
+        var needs = GroupPicker.Needs(new[] { GroupUse.Documents, GroupUse.Voice }, new[] { Small, Asr, Tts, Embed }, 0);
         Assert.Equal(new[] { "chat", "asr", "tts", "embed" }, needs.Select(n => n.Id));
         Assert.All(needs, n => Assert.NotNull(n.Suggested));
     }
@@ -35,11 +35,11 @@ public class ProfilePickerTests
     [Fact]
     public void A_need_with_nothing_installed_has_no_choice_and_names_read_well()
     {
-        var needs = ProfilePicker.Needs(new[] { ProfileUse.Images }, new[] { Small }, 0);
+        var needs = GroupPicker.Needs(new[] { GroupUse.Images }, new[] { Small }, 0);
         Assert.Empty(needs[0].Choices);
         Assert.Null(needs[0].Suggested);
-        Assert.Equal("Chatting, Coding and Images", ProfilePicker.NameFor(new[] { ProfileUse.Images, ProfileUse.Chatting, ProfileUse.Coding }));
-        Assert.Equal("Voice", ProfilePicker.NameFor(new[] { ProfileUse.Voice }));
+        Assert.Equal("Chatting, Coding and Images", GroupPicker.NameFor(new[] { GroupUse.Images, GroupUse.Chatting, GroupUse.Coding }));
+        Assert.Equal("Voice", GroupPicker.NameFor(new[] { GroupUse.Voice }));
     }
     [Fact]
     public void Measured_text_uses_the_latest_speed_and_quality_runs()
@@ -59,20 +59,20 @@ public class ProfilePickerTests
         var scores = new Dictionary<RunnableModel, double> { [Small] = 0.8, [mid] = 0.6 };
         double? Score(RunnableModel m) => scores.TryGetValue(m, out var s) ? s : null;
         // Big fits but isn't checked: the best checked one that fits wins.
-        var chat = ProfilePicker.Needs(new[] { ProfileUse.Chatting }, new[] { Big, mid, Small }, 24L << 30, score: Score)[0];
+        var chat = GroupPicker.Needs(new[] { GroupUse.Chatting }, new[] { Big, mid, Small }, 24L << 30, score: Score)[0];
         Assert.Same(Small, chat.Suggested);
         Assert.Contains("Best score", chat.Why);
         Assert.Equal(new[] { Small, mid, Big }, chat.Choices);   // checked first, best first
         // The best checked one doesn't fit: the next checked one that does.
         scores[Big] = 0.9;
-        Assert.Same(Big, ProfilePicker.Needs(new[] { ProfileUse.Chatting }, new[] { Big, mid, Small }, 24L << 30, score: Score)[0].Suggested);
-        Assert.Same(Small, ProfilePicker.Needs(new[] { ProfileUse.Chatting }, new[] { Big, mid, Small }, 8L << 30, score: Score)[0].Suggested);
+        Assert.Same(Big, GroupPicker.Needs(new[] { GroupUse.Chatting }, new[] { Big, mid, Small }, 24L << 30, score: Score)[0].Suggested);
+        Assert.Same(Small, GroupPicker.Needs(new[] { GroupUse.Chatting }, new[] { Big, mid, Small }, 8L << 30, score: Score)[0].Suggested);
         // None checked: the largest that fits, and it says so.
-        var plain = ProfilePicker.Needs(new[] { ProfileUse.Chatting }, new[] { Big, mid, Small }, 12L << 30)[0];
+        var plain = GroupPicker.Needs(new[] { GroupUse.Chatting }, new[] { Big, mid, Small }, 12L << 30)[0];
         Assert.Same(mid, plain.Suggested);
         Assert.Contains("largest that fits", plain.Why);
         // None fits: the smallest.
-        Assert.Contains("smallest", ProfilePicker.Needs(new[] { ProfileUse.Chatting }, new[] { Big, mid }, 4L << 30)[0].Why);
+        Assert.Contains("smallest", GroupPicker.Needs(new[] { GroupUse.Chatting }, new[] { Big, mid }, 4L << 30)[0].Why);
     }
 
     [Fact]

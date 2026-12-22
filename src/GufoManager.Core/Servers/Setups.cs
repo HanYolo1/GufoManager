@@ -4,7 +4,7 @@ using GufoManager.Core.Settings;
 namespace GufoManager.Core.Servers;
 
 /// <summary>
-/// Redesign: an installed model as the Server page lists it: a Gufo catalog model, or one of the user's own GGUF files
+/// Redesign: an installed model as the Run page lists it: a Gufo catalog model, or one of the user's own GGUF files
 /// (Bring your own model, which also covers the Hugging Face cache).
 /// </summary>
 /// <param name="Key">The catalog id, or the own model's id.</param>
@@ -80,7 +80,7 @@ public static class Setups
     public static string? NicknameProblem(AppSettings s, string nickname, ServerProfile setup, IEnumerable<string>? otherModels = null)
     {
         var n = (nickname ?? "").Trim();
-        if (n.Length == 0) return "A setup needs a name: apps send it as the model name.";
+        if (n.Length == 0) return "Model settings need a name: apps send it as the model name.";
         if (!ValidNickname(n)) return $"Use letters, digits, spaces, dots, dashes and underscores, at most {MaxNickname} characters.";
         if (Reserved.Contains(n)) return $"\"{n}\" means something else to apps. Pick another name.";
         if (s.Servers.FirstOrDefault(p => p != setup && string.Equals(p.Nickname, n, StringComparison.OrdinalIgnoreCase)) is { } other)
@@ -88,7 +88,7 @@ public static class Setups
         // A second setup can't be reached by its model's own name (that name means the default setup).
         if (!setup.IsDefaultSetup && string.Equals(n, setup.Model, StringComparison.OrdinalIgnoreCase)
             && s.Servers.Any(p => p != setup && p.IsDefaultSetup && p.Kind == setup.Kind && p.OwnModel == setup.OwnModel && string.Equals(p.Model, setup.Model, StringComparison.OrdinalIgnoreCase)))
-            return $"\"{n}\" is the model's own name, which means its default setup. Pick another name, or make this setup the default.";
+            return $"\"{n}\" is the model's own name, which means its default settings. Pick another name, or make these the default.";
         if (otherModels?.Any(m => string.Equals(m, n, StringComparison.OrdinalIgnoreCase)) == true)
             return $"\"{n}\" is another model's name: apps asking for that model would get this one. Pick another name.";
         return null;
@@ -254,7 +254,7 @@ public static class Setups
     /// means that model's default setup; otherwise a setup's nickname. Null when nothing has that name.
     /// </summary>
     /// <param name="anyOfModel">With no default setup for the model, any setup of it (the Gateway passes false and
-    /// then picks by profile and state itself).</param>
+    /// then picks by group and state itself).</param>
     public static T? Pick<T>(string? name, IReadOnlyList<T> setups, Func<T, string> nickname, Func<T, IEnumerable<string>> modelNames, Func<T, bool> isDefault,
                              bool anyOfModel = true)
         where T : class
@@ -288,7 +288,7 @@ public static class Setups
 
     /// <summary>
     /// Redesign, first start: no migration (one user). Copies the settings file to settings.before-redesign-(time).json,
-    /// then forgets the old servers, profiles and rules; everything else (folders, Gateway, MCP...) stays. Setups are made
+    /// then forgets the old servers, groups and rules; everything else (folders, Gateway, MCP...) stays. Setups are made
     /// from the installed models afterwards (<see cref="Ensure"/>). Returns the backup's path ("" with no copy) when it
     /// did this, else null. The caller saves at once, so it runs only once.
     /// </summary>
@@ -313,11 +313,10 @@ public static class Setups
         }
         s.Servers.Clear();
         s.Servers.Add(SettingsStore.DefaultTextServer());   // a place for the first chat model until setups are made
-        s.Profiles.Clear();
-        s.ProfileRules.Clear();
-        s.LastProfileId = null;
+        s.Groups.Clear();
+        s.LastGroupId = null;
         s.MainSetupId = null;
-        s.StartupProfileId = null;
+        s.StartupGroupId = null;
         s.Layout = Layout;
         return backup ?? "";
     }

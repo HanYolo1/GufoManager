@@ -5,19 +5,19 @@ using Xunit;
 
 namespace GufoManager.Tests;
 
-/// <summary>Redesign: what agents and other devices may change about profiles and setups.</summary>
+/// <summary>Redesign: what agents and other devices may change about groups and setups.</summary>
 public class SetupEditsTests
 {
     [Fact]
-    public void Profile_names_follow_the_setup_name_rules_and_are_unique()
+    public void Group_names_follow_the_setup_name_rules_and_are_unique()
     {
         var s = new AppSettings();
-        s.Profiles.Add(new TaskProfile { Id = "coding", Name = "Coding" });
-        Assert.Null(SetupEdits.ProfileNameProblem(s, "Long chat 2.0"));
-        Assert.NotNull(SetupEdits.ProfileNameProblem(s, "coding"));
-        Assert.Null(SetupEdits.ProfileNameProblem(s, "Coding", s.Profiles[0]));   // its own name, when renaming
+        s.Groups.Add(new ModelGroup { Id = "coding", Name = "Coding" });
+        Assert.Null(SetupEdits.GroupNameProblem(s, "Long chat 2.0"));
+        Assert.NotNull(SetupEdits.GroupNameProblem(s, "coding"));
+        Assert.Null(SetupEdits.GroupNameProblem(s, "Coding", s.Groups[0]));   // its own name, when renaming
         foreach (var bad in new[] { "", "  ", "a/b", "x\u202Ey", "line\u2028two", new string('a', 41), "<script>" })
-            Assert.NotNull(SetupEdits.ProfileNameProblem(s, bad));
+            Assert.NotNull(SetupEdits.GroupNameProblem(s, bad));
     }
 
     [Fact]
@@ -50,15 +50,12 @@ public class SetupEditsTests
     }
 
     [Fact]
-    public void Lists_and_context_maps_are_checked()
+    public void Lists_and_text_are_checked()
     {
         Assert.Equal(new[] { "a", "b" }, SetupEdits.Names(new JsonObject { ["setups"] = new JsonArray("a ", "b") }, "setups", out var e1));
         Assert.Null(e1);
         SetupEdits.Names(new JsonObject { ["setups"] = new JsonArray(1) }, "setups", out var e2);
         Assert.NotNull(e2);
-        Assert.Equal(65536, SetupEdits.Contexts(new JsonObject { ["context"] = new JsonObject { ["long"] = 65536 } }, "context", out _)!["LONG"]);
-        SetupEdits.Contexts(new JsonObject { ["context"] = new JsonObject { ["long"] = 2_000_000 } }, "context", out var e3);
-        Assert.NotNull(e3);
         Assert.Null(SetupEdits.Text(new JsonObject(), "name", out var e4));
         Assert.Null(e4);
         SetupEdits.Text(new JsonObject { ["name"] = 5 }, "name", out var e5);

@@ -53,14 +53,14 @@ public class ModelBrowseTests
     }
 
     [Fact]
-    public void In_profiles_names_the_profiles_that_run_any_setup_of_the_model()
+    public void In_groups_names_the_groups_that_run_any_setup_of_the_model()
     {
         var s = new GufoManager.Core.Settings.AppSettings();
         s.Servers.Add(new GufoManager.Core.Servers.ServerProfile { Id = "a", Model = "qwen27-q8" });
         s.Servers.Add(new GufoManager.Core.Servers.ServerProfile { Id = "b", Model = "qwen27-q8" });
-        s.Profiles.Add(new GufoManager.Core.Servers.TaskProfile { Id = "c", Name = "Coding", Servers = { "b" } });
-        s.Profiles.Add(new GufoManager.Core.Servers.TaskProfile { Id = "v", Name = "Voice chat", Servers = { "a", "b" } });
-        Assert.Equal("In profiles: Coding, Voice chat", ModelBrowse.InProfiles(s, p => p.Model == "qwen27-q8"));
-        Assert.Equal("", ModelBrowse.InProfiles(s, p => p.Model == "whisper"));
+        s.Groups.Add(new GufoManager.Core.Servers.ModelGroup { Id = "c", Name = "Coding", Models = { "b" } });
+        s.Groups.Add(new GufoManager.Core.Servers.ModelGroup { Id = "v", Name = "Voice chat", Models = { "a", "b" } });
+        Assert.Equal("In groups: Coding, Voice chat", ModelBrowse.InGroups(s, p => p.Model == "qwen27-q8"));
+        Assert.Equal("", ModelBrowse.InGroups(s, p => p.Model == "whisper"));
     }
 }

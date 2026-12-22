@@ -251,10 +251,10 @@ public sealed partial class ModelsViewModel
         OnPropertyChanged(nameof(HasOwnRows));
     }
 
-    /// <summary>"In profiles: Coding" on each row.</summary>
+    /// <summary>"In groups: Coding" on each row.</summary>
     public void RefreshOwnUsedBy()
     {
-        foreach (var r in OwnRows) r.UsedBy = ModelBrowse.InProfiles(_host.Settings, p => p.OwnModel == r.Model.Id);
+        foreach (var r in OwnRows) r.UsedBy = ModelBrowse.InGroups(_host.Settings, p => p.OwnModel == r.Model.Id);
     }
 
     private void ShowAddedFolders()

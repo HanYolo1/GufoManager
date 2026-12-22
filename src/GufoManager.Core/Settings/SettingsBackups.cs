@@ -31,7 +31,7 @@ public sealed record SettingsBackup(string Folder, string Version, DateTime Time
 }
 
 /// <summary>
-/// Copies of settings.json (servers, task profiles, options) and the app's own records (usage, servers seen, model
+/// Copies of settings.json (servers, groups, options) and the app's own records (usage, servers seen, model
 /// checks, speed history), taken on the first start of a new version before anything rewrites them, so an upgrade
 /// can be undone. They go to &lt;app data&gt;\backups\&lt;version that wrote them&gt;-&lt;yyyyMMdd-HHmmss&gt;; the last
 /// <see cref="Keep"/> are kept.

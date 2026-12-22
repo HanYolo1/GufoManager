@@ -103,7 +103,7 @@ public sealed class GatewayHost : IDisposable
     /// <summary>Requests being answered now.</summary>
     public int InFlight => Volatile.Read(ref _inFlight);
     /// <summary>
-    /// 0.46.0: start on demand. Given a stopped server of the task profile and the app's TCP port, starts it and waits
+    /// 0.46.0: start on demand. Given a stopped server of the group and the app's TCP port, starts it and waits
     /// until it answers; returns null when it does, or why not. Null (the default): never start anything.
     /// </summary>
     public Func<GatewayServer, int, CancellationToken, Task<string?>>? StartOnDemand { get; set; }
@@ -524,11 +524,11 @@ public sealed class GatewayHost : IDisposable
     }
 
     /// <summary>
-    /// The REST API (for other devices), each route an MCP tool: GET /gufo/v1/models and /gufo/v1/profiles; POST
-    /// /gufo/v1/models/{name}/start and /stop; POST /gufo/v1/profiles/{name}/switch; and, behind their own switch, POST
-    /// /gufo/v1/profiles, PATCH and DELETE /gufo/v1/profiles/{name}, POST /gufo/v1/setups, PATCH and DELETE
+    /// The REST API (for other devices), each route an MCP tool: GET /gufo/v1/models and /gufo/v1/groups; POST
+    /// /gufo/v1/models/{name}/start and /stop; POST /gufo/v1/groups/{name}/switch; and, behind their own switch, POST
+    /// /gufo/v1/groups, PATCH and DELETE /gufo/v1/groups/{name}, POST /gufo/v1/setups, PATCH and DELETE
     /// /gufo/v1/setups/{name}, POST /gufo/v1/setups/{name}/default. A name is one path segment, percent-decoded (a setup's
-    /// name, a model's name, or a profile's name or id: the same rule as MCP). Body: the tool's other arguments (JSON).
+    /// name, a model's name, or a group's name or id: the same rule as MCP). Body: the tool's other arguments (JSON).
     /// </summary>
     private static List<(string Method, string Tool, JsonObject Arguments, bool Body)> RestRoutes(string path)
     {
@@ -538,7 +538,7 @@ public sealed class GatewayHost : IDisposable
         if (parts.Length == 4)
         {
             if (parts[3] == "models") routes.Add(("GET", "list_models", new(), false));
-            if (parts[3] == "profiles") { routes.Add(("GET", "list_profiles", new(), false)); routes.Add(("POST", "create_profile", new(), true)); }
+            if (parts[3] == "groups") { routes.Add(("GET", "list_groups", new(), false)); routes.Add(("POST", "create_group", new(), true)); }
             if (parts[3] == "setups") routes.Add(("POST", "add_setup", new(), true));
             return routes;
         }
@@ -550,7 +550,7 @@ public sealed class GatewayHost : IDisposable
         JsonObject One(string key) => new() { [key] = name };
         if (parts.Length == 5)
         {
-            if (parts[3] == "profiles") { routes.Add(("PATCH", "edit_profile", One("profile"), true)); routes.Add(("DELETE", "delete_profile", One("profile"), false)); }
+            if (parts[3] == "groups") { routes.Add(("PATCH", "edit_group", One("group"), true)); routes.Add(("DELETE", "delete_group", One("group"), false)); }
             if (parts[3] == "setups") { routes.Add(("PATCH", "edit_setup", One("setup"), true)); routes.Add(("DELETE", "delete_setup", One("setup"), false)); }
             return routes;
         }
@@ -558,7 +558,7 @@ public sealed class GatewayHost : IDisposable
         {
             case ("models", "start"): routes.Add(("POST", "start_model", One("name"), false)); break;
             case ("models", "stop"): routes.Add(("POST", "stop_model", One("name"), false)); break;
-            case ("profiles", "switch"): routes.Add(("POST", "switch_profile", One("profile"), false)); break;
+            case ("groups", "switch"): routes.Add(("POST", "switch_group", One("group"), false)); break;
             case ("setups", "default"): routes.Add(("POST", "set_default_setup", One("setup"), false)); break;
         }
         return routes;
@@ -667,7 +667,7 @@ public sealed class GatewayHost : IDisposable
 
     /// <summary>
     /// 0.65.3: why a request wasn't routed. This PC's programs get the full reason; another device (<paramref name="from"/>)
-    /// gets no server or profile names, only what it asked for. The full reason is in Recent requests.
+    /// gets no server or group names, only what it asked for. The full reason is in Recent requests.
     /// </summary>
     public static string ErrorFor(string? from, string? asked, GatewayRoute route) =>
         from is null ? route.Error! : route.Status switch

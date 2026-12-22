@@ -142,4 +142,11 @@ public static class ModelGroups
         }
         return had;
     }
+
+    /// <summary>Undo of <see cref="Forget"/>: the model is back in the groups that still exist, where it was.</summary>
+    public static void PutBack(IEnumerable<(ModelGroup Group, int At)> had, string modelId)
+    {
+        foreach (var (g, at) in had)
+            if (!g.Models.Contains(modelId)) g.Models.Insert(Math.Clamp(at, 0, g.Models.Count), modelId);
+    }
 }
