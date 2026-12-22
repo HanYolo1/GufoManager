@@ -51,7 +51,7 @@ public static class TaskRules
     /// </summary>
     private static readonly (string Name, string File, string[] Args)[] Known =
     {
-        ("Claude Code", "claude.exe", new[] { "-p" }),
+        ("Claude Code", "claude.exe", new[] { "-p", "Do the task given on standard input." }),
         ("Codex", "codex.exe", new[] { "exec", "--skip-git-repo-check", "-" }),
     };
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## Not released: the redesign
+
+- **Five pages**: Run, Connect, Work, Monitor and Models, with Privacy in Settings.
+- **Groups** replace task profiles: sets of models that run together, on the Run page. A model can be in several.
+  Your profiles become groups. **Going back to 0.65.4 loses groups made or changed since.**
+- **Starting on request**: each group says what happens when an app asks for a model that isn't running or doesn't
+  fit: start it, ask you, make room or refuse. Requests wait in a queue.
+- **Connections**: each device, app and agent has its own key, permission (use, start, or also edit groups) and
+  models. The key every device shared keeps working, as Existing devices.
+- **Work**: what your agents do, step by step, and **tasks**: a goal for Claude Code or Codex in a folder you
+  approved. Trusted devices can start them once you allow it (off by default, over a VPN, one at a time).
+- **Monitor**: live, requests, speed, usage, hardware and activity in one place.
+- **Models**: one library of Gufo's and your own models, recommended settings with reasons, and Move to Gufo.
+- **Privacy** lists what Gufo Manager keeps, each with Clear. What's asked and answered is never stored.
+
 ## 0.65.4
 
 - **Updating Gufo**: nothing can start a Gufo server while the update or a rollback swaps versions. Before, an app

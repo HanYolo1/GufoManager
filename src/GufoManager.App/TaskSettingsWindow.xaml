@@ -18,7 +18,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBlock x:Name="NoAgents" Text="None found. Gufo Manager can run Claude Code and Codex, once they're installed." Style="{StaticResource Hint}" Visibility="Collapsed"/>
-                <TextBlock Text="An agent keeps its own permissions and its own choice of model." Style="{StaticResource Hint}" Margin="0,4,0,0"/>
+                <TextBlock Text="An agent keeps its own permissions and its own choice of model. Codex only reads files unless its own settings allow more." Style="{StaticResource Hint}" Margin="0,4,0,0"/>
                 <TextBlock Text="Folders they work in" FontWeight="SemiBold" Margin="0,16,0,4"/>
                 <ItemsControl x:Name="FolderList" Focusable="False">
                     <ItemsControl.ItemTemplate>
@@ -30,6 +30,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <TextBlock Text="Add only folders you trust: Claude Code runs the hooks and tool servers a folder's own settings name, without asking." Style="{StaticResource Hint}" Margin="0,4,0,4"/>
                 <Button Content="Add a folder..." Click="AddFolder_Click" HorizontalAlignment="Left" Margin="0,4,0,0"/>
                 <TextBlock Text="From your devices" FontWeight="SemiBold" Margin="0,16,0,4"/>
                 <CheckBox x:Name="DevicesBox" Content="Let devices start tasks"/>
