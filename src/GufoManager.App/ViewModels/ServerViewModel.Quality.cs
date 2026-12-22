@@ -78,6 +78,8 @@ public sealed partial class ServerViewModel
         try
         {
             var version = (await _host.Cli.GetVersionAsync())?.Version;
+            using var starting = _host.Servers.TryBeginStart();   // 0.65.4: not while a Gufo update swaps versions
+            if (starting is null) { QualityStatus = ServerManager.StartsHeldText; return; }
             var result = await _host.Cli.RunAsync(QualityCheck.Arguments(BaseUrl, QualityQuestions, QualityGreedy, output), text =>
             {
                 if (!reader.Add(text)) return;
@@ -88,7 +90,7 @@ public sealed partial class ServerViewModel
                     QualityTotal = Math.Max(1, p.Total);
                     QualityStatus = $"{p.Done} of {p.Total} questions · {p.Passed} passed, {p.Failed} failed · {Format.Duration(sw.Elapsed)} · last: {p.Last}";
                 });
-            }, _qualityCts.Token);
+            }, _ => starting.Dispose(), _qualityCts.Token);
 
             if (!result.Ok || !File.Exists(output))
             {

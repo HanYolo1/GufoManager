@@ -3,8 +3,9 @@
 ## 0.65.4
 
 - **Updating Gufo**: nothing can start a Gufo server while the update or a rollback swaps versions. Before, an app
-  asking through the Gateway, an agent (MCP), a profile rule or a click could start one just then, which could make
-  the update fail. An app's request now waits for the update; the others are told to try again.
+  asking through the Gateway, an agent (MCP), a profile rule or a click could start one just then, and so could the
+  next queued download, which could make the update fail. App requests and queued downloads now wait for the update;
+  the others are told to try again.
 
 ## 0.65.3
 

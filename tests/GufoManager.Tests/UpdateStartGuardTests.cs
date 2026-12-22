@@ -65,6 +65,22 @@ public class UpdateStartGuardTests : IDisposable
         Assert.True(clock.ElapsedMilliseconds >= 1000, $"held after {clock.ElapsedMilliseconds} ms");
     }
 
+    [Fact]
+    public async Task A_download_waits_for_the_update_and_an_update_for_a_download_thats_starting()
+    {
+        var starting = _servers.TryBeginStart();
+        Assert.NotNull(starting);
+        var holding = _servers.HoldStartsAsync();
+        Assert.Null(_servers.TryBeginStart());   // the next one in the queue
+        await Task.Delay(2000);
+        Assert.False(holding.IsCompleted);       // its gufo.exe isn't there yet to be stopped
+        starting.Dispose();
+        starting.Dispose();
+        using (await holding.WaitAsync(TimeSpan.FromSeconds(20))) Assert.Null(_servers.TryBeginStart());
+        using var after = _servers.TryBeginStart();
+        Assert.NotNull(after);
+    }
+
     /// <summary>Asks for a server during the check in place, as an app or an agent would.</summary>
     private sealed class AsksDuringSwap(string gufoDir, Func<string?> start, bool pass) : IGufoValidator
     {

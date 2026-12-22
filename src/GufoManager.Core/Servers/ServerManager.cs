@@ -323,13 +323,31 @@ public sealed class ServerManager
     public string? Start(ServerProfile p)
     {
         if (p.IsOtherEngine) return StartEngine(p);
+        if (TryBeginStart() is not { } begun) return StartsHeldText;
+        using (begun) return StartGufo(p);
+    }
+
+    /// <summary>
+    /// For anything else that starts gufo.exe and keeps it running (a download, a quality check): null while an update
+    /// holds starts back, else a mark to dispose once the process has started, so an update that begins just then sees it.
+    /// </summary>
+    public IDisposable? TryBeginStart()
+    {
         lock (_startGate)
         {
-            if (_startsHeld) return StartsHeldText;
+            if (_startsHeld) return null;
             _starting++;
         }
-        try { return StartGufo(p); }
-        finally { lock (_startGate) { _starting--; _lastStart = Environment.TickCount64; } }
+        return new StartMark(this);
+    }
+
+    private sealed class StartMark(ServerManager owner) : IDisposable
+    {
+        private ServerManager? _owner = owner;
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _owner, null) is { } o) lock (o._startGate) { o._starting--; o._lastStart = Environment.TickCount64; }
+        }
     }
 
     // 0.65.4: while a Gufo update swaps the Gufo folder, nothing may start Gufo from it (an app through the Gateway, an
@@ -343,7 +361,7 @@ public sealed class ServerManager
 
     public const string StartsHeldText = "Gufo is being updated, so nothing starts until that's done. Try again in a minute.";
 
-    /// <summary>True while an update or rollback holds back the starts of Gufo's servers.</summary>
+    /// <summary>True while an update or rollback holds starts back.</summary>
     public bool StartsHeld { get { lock (_startGate) return _startsHeld; } }
 
     /// <summary>

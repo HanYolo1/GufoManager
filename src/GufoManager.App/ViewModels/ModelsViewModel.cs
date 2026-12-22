@@ -262,7 +262,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         _installedSort = SortChoices.Contains(host.Settings.ModelsInstalledSort) ? host.Settings.ModelsInstalledSort : SortChoices[0];
         _catalogSort = SortChoices.Contains(host.Settings.ModelsCatalogSort) ? host.Settings.ModelsCatalogSort : SortChoices[0];
         host.NicknamesChanged += ShowNicknames;
-        Jobs = new JobQueue(host.Cli);
+        Jobs = new JobQueue(host.Cli, host.Servers);
         Jobs.TakeSnapshot = () => Path.IsPathRooted(ModelsDir) ? DownloadMonitor.Snapshot(Path.Combine(ModelsDir, "downloads")) : new Dictionary<string, DateTime>();
         Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(EmptyText));
         Jobs.JobFinished += async (job, code) =>
