@@ -39,7 +39,8 @@ public sealed record RecommendedSettings(int Context, int Sessions, bool? SpeedU
                 context = best == modelContext ? 0 : (int)best;
                 long now = ContextMemory.EffectiveContext(p.Context, modelContext);
                 lines.Add(new("Context", ContextMemory.ContextLabel(best),
-                    (best == modelContext ? "The model's full context fits" : "The most that fits") + $" in the GPU memory that's free for it (about {MemoryPlan.Gb(need(best, use)!.Value)}).", now != best));
+                    (p.Context > 0 && now < best && use == set ? $"You chose {ContextMemory.ContextLabel(now)}, which fits too. " : "")
+                    + (best == modelContext ? "The model's full context fits" : "The most that fits") + $" the GPU memory left beside its groups' other models (about {MemoryPlan.Gb(need(best, use)!.Value)}).", now != best));
                 if (use != set) sessions = use;
                 lines.Add(new("Sessions", use.ToString(System.Globalization.CultureInfo.CurrentCulture),
                     use != set ? $"{set} at once don't leave room for a useful context." : use == 1 ? "One request at a time; others wait their turn." : $"What you set; {use} requests at once fit.", use != set));
@@ -47,18 +48,25 @@ public sealed record RecommendedSettings(int Context, int Sessions, bool? SpeedU
         }
         var speedUp = p.Mtp;
         var latest = speeds.Where(s => s.TokensPerSecond > 0).OrderByDescending(s => s.Time).ToList();
-        // The two newest that differ only in the speed-up: another Gufo, context or session count would explain a difference too.
-        var on = latest.FirstOrDefault(s => !Off(s) && latest.Any(o => Off(o) && Comparable(o, s)));
-        if (on is not null && latest.First(o => Off(o) && Comparable(o, on)) is var off)
+        // Runs that differ only in the speed-up: another Gufo, context or session count would explain a difference too.
+        if (latest.FirstOrDefault(s => !Off(s) && latest.Any(o => Off(o) && Comparable(o, s))) is { } newest)
         {
-            double gain = on.TokensPerSecond / off.TokensPerSecond - 1;
-            bool better = gain > 0.03, worse = gain < -0.03;
-            var with = $"{on.TokensPerSecond:0} tokens/s with it, {off.TokensPerSecond:0} without, measured here.";
-            if (better) { if (p.Mtp == false) speedUp = null; lines.Add(new("Speed-up", "On", with, p.Mtp == false)); }
-            else if (worse) { speedUp = false; lines.Add(new("Speed-up", "Off", with, p.Mtp != false)); }
-            else lines.Add(new("Speed-up", p.Mtp == false ? "Off" : "On", "No clear difference: " + with, false));
+            var same = latest.Where(s => Comparable(s, newest)).ToLookup(Off, s => s.TokensPerSecond);
+            double on = Middle(same[false]), off = Middle(same[true]), gain = on / off - 1;
+            var with = $"{on:0} tokens/s with it, {off:0} without, measured here";
+            // Speeds vary a little from run to run, so one run each says too little.
+            if (same[false].Count() < 2 || same[true].Count() < 2) lines.Add(new("Speed-up", p.Mtp == false ? "Off" : "On", with + ". Measure each once more to be sure.", false));
+            else if (gain > 0.05) { if (p.Mtp == false) speedUp = null; lines.Add(new("Speed-up", "On", with + ".", p.Mtp == false)); }
+            else if (gain < -0.05) { speedUp = false; lines.Add(new("Speed-up", "Off", with + ".", p.Mtp != false)); }
+            else lines.Add(new("Speed-up", p.Mtp == false ? "Off" : "On", "No clear difference: " + with + ".", false));
         }
         return new(context, sessions, speedUp, lines);
+    }
+
+    private static double Middle(IEnumerable<double> values)
+    {
+        var v = values.Order().ToList();
+        return v.Count % 2 == 1 ? v[v.Count / 2] : (v[v.Count / 2 - 1] + v[v.Count / 2]) / 2;
     }
 
     private static bool Off(SpeedResult s) => s.MtpSource.Equals("speed-up off", StringComparison.OrdinalIgnoreCase);

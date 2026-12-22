@@ -45,7 +45,7 @@ public class McpTests
         var tools = r["result"]!["tools"]!.AsArray();
         Assert.Equal(new[] { "list_models", "memory_use", "list_groups", "recent_errors", "benchmark_results", "model_updates",
                              "settings_advice", "start_model", "stop_model", "switch_group",
-                             "create_group", "edit_group", "delete_group", "add_setup", "edit_setup", "delete_setup", "set_default_setup" },
+                             "create_group", "edit_group", "delete_group", "add_setup", "edit_setup", "delete_setup", "set_default_setup" },   // report_progress: connections only
             tools.Select(t => (string?)t!["name"]));
         Assert.All(tools.Take(7), t => Assert.True((bool)t!["annotations"]!["readOnlyHint"]!));
         Assert.All(tools.Skip(7).Take(3), t => Assert.Contains("off until the user turns them on", (string?)t!["description"]));

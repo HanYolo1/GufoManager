@@ -46,6 +46,9 @@ public sealed partial class ServerViewModel
             Recommended = r;
     }
 
+    /// <summary>For the desktop and other programs, which use some GPU memory too.</summary>
+    private const long SpareBytes = 3L << 30;
+
     private RecommendedSettings? CalcMemory()
     {
         CalcEstimate = null;
@@ -77,7 +80,9 @@ public sealed partial class ServerViewModel
         long own = Pid is { } pid ? _host.GpuBytesOf(pid) : 0;
         long? room = plan is { Total: > 0 } p ? (long)(p.Total * p.WarnPercent / 100.0) - Math.Max(0, Math.Max(p.Used, p.ServersBytes) - own) : null;
         // With nothing measured the estimate is too rough to recommend from.
-        var recommended = !measured ? null : RecommendedSettings.For(Profile, g.ContextLength, (c, n) => ContextMemory.Estimate(baseBytes, perToken, new MemoryShape(c, n)), room, SpeedsHere());
+        // Recommended for whenever it runs, not for this minute: beside its groups' other models, with some room to spare.
+        long? always = plan is { Total: > 0 } t ? (long)(t.Total * t.WarnPercent / 100.0) - (_host.BesideBytes?.Invoke(Profile) ?? 0) - SpareBytes : null;
+        var recommended = !measured ? null : RecommendedSettings.For(Profile, g.ContextLength, (c, n) => ContextMemory.Estimate(baseBytes, perToken, new MemoryShape(c, n)), always, SpeedsHere());
         string RoomText(long bytes) => room is not { } r ? ""
             : bytes <= r ? $"fits under your {plan!.WarnPercent}% warning"
             : $"goes past your {plan!.WarnPercent}% warning, with what else uses the GPU now";
@@ -150,21 +155,24 @@ public sealed partial class ServerViewModel
         return _speeds.Of.Where(s => names.Contains(s.Model, StringComparer.OrdinalIgnoreCase));
     }
 
-    /// <summary>Takes the recommended context, sessions and speed-up; Undo puts back what was set.</summary>
+    /// <summary>Takes one recommended setting (the context with the sessions it was worked out for); Undo puts back what was set.</summary>
     [RelayCommand]
-    private void UseRecommended()
+    private void UseRecommended(RecommendedLine? line)
     {
-        if (Recommended is not { Differs: true } r) return;
-        var before = Profile.Clone();
+        if (line is not { Differs: true } || Recommended is not { } r || !r.Lines.Contains(line)) return;
+        var (context, sessions, mtp) = (Profile.Context, Profile.Sessions, Profile.Mtp);
         void Show() { _host.Save(); LoadFromProfile(); UpdatePendingRestart(); RefreshMemoryCalc(); }
-        Profile.Context = r.Context; Profile.Sessions = r.Sessions; Profile.Mtp = r.SpeedUp;
+        if (line.Name == "Speed-up") Profile.Mtp = r.SpeedUp;
+        else { Profile.Context = r.Context; Profile.Sessions = r.Sessions; }
         Show();
-        _host.Activity.Record($"{Name}: recommended settings (" + string.Join(", ", r.Lines.Where(l => l.Differs).Select(l => $"{l.Name.ToLowerInvariant()} {l.Value}")) + ")" + (IsRunning ? "; they apply from its next start" : ""));
-        UndoBar.Instance.Offer($"{Name} uses the recommended settings.", () =>
+        var what = $"{line.Name.ToLowerInvariant()} {line.Value}";
+        _host.Activity.Record($"{Name}: recommended {what}" + (IsRunning ? "; the next start uses it" : ""));
+        UndoBar.Instance.Offer($"{Name}: {what}.", () =>
         {
-            Profile.Context = before.Context; Profile.Sessions = before.Sessions; Profile.Mtp = before.Mtp;
+            if (line.Name == "Speed-up") Profile.Mtp = mtp;
+            else { Profile.Context = context; Profile.Sessions = sessions; }
             Show();
-            _host.Activity.Record($"Undid the recommended settings of {Name}");
+            _host.Activity.Record($"{Name}: undid the recommended {line.Name.ToLowerInvariant()}");
         });
     }
 }

@@ -68,7 +68,7 @@ public sealed class RequestRow
 /// Monitor: what runs now, the last requests (names, times and counts only, in memory only) and each model's speed over time.
 /// Filled by the two-second check from Gufo's logs, and by the Gateway for which app or connection asked.
 /// </summary>
-public sealed partial class MonitorViewModel(AppHost host) : ObservableObject
+public sealed partial class MonitorViewModel(AppHost host, WorkViewModel work) : ObservableObject
 {
     private const string AnyApp = "All apps", AnyModel = "All models", GroupPrefix = "Group: ";
     private readonly RequestMonitor _monitor = new();
@@ -104,8 +104,10 @@ public sealed partial class MonitorViewModel(AppHost host) : ObservableObject
     public void Add(ServerProfile p, string server, CreditedRequest r, DateTime now)
     {
         var ended = RequestMonitor.EndedAt(r.Request, now);
-        var app = _monitor.GatewayAppFor(p.Id, ended, r.Request.DurationMs) ?? AppNames.Display(r.Client);
-        _monitor.Add(new MonitoredRequest(ended, p.Id, p.Name, app, r.Request.Id, r.Request));
+        var by = _monitor.GatewayAnswerFor(p.Id, ended, r.Request.DurationMs);
+        var request = new MonitoredRequest(ended, p.Id, p.Name, by?.App ?? AppNames.Display(r.Client), r.Request.Id, r.Request);
+        _monitor.Add(request);
+        if (by?.ConnectionId is { } connection) work.Add(connection, request);
         _idOf[server] = p.Id;
         _changed = true;
     }
@@ -113,12 +115,14 @@ public sealed partial class MonitorViewModel(AppHost host) : ObservableObject
     /// <summary>The Gateway answered or turned away a request: who asked, and why it failed when no server saw it.</summary>
     public void FromGateway(GatewayRecord r, string app)
     {
-        if (r.ServerId is { } id && r.Status < 400) { _monitor.Note(new GatewayAnswer(r.Time, id, app, r.Milliseconds)); return; }
+        if (r.ServerId is { } id && r.Status < 400) { _monitor.Note(new GatewayAnswer(r.Time, id, app, r.Milliseconds, r.ConnectionId)); return; }
         // Looking at the model list, and strangers (counted on Connect), aren't requests to a model.
         if (r.Error is null || r.Asked.Length == 0 || r.Method != "POST" || r.Status is 401 or 403 || r.Path == "/mcp" || r.Path.StartsWith("/gufo/", StringComparison.Ordinal)) return;
         // The model answered, so its log has the failure. What the Gateway refused itself is in no log.
-        if (r.ServerId is { } served && r.FirstByteMilliseconds is not null) { _monitor.Note(new GatewayAnswer(r.Time, served, app, r.Milliseconds)); return; }
-        _monitor.Add(new MonitoredRequest(r.Time, r.ServerId, (r.ServerId is { } sid ? host.Settings.FindServer(sid)?.Name : null) ?? r.Asked, app, "", new FinishedRequest(null, r.Path, null, null, r.Milliseconds) { Ok = false, Status = r.Status }, r.Error));
+        if (r.ServerId is { } served && r.FirstByteMilliseconds is not null) { _monitor.Note(new GatewayAnswer(r.Time, served, app, r.Milliseconds, r.ConnectionId)); return; }
+        var refused = new MonitoredRequest(r.Time, r.ServerId, (r.ServerId is { } sid ? host.Settings.FindServer(sid)?.Name : null) ?? r.Asked, app, "", new FinishedRequest(null, r.Path, null, null, r.Milliseconds) { Ok = false, Status = r.Status }, r.Error);
+        _monitor.Add(refused);
+        if (r.ConnectionId is { } connection) work.Add(connection, refused);
         _changed = true;
     }
 
@@ -198,6 +202,14 @@ public sealed partial class MonitorViewModel(AppHost host) : ObservableObject
             Trends.Add(new TrendRow(t.Server, $"{t.Days[^1].TokensPerSecond:0} tokens/s", text, $"{low:0} to {high:0} tokens/s since {first:d MMM}", line));
         }
         OnPropertyChanged(nameof(HasTrends));
+    }
+
+    /// <summary>One app's requests, from the Work page.</summary>
+    public void ShowApp(string app)
+    {
+        ProblemsOnly = false; Search = ""; ModelChoice = AnyModel;
+        if (!AppChoices.Contains(app)) AppChoices.Add(app);
+        AppChoice = app;
     }
 
     [RelayCommand]

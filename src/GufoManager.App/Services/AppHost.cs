@@ -29,6 +29,8 @@ public sealed class AppHost
     public GufoStartWatcher StartWatcher { get; } = new();
     /// <summary>Credits finished requests to the programs connected at the time.</summary>
     public UsageTracker Usage { get; } = new();
+    /// <summary>What agents did (work.json): names and counts.</summary>
+    public WorkBook Work { get; }
     /// <summary>Requests and tokens per program and day (usage.json).</summary>
     public UsageBook UsageBook { get; }
     /// <summary>Speed measurements (speed-history.jsonl in the app's data folder).</summary>
@@ -63,6 +65,8 @@ public sealed class AppHost
     public Func<string, long?>? ModelFileBytes { get; set; }
     /// <summary>0.60.2: whether Gufo streams a catalog model from the SSD (set by the main view model).</summary>
     public Func<string, bool>? ModelStreams { get; set; }
+    /// <summary>GPU memory the other models of its groups need, for the group that needs the most (0: none).</summary>
+    public Func<ServerProfile, long>? BesideBytes { get; set; }
     /// <summary>Redesign: set when this start began the new layout; the copy of the old settings ("" for a new install).</summary>
     public string? RedesignBackup { get; private set; }
     /// <summary>The Gateway's one shared key was found in the settings at this start and left them (for Activity).</summary>
@@ -192,6 +196,8 @@ public sealed class AppHost
         Origins = new ServerOrigins(Path.Combine(Store.Machine.AppData, "servers-seen.json"));
         Checks = new ModelCheckHistory(Path.Combine(Store.Machine.AppData, "checks.json"));
         UsageBook = new UsageBook(Path.Combine(Store.Machine.AppData, "usage.json"));
+        Work = new WorkBook(Path.Combine(Store.Machine.AppData, "work.json"));
+        Work.Load();
         Speed = new SpeedTest(Path.Combine(Store.Machine.AppData, "speed-history.jsonl"));
         PowerModes = new PowerModes(Path.Combine(Store.Machine.AppData, "power-modes.jsonl"));
         Quality = new QualityStore(Path.Combine(Store.Machine.AppData, "quality-checks"));

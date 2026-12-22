@@ -599,7 +599,7 @@ public sealed partial class MainViewModel
         if (!Shell.ConfirmConnect(update ? $"Update {app}" : $"Add to {app}", intro, path,
                 update ? "The entry after the change:" : "The entry Gufo Manager adds:", plan.NewEntry ?? "",
                 update ? "The entry now:" : null, update ? plan.OldEntry : null,
-                "Nothing else in the file changes, and a copy is saved beside it first. Tokens show only their last 4 characters here. " + pickUp,
+                "Nothing else in the file changes, and a copy is saved beside it first. Keys show only their last 4 characters here; the file holds them whole, as plain text. " + pickUp,
                 update ? "Update" : "Add")) return;
         if ((File.Exists(path) ? File.ReadAllText(path) : null) != existing)
         {

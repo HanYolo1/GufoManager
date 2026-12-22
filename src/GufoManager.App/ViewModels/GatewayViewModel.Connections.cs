@@ -54,9 +54,10 @@ public sealed partial class GatewayViewModel
         var now = DateTime.UtcNow;
         var rows = Saved.Select(c => new ConnectionRow(c.Id, c.Name,
             c.Kind switch { ConnectionKind.Device => "\uE8EA", ConnectionKind.Agent => "\uE99A", _ => "\uE737" },
-            Describe(c),
+            Describe(c) + (c is { Approved: true, Paused: false } ? "  ·  " + (c.LastSeen is { } t ? "used " + Ago(t.ToLocalTime()) : "not used yet") : ""),
+            // A second line only for what needs a look.
             _asking.TryGetValue(c.Id, out var from) ? $"Wants to connect from {from}" : c.Paused ? "Paused" : c.Expired(now) ? "Its key wasn't used in time: make a new one"
-                : !c.Approved ? "Waiting for its first use" : c.LastSeen is { } t ? "Last used " + Ago(t.ToLocalTime()) : "Not used yet",
+                : !c.Approved ? "Waiting for its first use" : "",
             _asking.ContainsKey(c.Id), c.Paused)).ToList();
         if (!rows.SequenceEqual(Connections)) { Connections.Clear(); foreach (var r in rows) Connections.Add(r); }
         foreach (var n in new[] { nameof(HasConnections), nameof(NoConnections), nameof(ConnectionsNote), nameof(CanLetIn), nameof(HasExistingKey), nameof(ExistingText), nameof(Waiting), nameof(NavBadge), nameof(NavBadgeTip) })

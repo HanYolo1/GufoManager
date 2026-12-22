@@ -80,6 +80,7 @@ public class PageScreenshots(AppUnderTest app)
         yield return ("Connect", "Connections");
         yield return ("Connect", "On this PC");
         yield return ("Connect", "Other devices");
+        yield return ("Work", null);
         foreach (var sub in new[] { "Live", "Requests", "Speed", "Usage", "Hardware", "Activity" }) yield return ("Monitor", sub);
         yield return ("Settings", "Options");
         yield return ("Settings", "Updates");

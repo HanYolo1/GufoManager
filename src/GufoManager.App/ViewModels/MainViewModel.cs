@@ -15,7 +15,7 @@ public enum ServerPage { Overview, Settings, Log, Benchmarks, Chat }
 /// <summary>The sidebar pages, in their order in MainWindow.xaml.</summary>
 public static class Pages
 {
-    public const int Server = 0, Connect = 1, Monitor = 2, Models = 3, Settings = 4, Help = 5;
+    public const int Server = 0, Connect = 1, Work = 2, Monitor = 3, Models = 4, Settings = 5, Help = 6;
     /// <summary>Redesign: places that are part of a page: Connect's "Other devices", Settings' views, and Monitor's (Benchmarks is under Speed).</summary>
     public const int Gateway = 100, Options = 101, Updates = 102, Privacy = 103, Live = 110, Requests = 111, Benchmarks = 112, Usage = 113, Hardware = 114, Activity = 115;
 }
@@ -503,7 +503,8 @@ public sealed partial class MainViewModel : ObservableObject
         Updates = new UpdatesViewModel(host);
         Usage = new UsageViewModel(host);
         Hardware = new HardwareViewModel(host, () => TextServer);
-        Monitor = new MonitorViewModel(host);
+        Work = new WorkViewModel(host);
+        Monitor = new MonitorViewModel(host, Work);
         Privacy = new PrivacyViewModel(host, PrivacyServers, RestartOnPort, page => SelectedTab = page);
         Gateway = new GatewayViewModel(host, GatewayNow, GatewayStartAsync);
         WireGateway();
@@ -549,6 +550,9 @@ public sealed partial class MainViewModel : ObservableObject
         Models.FreeUpSpace = FreeUpSpaceCommand;
         Models.FindDuplicates = FindDuplicateModelsCommand;
         Models.AddOwnServerFor = AddOwnServer;
+        Models.Runs = p => IsUp(p.Id);
+        host.BesideBytes = p => host.Settings.Groups.Where(g => g.Models.Contains(p.Id))
+            .Select(g => host.Settings.Servers.Where(x => x.Id != p.Id && g.Models.Contains(x.Id)).Sum(x => EstimateBytes(x) ?? 0)).DefaultIfEmpty(0).Max();
         Models.MeasuredHere = () =>
         {
             var runs = TextServer.AllBenchmarkRuns();
@@ -596,6 +600,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (value == Pages.Models && !Models.Jobs.IsBusy) _ = Models.RefreshAsync();
         if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); Main.RefreshInstalledApps(); _ = RunAppCheckAsync(notify: false); }
         MonitorShown();
+        if (value == Pages.Work) Work.Refresh(true, DateTime.Now);
         Privacy.Shown(Showing(Pages.Privacy));
         Gateway.Shown(value == Pages.Connect && !ConnectOnPc);
         if (value == Pages.Help) Settings.RefreshEnvironment();
@@ -775,6 +780,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (added) { _host.UsageBook.Save(now); Usage.Refresh(); }
         Monitor.Refresh(Showing(Pages.Live) || Showing(Pages.Requests) || Showing(Pages.Benchmarks));
+        Work.Refresh(Showing(Pages.Work), now);
     }
 
     /// <summary>What Gufo Manager found, for the summary window.</summary>

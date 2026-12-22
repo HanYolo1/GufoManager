@@ -33,6 +33,7 @@ public sealed partial class MainViewModel
         // Read again now: it may have been removed or changed while this call waited for its turn.
         if (_host.Connections.Data.Connections.FirstOrDefault(x => x.Id == c.Id) is not { Approved: true, Paused: false } now || now.KeyHash != c.KeyHash)
             return McpToolResult.Error("This connection no longer has access.");
+        if (name == McpServer.ReportTool) return ReportWork(args, now);
         var scope = ScopeOf(now);
         if (name is not ("start_model" or "stop_model" or "switch_group"))
             return McpServer.Tools.First(t => t.Name == name).Control ? McpToolResult.Error("Not for this connection.")
@@ -68,6 +69,15 @@ public sealed partial class MainViewModel
         // An answer that would name a model or group it can't use says less; Activity has the whole of it.
         return now.AllModels || !NamesOthers(result.Text, scope) ? result
             : result with { Text = result.IsError ? "Gufo Manager didn't do that. On the PC, Monitor > Activity says why." : "Done. list_models shows what runs." };
+    }
+
+    private McpToolResult ReportWork(JsonObject args, Connection c)
+    {
+        if (McpServer.Arg(args, "task")?.Trim() is not { Length: > 0 } task) return McpToolResult.Error("Give the task a short name.");
+        WorkState? state = McpServer.Arg(args, "status") switch { null or "" or "working" => WorkState.Working, "done" => WorkState.Done, "failed" => WorkState.Failed, _ => null };
+        if (state is not { } s) return McpToolResult.Error("status is working, done or failed.");
+        _host.Work.Report(c.Id, c.Name, task, McpServer.Arg(args, "step"), s, DateTime.Now);
+        return new McpToolResult("Noted.");
     }
 
     private bool NamesOthers(string text, ConnectionScope scope) =>

@@ -252,7 +252,7 @@ public class ConnectionTests : IDisposable
         async Task<List<string>> Listed(McpCaller by) => JsonNode.Parse((await server.HandleTextAsync("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", by))!)!["result"]!["tools"]!
             .AsArray().Select(t => (string)t!["name"]!).ToList();
         var use = await Listed(McpCaller.OtherDevice(false, null, connection: New(groups: "coding").C));
-        Assert.Equal(new[] { "list_groups", "list_models", "recent_errors", "settings_advice" }, use.Order());
+        Assert.Equal(new[] { "list_groups", "list_models", "recent_errors", "report_progress", "settings_advice" }, use.Order());
         var start = await Listed(McpCaller.OtherDevice(true, null, connection: New(level: ConnectionLevel.Start, groups: "coding").C));
         Assert.Contains("start_model", start);
         Assert.DoesNotContain("memory_use", start);

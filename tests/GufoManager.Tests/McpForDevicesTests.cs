@@ -40,7 +40,7 @@ public class McpForDevicesTests
         var tools = new FakeTools();
         var server = new McpServer(tools, "test");
         var names = JsonNode.Parse((await server.HandleTextAsync(List, McpCaller.OtherDevice(false, null)))!)!["result"]!["tools"]!.AsArray().Select(t => (string)t!["name"]!).ToList();
-        Assert.Equal(McpServer.Tools.Where(t => !t.Control).Select(t => t.Name), names);
+        Assert.Equal(McpServer.Tools.Where(t => !t.Control && t.Name != McpServer.ReportTool).Select(t => t.Name), names);
         Assert.DoesNotContain("start_model", names);
         foreach (var control in McpServer.Tools.Where(t => t.Control).Select(t => t.Name))
         {
@@ -53,8 +53,8 @@ public class McpForDevicesTests
         Assert.False((bool)read["isError"]!);
         Assert.Equal(new[] { "list_models" }, tools.Calls);
         // On this PC, unchanged: every tool is listed (the group and setup ones with their setting on).
-        Assert.Equal(McpServer.Tools.Count, JsonNode.Parse((await server.HandleTextAsync(List, new McpCaller { Authorized = true, CanManage = true }))!)!["result"]!["tools"]!.AsArray().Count);
-        Assert.Equal(McpServer.Tools.Count(t => !t.Manage), JsonNode.Parse((await server.HandleTextAsync(List, true))!)!["result"]!["tools"]!.AsArray().Count);
+        Assert.Equal(McpServer.Tools.Count - 1, JsonNode.Parse((await server.HandleTextAsync(List, new McpCaller { Authorized = true, CanManage = true }))!)!["result"]!["tools"]!.AsArray().Count);
+        Assert.Equal(McpServer.Tools.Count(t => !t.Manage) - 1, JsonNode.Parse((await server.HandleTextAsync(List, true))!)!["result"]!["tools"]!.AsArray().Count);
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public class McpForDevicesTests
     {
         var server = new McpServer(new LeakyTools(), "test");
         var reported = new List<string>();
-        foreach (var tool in McpServer.Tools.Select(t => t.Name))
+        foreach (var tool in McpServer.Tools.Select(t => t.Name).Where(n => n != McpServer.ReportTool))
         {
             string TextOf(string? answer) => (string)JsonNode.Parse(answer!)!["result"]!["content"]![0]!["text"]!;
             var remote = TextOf(await server.HandleTextAsync(Call(tool), McpCaller.OtherDevice(true, (_, _, r, _) => reported.Add(r.Text), manage: true)));

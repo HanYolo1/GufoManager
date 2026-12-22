@@ -553,6 +553,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _host?.Work.Save(DateTime.Now, always: true);
         _tray?.Dispose();
         _showEvent?.Dispose();
         _quitEvent?.Dispose();

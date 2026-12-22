@@ -61,11 +61,11 @@ public class RequestMonitorTests
         var m = new RequestMonitor();
         m.Note(new GatewayAnswer(Now, "a", "My phone", 1010));
         m.Note(new GatewayAnswer(Now, "a", "Hermes", 5005));
-        Assert.Null(m.GatewayAppFor("b", Now, 1000));
-        Assert.Equal("Hermes", m.GatewayAppFor("a", Now.AddSeconds(-1), 5000));
-        Assert.Null(m.GatewayAppFor("a", Now, 5000));
-        Assert.Null(m.GatewayAppFor("a", Now.AddMinutes(-1), 1000));
-        Assert.Equal("My phone", m.GatewayAppFor("a", Now, 1000));
+        Assert.Null(m.GatewayAnswerFor("b", Now, 1000)?.App);
+        Assert.Equal("Hermes", m.GatewayAnswerFor("a", Now.AddSeconds(-1), 5000)?.App);
+        Assert.Null(m.GatewayAnswerFor("a", Now, 5000)?.App);
+        Assert.Null(m.GatewayAnswerFor("a", Now.AddMinutes(-1), 1000)?.App);
+        Assert.Equal("My phone", m.GatewayAnswerFor("a", Now, 1000)?.App);
     }
 
     [Fact]
@@ -110,11 +110,11 @@ public class RequestMonitorTests
         var m = new RequestMonitor();
         m.Note(new GatewayAnswer(Now, "a", "Hermes", 5000));
         m.Note(new GatewayAnswer(Now, "a", "My phone", 5040));
-        Assert.Null(m.GatewayAppFor("a", Now, 5010));
+        Assert.Null(m.GatewayAnswerFor("a", Now, 5010)?.App);
         m.Clear();
         m.Note(new GatewayAnswer(Now, "a", "Hermes", 5000));
         m.Note(new GatewayAnswer(Now, "a", "My phone", 5400));
-        Assert.Equal("My phone", m.GatewayAppFor("a", Now, 5390));
-        Assert.Equal("Hermes", m.GatewayAppFor("a", Now, 4990));
+        Assert.Equal("My phone", m.GatewayAnswerFor("a", Now, 5390)?.App);
+        Assert.Equal("Hermes", m.GatewayAnswerFor("a", Now, 4990)?.App);
     }
 }

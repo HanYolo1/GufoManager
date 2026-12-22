@@ -43,6 +43,7 @@ public static class PrivacyCheck
 
         // 1. Each running server: the addresses it listens on.
         var running = servers.Where(x => x.Running).ToList();
+        var here = new List<(PrivacyServer Server, string On)>();
         foreach (var sv in running)
         {
             var listens = tcp.Where(r => r.State == TcpState.Listen && r.LocalPort == sv.Port && (sv.Pid is null || r.Pid == sv.Pid) && r.Local is not null)
@@ -54,8 +55,13 @@ public static class PrivacyCheck
                     s.OnlyThisDevice ? PrivacyAction.RestartServer : PrivacyAction.TurnOnThisDevice,
                     s.OnlyThisDevice ? "Restart it on this PC only" : "Only allow this device", sv.Port));
             else if (listens.Count > 0)
-                items.Add(new PrivacyItem(PrivacyTone.Good, $"{sv.Name} (port {sv.Port}): this PC only", $"It listens on {string.Join(" and ", listens.Select(Show).Distinct())}."));
+                here.Add((sv, string.Join(" and ", listens.Select(Show).Distinct())));
         }
+        // The fine ones on one line, so one that isn't stands out.
+        if (here.Count == 1) items.Add(new PrivacyItem(PrivacyTone.Good, $"{here[0].Server.Name} (port {here[0].Server.Port}): this PC only", $"It listens on {here[0].On}."));
+        else if (here.Count > 1)
+            items.Add(new PrivacyItem(PrivacyTone.Good, $"{here.Count} servers: this PC only",
+                $"{string.Join(", ", here.Select(h => $"{h.Server.Name} (port {h.Server.Port})"))} listen on {string.Join(" and ", here.Select(h => h.On).Distinct())}."));
         if (running.Count == 0)
         {
             var asking = servers.Where(x => x.AsksForNetwork).Select(x => x.Name).ToList();

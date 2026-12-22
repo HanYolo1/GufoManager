@@ -42,6 +42,17 @@ public sealed partial class MainViewModel
         Privacy.Shown(Showing(Pages.Privacy));
     }
 
+    // ---- Work
+    public WorkViewModel Work { get; }
+    /// <summary>A task's requests, one by one: Monitor > Requests, showing its app.</summary>
+    [RelayCommand]
+    private void OpenWorkRequests(WorkRow? row)
+    {
+        if (row is null) return;
+        SelectedTab = Pages.Requests;
+        Monitor.ShowApp(row.Of.App);
+    }
+
     // ---- Monitor's views
     public MonitorViewModel Monitor { get; }
     private int _monitorView = Pages.Live;

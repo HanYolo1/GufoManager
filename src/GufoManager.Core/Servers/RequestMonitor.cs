@@ -21,7 +21,7 @@ public sealed record MonitoredRequest(DateTime Ended, string? ServerId, string M
 }
 
 /// <summary>One program's answer through the Gateway, to say which app or connection a request came from.</summary>
-public sealed record GatewayAnswer(DateTime Ended, string ServerId, string App, double Milliseconds);
+public sealed record GatewayAnswer(DateTime Ended, string ServerId, string App, double Milliseconds, string? ConnectionId = null);
 
 /// <summary>The last requests, and what they say: errors in plain words, and whether sharing a model slows it.</summary>
 public sealed class RequestMonitor
@@ -49,8 +49,8 @@ public sealed class RequestMonitor
         if (_gateway.Count > Keep) _gateway.RemoveAt(0);
     }
 
-    /// <summary>The app a logged request came from when it came through the Gateway (each answer is used once); null when it didn't.</summary>
-    public string? GatewayAppFor(string serverId, DateTime ended, double? milliseconds)
+    /// <summary>The Gateway's answer a logged request belongs to when it came through the Gateway (each answer is used once); null when it didn't.</summary>
+    public GatewayAnswer? GatewayAnswerFor(string serverId, DateTime ended, double? milliseconds)
     {
         // Gufo logs whole seconds, and the Gateway's time includes its own few milliseconds.
         var best = _gateway.Where(a => a.ServerId == serverId && Math.Abs((a.Ended - ended).TotalSeconds) <= 3
@@ -60,7 +60,7 @@ public sealed class RequestMonitor
         // Two apps that fit about as well: no name is better than the wrong one.
         if (best.Count == 0 || best.Any(b => b.Of.App != best[0].Of.App && b.Off - best[0].Off < 100)) return null;
         _gateway.Remove(best[0].Of);
-        return best[0].Of.App;
+        return best[0].Of;
     }
 
     /// <summary>When a logged request ended: today at that time, or yesterday when that's still to come.</summary>

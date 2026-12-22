@@ -28,6 +28,8 @@ public sealed class OwnModel
     public string Shape { get; set; } = "";
     /// <summary>Gufo refused this file before, so it's worth saying when it no longer does.</summary>
     public bool GufoRefused { get; set; }
+    /// <summary>The engine it was moved to Gufo from, so it can go back.</summary>
+    public string? MovedFrom { get; set; }
     /// <summary>The user was told that Gufo can run it now (once).</summary>
     public bool ToldGufoRuns { get; set; }
 }
@@ -178,7 +180,7 @@ public static class OwnModels
     /// Notes whether Gufo refuses the file. True when a model that runs on another engine because Gufo refused it could
     /// move to Gufo now. A model on another engine by choice is left alone.
     /// </summary>
-    public static bool CanMoveToGufo(OwnModel m, string? problem)
+    public static bool NoteGufoVerdict(OwnModel m, string? problem)
     {
         if (problem is not null) { m.GufoRefused = true; m.ToldGufoRuns = false; }
         return problem is null && m.GufoRefused && m.Engine is not null;

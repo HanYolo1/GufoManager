@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using GufoManager.Core.Servers;
 using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -84,6 +85,10 @@ public sealed partial class OwnModelRowViewModel : ObservableObject, ILibraryRow
     public string LibraryFacts => FileMissing ? "The file isn't there any more" : string.Join(" · ", new[] { LibraryKind, Info?.Quant ?? "", LibraryBytes > 0 ? Format.Size(LibraryBytes) : "" }.Where(s => s.Length > 0));
     /// <summary>Gufo refused it before and doesn't any more.</summary>
     public bool CanMoveToGufo { get; init; }
+    /// <summary>The engine it came from, while that's still set up: "Move back" in its menu.</summary>
+    public OwnChoice? CameFrom => OnGufo && Model.MovedFrom is { Length: > 0 } from ? EngineChoices.FirstOrDefault(e => e.Value == from) : null;
+    public bool CanMoveBack => CameFrom is not null;
+    public string MoveBackText => $"Move back to {CameFrom?.Text}...";
 
     public bool FileMissing => !File.Exists(Model.Path);
 
@@ -261,7 +266,7 @@ public sealed partial class ModelsViewModel
             var info = infos.GetValueOrDefault(m.Id);
             var problem = info is null ? null : OwnModels.GufoTemplateProblem(info, known);
             // Without its header, or Gufo's list, nothing can be said about it.
-            bool move = info is not null && known.Count > 0 && OwnModels.CanMoveToGufo(m, problem);
+            bool move = info is not null && known.Count > 0 && OwnModels.NoteGufoVerdict(m, problem);
             if (move && !m.ToldGufoRuns) { m.ToldGufoRuns = true; could.Add(m); }
             OwnRows.Add(new OwnModelRowViewModel(m, info, engines, _drafters, () => _host.Save(), problem) { CanMoveToGufo = move });
         }
@@ -500,27 +505,50 @@ public sealed partial class ModelsViewModel
         if (row is not { CanMoveToGufo: true } || row.Model.Engine is not { } engine) return;
         var m = row.Model;
         var setups = _host.Settings.Servers.Where(p => p.OwnModel == m.Id && p.Engine == engine).Select(p => (Of: p, p.ExtraArgs)).ToList();
-        if (setups.FirstOrDefault(s => s.Of.LastServedModel.Length > 0 && Core.Servers.ServerManager.PortInUse(s.Of.Port)).Of is { } busy)
-        { Shell.Info($"Stop {busy.DisplayName} first, then move it.", "Move to Gufo"); return; }
+        if (StopFirst(setups.Select(s => s.Of), "Move to Gufo")) return;
         var from = row.EngineName;
         if (!Shell.Confirm($"Run {m.Name} on Gufo instead of {from}?" + (row.Measured.Length > 0 ? $"\n\nOn {from} it measured {row.Measured} here. Measure it again on Gufo (Monitor, Speed) to compare." : "") +
-                (setups.Any(s => s.ExtraArgs.Length > 0) ? $"\n\nIts extra options are for {from}, so they're removed." : "") + "\n\nUndo moves it back.", "Move to Gufo")) return;
-        m.Engine = null;
+                (setups.Any(s => s.ExtraArgs.Length > 0) ? $"\n\nIts extra options are for {from}, so they're removed." : "") + $"\n\nGufo takes this file now, but it hasn't loaded it yet. If it doesn't start, move it back: Undo, or its menu.", "Move to Gufo")) return;
+        m.Engine = null; m.MovedFrom = engine;
         foreach (var (p, _) in setups) { p.Engine = null; p.ExtraArgs = ""; }
-        await Done($"Moved {m.Name} from {from} to Gufo");
+        await MovedAsync($"Moved {m.Name} from {from} to Gufo");
         UndoBar.Instance.Offer($"{m.Name} runs on Gufo from its next start.", () =>
         {
-            m.Engine = engine;
-            foreach (var (p, extra) in setups) { p.Engine = engine; p.ExtraArgs = extra; }
-            _ = Done($"Moved {m.Name} back to {from}");
+            m.Engine = engine; m.MovedFrom = null;
+            // Options written since then stay.
+            foreach (var (p, extra) in setups) { p.Engine = engine; if (p.ExtraArgs.Length == 0) p.ExtraArgs = extra; }
+            _ = MovedAsync($"Moved {m.Name} back to {from}");
         });
+    }
 
-        async Task Done(string what)
-        {
-            _host.Save();
-            _host.Activity.Record(what);
-            await RefreshOwnAsync();
-            ModelsChanged?.Invoke();
-        }
+    /// <summary>Set by the main view model: whether a server runs.</summary>
+    public Func<ServerProfile, bool>? Runs { get; set; }
+
+    private bool StopFirst(IEnumerable<ServerProfile> setups, string title)
+    {
+        if (setups.FirstOrDefault(p => Runs?.Invoke(p) == true) is not { } busy) return false;
+        Shell.Info($"Stop {busy.DisplayName} first, then move it.", title);
+        return true;
+    }
+
+    private async Task MovedAsync(string what)
+    {
+        _host.Save();
+        _host.Activity.Record(what);
+        await RefreshOwnAsync();
+        ModelsChanged?.Invoke();
+    }
+
+    /// <summary>Back to the engine it ran on before "Move to Gufo".</summary>
+    [RelayCommand]
+    private async Task MoveBackAsync(OwnModelRowViewModel? row)
+    {
+        if (row?.CameFrom is not { } to) return;
+        var m = row.Model;
+        var setups = _host.Settings.Servers.Where(p => p.OwnModel == m.Id && p.Engine is null).ToList();
+        if (StopFirst(setups, "Move back") || !Shell.Confirm($"Run {m.Name} on {to.Text} again instead of Gufo? Extra options it had there have to be written again.", "Move back")) return;
+        m.Engine = to.Value; m.MovedFrom = null;
+        foreach (var p in setups) p.Engine = to.Value;
+        await MovedAsync($"Moved {m.Name} back to {to.Text}");
     }
 }

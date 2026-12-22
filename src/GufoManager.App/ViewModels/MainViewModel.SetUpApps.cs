@@ -90,7 +90,7 @@ public sealed partial class MainViewModel
             Shell.CopySecret(command);
             return "Copied the command for Claude Code.";
         }
-        if (!Shell.ConfirmConnect("Add to Claude Code", "Claude Code gets Gufo Manager's tools through its own command. Gufo Manager doesn't edit its settings file.", exe,
+        if (!Shell.ConfirmConnect("Add to Claude Code", "Claude Code gets Gufo Manager's tools through its own command. Gufo Manager doesn't edit its settings file. Claude Code keeps the whole key there, as plain text.", exe,
                 "The command Gufo Manager runs:", McpClientConfig.HideTokens(command), null, null,
                 "If Claude Code already has a \"gufo-manager\" entry, Gufo Manager asks before replacing it. Claude Code sees the tools in new sessions.", "Run")) return "";
         var (code, text) = await RunClaudeAsync(exe, McpClientConfig.ClaudeAdd(c));
@@ -108,7 +108,12 @@ public sealed partial class MainViewModel
             return "";
         }
         _host.Activity.Record("Added Gufo Manager's tools to Claude Code" + (replaced ? ", replacing its old entry" : ""));
-        if (!replaced) UndoBar.Instance.Offer("Added Gufo Manager's tools to Claude Code.", () => { _ = RunClaudeAsync(exe, McpClientConfig.ClaudeRemove); return true; });
+        if (!replaced) UndoBar.Instance.Offer("Added Gufo Manager's tools to Claude Code.", async () =>
+        {
+            var (undone, why) = await RunClaudeAsync(exe, McpClientConfig.ClaudeRemove);
+            if (undone != 0) Shell.Error("Claude Code didn't remove the entry:\n\n" + SafeText.Line(McpClientConfig.HideTokens(why), 400));
+            return undone == 0;
+        });
         return "Added to Claude Code.";
     }
 

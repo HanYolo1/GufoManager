@@ -57,8 +57,8 @@ public sealed class McpCaller
     /// (benchmarks, updates, GPU memory by server) would name models it can't use.
     /// </summary>
     private static readonly HashSet<string> ForGroups = new(StringComparer.Ordinal)
-        { "list_models", "list_groups", "recent_errors", "settings_advice", "start_model", "stop_model", "switch_group" };
-    public bool Has(string tool) => Connection is null || Connection.AllModels || ForGroups.Contains(tool);
+        { McpServer.ReportTool, "list_models", "list_groups", "recent_errors", "settings_advice", "start_model", "stop_model", "switch_group" };
+    public bool Has(string tool) => Connection is null ? tool != McpServer.ReportTool : Connection.AllModels || ForGroups.Contains(tool);
 
     /// <summary>Limits for another device: 20 messages a batch, 3 control calls a request.</summary>
     public static McpCaller OtherDevice(bool control, Action<string, string, McpToolResult, McpOutcome>? onControl, bool manage = false, Gateway.Connection? connection = null) => new()
@@ -128,6 +128,9 @@ public sealed class McpServer
     };
 
     public const string ControlOff = "Turned off: start, stop and group switching through MCP are off until the user turns them on in Gufo Manager's Settings.";
+
+    /// <summary>An agent says what it works on, for the Work page. Only for connections: other callers have no name to show.</summary>
+    public const string ReportTool = "report_progress";
 
     public static readonly IReadOnlyList<McpTool> Tools = new[]
     {
@@ -207,6 +210,12 @@ public sealed class McpServer
         new McpTool("set_default_setup", "Make a setup its model's default",
             "Makes this setup the one an app gets when it names the model itself. " + ManageOff,
             OneArg("setup", "The setup's name, from list_models."), true, true),
+        new McpTool(ReportTool, "Report what you're working on",
+            "Shows the user your task and step on Gufo Manager's Work page. Call it when you start a task, when you begin a new " +
+            "step, and when you're done or give up. Use the same task name each time. Names are short labels (at most 80 " +
+            "characters): never the user's own words, personal details or secrets. It changes nothing else.",
+            Props(1, ("task", Prop("string", "A short name for the task, such as Tidy the notes.")), ("step", Prop("string", "A short name for the step you begin now.")),
+                ("status", new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("working", "done", "failed"), ["description"] = "working (the default), done or failed." })), false),
     };
 
     /// <summary>Handles one JSON-RPC message (or a batch); null when there's nothing to send back (a notification or a response).</summary>
@@ -295,7 +304,7 @@ public sealed class McpServer
                         ["inputSchema"] = t.InputSchema.DeepClone(),
                         ["annotations"] = new JsonObject
                         {
-                            ["readOnlyHint"] = !t.Control,
+                            ["readOnlyHint"] = !t.Control && t.Name != ReportTool,
                             ["destructiveHint"] = t.Control && t.Name is not ("start_model" or "create_group" or "add_setup"),
                             ["idempotentHint"] = true,
                             ["openWorldHint"] = false,
@@ -313,7 +322,8 @@ public sealed class McpServer
                 var outcome = McpOutcome.Cancelled;
                 try
                 {
-                    if (!caller.Has(name)) (r, outcome) = (McpToolResult.Error("Not for this connection: it may use only some of the user's groups."), McpOutcome.Refused);
+                    if (!caller.Has(name)) (r, outcome) = (McpToolResult.Error(caller.Connection is null ? "Only for apps and agents with their own key (Gufo Manager's Connect page)."
+                        : "Not for this connection: it may use only some of the user's groups."), McpOutcome.Refused);
                     else if (control && caller.ReadOnly && caller.Connection is not null)
                         (r, outcome) = (McpToolResult.Error("This connection may only use models that run. The user can let it start models on Gufo Manager's Connect page."), McpOutcome.Refused);
                     else if (control && caller.ReadOnly) (r, outcome) = (McpToolResult.Error(NotFromOtherDevices), McpOutcome.Refused);

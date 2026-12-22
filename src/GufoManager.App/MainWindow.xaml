@@ -382,16 +382,19 @@
 
                             <!-- ===== Recommended for this PC: each with its reason; nothing changes until it's pressed -->
                             <DockPanel Margin="0,14,0,0" Visibility="{Binding HasRecommended, Converter={StaticResource BoolToVis}}">
-                                <Button DockPanel.Dock="Right" Content="Use recommended" Command="{Binding UseRecommendedCommand}" Margin="12,0,0,0" VerticalAlignment="Top"
-                                        Visibility="{Binding RecommendedDiffers, Converter={StaticResource BoolToVis}}" ToolTip="Sets the context, sessions and speed-up below. Undo puts yours back."/>
                                 <StackPanel>
                                     <TextBlock Text="{Binding RecommendedTitle}" FontWeight="SemiBold"/>
                                     <ItemsControl ItemsSource="{Binding Recommended.Lines}" Focusable="False">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,0">
+                                                <DockPanel Margin="0,2,0,0">
+                                                    <Button DockPanel.Dock="Right" Content="Use" Style="{StaticResource Quiet}" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Use the recommended {0}'}"
+                                                            Visibility="{Binding Differs, Converter={StaticResource BoolToVis}}" ToolTip="Sets this one. Undo puts yours back."
+                                                            Command="{Binding DataContext.UseRecommendedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center">
                                                     <Run Text="{Binding Name, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding Value, Mode=OneWay}" FontWeight="SemiBold"/><Run Text=" · "/><Run Text="{Binding Reason, Mode=OneWay}"/>
                                                 </TextBlock>
+                                                </DockPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -1341,7 +1344,7 @@
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                     <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
-                                                    <TextBlock Text="{Binding State}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding State}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" Visibility="{Binding State, Converter={StaticResource TextToVisible}}"/>
                                                 </StackPanel>
                                             </DockPanel>
                                         </Border>
@@ -2079,6 +2082,69 @@
             </TabItem>
 
 
+            <!-- ============================================================ WORK (redesign): what the agents do, task by task -->
+            <TabItem Header="Work" Tag="&#xE9D5;" DataContext="{Binding Work}" ui:NavBadge.Text="{Binding NavBadge}" ui:NavBadge.Tip="{Binding NavBadgeTip}">
+                <Grid Margin="{StaticResource PageMargin}">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Clear..." Command="{Binding ClearWorkCommand}" AutomationProperties.Name="Clear tasks"
+                                Visibility="{Binding HasAny, Converter={StaticResource BoolToVis}}"/>
+                        <WrapPanel VerticalAlignment="Center">
+                            <TextBlock Text="What your agents do" Style="{StaticResource Section}" VerticalAlignment="Center" Margin="0"/>
+                            <Button Style="{StaticResource Info}" AutomationProperties.Name="About agents' tasks" Margin="4,-8,0,-8"
+                                    ToolTip="An agent with its own connection can say what it works on with its report_progress tool. Its requests then count for that step; with two tasks at once, for the one it reported last. An agent that says nothing has its requests grouped by time. Kept: names and counts, never what was asked or answered."/>
+                        </WrapPanel>
+                    </DockPanel>
+                    <StackPanel Grid.Row="1" Visibility="{Binding HasAny, Converter={StaticResource FalseToVisible}}">
+                        <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,4,0,12"/>
+                        <Button Content="Add a connection..." HorizontalAlignment="Left" Visibility="{Binding HasAgent, Converter={StaticResource FalseToVisible}}"
+                                Command="{Binding DataContext.Gateway.AddConnectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    </StackPanel>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}" AutomationProperties.Name="Agents' tasks" Background="Transparent" BorderThickness="0"
+                             HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
+                             Visibility="{Binding HasAny, Converter={StaticResource BoolToVis}}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,6">
+                                    <DockPanel>
+                                        <TextBlock x:Name="State" DockPanel.Dock="Right" Text="{Binding State}" Margin="12,0,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Line}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                    <StackPanel x:Name="More" Margin="0,8,0,4" Visibility="Collapsed">
+                                        <TextBlock Text="{Binding About}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6" Visibility="{Binding About, Converter={StaticResource TextToVisible}}"/>
+                                        <ItemsControl ItemsSource="{Binding Steps}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,4">
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Took}" Style="{StaticResource Hint}" Margin="12,0,0,0"/>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
+                                                            <ItemsControl ItemsSource="{Binding Models}" Focusable="False">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,0"/></DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Button Content="Show its app's requests" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                Command="{Binding DataContext.OpenWorkRequestsCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Working}" Value="True"><Setter TargetName="State" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Failed}" Value="True"><Setter TargetName="State" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter TargetName="More" Property="Visibility" Value="Visible"/></DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </TabItem>
+
             <!-- ============================================================ MONITOR (redesign): what runs, each request, speed, use, the GPU, and what Gufo Manager did -->
             <TabItem Header="Monitor" Tag="&#xE9D9;">
                 <Grid>
@@ -2098,8 +2164,9 @@
                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource MemoryCard}" Focusable="False"/>
                             <Border Style="{StaticResource Card}" Margin="0,4,0,12">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Hardware.GpuNow}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.Name="GPU now"/>
-                                    <TextBlock Text="{Binding Monitor.Summary}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.Name="Requests so far"/>
+                                    <TextBlock Text="{Binding Hardware.GpuNow}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4" AutomationProperties.Name="GPU now"
+                                               Visibility="{Binding Hardware.GpuProblem, Converter={StaticResource TextToVisible}, ConverterParameter=invert}"/>
+                                    <TextBlock Text="{Binding Monitor.Summary}" Style="{StaticResource Hint}" TextWrapping="Wrap" AutomationProperties.Name="Requests so far"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}">
@@ -2215,7 +2282,7 @@
                             </StackPanel>
                         </Border>
                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,12" AutomationProperties.Name="About benchmarks"
-                                   Text="Speed and quality of the models you measured on this PC. Measure one on its own page: Server, then the model, then Benchmarks."/>
+                                   Text="Speed and quality of the models you measured on this PC."/>
                         <!-- Saved runs -->
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
@@ -2740,10 +2807,6 @@
                                                             </Border>
                                                             <TextBlock Text="{Binding Nickname, StringFormat='“{0}”'}" Style="{StaticResource Hint}" Margin="0,0,10,0" VerticalAlignment="Center"
                                                                        ToolTip="Its nickname in Gufo Manager (… menu, Nickname)" Visibility="{Binding Nickname, Converter={StaticResource TextToVisible}}"/>
-                                                            <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" Background="{DynamicResource UsedByBackground}" VerticalAlignment="Center"
-                                                                    Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}">
-                                                                <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource UsedByText}"/>
-                                                            </Border>
                                                             <TextBlock Text="{Binding Unused}" Style="{StaticResource Hint}" Margin="0,0,10,0" VerticalAlignment="Center"
                                                                        Visibility="{Binding UnusedVisible, Converter={StaticResource BoolToVis}}"
                                                                        ToolTip="This model hasn't run for a while. Delete it in the … menu if you don't need it (it can be downloaded again)."/>
@@ -2764,6 +2827,7 @@
                                                         <!-- One line of details: size and files, the last check, the quality report -->
                                                         <WrapPanel Margin="0,1,0,0">
                                                             <TextBlock Text="{Binding Details}" Style="{StaticResource Hint}" Margin="0,0,12,0" ToolTip="{Binding SizeTip}" TextWrapping="Wrap"/>
+                                                            <TextBlock Text="{Binding UsedBy}" Style="{StaticResource Hint}" Margin="0,0,12,0" Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}"/>
                                                             <TextBlock Text="{Binding Measured}" Style="{StaticResource Hint}" Margin="0,0,12,0" ToolTip="Measured on this PC (Monitor, Speed)"
                                                                        Visibility="{Binding Measured, Converter={StaticResource TextToVisible}}"/>
                                                             <TextBlock Text="{Binding CheckText}" Style="{StaticResource Hint}" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center" ToolTip="{Binding CheckTip}"
@@ -2853,15 +2917,12 @@
                                                             <Border CornerRadius="4" Padding="6,1" Margin="0,0,8,0" VerticalAlignment="Center" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
                                                                 <TextBlock Text="{Binding EngineName}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip="What runs this model"/>
                                                             </Border>
-                                                            <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" Background="{DynamicResource UsedByBackground}" VerticalAlignment="Center"
-                                                                    Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}">
-                                                                <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource UsedByText}"/>
-                                                            </Border>
                                                             <TextBlock Text="{Binding Unused}" Style="{StaticResource Hint}" Margin="0,0,10,0" VerticalAlignment="Center"
                                                                        Visibility="{Binding UnusedVisible, Converter={StaticResource BoolToVis}}" ToolTip="This model hasn't run for a while. Its file stays until you delete it."/>
                                                         </WrapPanel>
                                                         <WrapPanel Margin="0,1,0,0">
                                                             <TextBlock Text="{Binding LibraryFacts}" Style="{StaticResource Hint}" Margin="0,0,12,0" ToolTip="{Binding Facts}" TextWrapping="Wrap"/>
+                                                            <TextBlock Text="{Binding UsedBy}" Style="{StaticResource Hint}" Margin="0,0,12,0" Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}"/>
                                                             <TextBlock Text="{Binding Measured}" Style="{StaticResource Hint}" Margin="0,0,12,0" ToolTip="Measured on this PC (Monitor, Speed)"
                                                                        Visibility="{Binding Measured, Converter={StaticResource TextToVisible}}"/>
                                                             <TextBlock Text="Gufo can run it now" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
@@ -2878,6 +2939,7 @@
                                                                     <MenuItem Header="Model settings" Command="{Binding PlacementTarget.Tag.AddOwnServerCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <MenuItem Header="Engine, speed-up and samplers" Command="{Binding PlacementTarget.Tag.OpenOwnSettingsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                                                                     <MenuItem Header="Name..." Command="{Binding PlacementTarget.Tag.RenameOwnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                                    <MenuItem Header="{Binding MoveBackText}" Visibility="{Binding CanMoveBack, Converter={StaticResource BoolToVis}}" Command="{Binding PlacementTarget.Tag.MoveBackCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <MenuItem Header="Open its folder" Command="{Binding PlacementTarget.Tag.OpenOwnFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                                     <Separator/>
                                                                     <MenuItem Header="Take it off the list..." Command="{Binding PlacementTarget.Tag.RemoveOwnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
@@ -3179,7 +3241,7 @@
                         </StackPanel>
                         <!-- 0.41.1: on the Installed view only. -->
                         <TextBlock Text="{Binding DiskText}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                   ToolTip="The files in blobs are the same files as in the model folders (hardlinks): deleting either by hand can break a model, and frees nothing until both are gone.">
+                                   ToolTip="Take models away with Remove, not by deleting files. The files in blobs are the same files as in the model folders (hardlinks): deleting either by hand can break a model, and frees nothing until both are gone.">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
                                     <Style.Triggers>
@@ -3964,6 +4026,37 @@
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="More about this" Margin="2,-12,0,-12"
                                             ToolTip="The check only reads: the addresses your servers listen on, who is connected now, and Windows Firewall's settings. It changes nothing."/>
                                 </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="What Gufo Manager keeps" Style="{StaticResource Section}"/>
+                                <TextBlock Text="On this PC only, and never what was asked or answered." Style="{StaticResource Hint}" Margin="0,0,0,6"/>
+                                <DockPanel Margin="0,6">
+                                    <Button DockPanel.Dock="Right" Content="Clear..." VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.Name="Clear agents' tasks"
+                                            Command="{Binding DataContext.Work.ClearWorkCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                    <StackPanel>
+                                        <TextBlock Text="Agents' tasks" FontWeight="SemiBold"/>
+                                        <TextBlock Text="The task and step names agents report, and counts. The last 200, until you clear them." Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <DockPanel Margin="0,6">
+                                    <Button DockPanel.Dock="Right" Content="Clear..." VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.Name="Clear usage counts"
+                                            Command="{Binding DataContext.Usage.ClearCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                    <StackPanel>
+                                        <TextBlock Text="Usage counts" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Requests and tokens per app and day, until you clear them." Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <DockPanel Margin="0,6">
+                                    <Button DockPanel.Dock="Right" Content="Clear" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.Name="Clear the list of requests"
+                                            Command="{Binding DataContext.Monitor.ClearRequestsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                    <StackPanel>
+                                        <TextBlock Text="Requests" FontWeight="SemiBold"/>
+                                        <TextBlock Text="The last 500: app, model, time and counts. Gone when Gufo Manager closes." Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DockPanel>
                             </StackPanel>
                         </Border>
                     </StackPanel>

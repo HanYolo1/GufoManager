@@ -370,8 +370,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         // Nothing installed: just the free space, and no word about blobs yet.
         DiskText = installed.Count == 0
             ? ("No models installed yet. " + freeText).Trim()
-            : $"Installed models use {(sizes.Sum() > 0 ? Format.Size(sizes.Sum()) : "0 MB")} on {drive}" + (free is { } f2 ? $" ({Format.Size(f2)} free)." : ".") +
-              " Remove models with Remove, not by deleting files.";
+            : $"Installed models use {(sizes.Sum() > 0 ? Format.Size(sizes.Sum()) : "0 MB")} on {drive}" + (free is { } f2 ? $" ({Format.Size(f2)} free)." : ".");
     }
 
     /// <summary>Fills the two views from <see cref="Rows"/>. The first time, an empty Installed view opens Get models instead.</summary>

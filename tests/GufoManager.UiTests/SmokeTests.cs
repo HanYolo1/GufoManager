@@ -121,6 +121,22 @@ public sealed class AppUnderTest : IDisposable
                 new { Time = now.AddMinutes(-40), Text = "Connected: Hermes uses Qwen 27 Main", Problem = false },
                 new { Time = now.AddMinutes(-3), Text = "Run: Speech", Problem = false },
             };
+            object Step(string name, DateTime at, params object[] models) => new { Name = name, Started = at, Models = models };
+            object Used(string model, int requests, int failed, long tokensIn, long tokensOut, double ms) =>
+                new { Model = model, Requests = requests, Failed = failed, TokensIn = tokensIn, TokensOut = tokensOut, Milliseconds = ms };
+            var t0 = DateTime.Now;
+            File.WriteAllText(Path.Combine(local, "work.json"), JsonSerializer.Serialize(new object[]
+            {
+                new { Id = "w1", ConnectionId = "hermes", App = "Hermes", Name = "Sort the release notes", Started = t0.AddMinutes(-9), Last = t0, Ended = (DateTime?)null, State = 0, Steps = new[]
+                {
+                    Step("Reading the changes", t0.AddMinutes(-9), Used("Qwen 27 Main", 6, 0, 48_200, 2_100, 74_000)),
+                    Step("Writing the draft", t0.AddMinutes(-4), Used("Qwen 27 Main", 3, 1, 31_000, 4_800, 102_000), Used("Embeddings", 12, 0, 9_400, 0, 1_900)),
+                } },
+                new { Id = "w2", ConnectionId = "hermes", App = "Hermes", Name = "", Started = t0.AddHours(-2), Last = t0.AddHours(-1.8), Ended = (DateTime?)null, State = 0, Steps = new[]
+                    { Step("", t0.AddHours(-2), Used("Qwen 27 Main", 14, 0, 120_000, 9_000, 260_000)) } },
+                new { Id = "w3", ConnectionId = "hermes", App = "Hermes", Name = "Check the links in the guide", Started = t0.AddDays(-1), Last = t0.AddDays(-1).AddMinutes(6), Ended = (DateTime?)t0.AddDays(-1).AddMinutes(6), State = 2, Steps = new[]
+                    { Step("Opening each page", t0.AddDays(-1), Used("Qwen 27 Main", 8, 2, 60_000, 3_000, 90_000)) } },
+            }));
             File.WriteAllText(Path.Combine(local, "activity.jsonl"), string.Join("\n", activity.Select(a => JsonSerializer.Serialize(a))) + "\n");
         }
         if (Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1")
@@ -273,7 +289,8 @@ public class SmokeTests(AppUnderTest app)
         { "Run", "New group" },
         { "Models", "Get models" },
         { "Connect", "About connected apps" },
-        { "Monitor", "GPU now" },
+        { "Work", "About agents' tasks" },
+        { "Monitor", "Requests so far" },
         { "Settings", "Reset to defaults..." },
         { "Help", "Copy diagnostics" },
     };

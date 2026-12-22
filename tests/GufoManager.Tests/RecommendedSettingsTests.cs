@@ -39,7 +39,8 @@ public class RecommendedSettingsTests
     [Fact]
     public void The_speed_up_goes_by_what_was_measured_here_with_everything_else_the_same()
     {
-        RecommendedSettings For(bool? mtp, params SpeedResult[] s) => RecommendedSettings.For(new ServerProfile { Mtp = mtp }, 0, Need, null, s);
+        RecommendedSettings For(bool? mtp, params SpeedResult[] s) => RecommendedSettings.For(new ServerProfile { Mtp = mtp }, 0, Need, null, s.Concat(s));
+        Assert.False(RecommendedSettings.For(new ServerProfile(), 0, Need, null, new[] { Speed("MTP", 30), Speed("speed-up off", 41) }).Differs);   // one run each
         Assert.Null(For(false, Speed("MTP", 52), Speed("speed-up off", 41)).SpeedUp);
         Assert.True(For(false, Speed("MTP", 52), Speed("speed-up off", 41)).Differs);
         Assert.False(For(true, Speed("MTP", 52), Speed("speed-up off", 41)).Differs);
@@ -54,12 +55,12 @@ public class RecommendedSettingsTests
     public void A_model_moves_to_Gufo_only_when_Gufo_refused_it_before()
     {
         var chosen = new OwnModel { Engine = "llama" };
-        Assert.False(OwnModels.CanMoveToGufo(chosen, null));   // on llama.cpp by choice
+        Assert.False(OwnModels.NoteGufoVerdict(chosen, null));   // on llama.cpp by choice
         var refused = new OwnModel { Engine = "llama", ToldGufoRuns = true };
-        Assert.False(OwnModels.CanMoveToGufo(refused, "its template"));
+        Assert.False(OwnModels.NoteGufoVerdict(refused, "its template"));
         Assert.False(refused.ToldGufoRuns);
-        Assert.True(OwnModels.CanMoveToGufo(refused, null));
+        Assert.True(OwnModels.NoteGufoVerdict(refused, null));
         refused.Engine = null;
-        Assert.False(OwnModels.CanMoveToGufo(refused, null));
+        Assert.False(OwnModels.NoteGufoVerdict(refused, null));
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using GufoManager.Core.Models;
 using GufoManager.Core.Servers;
 
 namespace GufoManager.App.ViewModels;
@@ -28,7 +29,9 @@ public sealed partial class ModelsViewModel
             r.Measured = measured(r.Model.Path);
             r.Unused = Setups.UnusedText(Setups.LastUsed(_host.Settings, r.Model.Path), DateTime.Now);
         }
-        var all = InstalledRows.Cast<ILibraryRow>().Concat(OwnRows);   // the installed ones are sorted already
+        // A file of an installed model that was also added by hand is that model: shown once.
+        var own = OwnRows.Where(r => !InstalledRows.Any(i => OwnModels.Inside(r.Model.Path, Path.Combine(_host.Settings.ModelsDir, i.Id))));
+        var all = InstalledRows.Cast<ILibraryRow>().Concat(own);   // the installed ones are sorted already
         all = InstalledSort switch
         {
             "Name" => all.OrderBy(r => r.LibraryName, StringComparer.CurrentCultureIgnoreCase),
