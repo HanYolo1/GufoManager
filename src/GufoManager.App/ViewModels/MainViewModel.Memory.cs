@@ -165,19 +165,41 @@ public sealed partial class MainViewModel
         if (changed) _host.Save();
     }
 
+    /// <summary>
+    /// What these model settings are expected to take: for Gufo's text models by their context and sessions (0.56.0),
+    /// else what the model took when it last ran here, else its files' size. Null: not known.
+    /// </summary>
+    private MemoryEstimate? EstimateFor(ServerProfile p)
+    {
+        var s = _host.Settings;
+        bool streams = !p.IsOtherEngine && Models.Streams(p.Model);
+        // 0.36.0: another engine's model is a file or folder of GGUF files.
+        var files = p.IsOtherEngine ? Core.Servers.Engines.ModelBytes(p.Model) is > 0 and var b ? b : (long?)null : Models.FileBytes(p.Model);
+        if (!streams && !p.IsOtherEngine && p.Kind == ServerKind.Llm)
+        {
+            var key = p.Model.Trim();
+            if (ContextMemory.Need(ModelHeaders.For(p.Model, s.ModelsDir), p.Context, p.Sessions, s.MeasuredGpuBytes.TryGetValue(key, out var m) ? m : null,
+                    s.MeasuredGpuShapes.TryGetValue(key, out var k) ? MemoryShape.Parse(k) : null, files) is { } need) return need.Estimate;
+        }
+        return MemoryPlan.Estimate(p.Model, s.MeasuredGpuBytes, files, streams);
+    }
+
     /// <summary>Before a start by hand: asks when it would take GPU memory past the warning.</summary>
     private bool ConfirmStart(ServerProfile p)
+    {
+        if (!OkForMemory(p)) return false;
+        NoteStart(p, auto: false);
+        return true;
+    }
+
+    private bool OkForMemory(ServerProfile p)
     {
         if (_host.Settings.GpuTotalBytes <= 0) return true;
         if (_memory is null || Clock.Due(_memoryAt, DateTime.Now, TimeSpan.FromSeconds(15)))
             ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
-        if (_memory is not { } plan) return true;
-        // 0.36.0: another engine's model is a file or folder of GGUF files; its size is the estimate until it ran here.
-        var files = p.IsOtherEngine ? Core.Servers.Engines.ModelBytes(p.Model) is > 0 and var b ? b : (long?)null : Models.FileBytes(p.Model);
-        var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, files, !p.IsOtherEngine && Models.Streams(p.Model));
-        // 0.56.0: the text server's estimate follows its context and sessions (the context calculator).
-        if (p == TextServer.Profile && TextServer.CalcEstimate is { } calc) estimate = calc;
-        else if (SelectedServer.Profile == p && SelectedServer.CalcEstimate is { } sel) estimate = sel;
+        if (_memory is not { } known) return true;
+        var plan = WithPending(known);
+        var estimate = EstimateFor(p);
         var what = p == TextServer.Profile ? $"the text server ({TextServer.ModelName})" : $"the {p.Kind.DisplayName()} server ({p.Model})";
         var question = plan.StartWarning(what, estimate);
         return question is null || Shell.ConfirmRisky(question, "Start server: GPU memory");

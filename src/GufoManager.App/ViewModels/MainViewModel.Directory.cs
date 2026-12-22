@@ -57,9 +57,7 @@ public sealed partial class MainViewModel
                 r.Profile?.Nickname ?? "", r.Profile?.IsDefaultSetup == true));
         var groups = _host.Settings.Groups;
         var now = groups.Count == 0 ? new List<ServerNow>() : ServersNow(details: false);
-        var active = groups.FirstOrDefault(p => ModelGroups.State(p, now) == GroupState.Running)
-                     ?? groups.FirstOrDefault(p => p.Id == _host.Settings.LastGroupId);
-        return new Core.Gateway.GatewaySnapshot(servers, active, groups.ToList()) { StartAny = _host.Settings.GatewayStartAny };
+        return new Core.Gateway.GatewaySnapshot(servers, GroupsInUse(now), groups.ToList()) { StartAny = _host.Settings.GatewayStartAny };
     }
 
     // ---- Per-harness setup (Connect apps): role-to-model settings from the running servers or a group

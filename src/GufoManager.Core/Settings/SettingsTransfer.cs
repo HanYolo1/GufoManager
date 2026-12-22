@@ -110,7 +110,7 @@ public static class SettingsTransfer
             // Security review (0.61.0): who may come in stays as this PC has it too, so a file can't widen it or drop the key.
             nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges), nameof(AppSettings.GatewayBlocked),
             nameof(AppSettings.GatewayMcp), nameof(AppSettings.GatewayMcpControl), nameof(AppSettings.GatewayRest), nameof(AppSettings.GatewayManage),
-            nameof(AppSettings.GatewayStartOnDemand), nameof(AppSettings.GatewayStartAny),
+            nameof(AppSettings.GatewayStartOnDemand), nameof(AppSettings.GatewayStartAny), nameof(AppSettings.MayStopHandStarted),
             // Redesign review: the layout, the startup group and the Main pin are this PC's (a file can't start
             // models at every launch, or bring back the old layout and with it a fresh start that drops the import).
             nameof(AppSettings.Layout), nameof(AppSettings.StartupGroupId), nameof(AppSettings.MainSetupId),

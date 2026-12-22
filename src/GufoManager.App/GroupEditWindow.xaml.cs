@@ -38,7 +38,7 @@ public partial class GroupEditWindow : Window
     private readonly IReadOnlyCollection<ModelGroup> _otherGroups;
 
     public GroupEditWindow(string heading, string saveText, string name, IReadOnlyList<ServerProfile> setups, ISet<string> included,
-        Func<ServerProfile, long?> estimate, long totalGpu, IReadOnlyCollection<ModelGroup> otherGroups)
+        Func<ServerProfile, long?> estimate, long totalGpu, IReadOnlyCollection<ModelGroup> otherGroups, GroupRules rules)
     {
         InitializeComponent();
         Title = heading; Heading.Text = heading; SaveButton.Content = saveText;
@@ -58,12 +58,34 @@ public partial class GroupEditWindow : Window
             }
         }
         Rows.ItemsSource = _rows;
+        OnDemandBox.SelectedIndex = (int)rules.OnDemand;
+        WhenFullBox.SelectedIndex = (int)rules.WhenFull;
+        NoAnswerBox.SelectedIndex = rules.NoAnswer == WhenFull.StopLeastRecentlyUsed ? 0 : 1;
+        UpdateRules();
         UpdateFit();
         Loaded += (_, _) => { NameBox.Focus(); NameBox.SelectAll(); };
     }
 
     public string GroupName => NameBox.Text.Trim();
     public IReadOnlyList<string> Included => _rows.Where(r => r.Include).Select(r => r.Setup.Id).ToList();
+
+    /// <summary>What happens when an app asks for one of its models.</summary>
+    public GroupRules Rules => new()
+    {
+        OnDemand = (OnDemand)Math.Max(0, OnDemandBox.SelectedIndex),
+        WhenFull = (WhenFull)Math.Max(0, WhenFullBox.SelectedIndex),
+        NoAnswer = NoAnswerBox.SelectedIndex == 1 ? WhenFull.Refuse : WhenFull.StopLeastRecentlyUsed,
+    };
+    public bool ForNewGroups => ForNewBox.IsChecked == true;
+
+    private void Rules_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e) { if (IsInitialized) UpdateRules(); }
+
+    private void UpdateRules()
+    {
+        // "Ask me first" answers the first question itself: without an answer it isn't started, whatever the memory.
+        NoAnswerRow.Visibility = WhenFullBox.SelectedIndex == (int)WhenFull.Ask && OnDemandBox.SelectedIndex == (int)OnDemand.Start ? Visibility.Visible : Visibility.Collapsed;
+        RulesHint.Text = (OnDemandBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content as string ?? "";
+    }
 
     private void Changed(object? sender, PropertyChangedEventArgs e) => UpdateFit();
 

@@ -74,6 +74,7 @@ public sealed partial class MainViewModel
         {
             Name = GroupSwitch.UniqueName(p.Name + " copy", groups),
             Models = p.Models.ToList(),
+            Rules = p.Rules.Copy(),
         };
         copy.Id = ModelGroups.NewId(copy.Name, groups);
         groups.Insert(groups.IndexOf(p) + 1, copy);

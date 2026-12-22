@@ -13,6 +13,8 @@ public sealed class ModelGroup
     public string Name { get; set; } = "";
     /// <summary>Ids of the model settings (<see cref="ServerProfile.Id"/>) in this group.</summary>
     public List<string> Models { get; set; } = new();
+    /// <summary>What happens when an app or agent asks for one of its models that isn't running.</summary>
+    public GroupRules Rules { get; set; } = new();
 }
 
 /// <summary>How much of a group runs now.</summary>
@@ -36,6 +38,18 @@ public static class ModelGroups
         if (members.Count == 0) return GroupState.Empty;
         int running = members.Count(m => m.Running);
         return running == 0 ? GroupState.Stopped : running == members.Count ? GroupState.Running : GroupState.Partly;
+    }
+
+    /// <summary>
+    /// The groups in use: those whose models all run, and those started here (<paramref name="started"/>) while any of
+    /// their models still runs. With none, the one last started, so its models can start on demand again.
+    /// </summary>
+    public static List<ModelGroup> InUse(IReadOnlyList<ModelGroup> groups, IEnumerable<ServerNow> servers, IReadOnlySet<string> started, string? last)
+    {
+        var list = servers.ToList();
+        var used = groups.Where(g => State(g, list) is var s && (s == GroupState.Running || (s == GroupState.Partly && started.Contains(g.Id)))).ToList();
+        if (used.Count == 0 && groups.FirstOrDefault(g => g.Id == last) is { } l) used.Add(l);
+        return used;
     }
 
     /// <summary>Start: the group's stopped models. Stops nothing.</summary>

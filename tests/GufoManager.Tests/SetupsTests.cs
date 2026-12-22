@@ -146,7 +146,7 @@ public class SetupsTests
         Assert.Same(longer, Setups.Resolve(s, longer.Nickname, new[] { Qwen }));
         // The Gateway, by the same rule
         GufoManager.Core.Gateway.GatewayServer G(ServerProfile p) => new(p.Id, p.Name, "llm", "http://127.0.0.1/v1", "qwen4-35b-a3b", p.Model, true, false, p.Nickname, p.IsDefaultSetup);
-        var now = new GufoManager.Core.Gateway.GatewaySnapshot(new[] { G(first), G(longer) }, null, Array.Empty<ModelGroup>());
+        var now = new GufoManager.Core.Gateway.GatewaySnapshot(new[] { G(first), G(longer) }, Array.Empty<ModelGroup>(), Array.Empty<ModelGroup>());
         Assert.Equal(longer.Id, GufoManager.Core.Gateway.GatewayRouter.Resolve("qwen4-35b-a3b", now).Server!.Id);
     }
 

@@ -516,7 +516,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (_gateway is not null) _gateway.StartOnDemand = value ? _start : null;
     }
     /// <summary>0.62.0: which stopped servers a request may start.</summary>
-    public static readonly string[] StartScopes = { "In the group", "Any of your servers" };
+    public static readonly string[] StartScopes = { "In the groups in use", "Any of your models" };
     public IReadOnlyList<string> StartScopeChoices => StartScopes;
     [ObservableProperty] private string _startScope = StartScopes[0];
 
@@ -526,7 +526,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (any == _host.Settings.GatewayStartAny) return;
         _host.Settings.GatewayStartAny = any;
         _host.Save();
-        _host.Activity.Record(any ? "Gateway: apps may start any of your servers" : "Gateway: apps may start only the group's servers");
+        _host.Activity.Record(any ? "Gateway: apps may start any of your models" : "Gateway: apps may start only models of the groups in use");
         RefreshNames();
     }
 
@@ -571,6 +571,10 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     /// <summary>Requests being answered now (asked before Gufo Manager closes).</summary>
     public int InFlight => _gateway?.InFlight ?? 0;
+    public int InFlightFor(string id) => _gateway?.InFlightFor(id) ?? 0;
+    /// <summary>Keeps new requests for a server waiting while it's stopped; false when it's answering one now.</summary>
+    public bool TryHold(string id) => _gateway?.TryHold(id) ?? true;
+    public void Unhold(string id) => _gateway?.Unhold(id);
 
     [RelayCommand]
     private void TurnOn()
@@ -623,9 +627,8 @@ public sealed partial class GatewayViewModel : ObservableObject
     private void RefreshNames()
     {
         var now = _snapshot();
-        ActiveText = now.ActiveGroup is { } p
-            ? $"Profile: {p.Name}{(p.Id == _host.Settings.LastGroupId ? " (the one you last switched to)" : "")}."
-            : "";
+        ActiveText = now.InUse.Count == 0 ? ""
+            : $"{(now.InUse.Count == 1 ? "Group" : "Groups")} in use: {string.Join(", ", now.InUse.Select(g => g.Name))}.";
         var rows = GatewayRouter.Names(now).Select(n => new GatewayNameRow(n.Name, n.Server.Name)).ToList();
         if (!rows.SequenceEqual(Names)) { Names.Clear(); foreach (var r in rows) Names.Add(r); OnPropertyChanged(nameof(NoNames)); }
     }

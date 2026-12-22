@@ -8,6 +8,28 @@ public enum OnDemand { Start, AskFirst }
 /// <summary>What a group does when the model asked for doesn't fit in GPU memory.</summary>
 public enum WhenFull { Ask, StopLeastRecentlyUsed, Refuse }
 
+/// <summary>A group's choices for starts nobody clicked.</summary>
+public sealed class GroupRules
+{
+    /// <summary>When an app or agent asks for one of the group's models that isn't running.</summary>
+    public OnDemand OnDemand { get; set; } = OnDemand.Start;
+    /// <summary>When that model doesn't fit.</summary>
+    public WhenFull WhenFull { get; set; } = WhenFull.Ask;
+    /// <summary>With <see cref="WhenFull.Ask"/>, what happens when nobody answers (never "ask" again).</summary>
+    public WhenFull NoAnswer { get; set; } = WhenFull.StopLeastRecentlyUsed;
+
+    public GroupRules Copy() => new() { OnDemand = OnDemand, WhenFull = WhenFull, NoAnswer = NoAnswer };
+    public bool Same(GroupRules o) => OnDemand == o.OnDemand && WhenFull == o.WhenFull && NoAnswer == o.NoAnswer;
+
+    /// <summary>"starts when an app asks; when it doesn't fit, asks you" for Activity.</summary>
+    public string Describe() => (OnDemand == OnDemand.Start ? "starts when an app asks" : "asks you before starting for an app") + "; when it doesn't fit, " + WhenFull switch
+    {
+        WhenFull.StopLeastRecentlyUsed => "stops the least recently used",
+        WhenFull.Refuse => "refuses",
+        _ => "asks you" + (NoAnswer == WhenFull.StopLeastRecentlyUsed ? " (no answer: stops the least recently used)" : " (no answer: refuses)"),
+    };
+}
+
 /// <summary>A running model, as the rules see it.</summary>
 /// <param name="Busy">It's answering a request now, or has one waiting: never stopped automatically.</param>
 /// <param name="ByHand">The user started it: stopped automatically only when they allowed that.</param>

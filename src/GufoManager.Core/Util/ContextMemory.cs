@@ -22,6 +22,18 @@ public readonly record struct MemoryShape(long Context, int Sessions)
     }
 }
 
+/// <summary>What a model needs with one set of settings, and what that comes from.</summary>
+/// <param name="Assumed">Measured before the run's shape was saved, so it's taken to have run with these settings.</param>
+/// <param name="Ran">The context and sessions of the measured run.</param>
+public sealed record SettingsNeed(MemoryShape Shape, long BaseBytes, long PerToken, bool Measured, bool Assumed, MemoryShape? Ran)
+{
+    public long CacheBytes => PerToken * Shape.Tokens;
+    public long Bytes => ContextMemory.Estimate(BaseBytes, PerToken, Shape);
+    public MemoryEstimate Estimate => new(Bytes, Measured, Measured
+        ? "measured on this PC when it last ran, adjusted for its context and sessions"
+        : "its model files plus the cache for its context and sessions");
+}
+
 /// <summary>
 /// 0.56.0, the context calculator: what a text server's context and sessions cost in GPU memory. The cost per token
 /// comes from the model file's header (attention layers x KV heads x key and value width, 16-bit cache); the rest from
@@ -67,6 +79,22 @@ public static class ContextMemory
 
     /// <summary>The estimate for a shape, from a base and the cost per token.</summary>
     public static long Estimate(long baseBytes, long perToken, MemoryShape shape) => baseBytes + perToken * shape.Tokens;
+
+    /// <summary>
+    /// What a model needs with these settings: 128k of context takes more than 32k, so two settings of one model differ.
+    /// Null when the header doesn't say what the context costs, or the model's own part isn't known.
+    /// </summary>
+    /// <param name="measured">What the model used when it last ran here, and with which shape (null: not saved; then these settings').</param>
+    public static SettingsNeed? Need(GgufInfo? g, long context, int sessions, long? measured, MemoryShape? measuredShape, long? fileBytes)
+    {
+        if (g is null || BytesPerToken(g) is not { } perToken) return null;
+        var shape = new MemoryShape(EffectiveContext(context, g.ContextLength), sessions);
+        if (measured is not > 0) measured = null;
+        bool assumed = measured is not null && measuredShape is null;
+        MemoryShape? ran = measured is null ? null : measuredShape is { } ms ? ms with { Context = EffectiveContext(ms.Context, g.ContextLength) } : shape;
+        if (BaseBytes(measured, ran, perToken, fileBytes) is not { } baseBytes) return null;
+        return new SettingsNeed(shape, baseBytes, perToken, measured is not null, assumed, ran);
+    }
 
     /// <summary>The contexts the table offers, up to the model's own (and the one set, if it's another).</summary>
     public static IReadOnlyList<long> TableContexts(long modelContext, long set)

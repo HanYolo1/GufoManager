@@ -118,4 +118,40 @@ public class ModelGroupsTests
             "{\"Profiles\":[{\"Id\":\"coding\",\"Name\":\"Coding\",\"Servers\":[\"text\"]}]}", GufoManager.Core.Settings.SettingsStore.Json)!;
         Assert.Empty(s.Groups);
     }
+
+    [Fact]
+    public void A_group_is_in_use_while_all_of_it_runs_or_while_some_of_a_started_one_does()
+    {
+        var servers = new[] { S("a", true), S("b", false), S("c", false) };
+        var full = G("Full", "a"); var part = G("Part", "a", "b"); var off = G("Off", "c");
+        var all = new[] { full, part, off };
+        string Use(string? last, params string[] started) => string.Join(",", ModelGroups.InUse(all, servers, started.ToHashSet(), last).Select(g => g.Name));
+        Assert.Equal("Full", Use(null));
+        Assert.Equal("Full,Part", Use(null, part.Id, off.Id));   // Off was started, but nothing of it runs now
+        Assert.Equal("Full", Use(off.Id));
+        // Nothing runs: the last one started, so its models can start again when an app asks.
+        Assert.Equal("Off", string.Join(",", ModelGroups.InUse(all, new[] { S("a", false), S("b", false), S("c", false) }, new HashSet<string>(), off.Id).Select(g => g.Name)));
+    }
+
+    [Fact]
+    public void A_groups_rules_survive_saving_and_show_in_the_history()
+    {
+        var json = GufoManager.Core.Settings.SettingsStore.Json;
+        var before = new GufoManager.Core.Settings.AppSettings { Groups = { G("Coding", "a") } };
+        var after = System.Text.Json.JsonSerializer.Deserialize<GufoManager.Core.Settings.AppSettings>(System.Text.Json.JsonSerializer.Serialize(before, json), json)!;
+        Assert.True(after.Groups[0].Rules.Same(before.Groups[0].Rules));
+        after.Groups[0].Rules = new GroupRules { OnDemand = OnDemand.AskFirst, WhenFull = WhenFull.Refuse, NoAnswer = WhenFull.Refuse };
+        after = System.Text.Json.JsonSerializer.Deserialize<GufoManager.Core.Settings.AppSettings>(System.Text.Json.JsonSerializer.Serialize(after, json), json)!;
+        Assert.Equal(OnDemand.AskFirst, after.Groups[0].Rules.OnDemand);
+        Assert.Contains("group Coding: asks you before starting for an app; when it doesn't fit, refuses", GufoManager.Core.Settings.SettingsHistory.Changes(before, after));
+    }
+
+    [Fact]
+    public void Loading_a_settings_file_never_lets_apps_stop_models_started_by_hand()
+    {
+        var here = new GufoManager.Core.Settings.AppSettings { Layout = Setups.Layout };
+        GufoManager.Core.Settings.SettingsTransfer.ApplyInto(here, new GufoManager.Core.Settings.AppSettings { Layout = Setups.Layout, MayStopHandStarted = true, StartAnswerSeconds = 120 });
+        Assert.False(here.MayStopHandStarted);
+        Assert.Equal(120, here.StartAnswerSeconds);
+    }
 }

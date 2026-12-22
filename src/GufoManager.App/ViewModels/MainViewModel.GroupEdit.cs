@@ -9,8 +9,7 @@ namespace GufoManager.App.ViewModels;
 /// <summary>Redesign: Edit group and New group (Start empty / Copy what's running), on the Run page.</summary>
 public sealed partial class MainViewModel
 {
-    private long? EstimateBytes(ServerProfile p) =>
-        MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, Models.FileBytes(p.Model), Models.Streams(p.Model))?.Bytes;
+    private long? EstimateBytes(ServerProfile p) => EstimateFor(p)?.Bytes;
 
     /// <summary>The setups a group can tick: every installed model's, in the order of the Ready to run list.</summary>
     private List<ServerProfile> AllSetups()
@@ -21,7 +20,7 @@ public sealed partial class MainViewModel
 
     private GroupEditWindow EditWindow(string heading, string save, string name, ISet<string> included, ModelGroup? editing) =>
         new(heading, save, name, AllSetups(), included, EstimateBytes, _memory?.Total ?? _host.Settings.GpuTotalBytes,
-            _host.Settings.Groups.Where(p => p != editing).ToList()) { Owner = Application.Current?.MainWindow };
+            _host.Settings.Groups.Where(p => p != editing).ToList(), (editing?.Rules ?? _host.Settings.NewGroupRules).Copy()) { Owner = Application.Current?.MainWindow };
 
     [RelayCommand]
     private void EditGroup(object? arg)
@@ -29,20 +28,22 @@ public sealed partial class MainViewModel
         if (ChipFor(arg)?.Group is not { } p) return;
         var w = EditWindow($"Edit {p.Name}", "Save", p.Name, p.Models.ToHashSet(), p);
         if (w.ShowDialog() != true) return;
-        EditGroupCore(p, w.GroupName, w.Included.ToList(), "");
+        EditGroupCore(p, w.GroupName, w.Included.ToList(), "", w.Rules);
+        KeepForNewGroups(w);
     }
 
     /// <summary>The edit itself, with Activity (<paramref name="how"/>: who, for MCP) and Undo.</summary>
-    private void EditGroupCore(ModelGroup p, string name, List<string> models, string how)
+    private void EditGroupCore(ModelGroup p, string name, List<string> models, string how, GroupRules? rules = null)
     {
-        var before = (p.Name, Models: p.Models.ToList());
+        var before = (p.Name, Models: p.Models.ToList(), p.Rules);
+        if (rules is not null && !rules.Same(p.Rules)) p.Rules = rules;
         p.Name = name;
         p.Models = models;
         _host.Save(); _chipsKey = ""; RefreshGroupChips();
-        _host.Activity.Record($"Edited the group {p.Name}{how}: {Describe(p)}");
+        _host.Activity.Record($"Edited the group {p.Name}{how}: {Describe(p)}" + (p.Rules != before.Rules ? $"; {p.Rules.Describe()}" : ""));
         UndoBar.Instance.Offer($"Saved \"{p.Name}\".", () =>
         {
-            p.Name = before.Name; p.Models = before.Models;
+            p.Name = before.Name; p.Models = before.Models; p.Rules = before.Rules;
             _host.Save(); _chipsKey = ""; RefreshGroupChips();
             _host.Activity.Record($"Undid editing the group {p.Name}");
         });
@@ -85,14 +86,24 @@ public sealed partial class MainViewModel
     {
         var w = EditWindow(heading, "Create", name, ticked, null);
         if (w.ShowDialog() != true) return;
-        AddGroup(w.GroupName, w.Included);
+        AddGroup(w.GroupName, w.Included, rules: w.Rules);
+        KeepForNewGroups(w);
+    }
+
+    /// <summary>"Use for new groups too" was ticked: new groups start with these rules.</summary>
+    private void KeepForNewGroups(GroupEditWindow w)
+    {
+        if (!w.ForNewGroups || w.Rules.Same(_host.Settings.NewGroupRules)) return;
+        _host.Settings.NewGroupRules = w.Rules.Copy();
+        _host.Save();
+        _host.Activity.Record($"New groups: {w.Rules.Describe()}");
     }
 
     /// <summary>Adds a made group (never starts anything), with Activity and an Undo.</summary>
-    private ModelGroup AddGroup(string name, IEnumerable<string> models, string how = "")
+    private ModelGroup AddGroup(string name, IEnumerable<string> models, string how = "", GroupRules? rules = null)
     {
         var groups = _host.Settings.Groups;
-        var p = new ModelGroup { Id = ModelGroups.NewId(name, groups), Name = name, Models = models.ToList() };
+        var p = new ModelGroup { Id = ModelGroups.NewId(name, groups), Name = name, Models = models.ToList(), Rules = rules ?? _host.Settings.NewGroupRules.Copy() };
         groups.Add(p);
         _host.Save(); _chipsKey = ""; RefreshGroupChips();
         _host.Activity.Record($"Created the group {p.Name}{how}: {Describe(p)}");

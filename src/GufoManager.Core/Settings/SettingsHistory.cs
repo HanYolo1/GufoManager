@@ -69,6 +69,9 @@ public static class SettingsHistory
         [nameof(AppSettings.GatewayPort)] = "Gateway port",
         [nameof(AppSettings.GatewayStartOnDemand)] = "Gateway starts servers apps ask for",
         [nameof(AppSettings.GatewayStartAny)] = "Gateway may start any server, not only the group's",
+        [nameof(AppSettings.NewGroupRules)] = "rules of new groups",
+        [nameof(AppSettings.StartAnswerSeconds)] = "wait for an answer about a start (s)",
+        [nameof(AppSettings.MayStopHandStarted)] = "starts for apps may stop models started by hand",
         [nameof(AppSettings.GatewayWaitSeconds)] = "Gateway wait (s)",
         [nameof(AppSettings.GatewayIdleMinutes)] = "Gateway stops its servers after (min)",
         [nameof(AppSettings.GatewayNetwork)] = "Gateway: other devices allowed",
@@ -143,6 +146,7 @@ public static class SettingsHistory
             if (!oldGroups.Remove(p.Id, out var was)) { list.Add($"added group {p.Name}"); continue; }
             if (was.Name != p.Name) list.Add($"renamed group {was.Name} to {p.Name}");
             if (!was.Models.SequenceEqual(p.Models)) list.Add($"group {p.Name}: models changed");
+            if (!was.Rules.Same(p.Rules)) list.Add($"group {p.Name}: {p.Rules.Describe()}");
         }
         foreach (var p in oldGroups.Values) list.Add($"removed group {p.Name}");
         return list;

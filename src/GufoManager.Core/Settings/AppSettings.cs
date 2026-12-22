@@ -52,6 +52,12 @@ public sealed class AppSettings
 
     /// <summary>Groups: named sets of servers to run (Run page, tray menu).</summary>
     public List<ModelGroup> Groups { get; set; } = new();
+    /// <summary>What a new group's rules start as.</summary>
+    public GroupRules NewGroupRules { get; set; } = new();
+    /// <summary>How long a question about a start waits for an answer, in seconds.</summary>
+    public int StartAnswerSeconds { get; set; } = 60;
+    /// <summary>A start for an app may stop models the user started by hand (off by default).</summary>
+    public bool MayStopHandStarted { get; set; }
 
 
     public bool StartWithWindows { get; set; }

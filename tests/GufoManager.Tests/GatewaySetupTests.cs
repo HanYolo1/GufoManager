@@ -15,7 +15,7 @@ public class GatewaySetupTests
     {
         var main = S("a", "qwen4-35b", true, true, 8080);
         var longer = S("b", "qwen4-35b-long", false, true, 8081);
-        var now = new GatewaySnapshot(new[] { longer, main }, null, Array.Empty<ModelGroup>());
+        var now = new GatewaySnapshot(new[] { longer, main }, Array.Empty<ModelGroup>(), Array.Empty<ModelGroup>());
         Assert.Same(longer, GatewayRouter.Resolve("qwen4-35b-long", now).Server);
         Assert.Same(main, GatewayRouter.Resolve("QWEN4-35B", now).Server);
         Assert.Equal("qwen4-35b", GatewayRouter.Resolve("qwen4-35b-long", now).Model);   // sent upstream as the served name
@@ -27,9 +27,9 @@ public class GatewaySetupTests
     {
         var longer = S("b", "qwen4-35b-long", false, false, 8081);
         var p = new ModelGroup { Id = "p", Name = "Long", Models = { "b" } };
-        var inGroup = new GatewaySnapshot(new[] { longer }, p, new[] { p });
+        var inGroup = new GatewaySnapshot(new[] { longer }, new[] { p }, new[] { p });
         Assert.Same(longer, GatewayRouter.Resolve("qwen4-35b-long", inGroup).Startable);
-        var notIn = new GatewaySnapshot(new[] { longer }, new ModelGroup { Id = "q", Name = "Other" }, Array.Empty<ModelGroup>());
+        var notIn = new GatewaySnapshot(new[] { longer }, new[] { new ModelGroup { Id = "q", Name = "Other" } }, Array.Empty<ModelGroup>());
         var r = GatewayRouter.Resolve("qwen4-35b-long", notIn);
         Assert.Null(r.Startable);
         Assert.Equal(503, r.Status);

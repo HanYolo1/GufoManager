@@ -329,8 +329,9 @@ public sealed partial class MainViewModel
     {
         if (_host.Settings.GpuTotalBytes <= 0) return null;
         FreshMemory();
-        if (_memory is not { } plan) return null;
-        var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, Models.FileBytes(p.Model), Models.Streams(p.Model));
+        if (_memory is not { } known) return null;
+        var plan = WithPending(known);
+        var estimate = EstimateFor(p);
         return plan.StartWarning(what, estimate)?.Replace("Start anyway?",
             "Gufo Manager doesn't do that through MCP; the user can start it in Gufo Manager if they want to.");
     }
@@ -360,6 +361,7 @@ public sealed partial class MainViewModel
 
     private async Task<McpToolResult> McpStartAsync(string id)
     {
+        using var turn = await _starts.TurnAsync();   // one start is decided at a time
         var t = TextServer;
         // 0.65.4: refused here, so the agent is told why and no message box opens on this PC.
         if (_host.Servers.StartsHeld && (id == t.Profile.Id ? t.Profile : OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id)?.Profile) is { IsOtherEngine: false })
@@ -375,6 +377,7 @@ public sealed partial class MainViewModel
             if (t.FailedLastCheck) return McpToolResult.Error($"{t.ModelName}'s files failed their last check, so Gufo Manager won't start it through MCP. The user can repair it on the Models page.");
             if (McpMemoryRefusal(t.Profile, what) is { } refusal) return McpToolResult.Error(refusal);
             await t.StartForSwitchAsync();
+            NoteStart(t.Profile, auto: true);
             McpNotify($"started {what}");
             return new McpToolResult($"Starting {what} on port {t.Profile.Port}. It's ready when list_models shows it running.");
         }
@@ -383,6 +386,7 @@ public sealed partial class MainViewModel
         if (row.IsRunning) return new McpToolResult($"{Cap(name)} is already running.");
         if (McpMemoryRefusal(p, name) is { } r2) return McpToolResult.Error(r2);
         if (await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err) return McpToolResult.Error($"{Cap(name)} didn't start: {err}");
+        NoteStart(p, auto: true);
         McpNotify($"started {name}");
         await PollAsync();
         return new McpToolResult($"Starting {name}. It's ready when list_models shows it running.");
@@ -417,14 +421,17 @@ public sealed partial class MainViewModel
             return McpToolResult.Error(groups.Count == 0 ? "The user has no groups." :
                 $"No group called \"{SafeText.Line(which)}\". The groups: {string.Join(", ", groups.Select(p => p.Name))}.");
         if (_host.Servers.StartsHeld) return McpToolResult.Error(ServerManager.StartsHeldText);
+        using var turn = await _starts.TurnAsync();
         FreshMemory();
         var plan = ModelGroups.Switch(group, ServersNow());
         if (plan.NothingToDo) return new McpToolResult($"What runs now is already \"{group.Name}\".");
         if (plan.CutsSomethingOff)
             return McpToolResult.Error($"Switching to \"{group.Name}\" would stop busy servers ({string.Join("; ", plan.Stop.Where(x => x.Busy is not null).Select(x => $"{x.Name}: {x.Busy}"))}), so Gufo Manager didn't switch.");
-        if (_memory is { Total: > 0 } m && GroupSwitch.UsedAfter(plan, Math.Max(m.Used, m.ServersBytes)) * 100.0 / m.Total >= m.WarnPercent)
+        if (!_host.Settings.MayStopHandStarted && plan.Stop.Where(x => !_autoStarted.Contains(x.Id)).Select(x => x.Name).ToList() is { Count: > 0 } mine)
+            return McpToolResult.Error($"Switching to \"{group.Name}\" would stop models the user started ({string.Join(", ", mine)}), so Gufo Manager didn't switch. The user can switch on the Run page, or allow it there (Options for groups).");
+        if (_memory is { } known && WithPending(known) is { Total: > 0 } m && GroupSwitch.UsedAfter(plan, Math.Max(m.Used, m.ServersBytes)) * 100.0 / m.Total >= m.WarnPercent)
             return McpToolResult.Error($"Switching to \"{group.Name}\" would take GPU memory past the user's {m.WarnPercent}% warning, so Gufo Manager didn't switch. The user can switch in Gufo Manager if they want to.");
-        var errors = await RunPlanAsync(group, plan);
+        var errors = await RunPlanAsync(group, plan, auto: true);
         McpNotify($"switched to the \"{group.Name}\" group");
         await PollAsync();
         var parts = new List<string>();

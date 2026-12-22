@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GufoManager.App.Services;
 using GufoManager.Core.Gufo;
 using GufoManager.Core.Models;
 using GufoManager.Core.Servers;
@@ -33,28 +34,8 @@ public sealed partial class ServerViewModel
     partial void OnMemoryTableOpenChanged(bool value) { OnPropertyChanged(nameof(MemoryTableButtonText)); if (value) RefreshMemoryCalc(); }
     public string MemoryTableButtonText => MemoryTableOpen ? "Hide the comparison" : "Compare contexts";
 
-    private (string Path, DateTime Stamp, GgufInfo? Info)? _header;
-
     /// <summary>What this server needs with its settings, for the question before a start (null: not worked out).</summary>
     public MemoryEstimate? CalcEstimate { get; private set; }
-
-    /// <summary>The model file's header (cached while the file is unchanged); null when there's no readable file.</summary>
-    private GgufInfo? ModelHeader()
-    {
-        try
-        {
-            var dir = _host.Settings.ModelsDir;
-            var path = ServerArgs.IsGgufPath(Profile.Model) ? Profile.Model : InstalledManifest.Load(dir)?.WeightsPath(dir, Profile.Model);
-            if (path is null || !File.Exists(path)) return null;
-            var stamp = File.GetLastWriteTimeUtc(path);
-            if (_header is { } h && h.Path == path && h.Stamp == stamp) return h.Info;
-            GgufInfo? info = null;
-            try { info = GgufHeader.Read(path); } catch (InvalidDataException) { }
-            _header = (path, stamp, info);
-            return info;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
-    }
 
     /// <summary>Works out the line and the table again (after a settings change, or new GPU numbers).</summary>
     public void RefreshMemoryCalc()
@@ -69,33 +50,19 @@ public sealed partial class ServerViewModel
             MemoryTable.Clear();
             return;
         }
-        var g = ModelHeader();
-        if (g is null || ContextMemory.BytesPerToken(g) is not { } perToken)
-        {
-            MemoryCalcText = ""; MemoryTable.Clear();
-            return;
-        }
         var s = _host.Settings;
         var key = Profile.Model.Trim();
-        long? measured = s.MeasuredGpuBytes.TryGetValue(key, out var m) && m > 0 ? m : null;
-        var measuredShape = s.MeasuredGpuShapes.TryGetValue(key, out var k) ? MemoryShape.Parse(k) : null;
-        // A run measured before 0.56.0 has no shape saved: then it ran with this server's settings, or near them.
-        bool assumed = measured is not null && measuredShape is null;
-        if (assumed) measuredShape = new MemoryShape(ContextMemory.EffectiveContext(Profile.Context, g.ContextLength), Profile.Sessions);
-        if (measuredShape is { } ms) measuredShape = ms with { Context = ContextMemory.EffectiveContext(ms.Context, g.ContextLength) };
-        var fileBytes = _host.ModelFileBytes?.Invoke(key);
-        if (ContextMemory.BaseBytes(measured, measuredShape, perToken, fileBytes) is not { } baseBytes)
+        var g = ModelHeaders.For(Profile.Model, s.ModelsDir);
+        var calc = ContextMemory.Need(g, Profile.Context, Profile.Sessions, s.MeasuredGpuBytes.TryGetValue(key, out var m) ? m : null,
+            s.MeasuredGpuShapes.TryGetValue(key, out var k) ? MemoryShape.Parse(k) : null, _host.ModelFileBytes?.Invoke(key));
+        if (g is null || calc is null)
         {
             MemoryCalcText = ""; MemoryTable.Clear();
             return;
         }
-
-        var shape = new MemoryShape(ContextMemory.EffectiveContext(Profile.Context, g.ContextLength), Profile.Sessions);
-        long need = ContextMemory.Estimate(baseBytes, perToken, shape);
-        long cache = perToken * shape.Tokens;
-        CalcEstimate = new MemoryEstimate(need, measured is not null, measured is null
-            ? "its model files plus the cache for its context and sessions"
-            : "measured on this PC when it last ran, adjusted for its context and sessions");
+        var (shape, baseBytes, perToken, measured, assumed, measuredShape) = calc;
+        long need = calc.Bytes, cache = calc.CacheBytes;
+        CalcEstimate = calc.Estimate;
 
         // Room: the warning line, less what everything else uses now (this server's own use is freed by a restart).
         var plan = _host.GpuMemory;
@@ -105,12 +72,12 @@ public sealed partial class ServerViewModel
             : bytes <= r ? $"fits under your {plan!.WarnPercent}% warning"
             : $"goes past your {plan!.WarnPercent}% warning, with what else uses the GPU now";
 
-        var source = measured is null
+        var source = !measured
             ? "a rough estimate: the model part is its file size, which can be more than it keeps in GPU memory. It's measured after its first run here."
             : assumed ? "The model part comes from its last run here; the context part from the model file."
             : $"The model part comes from its last run here (at {ContextMemory.ContextLabel(measuredShape!.Value.Context)} × {measuredShape.Value.SessionsOrDefault}); the context part from the model file.";
         var sessions = shape.SessionsOrDefault;
-        MemoryCalcText = $"With these settings it needs {(measured is null ? "roughly" : "about")} {MemoryPlan.Gb(need)} of GPU memory: "
+        MemoryCalcText = $"With these settings it needs {(!measured ? "roughly" : "about")} {MemoryPlan.Gb(need)} of GPU memory: "
                          + $"the model {MemoryPlan.Gb(baseBytes)}, plus {MemoryPlan.Gb(cache)} for "
                          + $"{ContextMemory.ContextLabel(shape.Context)} of context × {sessions} session{(sessions == 1 ? "" : "s")}"
                          + (room is null ? "." : $". That {RoomText(need)}.");

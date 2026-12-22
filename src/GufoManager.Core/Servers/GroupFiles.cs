@@ -80,7 +80,7 @@ public static class GroupFiles
         if (Str(doc["kind"]) != Kind) throw new FormatException("That file isn't a Gufo Manager group.");
         if (Int(doc["format"], 0, int.MaxValue) is not { } f || f > Format) throw new FormatException("That group was made by a newer Gufo Manager.");
         var name = Str(doc["name"])?.Trim() is { Length: > 0 and <= 60 } n ? n : "Imported group";
-        var group = new ModelGroup { Name = GroupSwitch.UniqueName(name, s.Groups) };
+        var group = new ModelGroup { Name = GroupSwitch.UniqueName(name, s.Groups), Rules = s.NewGroupRules.Copy() };
         group.Id = ModelGroups.NewId(group.Name, s.Groups);
         var added = new List<ServerProfile>();
         var skipped = new List<string>();

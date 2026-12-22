@@ -23,6 +23,7 @@ public class CommandSearchCoverageTests
         ["CopySetup"] = "a server page's Setup... menu (per setup)",
         ["DeleteSetup"] = "a server page's Setup... menu (per setup)",
         ["AutoPortSetup"] = "a server page's Reset to automatic link (per setup)",
+        ["Answer"] = "the buttons of a question on the Run page",
         ["ToggleStartupGroup"] = "a group card's menu",
         ["RenameGroup"] = "a group card's menu",
         ["DeleteGroup"] = "a group card's menu (with Undo)",

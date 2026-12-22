@@ -21,7 +21,7 @@ public class GatewayTests
     private static GatewaySnapshot Now(ModelGroup? active, params GatewayServer[] servers)
     {
         var voice = new ModelGroup { Id = "voice", Name = "Voice" };
-        return new GatewaySnapshot(servers, active, active is null ? new[] { voice } : new[] { active, voice });
+        return new GatewaySnapshot(servers, active is null ? Array.Empty<ModelGroup>() : new[] { active }, active is null ? new[] { voice } : new[] { active, voice });
     }
 
     [Fact]
@@ -308,7 +308,7 @@ public class GatewayTests
         // Asked for by a model only a server outside the group has: says why it won't start.
         var outside = GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(Coding(), Rag()));
         Assert.Null(outside.Startable);
-        Assert.Contains("isn't in group \"Coding\"", outside.Error);
+        Assert.Contains("only models of group \"Coding\"", outside.Error);
     }
 
     [Fact]
@@ -410,6 +410,65 @@ public class GatewayTests
             var off = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json"));
             Assert.Contains("isn't running", await off.Content.ReadAsStringAsync());
         }
+    }
+
+    [Fact]
+    public async Task A_model_held_for_a_stop_gets_no_new_request_and_a_busy_one_cant_be_held()
+    {
+        using var gufo = new FakeGufo();
+        bool running = true;
+        int starts = 0;
+        using var gw = new GatewayHost(0, _ => Task.FromResult(Now(Coding(), Text(running, gufo.Port))))
+        {
+            StartOnDemand = (_, _, _) => { Interlocked.Increment(ref starts); running = true; return Task.FromResult<string?>(null); },
+        };
+        gw.Start();
+        using var http = new HttpClient();
+        Task<HttpResponseMessage> Send() => http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions",
+            new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json"));
+
+        Assert.True(gw.TryHold("text"));
+        Assert.False(gw.TryHold("text"));   // one stop at a time
+        var waiting = Send();
+        await Task.Delay(400);
+        Assert.False(waiting.IsCompleted);
+        Assert.Empty(gufo.Requests);        // nothing reached the model that is being stopped
+        running = false;                    // it stopped: the request starts it again instead of failing
+        var res = await waiting.WaitAsync(TimeSpan.FromSeconds(2)).ContinueWith(t => t.IsCompletedSuccessfully ? t.Result : null);
+        Assert.Null(res);                   // still held until the stop is over
+        gw.Unhold("text");
+        Assert.Equal(HttpStatusCode.OK, (await waiting).StatusCode);
+        Assert.Equal(1, starts);
+        for (int i = 0; i < 50 && gw.InFlightFor("text") > 0; i++) await Task.Delay(20);
+        Assert.Equal(0, gw.InFlightFor("text"));
+        Assert.True(gw.TryHold("text"));    // free again
+    }
+
+    [Fact]
+    public async Task A_request_counts_for_its_model_until_the_answer_ends_even_when_the_app_hangs_up()
+    {
+        var open = new TaskCompletionSource();
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var server = Task.Run(async () => { using var c = await listener.AcceptTcpClientAsync(); await open.Task; });
+        try
+        {
+            using var gw = new GatewayHost(0, _ => Task.FromResult(Now(Coding(), Text(true, port))));
+            gw.Start();
+            using var http = new HttpClient();
+            using var cts = new CancellationTokenSource();
+            var call = http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json"), cts.Token);
+            for (int i = 0; i < 100 && gw.InFlightFor("text") == 0; i++) await Task.Delay(20);
+            Assert.Equal(1, gw.InFlightFor("text"));
+            Assert.False(gw.TryHold("text"));
+            cts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+            for (int i = 0; i < 100 && gw.InFlightFor("text") > 0; i++) await Task.Delay(20);
+            Assert.Equal(0, gw.InFlightFor("text"));
+            Assert.True(gw.TryHold("text"));
+        }
+        finally { open.TrySetResult(); await server; listener.Stop(); }
     }
 
     [Fact]

@@ -185,7 +185,7 @@ public sealed partial class MainViewModel
     {
         var p = row.SelectedSetup;
         var s = _host.Settings;
-        if (_memory is not { Total: > 0 } m || MemoryPlan.Estimate(p.Model, s.MeasuredGpuBytes, Models.FileBytes(p.Model), Models.Streams(p.Model)) is not { } est)
+        if (_memory is not { Total: > 0 } m || EstimateFor(p) is not { } est)
         {
             row.FitText = ""; row.Fits = true; return;
         }

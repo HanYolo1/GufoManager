@@ -52,6 +52,10 @@ public class PageScreenshots(AppUnderTest app)
                 var name = $"{width}x{height}-{++n:00}-{page}{(sub is null ? "" : "-" + sub)}".Replace(' ', '-');
                 Save(hwnd, Path.Combine(dir, name + ".png"));
             }
+            Open("Run", "Overview");
+            GroupEditor(Path.Combine(dir, $"{width}x{height}-{++n:00}-Group-editor.png"));
+            if (Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1")
+                Question(hwnd, Path.Combine(dir, $"{width}x{height}-{++n:00}-Run-Question.png"), start: width > 1280);
         }
         finally
         {
@@ -71,6 +75,56 @@ public class PageScreenshots(AppUnderTest app)
         yield return ("Settings", "Options");
         yield return ("Settings", "Updates");
         yield return ("Help", null);
+    }
+
+    /// <summary>New group > Start empty, with its rules open; nothing is saved.</summary>
+    private void GroupEditor(string path)
+    {
+        Invoke(app.Window, "New group");
+        Invoke(AutomationElement.RootElement, "Start empty...");
+        var heading = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Descendants, new AndCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Window), new PropertyCondition(AutomationElement.NameProperty, "New group"))));
+        Assert.True(heading is not null, "The group editor didn't open. " + app.ErrorLog());
+        if (Wait(() => AppUnderTest.Find(heading!, "When an app asks for one of these models", ControlType.Group)) is { } rules)
+            ((ExpandCollapsePattern)rules.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
+        Thread.Sleep(500);
+        Save(new IntPtr(heading!.Current.NativeWindowHandle), path);
+        Assert.True(AppUnderTest.Find(heading, "If the model isn't running", ControlType.ComboBox) is not null, "The group's rules don't show");
+        Invoke(heading, "Cancel");
+        Thread.Sleep(400);
+    }
+
+    /// <summary>An app asks the Gateway for a stopped model whose group asks first: the question shows, and its answer is followed.</summary>
+    private void Question(IntPtr hwnd, string path, bool start)
+    {
+        using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(90) };
+        var request = http.PostAsync($"http://127.0.0.1:{AppUnderTest.GatewayPort}/v1/chat/completions",
+            new System.Net.Http.StringContent("{\"model\":\"qwen-image-2.1-turbo\"}", System.Text.Encoding.UTF8, "application/json"));
+        AutomationElement? Button(string text) => app.Window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))
+            .Cast<AutomationElement>().FirstOrDefault(b => b.Current.Name.StartsWith(text, StringComparison.Ordinal));
+        var button = Wait(() => Button(start ? "Start it: " : "Don't start: "));
+        Assert.True(button is not null, "No question on the Run page. " + (request.IsCompleted ? request.Result.Content.ReadAsStringAsync().Result : "The request is still waiting. ") + app.ErrorLog());
+        Save(hwnd, path);
+        ((InvokePattern)button!.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(request.Wait(TimeSpan.FromSeconds(60)), "The request got no answer after the question was answered");
+        var text = request.Result.Content.ReadAsStringAsync().Result;
+        if (start) Assert.True(request.Result.Headers.Contains("X-Gufo-Served-By"), "It wasn't started: " + text);
+        else Assert.Contains("declined in Gufo Manager", text);
+        Assert.True(Wait(() => Button("Don't start: ") is null ? app.Window : null) is not null, "The question stayed after its answer");
+    }
+
+    private static AutomationElement? Wait(Func<AutomationElement?> find)
+    {
+        AutomationElement? found = null;
+        for (int i = 0; i < 40 && (found = find()) is null; i++) Thread.Sleep(250);
+        return found;
+    }
+
+    private void Invoke(AutomationElement root, string name)
+    {
+        var e = Wait(() => AppUnderTest.Find(root, name));
+        Assert.True(e is not null, $"\"{name}\" not found. {app.ErrorLog()}");
+        ((InvokePattern)e!.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
     }
 
     private void Open(string page, string? sub)

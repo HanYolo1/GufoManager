@@ -7,9 +7,8 @@ using GufoManager.Core.Util;
 namespace GufoManager.App.ViewModels;
 
 /// <summary>
-/// 0.46.0: the Gateway's start on demand and idle stop. Only servers of the group are started, the same checks
-/// as a start through MCP apply, a start that would pass the GPU memory warning waits for memory (up to the wait the
-/// user set), and only servers the Gateway started are stopped again when unused. Every start and stop is in Activity.
+/// 0.46.0: the Gateway's start on demand and idle stop. Only models of the groups in use are started (or any, when the
+/// user allows that), by their group's rules (MainViewModel.Starts), and only servers the Gateway started are stopped again when unused. Every start and stop is in Activity.
 /// </summary>
 public sealed partial class MainViewModel
 {
@@ -47,6 +46,7 @@ public sealed partial class MainViewModel
         };
         Gateway.Served += r =>
         {
+            if (r.ServerId is { } used) _lastRequest[used] = DateTime.Now;
             if (r.ServerId is { } id && _gatewayStarted.ContainsKey(id)) _gatewayStarted[id] = DateTime.Now;
         };
         _gatewayIdleTimer.Tick += async (_, _) => await GatewayIdleStopAsync();
@@ -87,38 +87,23 @@ public sealed partial class MainViewModel
             if (t.FailedLastCheck) return $"{t.ModelName}'s files failed their last check, so the Gateway won't start it. Repair it on the Models page.";
         }
 
-        // Wait for GPU memory (the request queues), then start.
-        bool said = false, heldSaid = false;
-        while (true)
+        // 0.65.4: during a Gufo update, wait for it too: the update may bring this server back itself.
+        bool heldSaid = false;
+        while (!profile.IsOtherEngine && _host.Servers.StartsHeld)
         {
-            // 0.65.4: during a Gufo update, wait for it too: the update may bring this server back itself.
-            if (!profile.IsOtherEngine && _host.Servers.StartsHeld)
-            {
-                if (!heldSaid) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; waiting for the Gufo update to finish"); heldSaid = true; }
-                if (waited.Elapsed >= wait) return $"{server.Name} can't start yet: {ServerManager.StartsHeldText}";
-                await Task.Delay(1000);
-                if (!_host.Servers.StartsHeld) await PollAsync();
-                continue;
-            }
-            if (McpMemoryRefusal(profile, server.Name) is null || (isText ? t.IsManagedRunning : row!.IsRunning)) break;
-            if (!said) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; waiting for GPU memory to free up"); said = true; }
-            if (waited.Elapsed >= wait)
-                return $"Starting {server.Name} would take GPU memory past your warning, and none freed up in {wait.TotalSeconds:0} s. " +
-                       "Stop a server in Gufo Manager, or switch group.";
-            await Task.Delay(2000);
+            if (!heldSaid) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; waiting for the Gufo update to finish"); heldSaid = true; }
+            if (waited.Elapsed >= wait) return $"{server.Name} can't start yet: {ServerManager.StartsHeldText}";
+            await Task.Delay(1000);
+            if (!_host.Servers.StartsHeld) await PollAsync();
         }
-        bool running = isText ? t.IsManagedRunning : row!.IsRunning;
-        if (!running)
+        // Its turn in the queue, by its group's rules (they may ask on the Run page, or stop another of the group's models).
+        if (!IsUp(id))
         {
-            if (isText)
-            {
-                while (t.Busy && waited.Elapsed < wait) await Task.Delay(500);
-                await t.StartForSwitchAsync();
-            }
-            else if (await Task.Run(() => OtherServers.StartForSwitch(row!)) is { } err) return $"{server.Name} didn't start: {err}";
+            if (await StartByRulesAsync(profile, server.Name, app, wait) is { } why) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; {why}"); return why; }
             _host.Activity.Record($"Gateway: started {server.Name} for {app}");
             _gatewayStarted[id] = DateTime.Now;
         }
+        waited.Restart();   // loading gets the whole wait, however long the question or the queue took
 
         // Ready when it answers to its model name.
         while (waited.Elapsed < wait)
@@ -164,10 +149,13 @@ public sealed partial class MainViewModel
         {
             var s = servers.FirstOrDefault(x => x.Id == id);
             if (s is null || !s.Running) { _gatewayStarted.Remove(id); continue; }
-            if (minutes <= 0 || now - last < TimeSpan.FromMinutes(minutes) || s.Busy is not null || Gateway.InFlight > 0) continue;
+            if (minutes <= 0 || now - last < TimeSpan.FromMinutes(minutes) || s.Busy is not null) continue;
             if (_gatewayStarting.TryGetValue(id, out var starting) && !starting.IsCompleted) continue;
-            var result = await McpStopAsync(id, notify: false);
-            _gatewayStarted.Remove(id);
+            if (!Gateway.TryHold(id)) continue;   // it's answering
+            McpToolResult result;
+            try { result = await McpStopAsync(id, notify: false); }
+            finally { Gateway.Unhold(id); }
+            _gatewayStarted.Remove(id); _autoStarted.Remove(id);
             if (!result.IsError) _host.Activity.Record($"Gateway: stopped {s.Name}, unused for {minutes} min after the Gateway started it");
         }
     }

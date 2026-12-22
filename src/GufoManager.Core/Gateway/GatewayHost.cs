@@ -102,6 +102,53 @@ public sealed class GatewayHost : IDisposable
     public int Port { get; private set; }
     /// <summary>Requests being answered now.</summary>
     public int InFlight => Volatile.Read(ref _inFlight);
+
+    private readonly object _useGate = new();
+    private readonly Dictionary<string, int> _inUse = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _held = new(StringComparer.Ordinal);
+
+    /// <summary>Requests one server is answering through the Gateway now, by its id.</summary>
+    public int InFlightFor(string id) { lock (_useGate) return _inUse.GetValueOrDefault(id); }
+
+    /// <summary>
+    /// Before a server is stopped automatically: true when it answers nothing, and from then on new requests for it wait
+    /// until <see cref="Unhold"/>. So a request can't arrive between the check and the stop.
+    /// </summary>
+    public bool TryHold(string id)
+    {
+        lock (_useGate) return !_inUse.ContainsKey(id) && _held.Add(id);
+    }
+
+    public void Unhold(string id) { lock (_useGate) _held.Remove(id); }
+
+    private bool Enter(string? id)
+    {
+        if (id is null) return true;
+        lock (_useGate)
+        {
+            if (_held.Contains(id)) return false;
+            _inUse[id] = _inUse.GetValueOrDefault(id) + 1;
+            return true;
+        }
+    }
+
+    private void Leave(string? id)
+    {
+        if (id is null) return;
+        lock (_useGate)
+            if (_inUse.GetValueOrDefault(id) is > 1 and var n) _inUse[id] = n - 1; else _inUse.Remove(id);
+    }
+
+    /// <summary>Counts the request as the server's. While that server is being stopped, waits and looks again who answers.</summary>
+    private async Task<GatewayRoute> EnterAsync(string? asked, GatewayRoute route, CancellationToken ct)
+    {
+        while (route.Ok && !Enter(route.Server!.Id))
+        {
+            await Task.Delay(100, ct);
+            route = GatewayRouter.Resolve(asked, await _snapshot(ct));
+        }
+        return route;
+    }
     /// <summary>
     /// 0.46.0: start on demand. Given a stopped server of the group and the app's TCP port, starts it and waits
     /// until it answers; returns null when it does, or why not. Null (the default): never start anything.
@@ -284,6 +331,7 @@ public sealed class GatewayHost : IDisposable
             string? asked = null;
             GatewayRoute? route = null;
             bool started = false;
+            string? entered = null;   // the server this request counts for (EnterAsync), given back below
             var progress = new Progress();
             NetworkStream? stream = null;
             try
@@ -378,7 +426,8 @@ public sealed class GatewayHost : IDisposable
                 }
 
                 asked = ModelOf(head, body);
-                route = GatewayRouter.Resolve(asked, await _snapshot(call.Token));
+                route = await EnterAsync(asked, GatewayRouter.Resolve(asked, await _snapshot(call.Token)), call.Token);
+                if (route.Ok) entered = route.Server!.Id;
                 if (!route.Ok && route.Startable is { } wanted && StartOnDemand is { } start)
                 {
                     // Start it for the app. A streaming request gets its answer's head now and comment lines while it loads.
@@ -388,7 +437,8 @@ public sealed class GatewayHost : IDisposable
                     while (sent && await Task.WhenAny(starting, Task.Delay(KeepAliveEvery, call.Token)) != starting)
                         await WriteChunkAsync(stream, Encoding.UTF8.GetBytes($": Gufo Manager is starting {Ascii(wanted.Name)} for this request\n\n"), call.Token);
                     var why = await starting;
-                    route = why is null ? GatewayRouter.Resolve(asked, await _snapshot(call.Token)) : GatewayRoute.Fail(why, 503);
+                    route = why is null ? await EnterAsync(asked, GatewayRouter.Resolve(asked, await _snapshot(call.Token)), call.Token) : GatewayRoute.Fail(why, 503);
+                    if (route.Ok) entered = route.Server!.Id;
                     started = route.Ok;
                     if (!route.Ok && sent)
                     {
@@ -448,6 +498,7 @@ public sealed class GatewayHost : IDisposable
                 if (head is not null)
                     Record(from, clientPort, head, asked ?? "", route?.Server?.Name, 500, clock, null, "The Gateway failed: " + e.Message, route?.Model);
             }
+            finally { Leave(entered); }
         }
     }
 

@@ -832,6 +832,24 @@
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
                                       Visibility="{Binding ServerPage, Converter={StaticResource EnumToVisible}, ConverterParameter=Overview}">
                             <StackPanel Margin="28,0,28,20">
+                                <!-- Starts an app asked for that need an answer -->
+                                <ItemsControl ItemsSource="{Binding StartQuestions}" Focusable="False" AutomationProperties.Name="Questions about starting models" AutomationProperties.LiveSetting="Assertive">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,12">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                                    <WrapPanel Margin="0,10,0,0">
+                                                        <Button Content="{Binding YesText}" Style="{StaticResource Primary}" Command="{Binding AnswerCommand}" CommandParameter="yes" AutomationProperties.Name="{Binding YesName}" Margin="0,0,8,4"/>
+                                                        <Button Content="Don't start it" Command="{Binding AnswerCommand}" CommandParameter="no" AutomationProperties.Name="{Binding NoName}" Margin="0,0,12,4"/>
+                                                        <TextBlock Text="{Binding NoAnswerText}" Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                                 <!-- 0.59.2: the status line, with Stop all and the group tools at its right (they had a row of their own) -->
                                 <DockPanel Margin="0,0,0,12">
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,-6,0,0">
@@ -937,6 +955,15 @@
                                                 <MenuItem Header="Import a group..." Command="{Binding ImportGroupCommand}" ToolTip="A group file exported from Gufo Manager. Only models installed here are used; nothing starts."/>
                                                 <MenuItem Header="Ask before switching" IsCheckable="True" IsChecked="{Binding AskBeforeSwitch}"
                                                           ToolTip="Shows what stops and starts first. A switch that would cut off a request or pass the memory warning always asks."/>
+                                                <Separator/>
+                                                <MenuItem Header="Wait for my answer" ToolTip="When an app asks for a model and the group's rules ask you">
+                                                    <MenuItem Header="30 seconds" IsCheckable="True" IsChecked="{Binding AnswerIn30}"/>
+                                                    <MenuItem Header="1 minute" IsCheckable="True" IsChecked="{Binding AnswerIn60}"/>
+                                                    <MenuItem Header="2 minutes" IsCheckable="True" IsChecked="{Binding AnswerIn120}"/>
+                                                    <MenuItem Header="5 minutes" IsCheckable="True" IsChecked="{Binding AnswerIn300}"/>
+                                                </MenuItem>
+                                                <MenuItem Header="Apps may stop models I started" IsCheckable="True" IsChecked="{Binding MayStopHandStarted}"
+                                                          ToolTip="Off: a start for an app or agent only stops models that were started for one too"/>
                                             </ContextMenu>
                                         </Button.ContextMenu>
                                     </Button>
@@ -1891,11 +1918,11 @@
                                         <TextBlock Text="Start it when an app asks for it" TextWrapping="Wrap"/>
                                     </CheckBox>
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="About starting servers on demand" Margin="0,-12,0,-12"
-                                            ToolTip="Off: the app gets an error saying the model isn't running. On: Gufo Manager starts that server (one in the group, or any of yours if you pick that) and the request waits. Apps list the servers they can start. If starting it would pass your GPU memory warning, the request waits for memory to free up. Streaming apps get a keep-alive line every few seconds. Every start and stop is listed on the Activity page."/>
+                                            ToolTip="Off: the app gets an error saying the model isn't running. On: Gufo Manager starts it and the request waits. Each group has its own rules for that, and for when it doesn't fit in GPU memory (Run page, edit the group). Apps list the models they can start. Streaming apps get a keep-alive line every few seconds. Every start and stop is listed on the Activity page."/>
                                 </WrapPanel>
                                 <WrapPanel Margin="28,6,0,0" Visibility="{Binding StartOnDemand, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="Which servers" VerticalAlignment="Center" Margin="0,0,8,8"/>
-                                    <ComboBox ItemsSource="{Binding StartScopeChoices}" SelectedItem="{Binding StartScope}" MinWidth="170" Margin="0,0,16,8" AutomationProperties.Name="Which servers an app may start"/>
+                                    <TextBlock Text="Which models" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                    <ComboBox ItemsSource="{Binding StartScopeChoices}" SelectedItem="{Binding StartScope}" MinWidth="170" Margin="0,0,16,8" AutomationProperties.Name="Which models an app may start"/>
                                     <TextBlock Text="Wait up to" VerticalAlignment="Center" Margin="0,0,8,8"/>
                                     <ComboBox ItemsSource="{Binding WaitChoices}" SelectedItem="{Binding WaitChoice}" MinWidth="120" Margin="0,0,16,8" AutomationProperties.Name="How long a request waits"/>
                                     <TextBlock Text="Stop it again" VerticalAlignment="Center" Margin="0,0,8,8"/>

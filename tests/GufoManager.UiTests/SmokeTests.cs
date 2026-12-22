@@ -79,6 +79,9 @@ public sealed class AppUnderTest : IDisposable
             settings["ModelNicknames"] = new Dictionary<string, string> { ["qwen27-q8"] = "Qwen 27 Main" };   // moved onto its setup at start
             // 0.61.0: the Gateway on, with other devices allowed (own network and a VPN range, a sample key)
             settings["GatewayEnabled"] = true;
+            settings["GatewayStartOnDemand"] = true;
+            settings["GatewayStartAny"] = true;
+            settings["GatewayPort"] = GatewayPort;
             settings["GatewayNetwork"] = true;
             settings["GatewayRanges"] = new[] { "100.64.0.0/10 NetBird" };
             settings["GatewayKey"] = "gm-sample-key-for-pictures-0000000000000000";
@@ -97,6 +100,8 @@ public sealed class AppUnderTest : IDisposable
             {
                 new Dictionary<string, object?> { ["Id"] = "voice", ["Name"] = "Voice chat", ["Models"] = new[] { "text", "asr" } },
                 new Dictionary<string, object?> { ["Id"] = "coding", ["Name"] = "Coding", ["Models"] = new[] { "text", "embed" } },
+                // Asks before an app starts its model (PageScreenshots answers)
+                new Dictionary<string, object?> { ["Id"] = "art", ["Name"] = "Art", ["Models"] = new[] { "image" }, ["Rules"] = new Dictionary<string, object?> { ["OnDemand"] = "AskFirst" } },
             };
             var now = DateTime.Now;
             var activity = new[]
@@ -141,6 +146,8 @@ public sealed class AppUnderTest : IDisposable
         return File.Exists(path) ? "errors.log:\n" + File.ReadAllText(path) : "";
     }
 
+    public const int GatewayPort = 39290;
+
     public static AutomationElement? Find(AutomationElement root, string name, ControlType? type = null)
     {
         Condition c = new PropertyCondition(AutomationElement.NameProperty, name);
@@ -183,7 +190,7 @@ public sealed class AppUnderTest : IDisposable
         Thread.Sleep(400);
         if (sub == "Overview")
         {
-            if (Find(Window, "Back to Server", ControlType.Button) is { } back)
+            if (Find(Window, "Back to Run", ControlType.Button) is { } back)
                 ((InvokePattern)back.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
             Thread.Sleep(400);
             return;

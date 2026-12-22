@@ -38,7 +38,7 @@ public sealed partial class MainViewModel
             if (_host.Users.Current(port) is not null) parts.Add(_host.Users.Text(port, now));
             return parts.Count == 0 ? null : string.Join("; ", parts);
         }
-        MemoryEstimate? Estimate(ServerProfile p) => !details ? null : MemoryPlan.Estimate(p.Model, s.MeasuredGpuBytes, Models.FileBytes(p.Model), Models.Streams(p.Model));
+        MemoryEstimate? Estimate(ServerProfile p) => !details ? null : EstimateFor(p);
         var list = new List<ServerNow>();
         var t = TextServer;
         bool textRunning = t.IsManagedRunning;
@@ -143,7 +143,7 @@ public sealed partial class MainViewModel
     }
 
     private bool PastWarning(SwitchPlan plan) =>
-        _memory is { Total: > 0 } m && GroupSwitch.UsedAfter(plan, Math.Max(m.Used, m.ServersBytes)) * 100.0 / m.Total >= m.WarnPercent;
+        _memory is { } now && WithPending(now) is { Total: > 0 } m && GroupSwitch.UsedAfter(plan, Math.Max(m.Used, m.ServersBytes)) * 100.0 / m.Total >= m.WarnPercent;
 
     /// <summary>
     /// "Stop all": one question for the servers Gufo Manager runs (what stops, what that cuts off), then, only if
@@ -247,13 +247,15 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Stops and starts what a switch plan says (already agreed to); returns the servers that didn't start.</summary>
-    private async Task<SwitchErrors> RunPlanAsync(ModelGroup group, SwitchPlan plan, GroupAction action = GroupAction.Switch)
+    private async Task<SwitchErrors> RunPlanAsync(ModelGroup group, SwitchPlan plan, GroupAction action = GroupAction.Switch, bool auto = false)
     {
         var (doing, did) = action switch { GroupAction.Start => ("Starting", "Started"), GroupAction.Stop => ("Stopping", "Stopped"), _ => ("Switching to", "Switched to") };
         _host.Activity.Record($"{did} the group {group.Name}");
         var lastBefore = _host.Settings.LastGroupId;
         bool completed = false;
         if (group.Id.Length > 0) _host.Settings.LastGroupId = group.Id; // 0.46.0: the Gateway's group while what runs matches none
+        if (action == GroupAction.Switch) _startedGroups.Clear();
+        if (action == GroupAction.Stop) _startedGroups.Remove(group.Id); else _startedGroups.Add(group.Id);
         _switching = true;
         var errors = new SwitchErrors();
         int total = plan.Stop.Count + plan.Start.Count, step = 0;
@@ -279,6 +281,7 @@ public sealed partial class MainViewModel
             {
                 if (Cancelled()) return errors;
                 SwitchText = $"{doing} {group.Name}, {++step} of {total}: starting {s.Name}...";
+                if (_host.Settings.FindServer(s.Id) is { } starting) NoteStart(starting, auto);
                 if (s.Id == TextServer.Profile.Id) await TextServer.StartForSwitchAsync();
                 else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == s.Id) is { } row &&
                          await Task.Run(() => OtherServers.StartForSwitch(row)) is { } err)
