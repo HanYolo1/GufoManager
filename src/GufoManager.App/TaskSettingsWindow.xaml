@@ -43,7 +43,7 @@
                 <Button Content="Add a folder..." Click="AddFolder_Click" HorizontalAlignment="Left" Margin="0,4,0,0"/>
                 <TextBlock Text="From your devices" FontWeight="SemiBold" Margin="0,16,0,4"/>
                 <CheckBox x:Name="DevicesBox" Content="Let devices start tasks"/>
-                <TextBlock Text="Only devices whose connection allows it, with the agents and folders above, one task at a time. They can start Claude Code only, which then gets no tool servers and stays in the folder. It changes files only in folders ticked for that above. What its own settings always allow, such as a command, stays allowed."
+                <TextBlock Text="Only devices whose connection allows it, with the agents and folders above, one task at a time. They can start Claude Code only, which then gets no tool servers and stays in the folder. It changes files only in folders ticked for that above. What your own Claude Code settings always allow, such as a command, stays allowed; the folder's settings don't count."
                            Style="{StaticResource Hint}" Margin="28,0,0,4"/>
                 <CheckBox x:Name="NetworkBox" Content="Also without a VPN, from your own network" IsEnabled="{Binding IsChecked, ElementName=DevicesBox}" Click="Network_Click"/>
             </StackPanel>

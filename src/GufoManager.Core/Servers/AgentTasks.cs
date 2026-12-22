@@ -56,15 +56,16 @@ public static class TaskRules
     /// <summary>
     /// The agents Gufo Manager can run by itself: each takes the goal on its standard input, so nothing a device sends is
     /// ever on a command line. Started here, each keeps its own permissions. Started by a device, it gets the options
-    /// that hold it back: Claude Code without tool servers, without reading or writing outside the folder, and without a
-    /// mode that approves on its own (what its settings always allow stays allowed). In a folder the user ticked for it,
+    /// that hold it back: Claude Code without tool servers, without reading or writing outside the folder, without the
+    /// folder's own settings (a task that changed them could give the next one more), and without a mode that approves
+    /// on its own (what the user's own settings always allow stays allowed). In a folder the user ticked for it,
     /// it may change files: that mode approves edits inside the folder only, and no other commands. Codex isn't for devices: reading only, it can still read every file on this PC and use
     /// the tool servers in its settings, and its documentation has no option against that.
     /// </summary>
     private static readonly (string Name, string File, string[] Args, string[]? FromDevice)[] Known =
     {
         ("Claude Code", "claude.exe", new[] { "-p", Preface },
-            new[] { "-p", Preface, "--permission-mode", AsksFirst,
+            new[] { "-p", Preface, "--permission-mode", AsksFirst, "--setting-sources", "user",
                 "--settings", """{"permissions":{"blockReadsOutsideWorkingDirectories":true,"blockWritesOutsideWorkingDirectories":true}}""", "--strict-mcp-config", "--mcp-config", """{"mcpServers":{}}""" }),
         ("Codex", "codex.exe", new[] { "exec", "--skip-git-repo-check", "-" },
             null),

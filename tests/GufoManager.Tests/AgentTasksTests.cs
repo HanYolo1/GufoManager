@@ -59,6 +59,7 @@ public class AgentTasksTests
         Assert.Equal(asks.Where(a => a != "default"), changes.Where(a => a != "acceptEdits"));   // nothing else differs
         Assert.Contains(changes, a => a.Contains("\"blockWritesOutsideWorkingDirectories\":true"));
         foreach (var a in changes.Where(a => a.StartsWith('{'))) Assert.NotNull(JsonNode.Parse(a));
+        Assert.Equal("user", changes[changes.ToList().IndexOf("--setting-sources") + 1]);   // not the folder's own, which a task might have changed
         Assert.Null(TaskRules.ArgsFor("Codex", true, true));
         Assert.Equal(TaskRules.ArgsFor("Claude Code", false), TaskRules.ArgsFor("Claude Code", false, true));   // here it keeps its own permissions
 
