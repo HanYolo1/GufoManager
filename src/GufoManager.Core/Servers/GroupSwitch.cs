@@ -25,16 +25,18 @@ public static class GroupSwitch
     /// <summary>
     /// The queue's turn for a switch the user agreed to, held until the whole switch is done, so no start for an app is
     /// decided halfway. What runs may have changed while it waited: a plan that would then do more is asked about again,
-    /// without holding the turn meanwhile. Null when the user says no to that.
+    /// without holding the turn meanwhile. Null when the user says no to that, or cancels while it waits.
     /// </summary>
     /// <param name="now">The plan as things are now, and whether it passes the memory warning.</param>
     /// <param name="ask">Asks about such a plan; true to go on.</param>
     public static async Task<(IDisposable Turn, SwitchPlan Plan)?> TurnForAsync(StartQueue queue, SwitchPlan agreed, bool agreedPastWarning,
-        Func<Task<(SwitchPlan Plan, bool PastWarning)>> now, Func<SwitchPlan, bool> ask)
+        Func<Task<(SwitchPlan Plan, bool PastWarning)>> now, Func<SwitchPlan, bool> ask, CancellationToken ct = default)
     {
         while (true)
         {
-            var turn = await queue.TurnAsync();
+            IDisposable turn;
+            try { turn = await queue.TurnAsync(ct); }
+            catch (OperationCanceledException) { return null; }
             bool keep = false;
             SwitchPlan plan; bool past;
             try

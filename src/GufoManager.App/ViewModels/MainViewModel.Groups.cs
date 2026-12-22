@@ -149,7 +149,9 @@ public sealed partial class MainViewModel
     private async Task<(IDisposable Turn, SwitchPlan Plan)?> TurnForAsync(SwitchPlan agreed, Func<SwitchPlan> plan, Func<SwitchPlan, bool> ask)
     {
         // Other clicks and agents wait meanwhile, but not the start that has the turn now.
-        _switching = true; SwitchText = "Waiting for a start that's under way...";
+        using var stop = new CancellationTokenSource();
+        _waiting = stop;
+        _switching = true; SwitchText = "Waiting for a start that's under way..."; SwitchCancellable = true;
         try
         {
             return await GroupSwitch.TurnForAsync(_starts, agreed, PastWarning(agreed), async () =>
@@ -157,9 +159,9 @@ public sealed partial class MainViewModel
                 await FreshMemoryAsync();
                 var now = plan();
                 return (now, PastWarning(now));
-            }, ask);
+            }, ask, stop.Token);
         }
-        finally { _switching = false; SwitchText = ""; }
+        finally { _waiting = null; _switching = false; SwitchText = ""; SwitchCancellable = false; }
     }
 
     private bool PastWarning(SwitchPlan plan) =>
@@ -223,9 +225,16 @@ public sealed partial class MainViewModel
     /// <summary>0.65.0: a switch is running and Cancel can stop it before its next step.</summary>
     [ObservableProperty] private bool _switchCancellable;
     private bool _switchCancelled;
+    /// <summary>Set while a switch waits its turn: Cancel ends that wait.</summary>
+    private CancellationTokenSource? _waiting;
 
     /// <summary>0.65.0: stops a group switch before its next step; what already stopped or started stays so.</summary>
-    [RelayCommand] private void CancelSwitch() { _switchCancelled = true; SwitchText = "Cancelling after this step..."; }
+    [RelayCommand]
+    private void CancelSwitch()
+    {
+        if (_waiting is { } wait) { wait.Cancel(); return; }   // nothing was stopped or started yet
+        _switchCancelled = true; SwitchText = "Cancelling after this step...";
+    }
 
     /// <summary>0.64.0: a switch's error lines, with the ids of the servers that didn't start (for Try again; kept per switch, not shared).</summary>
     private sealed class SwitchErrors : List<string>

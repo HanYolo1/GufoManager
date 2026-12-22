@@ -141,6 +141,15 @@ public class GroupSwitchTests
         (await GroupSwitch.TurnForAsync(q, plan, false, () => Task.FromResult((plan, true)), _ => ++warned > 0))!.Value.Turn.Dispose();
         (await GroupSwitch.TurnForAsync(q, plan, true, () => Task.FromResult((plan, true)), _ => ++warned > 0))!.Value.Turn.Dispose();
         Assert.Equal(1, warned);
+        // Cancelled while it waits: nothing was asked, and its place in the line is free.
+        var busy = await q.TurnAsync();
+        using (var cancel = new CancellationTokenSource())
+        {
+            var gone = GroupSwitch.TurnForAsync(q, plan, false, () => throw new InvalidOperationException("planned"), _ => throw new InvalidOperationException("asked"), cancel.Token);
+            cancel.Cancel();
+            Assert.Null(await gone.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        busy.Dispose();
         // Reading what runs failed: nobody is left waiting.
         await Assert.ThrowsAsync<IOException>(() => GroupSwitch.TurnForAsync(q, plan, false, () => throw new IOException(), _ => true));
         using (await q.TurnAsync().WaitAsync(TimeSpan.FromSeconds(5))) { }

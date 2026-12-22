@@ -417,8 +417,8 @@ public class GatewayTests
     {
         using var gufo = new FakeGufo();
         bool running = true;
-        int starts = 0;
-        using var gw = new GatewayHost(0, _ => Task.FromResult(Now(Coding(), Text(running, gufo.Port))))
+        int starts = 0, looks = 0;
+        using var gw = new GatewayHost(0, _ => { Interlocked.Increment(ref looks); return Task.FromResult(Now(Coding(), Text(running, gufo.Port))); })
         {
             StartOnDemand = (_, _, _) => { Interlocked.Increment(ref starts); running = true; return Task.FromResult<string?>(null); },
         };
@@ -444,8 +444,11 @@ public class GatewayTests
         Assert.True(gw.TryHold("text"));    // free again
 
         // Stopped to make room for another: the request that waited is told so, and doesn't start it again.
+        // It looks who answers when it comes in, and again each time it waited: a second look means it's really held.
+        int before = Volatile.Read(ref looks);
         var second = Send();
-        await Task.Delay(300);
+        for (int i = 0; i < 500 && Volatile.Read(ref looks) < before + 2; i++) await Task.Delay(20);
+        Assert.True(Volatile.Read(ref looks) >= before + 2);
         running = false;
         gw.Unhold("text", "Gemma");
         var refused = await second;
