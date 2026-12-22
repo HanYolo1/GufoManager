@@ -323,6 +323,84 @@ public sealed class ServerManager
     public string? Start(ServerProfile p)
     {
         if (p.IsOtherEngine) return StartEngine(p);
+        if (TryBeginStart() is not { } begun) return StartsHeldText;
+        using (begun) return StartGufo(p);
+    }
+
+    /// <summary>
+    /// For anything else that starts gufo.exe and keeps it running (a download, a quality check): null while an update
+    /// holds starts back, else a mark to dispose once the process has started, so an update that begins just then sees it.
+    /// </summary>
+    public IDisposable? TryBeginStart()
+    {
+        lock (_startGate)
+        {
+            if (_startsHeld) return null;
+            _starting++;
+        }
+        return new StartMark(this);
+    }
+
+    private sealed class StartMark(ServerManager owner) : IDisposable
+    {
+        private ServerManager? _owner = owner;
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _owner, null) is { } o) lock (o._startGate) { o._starting--; o._lastStart = Environment.TickCount64; }
+        }
+    }
+
+    // 0.65.4: while a Gufo update swaps the Gufo folder, nothing may start Gufo from it (an app through the Gateway, an
+    // agent, a rule, a click): the running gufo.exe would keep the folder locked and the swap would fail.
+    private readonly object _startGate = new();
+    private bool _startsHeld;
+    private int _starting;
+    private long _lastStart = -StartSettleMs;
+    /// <summary>cmd.exe starts gufo.exe a moment after <see cref="Start"/> returns; the update must see that process to stop it.</summary>
+    private const int StartSettleMs = 1500;
+
+    public const string StartsHeldText = "Gufo is being updated, so nothing starts until that's done. Try again in a minute.";
+
+    /// <summary>True while an update or rollback holds starts back.</summary>
+    public bool StartsHeld { get { lock (_startGate) return _startsHeld; } }
+
+    /// <summary>
+    /// Holds back every start of a Gufo server until disposed, once the starts in progress are through. Only the holder
+    /// may start servers meanwhile (<see cref="StartHold.Start"/>). Other engines aren't in the Gufo folder: they still start.
+    /// </summary>
+    public async Task<StartHold> HoldStartsAsync()
+    {
+        lock (_startGate)
+        {
+            if (_startsHeld) throw new InvalidOperationException("Another Gufo update is already running.");
+            _startsHeld = true;
+        }
+        while (true)
+        {
+            long wait;
+            lock (_startGate) wait = _starting > 0 ? 50 : _lastStart + StartSettleMs - Environment.TickCount64;
+            if (wait <= 0) return new StartHold(this);
+            await Task.Delay((int)Math.Min(wait, StartSettleMs)).ConfigureAwait(false);
+        }
+    }
+
+    public sealed class StartHold : IDisposable
+    {
+        private ServerManager? _owner;
+        internal StartHold(ServerManager owner) => _owner = owner;
+
+        /// <summary>Starts a server although starts are held back: the update bringing its servers back.</summary>
+        public string? Start(ServerProfile p) =>
+            _owner is not { } o ? throw new ObjectDisposedException(nameof(StartHold)) : p.IsOtherEngine ? o.StartEngine(p) : o.StartGufo(p);
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _owner, null) is { } o) lock (o._startGate) o._startsHeld = false;
+        }
+    }
+
+    private string? StartGufo(ServerProfile p)
+    {
         var s = _settings();
         if (!File.Exists(s.GufoExe)) return $"gufo.exe isn't at {s.GufoExe}. Install Gufo on the Updates page, or pick its folder in Settings.";
         if (s.HardwareProblem is { } hw) return hw;
@@ -422,6 +500,7 @@ public sealed class ServerManager
 
     public async Task<string?> RestartAsync(ServerProfile p)
     {
+        if (!p.IsOtherEngine && StartsHeld) return StartsHeldText;
         await StopAsync(p).ConfigureAwait(false);
         return Start(p);
     }

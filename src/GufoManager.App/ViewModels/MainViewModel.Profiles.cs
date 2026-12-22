@@ -71,6 +71,7 @@ public sealed partial class MainViewModel
     {
         var profile = arg switch { ProfileChip c => c.Profile, TaskProfile p => p, _ => null };
         if (profile is null || _switching) return;
+        if (_host.Servers.StartsHeld) { Shell.Info(ServerManager.StartsHeldText); return; }
         if (_memory is null || Clock.Due(_memoryAt, DateTime.Now, TimeSpan.FromSeconds(15)))
             ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
         var plan = ProfileSwitch.Plan(profile, ServersNow());

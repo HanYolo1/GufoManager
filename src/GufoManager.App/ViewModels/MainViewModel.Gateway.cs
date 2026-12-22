@@ -86,9 +86,19 @@ public sealed partial class MainViewModel
         }
 
         // Wait for GPU memory (the request queues), then start.
-        bool said = false;
-        while (McpMemoryRefusal(profile, server.Name) is { } full)
+        bool said = false, heldSaid = false;
+        while (true)
         {
+            // 0.65.4: during a Gufo update, wait for it too: the update may bring this server back itself.
+            if (!profile.IsOtherEngine && _host.Servers.StartsHeld)
+            {
+                if (!heldSaid) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; waiting for the Gufo update to finish"); heldSaid = true; }
+                if (waited.Elapsed >= wait) return $"{server.Name} can't start yet: {ServerManager.StartsHeldText}";
+                await Task.Delay(1000);
+                if (!_host.Servers.StartsHeld) await PollAsync();
+                continue;
+            }
+            if (McpMemoryRefusal(profile, server.Name) is null || (isText ? t.IsManagedRunning : row!.IsRunning)) break;
             if (!said) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; waiting for GPU memory to free up"); said = true; }
             if (waited.Elapsed >= wait)
                 return $"Starting {server.Name} would take GPU memory past your warning, and none freed up in {wait.TotalSeconds:0} s. " +

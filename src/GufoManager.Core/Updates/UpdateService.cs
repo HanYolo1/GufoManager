@@ -73,6 +73,8 @@ public sealed partial class UpdateService
         if (!report.Passed) throw new InvalidOperationException("The new version failed its checks, so nothing was changed. Your current Gufo is untouched.");
 
         var old = await _cli.GetVersionAsync(ct).ConfigureAwait(false);
+        // 0.65.4: from here until the servers are back, nothing else starts Gufo.
+        using var hold = await _servers.HoldStartsAsync().ConfigureAwait(false);
         var s = _settings();
         var processes = GufoProcesses.InFolder(GufoProcesses.List(), s.GufoDir);
         var wasRunning = s.Servers.Where(p => ServerManager.FindProcess(p, processes) is not null).ToList();
@@ -92,7 +94,7 @@ public sealed partial class UpdateService
             // Whether the switch worked or was rolled back, bring the servers back.
             foreach (var p in wasRunning)
             {
-                var err = _servers.Start(p);
+                var err = hold.Start(p);
                 progress.Report(new UpdateProgress("Restarting servers", null, err is null ? $"Started {p.Name}" : $"{p.Name}: {err}"));
             }
             foreach (var o in outside)
@@ -109,6 +111,8 @@ public sealed partial class UpdateService
     {
         EnsureNoAdminGufo();
         var current = await _cli.GetVersionAsync(ct).ConfigureAwait(false);
+        // 0.65.4: from here until the servers are back, nothing else starts Gufo.
+        using var hold = await _servers.HoldStartsAsync().ConfigureAwait(false);
         var s = _settings();
         var processes = GufoProcesses.InFolder(GufoProcesses.List(), s.GufoDir);
         var wasRunning = s.Servers.Where(p => ServerManager.FindProcess(p, processes) is not null).ToList();
@@ -124,7 +128,7 @@ public sealed partial class UpdateService
         {
             foreach (var p in wasRunning)
             {
-                var err = _servers.Start(p);
+                var err = hold.Start(p);
                 progress.Report(new UpdateProgress("Restarting servers", null, err is null ? $"Started {p.Name}" : $"{p.Name}: {err}"));
             }
             foreach (var o in outside)

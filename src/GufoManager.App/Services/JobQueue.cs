@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using GufoManager.Core.Gufo;
+using GufoManager.Core.Servers;
 
 namespace GufoManager.App.Services;
 
@@ -42,9 +43,12 @@ public sealed partial class JobQueue : ObservableObject
     /// <summary>Raised on the UI thread when a job ends (job, exit code).</summary>
     public event Action<GufoJob, int>? JobFinished;
 
-    public JobQueue(GufoCli cli)
+    private readonly ServerManager _servers;
+
+    public JobQueue(GufoCli cli, ServerManager servers)
     {
         _cli = cli;
+        _servers = servers;
         // Output can arrive very fast (progress bars); refresh the text box a few times a second while a job runs.
         _flush = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _flush.Tick += (_, _) => FlushOutput();
@@ -103,10 +107,21 @@ public sealed partial class JobQueue : ObservableObject
         finally { _looping = false; }
     }
 
+    private const string WaitingText = "Waiting for the Gufo update to finish...";
+
     private async Task RunLoopAsync()
     {
         while (_queue.Count > 0)
         {
+            // 0.65.4: a Gufo update stops the running job; the next one waits until the versions are switched, or its
+            // gufo.exe would lock the folder being replaced. It stays queued meanwhile, so it can still be taken off.
+            if (_servers.TryBeginStart() is not { } begun)
+            {
+                StatusText = WaitingText;
+                await Task.Delay(1000);
+                continue;
+            }
+            using var starting = begun;
             var job = _queue.Dequeue();
             QueuedCount = _queue.Count;
             Current = job;
@@ -123,7 +138,7 @@ public sealed partial class JobQueue : ObservableObject
             _afterCancel = null;
             try { CurrentSnapshot = TakeSnapshot?.Invoke() ?? new Dictionary<string, DateTime>(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { CurrentSnapshot = new Dictionary<string, DateTime>(); }
-            void Started(int pid) => _ownPids = _ownPids.Append(pid).TakeLast(3).ToArray();
+            void Started(int pid) { _ownPids = _ownPids.Append(pid).TakeLast(3).ToArray(); starting.Dispose(); }
             try
             {
                 var r = await Task.Run(() => _cli.RunAsync(job.Args, text => _incoming.Enqueue(text), Started, cts.Token));
@@ -138,6 +153,7 @@ public sealed partial class JobQueue : ObservableObject
                 _incoming.Enqueue("\n" + e.Message + "\n");
                 code = -1;
             }
+            starting.Dispose();   // it never started
             _flush.Stop();
             _incoming.Enqueue(code == 0 ? "\n[finished]\n" : code == CancelledCode ? "\n[cancelled]\n" : $"\n[failed: exit code {code}]\n");
             FlushOutput();
@@ -161,6 +177,7 @@ public sealed partial class JobQueue : ObservableObject
             }
         }
         QueuedCount = 0;
+        if (StatusText == WaitingText) StatusText = "";   // the jobs that waited were all taken off
     }
 
     private void UpdateStatus()
