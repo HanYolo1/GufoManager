@@ -107,6 +107,8 @@ public sealed partial class JobQueue : ObservableObject
         finally { _looping = false; }
     }
 
+    private const string WaitingText = "Waiting for the Gufo update to finish...";
+
     private async Task RunLoopAsync()
     {
         while (_queue.Count > 0)
@@ -115,7 +117,7 @@ public sealed partial class JobQueue : ObservableObject
             // gufo.exe would lock the folder being replaced. It stays queued meanwhile, so it can still be taken off.
             if (_servers.TryBeginStart() is not { } begun)
             {
-                StatusText = "Waiting for the Gufo update to finish...";
+                StatusText = WaitingText;
                 await Task.Delay(1000);
                 continue;
             }
@@ -175,6 +177,7 @@ public sealed partial class JobQueue : ObservableObject
             }
         }
         QueuedCount = 0;
+        if (StatusText == WaitingText) StatusText = "";   // the jobs that waited were all taken off
     }
 
     private void UpdateStatus()
