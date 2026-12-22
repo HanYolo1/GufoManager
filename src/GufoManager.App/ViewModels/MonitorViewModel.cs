@@ -149,7 +149,7 @@ public sealed partial class MonitorViewModel(AppHost host, WorkViewModel work) :
         if (!live.SequenceEqual(Live)) { Live.Clear(); foreach (var r in live) Live.Add(r); OnPropertyChanged(nameof(HasLive)); }
         var hour = _monitor.All.Where(r => r.Ended > DateTime.Now.AddHours(-1)).ToList();
         int bad = hour.Count(r => r.Failed);
-        Summary = hour.Count == 0 ? "No requests in the last hour" : $"{hour.Count:N0} request{(hour.Count == 1 ? "" : "s")} in the last hour" + (bad == 0 ? "" : $", {bad} failed");
+        Summary = hour.Count == 0 ? _live.Values.Any(r => r.Doing.StartsWith("Answering", StringComparison.Ordinal)) ? "No requests finished in the last hour" : "No requests in the last hour" : $"{hour.Count:N0} request{(hour.Count == 1 ? "" : "s")} in the last hour" + (bad == 0 ? "" : $", {bad} failed");
         if (!_changed) return;
         _changed = false;
         FillChoices(AppChoices, AnyApp, _monitor.All.Select(r => r.App));

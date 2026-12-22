@@ -51,14 +51,15 @@ public static class TaskRules
     /// <summary>
     /// The agents Gufo Manager can run by itself: each takes the goal on its standard input, so nothing a device sends is
     /// ever on a command line. Started here, each keeps its own permissions. Started by a device, it gets the options
-    /// that hold it back: Claude Code without tool servers and without a mode that approves on its own (what its settings
+    /// that hold it back: Claude Code without tool servers, without reading outside the folder, and without a mode that approves on its own (what its settings
     /// always allow stays allowed). Codex isn't for devices: reading only, it can still read every file on this PC and use
     /// the tool servers in its settings, and its documentation has no option against that.
     /// </summary>
     private static readonly (string Name, string File, string[] Args, string[]? FromDevice)[] Known =
     {
         ("Claude Code", "claude.exe", new[] { "-p", Preface },
-            new[] { "-p", Preface, "--permission-mode", "default", "--strict-mcp-config", "--mcp-config", """{"mcpServers":{}}""" }),
+            new[] { "-p", Preface, "--permission-mode", "default",
+                "--settings", """{"permissions":{"blockReadsOutsideWorkingDirectories":true}}""", "--strict-mcp-config", "--mcp-config", """{"mcpServers":{}}""" }),
         ("Codex", "codex.exe", new[] { "exec", "--skip-git-repo-check", "-" },
             null),
     };
@@ -104,6 +105,15 @@ public static class TaskRules
         isLink ??= d => new DirectoryInfo(d).LinkTarget is not null;
         for (var d = full; Path.GetDirectoryName(d) is { } up; d = up)
             if (System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(d), @"~\d") || isLink(d)) return "This folder is a link or a short name. Choose the folder itself.";
+        return null;
+    }
+
+    /// <summary>The sync service that shares this folder with other places, by the names their folders have; null for none.</summary>
+    public static string? SyncedBy(string folder)
+    {
+        foreach (var part in Path.GetFullPath(folder).Split(Path.DirectorySeparatorChar))
+            foreach (var (name, service) in new[] { ("OneDrive", "OneDrive"), ("Dropbox", "Dropbox"), ("Google Drive", "Google Drive"), ("GoogleDrive", "Google Drive"), ("My Drive", "Google Drive"), ("iCloudDrive", "iCloud Drive") })
+                if (part.Equals(name, StringComparison.OrdinalIgnoreCase) || part.StartsWith(name + " ", StringComparison.OrdinalIgnoreCase)) return service;
         return null;
     }
 

@@ -4,7 +4,6 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GufoManager.App.Services;
 using GufoManager.Core.Mcp;
-using GufoManager.Core.Models;
 using GufoManager.Core.Servers;
 
 namespace GufoManager.App;
@@ -57,8 +56,8 @@ public partial class TaskSettingsWindow : Window
     {
         if (Shell.PickFolder("A folder agents may work in", null) is not { } folder) return;
         if (TaskRules.FolderProblem(folder, McpClientConfig.Home, TaskRules.Closed(McpClientConfig.Home)) is { } no) { Shell.Info(no, "Task settings"); return; }
-        if (new[] { "OneDrive", "OneDriveCommercial", "OneDriveConsumer" }.Select(Environment.GetEnvironmentVariable).Any(d => d is { Length: > 0 } && OwnModels.Inside(folder, d))
-            && !Shell.ConfirmRisky("This folder is in OneDrive. Anyone who can change files in it can give an agent instructions, and what an agent writes there is uploaded. Add it?", "Task settings")) return;
+        if (TaskRules.SyncedBy(folder) is { } service
+            && !Shell.ConfirmRisky($"This folder is in {service}. Anyone who can change files in it can give an agent instructions, and what an agent writes there is uploaded. Add it?", "Task settings")) return;
         if (!_folders.Contains(folder, StringComparer.OrdinalIgnoreCase)) _folders.Add(folder);
     }
 

@@ -43,6 +43,8 @@ public class AgentTasksTests
         foreach (var bad in new[] { @"C:\", @"C:\Users\me\", @"C:\Users", @"C:\Windows\System32", @"C:\Users\ME\AppData\Roaming\x", @"C:\Users\me\.claude", @"\\pc\share\x", @"C:\NOPE~1\x", @"C:\link\x", "notes" })
             Assert.True(Problem(bad) is not null, bad);
         Assert.Null(Problem(@"C:\Users\me\notes"));
+        Assert.Contains(TaskRules.ArgsFor("Claude Code", true)!, a => a.Contains("blockReadsOutsideWorkingDirectories"));
+        Assert.Equal(new[] { "OneDrive", "OneDrive", "Dropbox", "Google Drive", null }, new[] { @"C:\Users\me\OneDrive\x", @"D:\OneDrive - Work", @"C:\Users\me\Dropbox (Personal)\a", @"G:\My Drive\a", @"C:\code\dropboxes" }.Select(TaskRules.SyncedBy));
         Assert.Null(TaskRules.ArgsFor("Codex", true));   // it could read any file, and use its own tool servers
         Assert.Contains("--strict-mcp-config", TaskRules.ArgsFor("Claude Code", true)!);
     }
