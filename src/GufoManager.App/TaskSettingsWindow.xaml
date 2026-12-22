@@ -28,10 +28,14 @@
                 <ItemsControl x:Name="FolderList" Focusable="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <DockPanel Margin="0,2">
-                                <Button DockPanel.Dock="Right" Content="Remove" Style="{StaticResource Quiet}" Click="RemoveFolder_Click" AutomationProperties.Name="{Binding Path=., StringFormat='Remove {0}'}"/>
-                                <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/>
-                            </DockPanel>
+                            <StackPanel Margin="0,2">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Remove" Style="{StaticResource Quiet}" Click="RemoveFolder_Click" AutomationProperties.Name="{Binding Path, StringFormat='Remove {0}'}"/>
+                                    <TextBlock Text="{Binding Path}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+                                </DockPanel>
+                                <CheckBox Content="Tasks from devices may change files here" IsChecked="{Binding Change}" Click="Change_Click"
+                                          IsEnabled="{Binding IsChecked, ElementName=DevicesBox}" AutomationProperties.Name="{Binding Path, StringFormat='Tasks from devices may change files in {0}'}"/>
+                            </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -39,7 +43,7 @@
                 <Button Content="Add a folder..." Click="AddFolder_Click" HorizontalAlignment="Left" Margin="0,4,0,0"/>
                 <TextBlock Text="From your devices" FontWeight="SemiBold" Margin="0,16,0,4"/>
                 <CheckBox x:Name="DevicesBox" Content="Let devices start tasks"/>
-                <TextBlock Text="Only devices whose connection allows it, with the agents and folders above, one task at a time. They can start Claude Code only, which then gets no tool servers and stays in the folder. What its own settings always allow, such as a command, stays allowed."
+                <TextBlock Text="Only devices whose connection allows it, with the agents and folders above, one task at a time. They can start Claude Code only, which then gets no tool servers and stays in the folder. It changes files only in folders ticked for that above. What its own settings always allow, such as a command, stays allowed."
                            Style="{StaticResource Hint}" Margin="28,0,0,4"/>
                 <CheckBox x:Name="NetworkBox" Content="Also without a VPN, from your own network" IsEnabled="{Binding IsChecked, ElementName=DevicesBox}" Click="Network_Click"/>
             </StackPanel>

@@ -50,6 +50,41 @@ public class AgentTasksTests
     }
 
     [Fact]
+    public void A_device_changes_files_only_in_a_ticked_folder()
+    {
+        static string Mode(IReadOnlyList<string> args) => args[args.ToList().IndexOf("--permission-mode") + 1];
+        var asks = TaskRules.ArgsFor("Claude Code", true)!;
+        var changes = TaskRules.ArgsFor("Claude Code", true, true)!;
+        Assert.Equal(("default", "acceptEdits"), (Mode(asks), Mode(changes)));
+        Assert.Equal(asks.Where(a => a != "default"), changes.Where(a => a != "acceptEdits"));   // nothing else differs
+        Assert.Contains(changes, a => a.Contains("\"blockWritesOutsideWorkingDirectories\":true"));
+        foreach (var a in changes.Where(a => a.StartsWith('{'))) Assert.NotNull(JsonNode.Parse(a));
+        Assert.Null(TaskRules.ArgsFor("Codex", true, true));
+        Assert.Equal(TaskRules.ArgsFor("Claude Code", false), TaskRules.ArgsFor("Claude Code", false, true));   // here it keeps its own permissions
+
+        var s = new TaskSettings { Folders = { @"C:\code", @"C:\notes" }, ChangeFolders = { @"c:\CODE", @"C:\gone" } };
+        Assert.Equal(new[] { true, false, false, false }, new[] { @"C:\code", @"C:\notes", @"C:\gone", @"C:\code\sub" }.Select(s.MayChange));
+        Assert.True(s.Copy().MayChange(@"C:\code"));
+        Assert.False(new TaskSettings { Folders = { @"C:\code" } }.MayChange(@"C:\code"));
+
+        // A file from before the tick, or with it empty, allows no changes.
+        var file = Path.Combine(Path.GetTempPath(), $"connections-{Guid.NewGuid():N}.json");
+        try
+        {
+            foreach (var extra in new[] { "", ",\"ChangeFolders\":null" })
+            {
+                File.WriteAllText(file, "{\"Format\":1,\"Tasks\":{\"FromDevices\":true,\"Folders\":[\"C:\\\\code\"]" + extra + "}}");
+                var store = new ConnectionStore(file);
+                store.Load();
+                Assert.Null(store.Problem);
+                Assert.True(store.Data.Tasks.FromDevices);
+                Assert.False(store.Data.Tasks.MayChange(@"C:\code"));
+            }
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
     public async Task Only_a_connection_that_may_is_offered_tasks_and_groups()
     {
         var server = new McpServer(new Echo(), "x");

@@ -18,7 +18,8 @@ public sealed partial class TaskAgentChoice(TaskAgent agent, bool include, bool 
         get
         {
             string Of(IReadOnlyList<string>? args) => args is null ? "not available" : $"{System.IO.Path.GetFileName(Path)} {string.Join(" ", args)}";
-            return $"Started here: {Of(TaskRules.ArgsFor(Name, false))}\nStarted by a device: {Of(TaskRules.ArgsFor(Name, true))}";
+            return $"Started here: {Of(TaskRules.ArgsFor(Name, false))}\nStarted by a device: {Of(TaskRules.ArgsFor(Name, true))}"
+                + (TaskRules.ArgsFor(Name, true, true) is { } more ? $"\nWhere it may change files: {Of(more)}" : "");
         }
     }
     /// <summary>The program that runs, and whether it's another than the one approved.</summary>
@@ -27,11 +28,18 @@ public sealed partial class TaskAgentChoice(TaskAgent agent, bool include, bool 
     [ObservableProperty] private bool _include = include;
 }
 
+public sealed partial class TaskFolderChoice(string path, bool change) : ObservableObject
+{
+    public string Path { get; } = path;
+    /// <summary>A device's task may change files here.</summary>
+    [ObservableProperty] private bool _change = change;
+}
+
 /// <summary>The agents and folders tasks may use, and whether devices may start them. Nothing changes until Save.</summary>
 public partial class TaskSettingsWindow : Window
 {
     private readonly List<TaskAgentChoice> _agents;
-    private readonly ObservableCollection<string> _folders;
+    private readonly ObservableCollection<TaskFolderChoice> _folders;
     public TaskSettings Result { get; }
 
     public TaskSettingsWindow(TaskSettings now, IReadOnlyList<TaskAgent> found, IReadOnlyDictionary<string, string> hashes)
@@ -47,7 +55,7 @@ public partial class TaskSettingsWindow : Window
             .Concat(found.Where(f => !now.Agents.Any(a => a.Name == f.Name && File.Exists(a.Path))).Select(f => new TaskAgentChoice(f, false))).ToList();
         AgentList.ItemsSource = _agents;
         if (_agents.Count == 0) NoAgents.Visibility = Visibility.Visible;
-        FolderList.ItemsSource = _folders = new(now.Folders);
+        FolderList.ItemsSource = _folders = new(now.Folders.Select(f => new TaskFolderChoice(f, now.MayChange(f))));
         DevicesBox.IsChecked = now.FromDevices;
         NetworkBox.IsChecked = now.OwnNetwork;
     }
@@ -58,12 +66,19 @@ public partial class TaskSettingsWindow : Window
         if (TaskRules.FolderProblem(folder, McpClientConfig.Home, TaskRules.Closed(McpClientConfig.Home)) is { } no) { Shell.Info(no, "Task settings"); return; }
         if (TaskRules.SyncedBy(folder) is { } service
             && !Shell.ConfirmRisky($"This folder is in {service}. Anyone who can change files in it can give an agent instructions, and what an agent writes there is uploaded. Add it?", "Task settings")) return;
-        if (!_folders.Contains(folder, StringComparer.OrdinalIgnoreCase)) _folders.Add(folder);
+        if (!_folders.Any(f => f.Path.Equals(folder, StringComparison.OrdinalIgnoreCase))) _folders.Add(new(folder, false));
     }
 
     private void RemoveFolder_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is string f) _folders.Remove(f);
+        if ((sender as FrameworkElement)?.DataContext is TaskFolderChoice f) _folders.Remove(f);
+    }
+
+    private void Change_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TaskFolderChoice { Change: true } f && !Shell.ConfirmRisky(
+            $"A task your device starts can then change and delete files in {f.Path} and its subfolders without asking, including scripts and programs you run from there. Gufo Manager can't undo that, so keep a copy or use Git. Allow it?", "Task settings"))
+            f.Change = false;
     }
 
     private void Network_Click(object sender, RoutedEventArgs e)
@@ -75,7 +90,8 @@ public partial class TaskSettingsWindow : Window
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         Result.Agents = _agents.Where(a => a.Include).Select(a => a.Agent).ToList();
-        Result.Folders = _folders.ToList();
+        Result.Folders = _folders.Select(f => f.Path).ToList();
+        Result.ChangeFolders = _folders.Where(f => f.Change).Select(f => f.Path).ToList();
         Result.FromDevices = DevicesBox.IsChecked == true;
         Result.OwnNetwork = Result.FromDevices && NetworkBox.IsChecked == true;
         DialogResult = true;

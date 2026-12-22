@@ -466,7 +466,12 @@ them too.
   allow your own network, where the key and the goal travel unencrypted. Turning any of this off, or pausing the
   connection, stops its task. Devices can start Claude Code only: it then gets no tool servers, can't read
   outside the folder (Claude Code 2.1.257 or later), and does only what its own settings always allow. (Codex could read any file on this PC and use its own tool servers.)
-  Meanwhile apps on this PC without a connection can't start, stop or change anything through the agent tools.
+- **Tasks from devices may change files here** (a tick for each folder, off by default): such a task may then change
+  and delete files in that folder and its subfolders without asking. Gufo Manager can't undo that, so keep a copy or
+  use Git. Claude Code still protects folders such as `.git` and `.claude`, and other commands still need its own
+  settings to allow them. Taking the tick away stops a task that was started with it.
+
+  While a device's task runs, apps on this PC without a connection can't start, stop or change anything through the agent tools.
 
 Every start and end is in Activity. Devices use the MCP tools `task_choices`, `start_task`, `list_tasks` and
 `stop_task`, or `GET /gufo/v1/task-choices`, `GET` and `POST /gufo/v1/tasks` and `POST /gufo/v1/tasks/{id}/stop`.

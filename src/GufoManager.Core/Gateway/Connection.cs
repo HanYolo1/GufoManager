@@ -140,7 +140,7 @@ public sealed class ConnectionStore(string path)
             var f = JsonSerializer.Deserialize<ConnectionFile>(File.ReadAllText(Path), Json) ?? throw new JsonException("empty");
             if (f.Format > ConnectionFile.CurrentFormat) throw new JsonException("made by a newer Gufo Manager");
             f.Connections = (f.Connections ?? new()).Where(c => c is { Id.Length: > 0, KeyHash.Length: 64 }).DistinctBy(c => c.Id).ToList();
-            f.Tasks ??= new(); f.Tasks.Agents ??= new(); f.Tasks.Folders ??= new();
+            f.Tasks ??= new(); f.Tasks.Agents ??= new(); f.Tasks.Folders ??= new(); f.Tasks.ChangeFolders ??= new();
             foreach (var c in f.Connections) { c.Groups ??= new(); c.Name = CleanName(c.Name) is { Length: > 0 } n ? n : "Connection"; }
             Data = f;
         }

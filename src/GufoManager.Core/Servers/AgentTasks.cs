@@ -30,10 +30,15 @@ public sealed class TaskSettings
     public bool OwnNetwork { get; set; }
     public List<TaskAgent> Agents { get; set; } = new();
     public List<string> Folders { get; set; } = new();
+    /// <summary>Those of the folders where a device's task may also change files. None by default.</summary>
+    public List<string> ChangeFolders { get; set; } = new();
+
+    /// <summary>Whether a device's task may change files in this folder: it's still one of the folders, and ticked.</summary>
+    public bool MayChange(string folder) => Folders.Contains(folder, StringComparer.OrdinalIgnoreCase) && ChangeFolders.Contains(folder, StringComparer.OrdinalIgnoreCase);
 
     public TaskSettings Copy() => new()
     {
-        FromDevices = FromDevices, OwnNetwork = OwnNetwork, Folders = Folders.ToList(),
+        FromDevices = FromDevices, OwnNetwork = OwnNetwork, Folders = Folders.ToList(), ChangeFolders = ChangeFolders.ToList(),
         Agents = Agents.Select(a => new TaskAgent { Name = a.Name, Path = a.Path, Sha256 = a.Sha256 }).ToList(),
     };
 }
@@ -51,23 +56,29 @@ public static class TaskRules
     /// <summary>
     /// The agents Gufo Manager can run by itself: each takes the goal on its standard input, so nothing a device sends is
     /// ever on a command line. Started here, each keeps its own permissions. Started by a device, it gets the options
-    /// that hold it back: Claude Code without tool servers, without reading outside the folder, and without a mode that approves on its own (what its settings
-    /// always allow stays allowed). Codex isn't for devices: reading only, it can still read every file on this PC and use
+    /// that hold it back: Claude Code without tool servers, without reading or writing outside the folder, and without a
+    /// mode that approves on its own (what its settings always allow stays allowed). In a folder the user ticked for it,
+    /// it may change files: that mode approves edits inside the folder only, and no other commands. Codex isn't for devices: reading only, it can still read every file on this PC and use
     /// the tool servers in its settings, and its documentation has no option against that.
     /// </summary>
     private static readonly (string Name, string File, string[] Args, string[]? FromDevice)[] Known =
     {
         ("Claude Code", "claude.exe", new[] { "-p", Preface },
-            new[] { "-p", Preface, "--permission-mode", "default",
-                "--settings", """{"permissions":{"blockReadsOutsideWorkingDirectories":true}}""", "--strict-mcp-config", "--mcp-config", """{"mcpServers":{}}""" }),
+            new[] { "-p", Preface, "--permission-mode", AsksFirst,
+                "--settings", """{"permissions":{"blockReadsOutsideWorkingDirectories":true,"blockWritesOutsideWorkingDirectories":true}}""", "--strict-mcp-config", "--mcp-config", """{"mcpServers":{}}""" }),
         ("Codex", "codex.exe", new[] { "exec", "--skip-git-repo-check", "-" },
             null),
     };
-    private const string Preface = "Do the task given on standard input.";
+    private const string Preface = "Do the task given on standard input.", AsksFirst = "default", ChangesFiles = "acceptEdits";
 
     /// <summary>An agent's options; null for one Gufo Manager doesn't know, or one that devices can't start.</summary>
-    public static IReadOnlyList<string>? ArgsFor(string agent, bool fromDevice) =>
-        Known.FirstOrDefault(k => k.Name == agent) is { Name: not null } known ? fromDevice ? known.FromDevice : known.Args : null;
+    /// <param name="mayChange">For a device: it may change files in the folder it works in.</param>
+    public static IReadOnlyList<string>? ArgsFor(string agent, bool fromDevice, bool mayChange = false)
+    {
+        if (Known.FirstOrDefault(k => k.Name == agent) is not { Name: not null } known) return null;
+        if (!fromDevice) return known.Args;
+        return mayChange ? known.FromDevice?.Select(a => a == AsksFirst ? ChangesFiles : a).ToList() : known.FromDevice;
+    }
 
     /// <summary>What a program is now, to compare with what was approved; null when it can't be read.</summary>
     public static string? HashOf(string program)
@@ -154,6 +165,8 @@ public sealed class AgentTask(string id, string name, string agent, string folde
     /// <summary>The device's address and its key's hash then: the task ends once either wouldn't do.</summary>
     public string? From { get; } = from;
     public string Key { get; } = key;
+    /// <summary>The folder where this device's task may change files; null when it may not.</summary>
+    public string? ChangesIn { get; init; }
     public DateTime Started { get; } = DateTime.Now;
     public WorkState State { get; internal set; }
     /// <summary>Why it failed or was stopped.</summary>

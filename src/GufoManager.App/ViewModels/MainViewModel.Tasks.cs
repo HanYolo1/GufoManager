@@ -28,7 +28,7 @@ public sealed partial class MainViewModel
             Work.Refresh(Showing(Pages.Work), DateTime.Now);
             _host.Activity.Record(t.State switch
             {
-                WorkState.Working => $"Task started by {t.By}: {t.Name} ({t.Agent} in {t.Folder})",
+                WorkState.Working => $"Task started by {t.By}: {t.Name} ({t.Agent} in {t.Folder}{(t.ChangesIn is null ? "" : ", may change files")})",
                 WorkState.Done => $"Task done: {t.Name}",
                 WorkState.Stopped => $"Task stopped: {t.Name}" + (t.Problem.Length > 0 ? $" ({t.Problem})" : ""),
                 _ => $"Task failed: {t.Name}" + (t.Problem.Length > 0 ? $" ({SafeText.Line(t.Problem, 200)})" : ""),
@@ -41,7 +41,8 @@ public sealed partial class MainViewModel
     private void CheckTasks()
     {
         foreach (var t in _host.Tasks.Going.Where(t => t.ConnectionId is not null))
-            if (_host.Connections.Data.Connections.FirstOrDefault(c => c.Id == t.ConnectionId) is not { } c || c.KeyHash != t.Key || TaskRules.Refusal(TaskSettings, c, t.From) is not null)
+            if (_host.Connections.Data.Connections.FirstOrDefault(c => c.Id == t.ConnectionId) is not { } c || c.KeyHash != t.Key || TaskRules.Refusal(TaskSettings, c, t.From) is not null
+                || t.ChangesIn is { } folder && !TaskSettings.MayChange(folder))
                 TaskRunner.Stop(t, "its device may no longer run tasks");
     }
 
@@ -49,7 +50,7 @@ public sealed partial class MainViewModel
     private string? BeginTask(string agent, string folder, string goal, string? name, ModelGroup? group, Connection? by, string? from, out AgentTask? task)
     {
         task = null;
-        if (TaskSettings.Agents.FirstOrDefault(a => a.Name.Equals(agent, StringComparison.OrdinalIgnoreCase)) is not { } a || TaskRules.ArgsFor(a.Name, by is not null) is not { } args)
+        if (TaskSettings.Agents.FirstOrDefault(a => a.Name.Equals(agent, StringComparison.OrdinalIgnoreCase)) is not { } a || TaskRules.ArgsFor(a.Name, by is not null) is null)
             return $"No agent called \"{SafeText.Line(agent)}\" is approved for tasks.";
         if (!File.Exists(a.Path)) return $"{a.Name} isn't where it was any more. The user can approve it again in Task settings.";
         var place = TaskRules.FolderNames(TaskSettings.Folders).FirstOrDefault(f => f.Name.Equals(folder, StringComparison.OrdinalIgnoreCase));
@@ -57,10 +58,12 @@ public sealed partial class MainViewModel
         if (!Directory.Exists(place.Path)) return $"The folder {place.Name} isn't there any more.";
         if (TaskRules.FolderProblem(place.Path, McpClientConfig.Home, TaskRules.Closed(McpClientConfig.Home)) is not null)
             return $"The folder {place.Name} can't be used any more. The user can choose it again in Task settings.";
+        bool changes = by is not null && TaskSettings.MayChange(place.Path);
+        var args = TaskRules.ArgsFor(a.Name, by is not null, changes)!;
         if (goal.Trim().Length == 0) return "Say what to do.";
         if (goal.Length > TaskRules.MaxGoal) return $"The goal is too long: at most {TaskRules.MaxGoal:N0} characters.";
         var who = by?.Name ?? "you";
-        var t = new AgentTask(Guid.NewGuid().ToString("N"), SafeText.Line(string.IsNullOrWhiteSpace(name) ? $"Task for {a.Name}" : name.Trim(), WorkBook.MaxName), a.Name, place.Name, goal, by?.Id, who, from, by?.KeyHash ?? "");
+        var t = new AgentTask(Guid.NewGuid().ToString("N"), SafeText.Line(string.IsNullOrWhiteSpace(name) ? $"Task for {a.Name}" : name.Trim(), WorkBook.MaxName), a.Name, place.Name, goal, by?.Id, who, from, by?.KeyHash ?? "") { ChangesIn = changes ? place.Path : null };
         var ids = group?.Models.ToList();
         if (_host.Tasks.Start(t, a.Path, a.Sha256, args, place.Path, ids is null ? null
                 : ct => _gatewayUi.InvokeAsync(() => StartForTaskAsync(ids, $"the task {t.Name}", by, ct)).Task.Unwrap()) is { } no) return no;
@@ -90,6 +93,7 @@ public sealed partial class MainViewModel
                 {
                     ["agents"] = Names(TaskSettings.Agents.Where(a => TaskRules.ArgsFor(a.Name, true) is not null && File.Exists(a.Path)).Select(a => a.Name)),
                     ["folders"] = Names(TaskRules.FolderNames(TaskSettings.Folders).Select(f => f.Name)),
+                    ["foldersWhereFilesMayChange"] = Names(TaskRules.FolderNames(TaskSettings.Folders).Where(f => TaskSettings.MayChange(f.Path)).Select(f => f.Name)),
                     ["groups"] = Names(c.MayStart ? scope.Groups.Select(g => g.Name) : Array.Empty<string>()),
                 });
             case "list_tasks":
@@ -145,7 +149,7 @@ public sealed partial class MainViewModel
         if (Say(TaskSettings) != before) _host.Activity.Record("Task settings changed: " + Say(TaskSettings));
         CheckTasks();
 
-        static string Say(TaskSettings s) => $"agents: {(s.Agents.Count == 0 ? "none" : string.Join(", ", s.Agents.Select(a => a.Name)))}; folders: {(s.Folders.Count == 0 ? "none" : string.Join(", ", s.Folders))}; "
+        static string Say(TaskSettings s) => $"agents: {(s.Agents.Count == 0 ? "none" : string.Join(", ", s.Agents.Select(a => a.Name)))}; folders: {(s.Folders.Count == 0 ? "none" : string.Join(", ", s.Folders.Select(f => s.MayChange(f) ? f + " (devices' tasks may change files)" : f)))}; "
             + (!s.FromDevices ? "not from devices" : s.OwnNetwork ? "from devices you allow, also without a VPN" : "from devices you allow, over a VPN");
     }
 
