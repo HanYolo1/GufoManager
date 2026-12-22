@@ -52,17 +52,19 @@ public static class TaskRules
     /// The agents Gufo Manager can run by itself: each takes the goal on its standard input, so nothing a device sends is
     /// ever on a command line. Started here, each keeps its own permissions. Started by a device, it gets the options
     /// that hold it back: Claude Code without tool servers and without a mode that approves on its own (what its settings
-    /// always allow stays allowed), and Codex reading only.
+    /// always allow stays allowed). Codex isn't for devices: reading only, it can still read every file on this PC and use
+    /// the tool servers in its settings, and its documentation has no option against that.
     /// </summary>
-    private static readonly (string Name, string File, string[] Args, string[] FromDevice)[] Known =
+    private static readonly (string Name, string File, string[] Args, string[]? FromDevice)[] Known =
     {
         ("Claude Code", "claude.exe", new[] { "-p", Preface },
             new[] { "-p", Preface, "--permission-mode", "default", "--strict-mcp-config", "--mcp-config", """{"mcpServers":{}}""" }),
         ("Codex", "codex.exe", new[] { "exec", "--skip-git-repo-check", "-" },
-            new[] { "exec", "--sandbox", "read-only", "--skip-git-repo-check", "-" }),
+            null),
     };
     private const string Preface = "Do the task given on standard input.";
 
+    /// <summary>An agent's options; null for one Gufo Manager doesn't know, or one that devices can't start.</summary>
     public static IReadOnlyList<string>? ArgsFor(string agent, bool fromDevice) =>
         Known.FirstOrDefault(k => k.Name == agent) is { Name: not null } known ? fromDevice ? known.FromDevice : known.Args : null;
 

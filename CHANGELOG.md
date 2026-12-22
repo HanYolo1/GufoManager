@@ -10,7 +10,7 @@
 - **Connections**: each device, app and agent has its own key, permission (use, start, or also edit groups) and
   models. The key every device shared keeps working, as Existing devices.
 - **Work**: what your agents do, step by step, and **tasks**: a goal for Claude Code or Codex in a folder you
-  approved. Trusted devices can start them once you allow it (off by default, over a VPN, one at a time).
+  approved. Trusted devices can start Claude Code once you allow it (off by default, over a VPN, one at a time).
 - **Monitor**: live, requests, speed, usage, hardware and activity in one place.
 - **Models**: one library of Gufo's and your own models, recommended settings with reasons, and Move to Gufo.
 - **Privacy** lists what Gufo Manager keeps, each with Clear. What's asked and answered is never stored.

@@ -77,6 +77,26 @@
             </Setter>
         </Style>
 
+        <!-- Rows that open in place (Work, Requests, Activity): a quiet fill for the one that's open. -->
+        <Style x:Key="OpenItem" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AppFocus}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="8" Padding="12,6" Margin="0,1">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/></Trigger>
+                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- ================================================================ ONE SERVER'S SUB-PAGES
              Settings, Log and Speed for the server picked on the Overview (a ServerViewModel). -->
         <DataTemplate x:Key="ServerSettingsTemplate" DataType="{x:Type vm:ServerViewModel}">
@@ -2112,7 +2132,7 @@
                         <Button Content="Add a connection..." HorizontalAlignment="Left" Visibility="{Binding HasAgent, Converter={StaticResource FalseToVisible}}"
                                 Command="{Binding DataContext.Gateway.AddConnectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                     </StackPanel>
-                    <ListBox Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}" AutomationProperties.Name="Agents' tasks" Background="Transparent" BorderThickness="0"
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}" ItemContainerStyle="{StaticResource OpenItem}" AutomationProperties.Name="Agents' tasks" Background="Transparent" BorderThickness="0"
                              HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
                              Visibility="{Binding HasAny, Converter={StaticResource BoolToVis}}">
                         <ListBox.ItemTemplate>
@@ -2236,7 +2256,7 @@
                                     ToolTip="The last 500 requests, kept until Gufo Manager closes. Names, times and counts only: what was asked or answered is never kept."/>
                         </WrapPanel>
                         <TextBlock Grid.Row="1" Text="{Binding EmptyText}" Style="{StaticResource Hint}" Margin="0,4,0,0" Visibility="{Binding EmptyText, Converter={StaticResource TextToVisible}}"/>
-                        <ListBox Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}" AutomationProperties.Name="Requests" Background="Transparent" BorderThickness="0"
+                        <ListBox Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}" ItemContainerStyle="{StaticResource OpenItem}" AutomationProperties.Name="Requests" Background="Transparent" BorderThickness="0"
                                  HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
                                  Visibility="{Binding EmptyText, Converter={StaticResource TextToVisible}, ConverterParameter=invert}">
                             <ListBox.ItemTemplate>
@@ -2729,7 +2749,7 @@
                     </DockPanel>
                     <Grid Grid.Row="2">
                         <TextBlock Text="{Binding ActivityEmptyText}" Style="{StaticResource Hint}" Visibility="{Binding ActivityEmpty, Converter={StaticResource BoolToVis}}"/>
-                        <ListBox ItemsSource="{Binding ActivityRows}" AutomationProperties.Name="Activity" Background="Transparent" BorderThickness="0"
+                        <ListBox ItemsSource="{Binding ActivityRows}" ItemContainerStyle="{StaticResource OpenItem}" AutomationProperties.Name="Activity" Background="Transparent" BorderThickness="0"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True"
                                  Visibility="{Binding ActivityEmpty, Converter={StaticResource FalseToVisible}}">
                             <ListBox.ItemTemplate>

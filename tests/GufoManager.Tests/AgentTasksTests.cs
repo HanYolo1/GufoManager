@@ -43,7 +43,7 @@ public class AgentTasksTests
         foreach (var bad in new[] { @"C:\", @"C:\Users\me\", @"C:\Users", @"C:\Windows\System32", @"C:\Users\ME\AppData\Roaming\x", @"C:\Users\me\.claude", @"\\pc\share\x", @"C:\NOPE~1\x", @"C:\link\x", "notes" })
             Assert.True(Problem(bad) is not null, bad);
         Assert.Null(Problem(@"C:\Users\me\notes"));
-        Assert.Contains("read-only", TaskRules.ArgsFor("Codex", true)!);
+        Assert.Null(TaskRules.ArgsFor("Codex", true));   // it could read any file, and use its own tool servers
         Assert.Contains("--strict-mcp-config", TaskRules.ArgsFor("Claude Code", true)!);
     }
 

@@ -14,7 +14,14 @@ public sealed partial class TaskAgentChoice(TaskAgent agent, bool include, bool 
     public TaskAgent Agent { get; } = agent;
     public string Name => Agent.Name;
     /// <summary>The whole command, here and for a device.</summary>
-    public string Command => $"Started here: {System.IO.Path.GetFileName(Path)} {string.Join(" ", TaskRules.ArgsFor(Name, false) ?? Array.Empty<string>())}\nStarted by a device: {System.IO.Path.GetFileName(Path)} {string.Join(" ", TaskRules.ArgsFor(Name, true) ?? Array.Empty<string>())}";
+    public string Command
+    {
+        get
+        {
+            string Of(IReadOnlyList<string>? args) => args is null ? "not available" : $"{System.IO.Path.GetFileName(Path)} {string.Join(" ", args)}";
+            return $"Started here: {Of(TaskRules.ArgsFor(Name, false))}\nStarted by a device: {Of(TaskRules.ArgsFor(Name, true))}";
+        }
+    }
     /// <summary>The program that runs, and whether it's another than the one approved.</summary>
     public string Line => changed ? Path + "\nIt changed since you allowed it, perhaps with an update. Tick it to allow it as it is now." : Path;
     public string Path => Agent.Path;

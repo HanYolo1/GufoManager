@@ -88,7 +88,7 @@ public sealed partial class MainViewModel
                 static JsonArray Names(IEnumerable<string> names) => new(names.Select(n => (JsonNode)n!).ToArray());
                 return Json(new JsonObject
                 {
-                    ["agents"] = Names(TaskSettings.Agents.Where(a => File.Exists(a.Path)).Select(a => a.Name)),
+                    ["agents"] = Names(TaskSettings.Agents.Where(a => TaskRules.ArgsFor(a.Name, true) is not null && File.Exists(a.Path)).Select(a => a.Name)),
                     ["folders"] = Names(TaskRules.FolderNames(TaskSettings.Folders).Select(f => f.Name)),
                     ["groups"] = Names(c.MayStart ? scope.Groups.Select(g => g.Name) : Array.Empty<string>()),
                 });
