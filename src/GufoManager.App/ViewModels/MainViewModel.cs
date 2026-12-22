@@ -549,6 +549,13 @@ public sealed partial class MainViewModel : ObservableObject
         Models.FreeUpSpace = FreeUpSpaceCommand;
         Models.FindDuplicates = FindDuplicateModelsCommand;
         Models.AddOwnServerFor = AddOwnServer;
+        Models.MeasuredHere = () =>
+        {
+            var runs = TextServer.AllBenchmarkRuns();
+            // A run is kept under the name the server answered to.
+            return model => _host.Settings.Servers.Where(p => p.Model.Trim().Equals(model, StringComparison.OrdinalIgnoreCase)).Select(p => p.LastServedModel).Prepend(model)
+                .Where(n => n.Length > 0).Select(n => Core.Servers.Benchmarks.MeasuredText(runs, n)).FirstOrDefault(t => t.Length > 0) ?? "";
+        };
         // A server card's note (newer model files, Gufo's own build): the Models page shows it, and offers Update.
         host.ModelNoticeActed += n => { SelectedTab = Pages.Models; Models.ActOn(n); };
         // Entries can come from the poll's threads; the Activity page updates while it shows.
@@ -743,7 +750,13 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var log = s.LogFileFor(p);
             var info = new FileInfo(log);
-            if (!info.Exists) continue;
+            if (!info.Exists)
+            {
+                // Started elsewhere, so its log isn't here: it still shows as running.
+                Monitor.Look(p, UsageServerName(p, s), Array.Empty<GufoLogLine>(),
+                    uses.TryGetValue(p.Port, out var by) ? UsageTracker.Names(by, _host.ProgramName) : new HashSet<string>(), IsUp(p.Id), now);
+                continue;
+            }
             if (!_usageLogs.TryGetValue(log, out var cached) || cached.Length != info.Length || cached.Written != info.LastWriteTimeUtc)
             {
                 var lines = await Task.Run(() => GufoLog.Tail(log));

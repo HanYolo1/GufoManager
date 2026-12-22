@@ -36,7 +36,7 @@ public sealed partial class SamplerField : ObservableObject
 /// 0.41.0: one of the user's own models on the Bring your own model view: what its file says, and what goes with it
 /// (engine, speed-up, drafter, vision part, samplers). Every change is saved at once and applies at a server's next start.
 /// </summary>
-public sealed partial class OwnModelRowViewModel : ObservableObject
+public sealed partial class OwnModelRowViewModel : ObservableObject, ILibraryRow
 {
     private readonly Action _save;
     private bool _loading = true;
@@ -71,6 +71,20 @@ public sealed partial class OwnModelRowViewModel : ObservableObject
 
     public string SpokenName => Model.Name.Replace("_", "__", StringComparison.Ordinal);
     public string FileName => Path.GetFileName(Model.Path);
+
+    // ---- its row in the library
+    public string LibraryName => Name;
+    public string LibraryKind => "Your model";
+    private long? _bytes;
+    public long LibraryBytes => _bytes ??= Core.Servers.GgufFiles.AllParts(Model.Path).Sum(f => { try { return new FileInfo(f).Length; } catch (IOException) { return 0L; } });
+    public string EngineName => Engine.Text;
+    [ObservableProperty] private string _measured = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(UnusedVisible))] private string _unused = "";
+    public bool UnusedVisible => Unused.Length > 0 && UsedBy.Length == 0;
+    public string LibraryFacts => FileMissing ? "The file isn't there any more" : string.Join(" · ", new[] { LibraryKind, Info?.Quant ?? "", LibraryBytes > 0 ? Format.Size(LibraryBytes) : "" }.Where(s => s.Length > 0));
+    /// <summary>Gufo refused it before and doesn't any more.</summary>
+    public bool CanMoveToGufo { get; init; }
+
     public bool FileMissing => !File.Exists(Model.Path);
 
     /// <summary>"qwen4exp · 41 layers · 256 experts · Q8_0 · 60.9 GB · up to 1,048,576 tokens".</summary>
@@ -81,8 +95,7 @@ public sealed partial class OwnModelRowViewModel : ObservableObject
             if (FileMissing) return "The file isn't there any more: " + Model.Path;
             if (Info is null) return "Couldn't read the file's header.";
             var parts = new List<string> { Model.Shape.Length > 0 ? Model.Shape : Info.Shape };
-            var bytes = Core.Servers.GgufFiles.AllParts(Model.Path).Sum(f => { try { return new FileInfo(f).Length; } catch (IOException) { return 0L; } });
-            if (bytes > 0) parts.Add(Format.Size(bytes));
+            if (LibraryBytes > 0) parts.Add(Format.Size(LibraryBytes));
             if (Info.ContextLength > 0) parts.Add($"up to {Info.ContextLength:N0} tokens");
             parts.Add(Info.HasMtp ? "has an MTP block" : "no MTP block");
             return string.Join(" · ", parts.Where(p => p.Length > 0));
@@ -95,7 +108,7 @@ public sealed partial class OwnModelRowViewModel : ObservableObject
     partial void OnEngineChanged(OwnChoice value)
     {
         Model.Engine = value.Value.Length == 0 ? null : value.Value;
-        OnPropertyChanged(nameof(EngineNote)); OnPropertyChanged(nameof(OnGufo)); OnPropertyChanged(nameof(ShowGufoProblem));
+        OnPropertyChanged(nameof(EngineNote)); OnPropertyChanged(nameof(OnGufo)); OnPropertyChanged(nameof(EngineName)); OnPropertyChanged(nameof(ShowGufoProblem));
         Save();
     }
     public bool OnGufo => Model.Engine is null;
@@ -172,7 +185,7 @@ public sealed partial class OwnModelRowViewModel : ObservableObject
     }
 
     // ---- servers that use it
-    [ObservableProperty] private string _usedBy = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(UnusedVisible))] private string _usedBy = "";
 
     private void Save() { if (!_loading) _save(); }
 }
@@ -242,13 +255,26 @@ public sealed partial class ModelsViewModel
         var infos = await Task.Run(() => _host.Settings.OwnModels.ToDictionary(m => m.Id, m => TryRead(m.Path)));
         var known = await Task.Run(() => OwnModels.KnownTemplates(_host.Settings.GufoExe));
         OwnRows.Clear();
+        var could = new List<OwnModel>();
         foreach (var m in _host.Settings.OwnModels)
-            OwnRows.Add(new OwnModelRowViewModel(m, infos.GetValueOrDefault(m.Id), engines, _drafters, () => _host.Save(),
-                infos.GetValueOrDefault(m.Id) is { } i ? OwnModels.GufoTemplateProblem(i, known) : null));
+        {
+            var info = infos.GetValueOrDefault(m.Id);
+            var problem = info is null ? null : OwnModels.GufoTemplateProblem(info, known);
+            // Without its header, or Gufo's list, nothing can be said about it.
+            bool move = info is not null && known.Count > 0 && OwnModels.CanMoveToGufo(m, problem);
+            if (move && !m.ToldGufoRuns) { m.ToldGufoRuns = true; could.Add(m); }
+            OwnRows.Add(new OwnModelRowViewModel(m, info, engines, _drafters, () => _host.Save(), problem) { CanMoveToGufo = move });
+        }
+        if (could.Count > 0)
+        {
+            _host.Save();
+            _host.RaiseNotify("Gufo can run your model now", $"{string.Join(", ", could.Select(m => m.Name))}: moving to Gufo is on the Models page. Nothing changes until you do.", page: Pages.Models);
+        }
         ShowNicknames();
         RefreshOwnUsedBy();
         foreach (var f in FoundRows) f.Added = _host.Settings.OwnModels.Any(m => string.Equals(m.Path, f.Found.Path, StringComparison.OrdinalIgnoreCase));
         OnPropertyChanged(nameof(HasOwnRows));
+        FillLibrary();
     }
 
     /// <summary>"In groups: Coding" on each row.</summary>
@@ -458,5 +484,43 @@ public sealed partial class ModelsViewModel
         _host.Settings.OwnModels.Remove(row.Model);
         _host.Save();
         await RefreshOwnAsync();
+    }
+
+    /// <summary>Its engine, speed-up, vision part and samplers.</summary>
+    [RelayCommand] private void OpenOwnSettings() => View = ModelsView.Experimental;
+
+    /// <summary>Get models: what isn't in Gufo's catalog.</summary>
+    [RelayCommand]
+    private async Task LookOnThisPcAsync() { View = ModelsView.Experimental; await FindOwnModelsAsync(); }
+
+    /// <summary>Moves a model Gufo refused before from its other engine to Gufo, after asking; Undo moves it back.</summary>
+    [RelayCommand]
+    private async Task MoveToGufoAsync(OwnModelRowViewModel? row)
+    {
+        if (row is not { CanMoveToGufo: true } || row.Model.Engine is not { } engine) return;
+        var m = row.Model;
+        var setups = _host.Settings.Servers.Where(p => p.OwnModel == m.Id && p.Engine == engine).Select(p => (Of: p, p.ExtraArgs)).ToList();
+        if (setups.FirstOrDefault(s => s.Of.LastServedModel.Length > 0 && Core.Servers.ServerManager.PortInUse(s.Of.Port)).Of is { } busy)
+        { Shell.Info($"Stop {busy.DisplayName} first, then move it.", "Move to Gufo"); return; }
+        var from = row.EngineName;
+        if (!Shell.Confirm($"Run {m.Name} on Gufo instead of {from}?" + (row.Measured.Length > 0 ? $"\n\nOn {from} it measured {row.Measured} here. Measure it again on Gufo (Monitor, Speed) to compare." : "") +
+                (setups.Any(s => s.ExtraArgs.Length > 0) ? $"\n\nIts extra options are for {from}, so they're removed." : "") + "\n\nUndo moves it back.", "Move to Gufo")) return;
+        m.Engine = null;
+        foreach (var (p, _) in setups) { p.Engine = null; p.ExtraArgs = ""; }
+        await Done($"Moved {m.Name} from {from} to Gufo");
+        UndoBar.Instance.Offer($"{m.Name} runs on Gufo from its next start.", () =>
+        {
+            m.Engine = engine;
+            foreach (var (p, extra) in setups) { p.Engine = engine; p.ExtraArgs = extra; }
+            _ = Done($"Moved {m.Name} back to {from}");
+        });
+
+        async Task Done(string what)
+        {
+            _host.Save();
+            _host.Activity.Record(what);
+            await RefreshOwnAsync();
+            ModelsChanged?.Invoke();
+        }
     }
 }

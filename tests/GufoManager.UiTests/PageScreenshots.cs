@@ -138,7 +138,17 @@ public class PageScreenshots(AppUnderTest app)
         {
             if (AppUnderTest.Find(app.Window, "Stop Art", ControlType.Button) is not { } stop) return;
             ((InvokePattern)stop.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-            Assert.True(Wait(() => AppUnderTest.Find(app.Window, "Stop Art", ControlType.Button) is null ? app.Window : null) is not null, "The Art group didn't stop. " + app.ErrorLog());
+            // The fake server's log has a request in progress, so stopping it asks first.
+            bool said = false;
+            Assert.True(Wait(() =>
+            {
+                if (!said && AppUnderTest.Find(app.Window, "Yes", ControlType.Button) is { } yes)
+                {
+                    said = true;
+                    ((InvokePattern)yes.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                }
+                return AppUnderTest.Find(app.Window, "Stop Art", ControlType.Button) is null ? app.Window : null;
+            }) is not null, "The Art group didn't stop. " + app.ErrorLog());
         }
         StopPictures();
         var request = http.PostAsync($"http://127.0.0.1:{AppUnderTest.GatewayPort}/v1/chat/completions",

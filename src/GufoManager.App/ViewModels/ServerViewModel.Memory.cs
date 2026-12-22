@@ -40,15 +40,23 @@ public sealed partial class ServerViewModel
     /// <summary>Works out the line and the table again (after a settings change, or new GPU numbers).</summary>
     public void RefreshMemoryCalc()
     {
+        // The same as before stays as it is: this runs with every GPU reading.
+        var r = CalcMemory();
+        if (r is null || Recommended is null || !r.Lines.SequenceEqual(Recommended.Lines) || (r.Context, r.Sessions, r.SpeedUp) != (Recommended.Context, Recommended.Sessions, Recommended.SpeedUp))
+            Recommended = r;
+    }
+
+    private RecommendedSettings? CalcMemory()
+    {
         CalcEstimate = null;
-        if (!IsGufoText || _loading) { MemoryCalcText = ""; return; }
+        if (!IsGufoText || _loading) { MemoryCalcText = ""; return null; }
         // 0.60.2: Gufo streams this model's experts from the SSD into whatever GPU memory is free: nothing to calculate.
         if (_host.ModelStreams?.Invoke(Profile.Model) == true)
         {
             MemoryCalcText = "Gufo streams this model from the SSD: its dense part stays in GPU memory, and the experts fill what's " +
                              "free as a cache, so it runs even when it's bigger than the GPU, more slowly. Its memory isn't calculated here.";
             MemoryTable.Clear();
-            return;
+            return null;
         }
         var s = _host.Settings;
         var key = Profile.Model.Trim();
@@ -58,7 +66,7 @@ public sealed partial class ServerViewModel
         if (g is null || calc is null)
         {
             MemoryCalcText = ""; MemoryTable.Clear();
-            return;
+            return null;
         }
         var (shape, baseBytes, perToken, measured, assumed, measuredShape) = calc;
         long need = calc.Bytes, cache = calc.CacheBytes;
@@ -68,6 +76,8 @@ public sealed partial class ServerViewModel
         var plan = _host.GpuMemory;
         long own = Pid is { } pid ? _host.GpuBytesOf(pid) : 0;
         long? room = plan is { Total: > 0 } p ? (long)(p.Total * p.WarnPercent / 100.0) - Math.Max(0, Math.Max(p.Used, p.ServersBytes) - own) : null;
+        // With nothing measured the estimate is too rough to recommend from.
+        var recommended = !measured ? null : RecommendedSettings.For(Profile, g.ContextLength, (c, n) => ContextMemory.Estimate(baseBytes, perToken, new MemoryShape(c, n)), room, SpeedsHere());
         string RoomText(long bytes) => room is not { } r ? ""
             : bytes <= r ? $"fits under your {plan!.WarnPercent}% warning"
             : $"goes past your {plan!.WarnPercent}% warning, with what else uses the GPU now";
@@ -84,7 +94,7 @@ public sealed partial class ServerViewModel
         MemoryCalcOver = room is { } rr && need > rr;
         MemoryCalcTip = $"{source} Each token of context takes {perToken:N0} bytes per session (from the model file's header).";
 
-        if (!MemoryTableOpen) return;
+        if (!MemoryTableOpen) return recommended;
         var sessionCols = new List<int> { 1, 2, 4 };
         if (!sessionCols.Contains(sessions)) { sessionCols.Add(sessions); sessionCols.Sort(); }
         MemoryTableSessions.Clear();
@@ -103,6 +113,7 @@ public sealed partial class ServerViewModel
             }).ToList();
             MemoryTable.Add(new MemoryRow(ContextMemory.ContextLabel(ctx) + (ctx == g.ContextLength ? " (model's own)" : ""), cells));
         }
+        return recommended;
     }
 
     /// <summary>A click in the table: sets the context and sessions (saved and logged like typing them).</summary>
@@ -118,4 +129,42 @@ public sealed partial class ServerViewModel
     }
 
     [RelayCommand] private void ToggleMemoryTable() => MemoryTableOpen = !MemoryTableOpen;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RecommendedDiffers), nameof(HasRecommended), nameof(RecommendedTitle))]
+    private RecommendedSettings? _recommended;
+    public bool HasRecommended => Recommended is { Lines.Count: > 0 };
+    public bool RecommendedDiffers => Recommended?.Differs == true;
+    public string RecommendedTitle => RecommendedDiffers ? "Recommended for this PC" : "These are the recommended settings for this PC";
+
+    private (DateTime Stamp, List<SpeedResult> Of) _speeds;
+
+    /// <summary>This model's measured speeds; the file is read again only when it changed (this runs with every GPU reading).</summary>
+    private IEnumerable<SpeedResult> SpeedsHere()
+    {
+        DateTime stamp;
+        try { stamp = File.GetLastWriteTimeUtc(_speedTest.HistoryPath); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Array.Empty<SpeedResult>(); }
+        if (_speeds.Of is null || _speeds.Stamp != stamp) _speeds = (stamp, _speedTest.History());
+        var names = new[] { Profile.Model.Trim(), Profile.LastServedModel, ServedModel }.Where(n => n.Length > 0).ToList();
+        return _speeds.Of.Where(s => names.Contains(s.Model, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Takes the recommended context, sessions and speed-up; Undo puts back what was set.</summary>
+    [RelayCommand]
+    private void UseRecommended()
+    {
+        if (Recommended is not { Differs: true } r) return;
+        var before = Profile.Clone();
+        void Show() { _host.Save(); LoadFromProfile(); UpdatePendingRestart(); RefreshMemoryCalc(); }
+        Profile.Context = r.Context; Profile.Sessions = r.Sessions; Profile.Mtp = r.SpeedUp;
+        Show();
+        _host.Activity.Record($"{Name}: recommended settings (" + string.Join(", ", r.Lines.Where(l => l.Differs).Select(l => $"{l.Name.ToLowerInvariant()} {l.Value}")) + ")" + (IsRunning ? "; they apply from its next start" : ""));
+        UndoBar.Instance.Offer($"{Name} uses the recommended settings.", () =>
+        {
+            Profile.Context = before.Context; Profile.Sessions = before.Sessions; Profile.Mtp = before.Mtp;
+            Show();
+            _host.Activity.Record($"Undid the recommended settings of {Name}");
+        });
+    }
 }

@@ -33,7 +33,7 @@ public sealed partial class ModelPartViewModel : ObservableObject
     [ObservableProperty] private bool _isChosen;
 }
 
-public sealed partial class ModelRowViewModel : ObservableObject
+public sealed partial class ModelRowViewModel : ObservableObject, ILibraryRow
 {
     public CatalogModel Model { get; }
     public ModelRowViewModel(CatalogModel m, string status, Func<string, bool>? partInstalled = null, IReadOnlyList<string>? outdated = null,
@@ -77,6 +77,11 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public IReadOnlyList<ModelPartViewModel> Parts { get; }
 
     public string Id => Model.Id;
+    public string LibraryName => Name;
+    public string LibraryKind => Kind;
+    public long LibraryBytes => OnDiskBytes is > 0 and var b ? b : Model.DefaultBytes;
+    /// <summary>"52 tok/s, 41/50 questions", measured on this PC; "" when it wasn't.</summary>
+    [ObservableProperty] private string _measured = "";
     /// <summary>0.59.2: an optional part can be added (in the ... menu, under "Add an optional part").</summary>
     public bool HasAddableParts => Parts.Any(p => p.CanAdd);
     /// <summary>0.59.2: its nickname, shown beside its name; empty when it has none.</summary>
@@ -231,7 +236,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     partial void OnKindChanged(string value) => FilterCatalog();
     /// <summary>0.41.1: models whose files are missing don't count as installed; the title says how many need files.</summary>
     /// <summary>0.59.2: just the count; the banner and each row's tag say which need files.</summary>
-    public string InstalledTitle => $"Installed ({InstalledRows.Count})";
+    public string InstalledTitle => $"Library ({LibraryRows.Count})";
     /// <summary>0.59.0: one banner for every model with missing files, instead of a warning on each row.</summary>
     public bool HasRepairs => InstalledRows.Count(r => r.Missing.Count > 0) > 1;
     public string RepairAllText => InstalledRows.Where(r => r.Missing.Count > 0).ToList() is { Count: > 1 } rows
@@ -343,6 +348,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                 : "Gufo lists no models that work without an extra extension. Tick 'Also show models that need an extra extension' to see the others.";
             OnPropertyChanged(nameof(EmptyText));
             Split();
+            if (!ShowOwn && _host.Settings.OwnModels.Count > 0) await RefreshOwnAsync();   // on its own view it's read when that opens
             _ = MeasureDiskUseAsync(Rows.Where(r => r.Installed).ToList()).ContinueWith(t => App.LogError("Measuring the models' disk use failed", t.Exception!), TaskContinuationOptions.OnlyOnFaulted);
         }
         finally { Loading = false; }
@@ -357,6 +363,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         var dir = ModelsDir;
         var sizes = await Task.Run(() => installed.Select(r => DiskSpace.FolderBytes(Path.Combine(dir, r.Id))).ToList());
         for (int i = 0; i < installed.Count; i++) installed[i].OnDiskBytes = sizes[i];
+        if (InstalledSort == "Size, largest first") FillLibrary();
         var free = DiskSpace.FreeBytes(dir);
         var drive = DiskSpace.DriveOf(dir);
         var freeText = free is { } f ? $"{Format.Size(f)} free on {drive}." : "";
@@ -380,7 +387,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         foreach (var k in kinds) Kinds.Add(k);
         Kind = Kinds.Contains(kind) ? kind : ModelBrowse.AllKinds;
         FilterCatalog();
-        OnPropertyChanged(nameof(InstalledTitle));
+        FillLibrary();
         OnPropertyChanged(nameof(RepairAllText)); OnPropertyChanged(nameof(HasRepairs)); OnPropertyChanged(nameof(HasUpdates));
         var updates = InstalledRows.Count(r => r.HasUpdate);
         var broken = InstalledRows.Count(r => r.NeedsRepair);

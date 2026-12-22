@@ -66,6 +66,16 @@ public sealed class AppUnderTest : IDisposable
         {
             Dictionary<string, object?> Server(string id, string name, string kind, string model, int port, bool auto) => new()
             { ["Id"] = id, ["Name"] = name, ["Kind"] = kind, ["Model"] = model, ["Port"] = port, ["StartAutomatically"] = auto };
+            // One of the user's own models: a GGUF with just its header.
+            var own = Path.Combine(Root, "own", "My-Qwen4-fine-tune-Q8_0.gguf");
+            Directory.CreateDirectory(Path.GetDirectoryName(own)!);
+            using (var w = new BinaryWriter(File.Create(own)))
+            {
+                void Text(string s) { var b = System.Text.Encoding.UTF8.GetBytes(s); w.Write((ulong)b.Length); w.Write(b); }
+                w.Write("GGUF"u8); w.Write(3u); w.Write(0ul); w.Write(1ul);
+                Text("general.architecture"); w.Write(8u); Text("qwen4moe");
+            }
+            settings["OwnModels"] = new[] { new Dictionary<string, object?> { ["Id"] = "own1", ["Name"] = "My Qwen4 fine-tune", ["Path"] = own } };
             settings["Servers"] = new[]
             {
                 Server("text", "Test text", "Llm", "qwen27-q8", 39281, true),

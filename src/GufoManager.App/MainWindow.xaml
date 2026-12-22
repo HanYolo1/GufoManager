@@ -380,6 +380,24 @@
                                 </Border>
                             </ui:ResponsiveColumns>
 
+                            <!-- ===== Recommended for this PC: each with its reason; nothing changes until it's pressed -->
+                            <DockPanel Margin="0,14,0,0" Visibility="{Binding HasRecommended, Converter={StaticResource BoolToVis}}">
+                                <Button DockPanel.Dock="Right" Content="Use recommended" Command="{Binding UseRecommendedCommand}" Margin="12,0,0,0" VerticalAlignment="Top"
+                                        Visibility="{Binding RecommendedDiffers, Converter={StaticResource BoolToVis}}" ToolTip="Sets the context, sessions and speed-up below. Undo puts yours back."/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding RecommendedTitle}" FontWeight="SemiBold"/>
+                                    <ItemsControl ItemsSource="{Binding Recommended.Lines}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,0">
+                                                    <Run Text="{Binding Name, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding Value, Mode=OneWay}" FontWeight="SemiBold"/><Run Text=" · "/><Run Text="{Binding Reason, Mode=OneWay}"/>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DockPanel>
+
                             <!-- ===== 0.56.0 context calculator: what these settings need in GPU memory; a table to compare -->
                             <StackPanel Margin="0,12,0,0" Visibility="{Binding ShowMemoryCalc, Converter={StaticResource BoolToVis}}">
                                 <WrapPanel>
@@ -2705,9 +2723,9 @@
                         </Border>
                         <Grid>
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                                <ItemsControl ItemsSource="{Binding InstalledRows}" Focusable="False">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
+                                <ItemsControl ItemsSource="{Binding LibraryRows}" Focusable="False">
+                                    <ItemsControl.Resources>
+                                        <DataTemplate DataType="{x:Type vm:ModelRowViewModel}">
                                             <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="4,6,4,6">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
@@ -2717,6 +2735,9 @@
                                                     <StackPanel VerticalAlignment="Center">
                                                         <WrapPanel>
                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding Id}"/>
+                                                            <Border CornerRadius="4" Padding="6,1" Margin="0,0,8,0" VerticalAlignment="Center" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                                                                <TextBlock Text="Gufo" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip="What runs this model"/>
+                                                            </Border>
                                                             <TextBlock Text="{Binding Nickname, StringFormat='“{0}”'}" Style="{StaticResource Hint}" Margin="0,0,10,0" VerticalAlignment="Center"
                                                                        ToolTip="Its nickname in Gufo Manager (… menu, Nickname)" Visibility="{Binding Nickname, Converter={StaticResource TextToVisible}}"/>
                                                             <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" Background="{DynamicResource UsedByBackground}" VerticalAlignment="Center"
@@ -2743,6 +2764,8 @@
                                                         <!-- One line of details: size and files, the last check, the quality report -->
                                                         <WrapPanel Margin="0,1,0,0">
                                                             <TextBlock Text="{Binding Details}" Style="{StaticResource Hint}" Margin="0,0,12,0" ToolTip="{Binding SizeTip}" TextWrapping="Wrap"/>
+                                                            <TextBlock Text="{Binding Measured}" Style="{StaticResource Hint}" Margin="0,0,12,0" ToolTip="Measured on this PC (Monitor, Speed)"
+                                                                       Visibility="{Binding Measured, Converter={StaticResource TextToVisible}}"/>
                                                             <TextBlock Text="{Binding CheckText}" Style="{StaticResource Hint}" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center" ToolTip="{Binding CheckTip}"
                                                                        Visibility="{Binding CheckText, Converter={StaticResource TextToVisible}}"/>
                                                         </WrapPanel>
@@ -2817,7 +2840,55 @@
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:OwnModelRowViewModel}">
+                                            <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="4,6,4,6">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <WrapPanel>
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="460" ToolTip="{Binding Model.Path}"/>
+                                                            <Border CornerRadius="4" Padding="6,1" Margin="0,0,8,0" VerticalAlignment="Center" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                                                                <TextBlock Text="{Binding EngineName}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip="What runs this model"/>
+                                                            </Border>
+                                                            <Border CornerRadius="10" Padding="9,2" Margin="0,0,8,0" Background="{DynamicResource UsedByBackground}" VerticalAlignment="Center"
+                                                                    Visibility="{Binding UsedBy, Converter={StaticResource TextToVisible}}">
+                                                                <TextBlock Text="{Binding UsedBy}" FontSize="12" Foreground="{DynamicResource UsedByText}"/>
+                                                            </Border>
+                                                            <TextBlock Text="{Binding Unused}" Style="{StaticResource Hint}" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                                       Visibility="{Binding UnusedVisible, Converter={StaticResource BoolToVis}}" ToolTip="This model hasn't run for a while. Its file stays until you delete it."/>
+                                                        </WrapPanel>
+                                                        <WrapPanel Margin="0,1,0,0">
+                                                            <TextBlock Text="{Binding LibraryFacts}" Style="{StaticResource Hint}" Margin="0,0,12,0" ToolTip="{Binding Facts}" TextWrapping="Wrap"/>
+                                                            <TextBlock Text="{Binding Measured}" Style="{StaticResource Hint}" Margin="0,0,12,0" ToolTip="Measured on this PC (Monitor, Speed)"
+                                                                       Visibility="{Binding Measured, Converter={StaticResource TextToVisible}}"/>
+                                                            <TextBlock Text="Gufo can run it now" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                       Visibility="{Binding CanMoveToGufo, Converter={StaticResource BoolToVis}}"/>
+                                                        </WrapPanel>
+                                                    </StackPanel>
+                                                    <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0,0,0">
+                                                        <Button Content="Move to Gufo..." Margin="0,0,6,0" Visibility="{Binding CanMoveToGufo, Converter={StaticResource BoolToVis}}"
+                                                                Command="{Binding DataContext.Models.MoveToGufoCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                                        <Button Style="{StaticResource More}" ui:MenuButton.IsEnabled="True" Padding="12,0" AutomationProperties.Name="{Binding SpokenName, StringFormat='More for {0}'}"
+                                                                Tag="{Binding DataContext.Models, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                            <Button.ContextMenu>
+                                                                <ContextMenu>
+                                                                    <MenuItem Header="Model settings" Command="{Binding PlacementTarget.Tag.AddOwnServerCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                                    <MenuItem Header="Engine, speed-up and samplers" Command="{Binding PlacementTarget.Tag.OpenOwnSettingsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                                                    <MenuItem Header="Name..." Command="{Binding PlacementTarget.Tag.RenameOwnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                                    <MenuItem Header="Open its folder" Command="{Binding PlacementTarget.Tag.OpenOwnFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                                    <Separator/>
+                                                                    <MenuItem Header="Take it off the list..." Command="{Binding PlacementTarget.Tag.RemoveOwnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                                </ContextMenu>
+                                                            </Button.ContextMenu>
+                                                        </Button>
+                                                    </WrapPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.Resources>
                                 </ItemsControl>
                             </ScrollViewer>
                             <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="560"
@@ -2828,6 +2899,12 @@
 
                     <!-- ===== Get models -->
                     <DockPanel Grid.Row="1" Visibility="{Binding ShowCatalog, Converter={StaticResource BoolToVis}}">
+                        <DockPanel DockPanel.Dock="Bottom" Margin="2,10,0,0">
+                            <Button DockPanel.Dock="Right" Content="Look on this PC" Command="{Binding LookOnThisPcCommand}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                    ToolTip="Finds GGUF models in LM Studio's folder, the Hugging Face cache (Unsloth Studio's downloads are there too) and your folders. Nothing is downloaded."/>
+                            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Text="Everything above runs on Gufo. A model that isn't here can still run from its GGUF file, on llama.cpp if Gufo can't."/>
+                        </DockPanel>
                         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                             <TextBlock Text="Search" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="2,0,8,4"/>
                             <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="260" Margin="0,0,12,4" AutomationProperties.Name="Search models"
