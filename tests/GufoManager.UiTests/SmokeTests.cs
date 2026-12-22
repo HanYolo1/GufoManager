@@ -185,7 +185,7 @@ public sealed class AppUnderTest : IDisposable
         var tab = Find(Window, page, ControlType.TabItem)!;
         ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Thread.Sleep(400);
-        sub ??= page switch { "Connect" => "On this PC", "Settings" => "Options", _ => null };
+        sub ??= page switch { "Connect" => "On this PC", "Settings" => "Options", "Monitor" => "Live", _ => null };
         if (sub is not null && Find(Window, sub, ControlType.RadioButton) is { } view)
             ((SelectionItemPattern)view.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Thread.Sleep(400);
@@ -263,11 +263,7 @@ public class SmokeTests(AppUnderTest app)
         { "Run", "New group" },
         { "Models", "Get models" },
         { "Connect", "About connected apps" },
-        { "Usage", "Clear..." },
-        { "Benchmarks", "About benchmarks" },
-        { "Hardware", "About power modes" },
-        { "Activity", "Search activity" },
-        { "Privacy", "Only allow requests from this device" },
+        { "Monitor", "GPU now" },
         { "Settings", "Reset to defaults..." },
         { "Help", "Copy diagnostics" },
     };
@@ -277,7 +273,13 @@ public class SmokeTests(AppUnderTest app)
     {
         { "Connect", "Connections", "Add a connection..." },
         { "Connect", "Other devices", "About the Gateway" },
+        { "Monitor", "Requests", "Search requests" },
+        { "Monitor", "Speed", "About benchmarks" },
+        { "Monitor", "Usage", "Clear..." },
+        { "Monitor", "Hardware", "About power modes" },
+        { "Monitor", "Activity", "Search activity" },
         { "Settings", "Updates", "Check now" },
+        { "Settings", "Privacy", "Only allow requests from this device" },
         { "Connect", "On this PC", "About connected apps" },
         { "Settings", "Options", "Reset to defaults..." },
     };

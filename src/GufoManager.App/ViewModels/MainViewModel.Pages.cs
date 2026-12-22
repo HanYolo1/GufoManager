@@ -30,8 +30,65 @@ public sealed partial class MainViewModel
     [RelayCommand] private void ShowOtherDevices() => ConnectOther = true;
 
     // ---- Settings: "Options" and "Updates"
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(SettingsOptions))] private bool _settingsUpdates;
-    public bool SettingsOptions { get => !SettingsUpdates; set { if (value) SettingsUpdates = false; } }
+    private int _settings = Pages.Options;
+    public bool SettingsOptions { get => _settings == Pages.Options; set { if (value) ShowSettings(Pages.Options); } }
+    public bool SettingsUpdates { get => _settings == Pages.Updates; set { if (value) ShowSettings(Pages.Updates); } }
+    public bool SettingsPrivacy { get => _settings == Pages.Privacy; set { if (value) ShowSettings(Pages.Privacy); } }
+    private void ShowSettings(int view)
+    {
+        if (_settings == view) return;
+        _settings = view;
+        foreach (var n in new[] { nameof(SettingsOptions), nameof(SettingsUpdates), nameof(SettingsPrivacy) }) OnPropertyChanged(n);
+        Privacy.Shown(Showing(Pages.Privacy));
+    }
+
+    // ---- Monitor's views
+    public MonitorViewModel Monitor { get; }
+    private int _monitorView = Pages.Live;
+    public bool MonitorLive { get => _monitorView == Pages.Live; set { if (value) ShowMonitor(Pages.Live); } }
+    public bool MonitorRequests { get => _monitorView == Pages.Requests; set { if (value) ShowMonitor(Pages.Requests); } }
+    public bool MonitorSpeed { get => _monitorView == Pages.Benchmarks; set { if (value) ShowMonitor(Pages.Benchmarks); } }
+    public bool MonitorUsage { get => _monitorView == Pages.Usage; set { if (value) ShowMonitor(Pages.Usage); } }
+    public bool MonitorHardware { get => _monitorView == Pages.Hardware; set { if (value) ShowMonitor(Pages.Hardware); } }
+    public bool MonitorActivity { get => _monitorView == Pages.Activity; set { if (value) ShowMonitor(Pages.Activity); } }
+
+    /// <summary>Whether a place (a page, or a view of one) is what the window shows now.</summary>
+    private bool Showing(int place) => place switch
+    {
+        Pages.Options or Pages.Updates or Pages.Privacy => SelectedTab == Pages.Settings && _settings == place,
+        >= Pages.Live and <= Pages.Activity => SelectedTab == Pages.Monitor && _monitorView == place,
+        _ => SelectedTab == place,
+    };
+
+    private void ShowMonitor(int view)
+    {
+        if (_monitorView == view) return;
+        _monitorView = view;
+        foreach (var n in new[] { nameof(MonitorLive), nameof(MonitorRequests), nameof(MonitorSpeed), nameof(MonitorUsage), nameof(MonitorHardware), nameof(MonitorActivity) }) OnPropertyChanged(n);
+        MonitorShown();
+    }
+
+    /// <summary>A Monitor view opened or closed: it reads what it needs now, and the GPU only while that shows.</summary>
+    private void MonitorShown()
+    {
+        Hardware.Shown(Showing(Pages.Hardware) || Showing(Pages.Live));
+        Monitor.Refresh(Showing(Pages.Live) || Showing(Pages.Requests) || Showing(Pages.Benchmarks));
+        if (Showing(Pages.Usage)) Usage.Refresh();
+        if (Showing(Pages.Activity)) RefreshActivity();
+        if (Showing(Pages.Benchmarks)) TextServer.LoadBenchmarks();
+    }
+
+    /// <summary>A failed or slow request's lines in its server's log.</summary>
+    [RelayCommand]
+    private void OpenRequestLog(RequestRow? row)
+    {
+        if (row?.Of is not { ServerId: { } id } r || _host.Settings.FindServer(id) is not { } p) return;
+        SelectedOutside = null;
+        SelectedServer = p == TextServer.Profile ? TextServer : ExtraServer(p);
+        SelectedTab = Pages.Server;
+        ServerPage = ServerPage.Log;
+        SelectedServer.LogSearch = r.LogId;
+    }
     private bool AnyUpdate => Updates.UpdateAvailable || Updates.AppUpdateAvailable;
     /// <summary>A dot on Settings in the sidebar when Gufo or Gufo Manager has an update (Updates left the sidebar).</summary>
     public string SettingsNavBadge => AnyUpdate ? "•" : "";

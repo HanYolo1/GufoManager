@@ -448,10 +448,11 @@ public class GatewayTests
     public async Task A_request_counts_for_its_model_until_the_answer_ends_even_when_the_app_hangs_up()
     {
         var open = new TaskCompletionSource();
+        var connected = new TaskCompletionSource();
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        var server = Task.Run(async () => { using var c = await listener.AcceptTcpClientAsync(); await open.Task; });
+        var server = Task.Run(async () => { using var c = await listener.AcceptTcpClientAsync(); connected.TrySetResult(); await open.Task; });
         try
         {
             using var gw = new GatewayHost(0, _ => Task.FromResult(Now(Coding(), Text(true, port))));
@@ -462,13 +463,14 @@ public class GatewayTests
             for (int i = 0; i < 100 && gw.InFlightFor("text") == 0; i++) await Task.Delay(20);
             Assert.Equal(1, gw.InFlightFor("text"));
             Assert.False(gw.TryHold("text"));
+            await connected.Task.WaitAsync(TimeSpan.FromSeconds(20));   // cancelled before that, nobody ever connects
             cts.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
             for (int i = 0; i < 100 && gw.InFlightFor("text") > 0; i++) await Task.Delay(20);
             Assert.Equal(0, gw.InFlightFor("text"));
             Assert.True(gw.TryHold("text"));
         }
-        finally { open.TrySetResult(); await server; listener.Stop(); }
+        finally { open.TrySetResult(); listener.Stop(); try { await server; } catch (Exception ex) when (ex is SocketException or ObjectDisposedException) { } }
     }
 
     [Fact]

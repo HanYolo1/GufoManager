@@ -58,7 +58,12 @@ public class PageScreenshots(AppUnderTest app)
             AddConnection(Path.Combine(dir, $"{width}x{height}-{++n:00}-Connection-add.png"), Path.Combine(dir, $"{width}x{height}-{++n:00}-Connection-key.png"), "Test app " + width);
             Open("Run", "Overview");
             if (Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1")
+            {
                 Question(hwnd, Path.Combine(dir, $"{width}x{height}-{++n:00}-Run-Question.png"), start: width > 1280);
+                Open("Monitor", "Requests");
+                Thread.Sleep(2500);   // its next look at the logs
+                Save(hwnd, Path.Combine(dir, $"{width}x{height}-{++n:00}-Monitor-Requests-after.png"));
+            }
         }
         finally
         {
@@ -75,9 +80,10 @@ public class PageScreenshots(AppUnderTest app)
         yield return ("Connect", "Connections");
         yield return ("Connect", "On this PC");
         yield return ("Connect", "Other devices");
-        foreach (var page in new[] { "Privacy", "Usage", "Benchmarks", "Hardware", "Activity" }) yield return (page, null);
+        foreach (var sub in new[] { "Live", "Requests", "Speed", "Usage", "Hardware", "Activity" }) yield return ("Monitor", sub);
         yield return ("Settings", "Options");
         yield return ("Settings", "Updates");
+        yield return ("Settings", "Privacy");
         yield return ("Help", null);
     }
 
@@ -127,6 +133,14 @@ public class PageScreenshots(AppUnderTest app)
     private void Question(IntPtr hwnd, string path, bool start)
     {
         using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(90) };
+        // The other size's run may have started it: only a stopped model is asked about.
+        void StopPictures()
+        {
+            if (AppUnderTest.Find(app.Window, "Stop Art", ControlType.Button) is not { } stop) return;
+            ((InvokePattern)stop.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            Assert.True(Wait(() => AppUnderTest.Find(app.Window, "Stop Art", ControlType.Button) is null ? app.Window : null) is not null, "The Art group didn't stop. " + app.ErrorLog());
+        }
+        StopPictures();
         var request = http.PostAsync($"http://127.0.0.1:{AppUnderTest.GatewayPort}/v1/chat/completions",
             new System.Net.Http.StringContent("{\"model\":\"qwen-image-2.1-turbo\"}", System.Text.Encoding.UTF8, "application/json"));
         AutomationElement? Button(string text) => app.Window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))

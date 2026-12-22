@@ -69,7 +69,7 @@ public static class SlowCheck
             check.Add("GPU temperature and power: " + (now.Length > 0 ? "GPU " + now : "not reported"));
             if (g.Hottest is { } t && t >= HeatNote.Hot)
                 reasons.Add(new($"The GPU is hot ({t:N0} °C)", "At this heat it slows itself down to cool off.",
-                    "Give the PC more air, or measure a quieter power mode on the Hardware page", "Hardware"));
+                    "Give the PC more air, or measure a quieter power mode under Monitor > Hardware", "Hardware"));
         }
         else check.Add("GPU temperature and power: can't be read on this PC");
 

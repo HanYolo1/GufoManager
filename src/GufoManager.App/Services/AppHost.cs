@@ -218,7 +218,7 @@ public sealed class AppHost
             if (asking.Count > 0)
             {
                 Settings.OnlyThisDevice = false;
-                Activity.Record($"\"Only allow requests from this device\" (Privacy page) starts off, because {string.Join(", ", asking)} " +
+                Activity.Record($"\"Only allow requests from this device\" (Settings > Privacy) starts off, because {string.Join(", ", asking)} " +
                                 $"already {(asking.Count == 1 ? "asks" : "ask")} for a network address. Turn it on there to keep every server on this PC.");
             }
             Settings.OnlyThisDeviceChecked = true;

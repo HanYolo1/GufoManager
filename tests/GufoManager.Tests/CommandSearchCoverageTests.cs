@@ -51,6 +51,7 @@ public class CommandSearchCoverageTests
         ["RemoveRange"] = "a button on each network's own row (Connect > Other devices, Other devices)",
         ["NewKey"] = "the Existing devices row's menu on Connect",
         ["RemoveExistingKey"] = "the Existing devices row's menu on Connect",
+        ["OpenRequestLog"] = "a request's button under Monitor > Requests",
         ["EditConnection"] = "a connection's row on Connect",
         ["PauseConnection"] = "a connection's row menu on Connect",
         ["RenewConnection"] = "a connection's row menu on Connect",

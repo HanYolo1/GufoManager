@@ -26,10 +26,12 @@ public sealed partial class MainViewModel
         list.Add(new("Go to Connect: connections", "Page: phones, PCs, apps and agents with their own keys", () => { ConnectList = true; SelectedTab = Pages.Connect; }));
         Cmd("Add a connection...", "Connect: a phone, another PC, an app or an agent", Pages.Connect, Gateway.AddConnectionCommand);
         list.Add(new("Go to Connect: on this PC", "Page: set up apps on this PC", () => { ConnectOnPc = true; SelectedTab = Pages.Connect; }));
-        Go("Connect: other devices (Gateway)", Pages.Gateway); Go("Privacy", Pages.Privacy);
-        Go("Usage", Pages.Usage); Go("Benchmarks", Pages.Benchmarks); Go("Hardware", Pages.Hardware); Go("Activity", Pages.Activity);
-        list.Add(new("Copy the activity list", "Activity page", () => { SelectedTab = Pages.Activity; CopyActivityCommand.Execute(null); }));
-        list.Add(new("Go to Settings", "Page", () => { SettingsOptions = true; SelectedTab = Pages.Settings; }));
+        Go("Connect: other devices (Gateway)", Pages.Gateway); Go("Settings: privacy", Pages.Privacy);
+        Go("Monitor: live", Pages.Live); Go("Monitor: requests", Pages.Requests); Go("Monitor: speed and benchmarks", Pages.Benchmarks);
+        Go("Monitor: usage", Pages.Usage); Go("Monitor: hardware", Pages.Hardware); Go("Monitor: activity", Pages.Activity);
+        Cmd("Clear the list of requests", "Monitor > Requests", Pages.Requests, Monitor.ClearRequestsCommand);
+        list.Add(new("Copy the activity list", "Monitor > Activity", () => { SelectedTab = Pages.Activity; CopyActivityCommand.Execute(null); }));
+        list.Add(new("Go to Settings", "Page", () => SelectedTab = Pages.Options));
         Go("Settings: updates", Pages.Updates); Go("Help", Pages.Help);
 
         foreach (var s in TrayServers(showWindow, all: true))
@@ -104,9 +106,9 @@ public sealed partial class MainViewModel
         Cmd("Add Gufo Manager to Hermes...", "Connect apps, asks first", Pages.Connect, WriteMcpHermesCommand);
         Cmd("Add Gufo Manager to Continue...", "Connect apps, asks first", Pages.Connect, WriteMcpContinueCommand);
         Cmd("Add Gufo Manager to LM Studio...", "Connect apps, asks first", Pages.Connect, WriteMcpLmStudioCommand);
-        Cmd("Clear usage counts...", "Usage page, asks first", Pages.Usage, Usage.ClearCommand);
-        Cmd("Privacy check", "Privacy page: who can reach your servers, the firewall, what goes over the internet", Pages.Privacy, Privacy.RunCheckCommand);
-        Cmd("Measure a power mode...", "Hardware page: speed and power in Silent, Performance or Turbo", Pages.Hardware, Hardware.MeasureModeCommand);
+        Cmd("Clear usage counts...", "Monitor > Usage, asks first", Pages.Usage, Usage.ClearCommand);
+        Cmd("Privacy check", "Settings > Privacy: who can reach your servers, the firewall, what goes over the internet", Pages.Privacy, Privacy.RunCheckCommand);
+        Cmd("Measure a power mode...", "Monitor > Hardware: speed and power in Silent, Performance or Turbo", Pages.Hardware, Hardware.MeasureModeCommand);
         Act("Why is it slow?", "The text server: heat, power, other programs on the GPU, memory, context", () => WhySlowCommand.Execute(TextServer));
         Act("Undo the last change", "Ctrl+Z, while the Undo bar shows", () => Services.UndoBar.Instance.UndoNow());
         Cmd("Turn the Gateway on", "Connect > Other devices: one address for every Gufo server", Pages.Gateway, Gateway.TurnOnCommand);

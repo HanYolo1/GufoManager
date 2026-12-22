@@ -55,7 +55,7 @@ public class WeeklySummaryTests
             new ActivityEntry(Monday.AddDays(-1), "Gufo server stopped: Text model stopped by itself.", true),   // the week before
         };
         var w = WeeklySummary.Build(Monday, Array.Empty<UsageRow>(), a, null, Array.Empty<string>());
-        Assert.Equal("1 unexpected stop. The Activity page has each one.", Assert.Single(w.Lines, l => l.Topic == "Stops").Text);
+        Assert.Equal("1 unexpected stop. Monitor > Activity has each one.", Assert.Single(w.Lines, l => l.Topic == "Stops").Text);
         Assert.Equal("Gufo updated, Gufo Manager updated, 1 model download finished.", Assert.Single(w.Lines, l => l.Topic == "Updates").Text);
     }
 

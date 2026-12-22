@@ -63,7 +63,7 @@ public sealed partial class MainViewModel
         }
         // An answer that would name a model or group it can't use says less; Activity has the whole of it.
         return now.AllModels || !NamesOthers(result.Text, scope) ? result
-            : result with { Text = result.IsError ? "Gufo Manager didn't do that. Its Activity page on the PC says why." : "Done. list_models shows what runs." };
+            : result with { Text = result.IsError ? "Gufo Manager didn't do that. On the PC, Monitor > Activity says why." : "Done. list_models shows what runs." };
     }
 
     private bool NamesOthers(string text, ConnectionScope scope) =>

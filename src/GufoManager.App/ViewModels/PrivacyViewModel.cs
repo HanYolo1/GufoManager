@@ -103,7 +103,7 @@ public sealed partial class PrivacyViewModel : ObservableObject
         {
             case PrivacyAction.RestartServer: _restart(item.Port); break;
             case PrivacyAction.TurnOnThisDevice: OnlyThisDevice = true; break;
-            case PrivacyAction.OpenAgentTools or PrivacyAction.OpenUpdates: _goTo(Pages.Settings); break;
+            case PrivacyAction.OpenAgentTools or PrivacyAction.OpenUpdates: _goTo(Pages.Options); break;
             case PrivacyAction.OpenGateway: _goTo(Pages.Gateway); break;
         }
     }

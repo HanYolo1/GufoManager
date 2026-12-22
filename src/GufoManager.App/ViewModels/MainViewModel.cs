@@ -15,9 +15,9 @@ public enum ServerPage { Overview, Settings, Log, Benchmarks, Chat }
 /// <summary>The sidebar pages, in their order in MainWindow.xaml.</summary>
 public static class Pages
 {
-    public const int Server = 0, Connect = 1, Privacy = 2, Models = 3, Usage = 4, Benchmarks = 5, Hardware = 6, Activity = 7, Settings = 8, Help = 9;
-    /// <summary>Redesign: places that are now part of a page: Connect's "Other devices", and Settings' "Updates".</summary>
-    public const int Gateway = 100, Updates = 101;
+    public const int Server = 0, Connect = 1, Monitor = 2, Models = 3, Settings = 4, Help = 5;
+    /// <summary>Redesign: places that are part of a page: Connect's "Other devices", Settings' views, and Monitor's (Benchmarks is under Speed).</summary>
+    public const int Gateway = 100, Options = 101, Updates = 102, Privacy = 103, Live = 110, Requests = 111, Benchmarks = 112, Usage = 113, Hardware = 114, Activity = 115;
 }
 
 /// <summary>A coloured part of the GPU memory bar: who uses it, and its share of the total.</summary>
@@ -93,7 +93,8 @@ public sealed partial class MainViewModel : ObservableObject
         set
         {
             if (value == Pages.Gateway) { ConnectOther = true; value = Pages.Connect; }
-            else if (value == Pages.Updates) { SettingsUpdates = true; value = Pages.Settings; }
+            else if (value is Pages.Options or Pages.Updates or Pages.Privacy) { ShowSettings(value); value = Pages.Settings; }
+            else if (value is >= Pages.Live and <= Pages.Activity) { ShowMonitor(value); value = Pages.Monitor; }
             if (SetProperty(ref _selectedTab, value)) TabChanged(value);
         }
     }
@@ -267,7 +268,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>0.36.0: a server's "Add an engine..." opens Settings > Other engines; an engine switch updates the cards.</summary>
     private void WireEngines(ServerViewModel vm)
     {
-        vm.OpenEngines = () => { SelectedTab = Pages.Settings; Settings.ShowEngines(); };
+        vm.OpenEngines = () => { SelectedTab = Pages.Options; Settings.ShowEngines(); };
         vm.EngineSwitched += () => OtherServers.EnginesChanged();
     }
 
@@ -502,6 +503,7 @@ public sealed partial class MainViewModel : ObservableObject
         Updates = new UpdatesViewModel(host);
         Usage = new UsageViewModel(host);
         Hardware = new HardwareViewModel(host, () => TextServer);
+        Monitor = new MonitorViewModel(host);
         Privacy = new PrivacyViewModel(host, PrivacyServers, RestartOnPort, page => SelectedTab = page);
         Gateway = new GatewayViewModel(host, GatewayNow, GatewayStartAsync);
         WireGateway();
@@ -550,7 +552,7 @@ public sealed partial class MainViewModel : ObservableObject
         // A server card's note (newer model files, Gufo's own build): the Models page shows it, and offers Update.
         host.ModelNoticeActed += n => { SelectedTab = Pages.Models; Models.ActOn(n); };
         // Entries can come from the poll's threads; the Activity page updates while it shows.
-        host.Activity.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { if (SelectedTab == Pages.Activity) RefreshActivity(); });
+        host.Activity.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { if (Showing(Pages.Activity)) RefreshActivity(); });
         Updates.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(UpdatesViewModel.UpdateAvailable) or nameof(UpdatesViewModel.AppRelease)) NotifyUpdatesBadge(); };
         host.ConfirmStart = ConfirmStart;
         Models.GpuRoom = () => _memory is { } m ? (m.Total, m.Free) : _host.Settings.GpuTotalBytes > 0 ? (_host.Settings.GpuTotalBytes, Math.Max(0, _host.Settings.GpuTotalBytes - (GpuMemory.AdapterUsed() ?? 0))) : null;
@@ -584,13 +586,10 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (value == Pages.Models && !Models.Jobs.IsBusy) _ = Models.RefreshAsync();
         if (value == Pages.Connect) { Apps.Refresh(); RefreshSetupSources(); Main.RefreshInstalledApps(); _ = RunAppCheckAsync(notify: false); }
-        if (value == Pages.Usage) Usage.Refresh();
-        Hardware.Shown(value == Pages.Hardware);
-        Privacy.Shown(value == Pages.Privacy);
+        MonitorShown();
+        Privacy.Shown(Showing(Pages.Privacy));
         Gateway.Shown(value == Pages.Connect && !ConnectOnPc);
         if (value == Pages.Help) Settings.RefreshEnvironment();
-        if (value == Pages.Activity) RefreshActivity();
-        if (value == Pages.Benchmarks) TextServer.LoadBenchmarks();
     }
 
     private readonly DateTime _startedAt = DateTime.Now;
@@ -636,7 +635,7 @@ public sealed partial class MainViewModel : ObservableObject
             Dictionary<int, long>? gpu = null;
             Dictionary<int, double>? gpuUse = null;
             long? adapterUsed = null;
-            if (SelectedTab == Pages.Server && Clock.Due(_lastGpuLook, DateTime.Now, TimeSpan.FromSeconds(10)))
+            if ((SelectedTab == Pages.Server || Showing(Pages.Live)) && Clock.Due(_lastGpuLook, DateTime.Now, TimeSpan.FromSeconds(10)))
             {
                 _lastGpuLook = DateTime.Now;
                 (adapterUsed, gpu, gpuUse) = await Task.Run(() => (GpuMemory.AdapterUsed(), GpuMemory.ByProcess(), GpuUse.ByProcess()));
@@ -749,13 +748,18 @@ public sealed partial class MainViewModel : ObservableObject
                 _usageLogs[log] = cached = (info.Length, info.LastWriteTimeUtc, lines);
             }
             var names = uses.TryGetValue(p.Port, out var use) ? UsageTracker.Names(use, _host.ProgramName) : new HashSet<string>();
-            foreach (var r in _host.Usage.Check(p.Port, cached.Lines, names, now))
+            var server = UsageServerName(p, _host.Settings);
+            foreach (var r in _host.Usage.CheckAll(p.Port, cached.Lines, names, now))
             {
-                _host.UsageBook.Add(now, UsageServerName(p, _host.Settings), r);
+                Monitor.Add(p, server, r, now);
+                if (!r.Request.Ok) continue;
+                _host.UsageBook.Add(now, server, r, p.IsOtherEngine ? null : Updates.InstalledVersion);
                 added = true;
             }
+            Monitor.Look(p, server, cached.Lines, names, IsUp(p.Id), now);
         }
         if (added) { _host.UsageBook.Save(now); Usage.Refresh(); }
+        Monitor.Refresh(Showing(Pages.Live) || Showing(Pages.Requests) || Showing(Pages.Benchmarks));
     }
 
     /// <summary>What Gufo Manager found, for the summary window.</summary>

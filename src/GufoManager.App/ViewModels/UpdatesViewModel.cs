@@ -62,6 +62,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
     /// <summary>"What happened" is shown from the start of an update or rollback until the next check.</summary>
     [ObservableProperty] private bool _showLog;
     private string? _installedVersion;
+    public string? InstalledVersion => _installedVersion;
     private DateTime? _checkedAt;
 
     /// <summary>Raised after Gufo changed (update or rollback), so other tabs refresh.</summary>

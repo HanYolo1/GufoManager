@@ -46,6 +46,7 @@ public sealed partial class MainViewModel
         };
         Gateway.Served += r =>
         {
+            Monitor.FromGateway(r, r.ConnectionName ?? (r.From is { } device ? "device " + device : Gateway.AppName(r.ClientPort)));
             if (r.ServerId is { } used) _lastRequest[used] = DateTime.Now;
             if (r.ServerId is { } id && _gatewayStarted.ContainsKey(id)) _gatewayStarted[id] = DateTime.Now;
         };
