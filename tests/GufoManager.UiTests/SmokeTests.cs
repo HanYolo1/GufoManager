@@ -225,13 +225,25 @@ public sealed class AppUnderTest : IDisposable
     public void OpenPage(string page, string? sub = null)
     {
         if (page == "Run") { OpenServerPage(sub ?? "Overview"); return; }
-        var tab = Find(Window, page, ControlType.TabItem)!;
+        var tab = SidebarTab(page);
         ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Thread.Sleep(400);
         sub ??= page switch { "Connect" => "On this PC", "Settings" => "Options", "Monitor" => "Live", _ => null };
         if (sub is not null && Find(Window, sub, ControlType.RadioButton) is { } view)
             ((SelectionItemPattern)view.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Thread.Sleep(400);
+    }
+
+    /// <summary>A sidebar page's tab. Right after the window is resized it can be missing for a moment.</summary>
+    private AutomationElement SidebarTab(string page)
+    {
+        for (int i = 0; i < 40; i++)
+        {
+            if (Process.HasExited) throw new InvalidOperationException($"Gufo Manager closed by itself (code {Process.ExitCode}). {ErrorLog()}");
+            if (Find(Window, page, ControlType.TabItem) is { } tab) return tab;
+            Thread.Sleep(250);
+        }
+        throw new TimeoutException($"The sidebar's {page} didn't show for 10 seconds. {ErrorLog()}");
     }
 
     /// <summary>Redesign: a text model's settings button on the Run page (a "Ready to run" row's ›).</summary>
@@ -244,7 +256,7 @@ public sealed class AppUnderTest : IDisposable
 
     public void OpenServerPage(string sub)
     {
-        var tab = Find(Window, "Run", ControlType.TabItem)!;
+        var tab = SidebarTab("Run");
         ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Thread.Sleep(400);
         if (sub == "Overview")
