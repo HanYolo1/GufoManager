@@ -158,7 +158,7 @@ public partial class GroupBuilderWindow : Window
         FitBar.Maximum = Math.Max(1, _total);
         FitBar.Value = Math.Min(bytes, _total);
         if (picked.Count == 0) { FitText.Text = ""; return; }
-        if (_total <= 0) { FitText.Text = $"About {MemoryPlan.Gb(bytes)} in all."; return; }
+        if (_total <= 0) { FitText.Text = $"About {MemoryPlan.Gb(bytes)} GPU memory in all."; return; }
         var big = picked.MaxBy(_bytesOf)!;
         FitText.Text = bytes <= _total
             ? $"About {MemoryPlan.Gb(bytes)} of {MemoryPlan.Gb(_total)} GPU memory: fits."
