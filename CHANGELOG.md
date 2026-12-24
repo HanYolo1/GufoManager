@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.65.5
+
+- **Loading a settings file** never changes which Gufo runs: the Gufo folder stays as this PC has it, even when the
+  file's folder has a gufo.exe, and the Load window shows both, with **Change...** to pick another.
+- **MCP from other devices**: paths written with forward slashes (D:/My Models/..., //nas/...) and folder names with
+  an apostrophe are now left out whole too.
+
 ## 0.65.4
 
 - **Updating Gufo**: nothing can start a Gufo server while the update or a rollback swaps versions. Before, an app

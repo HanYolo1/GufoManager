@@ -8,7 +8,7 @@ using GufoManager.Core.Util;
 
 namespace GufoManager.App;
 
-/// <summary>A folder in the file that isn't on this PC, and the one used instead.</summary>
+/// <summary>A folder in the file that isn't used here (not on this PC, or Gufo's own), and the one used instead.</summary>
 public sealed partial class MoveFolderRow(MoveFolder folder) : ObservableObject
 {
     public MoveFolder Folder { get; } = folder;
@@ -34,7 +34,7 @@ public sealed partial class MoveModelRow(MoveModel model, bool isChecked) : Obse
 
 /// <summary>
 /// 0.42.0, "Moving to a new PC": what loading a saved settings file does here, before it's done. Folders that aren't
-/// on this PC keep this PC's own (or one the user picks), the user's own models are looked for again, and the other
+/// on this PC, and Gufo's folder, keep this PC's own (or one the user picks), the user's own models are looked for again, and the other
 /// PC's models can be ticked to download. "What changes" stays closed; the rest shows only when it has something.
 /// </summary>
 public partial class LoadSettingsWindow : Window
@@ -66,12 +66,12 @@ public partial class LoadSettingsWindow : Window
             ? $"{fileName}. {m.Describe()}."
             : $"{fileName}. This file has no list of models (it was saved by Gufo Manager 0.41 or older), so only the settings are loaded.";
 
-        _folders = SettingsMove.MissingFolders(current, imported, Directory.Exists, File.Exists).Select(f => new MoveFolderRow(f)).ToList();
+        _folders = SettingsMove.KeptFolders(current, imported, Directory.Exists).Select(f => new MoveFolderRow(f)).ToList();
         foreach (var f in _folders) SettingsMove.SetFolder(imported, f.Name, f.Used);
         Folders.ItemsSource = _folders;
         FoldersBox.Visibility = _folders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Refresh();
-        NothingToDo = Changes.Items.Count == 0 && _models.Count == 0 && Later.Items.Count == 0;
+        NothingToDo = Changes.Items.Count == 0 && _folders.Count == 0 && _models.Count == 0 && Later.Items.Count == 0;
     }
 
     /// <summary>Works out again what changes, which models to get and what's left by hand (after a folder change).</summary>

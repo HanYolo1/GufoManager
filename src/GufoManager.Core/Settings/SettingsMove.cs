@@ -23,7 +23,7 @@ public sealed class MoveInfo
         $"{Saved.ToString("HH:mm", CultureInfo.InvariantCulture)}" + (AppVersion.Length > 0 ? $" (Gufo Manager {AppVersion})" : "");
 }
 
-/// <summary>A folder in the file that isn't on this PC; this PC's own folder is used instead.</summary>
+/// <summary>A folder in the file that isn't on this PC, or Gufo's folder; this PC's own folder is used instead.</summary>
 public sealed record MoveFolder(string Name, string FromFile, string Here);
 
 /// <summary>A model the other PC had and this one hasn't: what it takes to download it.</summary>
@@ -63,18 +63,18 @@ public static class SettingsMove
     }
 
     /// <summary>
-    /// The folders in the file that aren't on this PC (for the Gufo folder: no gufo.exe in it). Those keep this
-    /// PC's own folder; a folder that's the same as here, or that exists, isn't listed.
+    /// The folders in the file that keep this PC's own: those that aren't on this PC, and the Gufo folder whenever it's
+    /// another one (0.65.5: gufo.exe runs from it, so only the user picks it, even when the file's folder has one).
+    /// Another folder that exists, or one that's the same as here, isn't listed.
     /// </summary>
-    public static List<MoveFolder> MissingFolders(AppSettings current, AppSettings imported, Func<string, bool> dirExists, Func<string, bool> fileExists)
+    public static List<MoveFolder> KeptFolders(AppSettings current, AppSettings imported, Func<string, bool> dirExists)
     {
         var list = new List<MoveFolder>();
         foreach (var (name, get, _, isGufo) in Folders())
         {
             var from = get(imported); var here = get(current) ?? "";
             if (string.IsNullOrWhiteSpace(from) || string.Equals(Norm(from), Norm(here), StringComparison.OrdinalIgnoreCase)) continue;
-            var there = isGufo ? fileExists(Path.Combine(from, "gufo.exe")) : dirExists(from);
-            if (!there) list.Add(new MoveFolder(name, from, here));
+            if (isGufo || !dirExists(from)) list.Add(new MoveFolder(name, from, here));
         }
         return list;
     }

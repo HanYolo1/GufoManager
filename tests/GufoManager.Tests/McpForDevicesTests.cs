@@ -130,6 +130,21 @@ public class McpForDevicesTests
         Assert.Equal("<path>/x.gguf", McpRedact.Text(@"C:\Users\Someone Else\My Models\x.gguf", null, null));
     }
 
+    [Theory]
+    [InlineData("open D:/My Models/Secret Project/x.gguf: no such file", "open <path>/x.gguf: no such file")]
+    [InlineData("context 64k, --mmproj D:/My Models/Secret Project/x.gguf", "context 64k, --mmproj <path>/x.gguf")]
+    [InlineData(@"open D:\My Models/Secret Project/x.gguf", "open <path>/x.gguf")]
+    [InlineData("open //nas/My Share/Secret Project/x.gguf: no", "open <path>/x.gguf: no")]
+    [InlineData("open C:/Users/Someone Else/My Models/x.gguf", "open <path>/x.gguf")]
+    [InlineData(@"'C:\O'Brien Secret\models\x.gguf' is missing", "'<path>/x.gguf' is missing")]
+    [InlineData(@"open D:\My O'Brien Files\x.gguf", "open <path>/x.gguf")]
+    // What isn't part of a path stays.
+    [InlineData("D:/m/x.gguf 61 tokens/s", "<path>/x.gguf 61 tokens/s")]
+    [InlineData(@"D:\m\x.gguf: 61 tokens/s", "<path>/x.gguf: 61 tokens/s")]
+    [InlineData("see https://example.com/a b/c and a / b, 12 tokens/s", "see https://example.com/a b/c and a / b, 12 tokens/s")]
+    public void Forward_slashes_and_apostrophes_leave_no_folder_behind(string text, string expected) =>
+        Assert.Equal(expected, McpRedact.Text(text, null, null));
+
     [Fact]
     public void Text_made_to_be_slow_is_redacted_quickly()
     {
@@ -145,6 +160,9 @@ public class McpForDevicesTests
             string.Concat(Enumerable.Repeat("gufo ", 32_000)),
             "gufo" + new string(' ', 160_000),
             new string(' ', 160_000) + @"\",
+            "C:/a" + string.Concat(Enumerable.Repeat(" b", 240_000)) + "/",
+            "C:/a" + string.Concat(Enumerable.Repeat(" b'b", 120_000)),
+            string.Concat(Enumerable.Repeat("//a", 80_000)),
         })
         {
             // The best of three tries: a busy build machine can stall one, but text that is really slow is slow each time.
