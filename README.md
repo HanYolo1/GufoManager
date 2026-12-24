@@ -44,9 +44,10 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
    user only, with no admin prompt.
 2. **First run.** Gufo Manager finds Gufo (or offers to install it into a folder you pick) and runs
    `gufo diagnose` once to check the PC.
-3. **Get a model.** The Models page opens: pick a model (its size shows first; most are 20 to 50 GB, so the
-   first download can take a while). Nothing downloads until you choose.
-4. **Run it.** On the Run page, press Run beside it under Ready to run.
+3. **Say what it's for.** Tick chatting, coding, voice, documents or images: Gufo Manager suggests the models and
+   shows their size (20 to 50 GB for most, so the first download can take a while). Nothing downloads until you
+   press Create and download. Or skip it and pick any model on the Models page.
+4. **Run it.** On the Run page, press Start on the group, or Run beside a model under Ready to run.
 5. **Connect your app.** On Connect, pick your app's tile: Connect sets it up for you, or Copy gives you its
    settings to paste.
 
@@ -57,7 +58,8 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
   used first; a status line that turns amber only when something needs you.
 - [Context calculator](docs/guide.md#servers): the GPU memory a context and sessions need, before you start.
 - [Groups](docs/guide.md#groups): switch sets of models in one click, after a one-line preview; Help
-  me pick suggests your models for each use; export and import without keys or addresses.
+  me pick suggests your models for each use, and starter groups suggest what to download; export and import without
+  keys or addresses.
 - [Benchmarks](docs/guide.md#benchmarks): speed and Gufo's quality check in one table, with run-to-run comparison.
 - [Blind A/B test](docs/guide.md#blind-ab-test): two servers answer the same message; pick the better one unseen.
 - [Why is it slow?](docs/guide.md#why-is-it-slow): heat, power mode, other programs, a full context, in plain words.

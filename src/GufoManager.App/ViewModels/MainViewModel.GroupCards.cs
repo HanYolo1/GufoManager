@@ -39,6 +39,10 @@ public sealed partial class MainViewModel
         _ => null,
     };
 
+    /// <summary>A stopped setup whose model isn't downloaded.</summary>
+    private bool MissingNow(ServerProfile p, List<ServerNow> now) =>
+        !p.IsOtherEngine && now.FirstOrDefault(x => x.Id == p.Id) is not { Running: true } && Models.Missing(p.Model);
+
     private void RefreshGroupCards(List<ServerNow> now)
     {
         var s = _host.Settings;
@@ -57,7 +61,9 @@ public sealed partial class MainViewModel
             bool fits = total == 0 || bytes <= total * (_memory?.WarnFraction ?? 1);
             if (!fits) mem += "  ·  too much to run all at once";
             var state = ModelGroups.State(g, now);
-            cards.Add(new GroupCard(g, state, ModelGroups.StateText(g, now), s.StartupGroupId == g.Id,
+            int missing = members.Count(x => MissingNow(x, now));
+            var stateText = ModelGroups.StateText(g, now) + (missing == 0 ? "" : missing == 1 ? "  ·  1 model not downloaded" : $"  ·  {missing} models not downloaded");
+            cards.Add(new GroupCard(g, state, stateText, s.StartupGroupId == g.Id,
                 members.Count == 0 ? "Edit it to choose its models." : string.Join(", ", members.Select(x => x.DisplayName)),
                 mem, fits, state != GroupState.Empty && ModelGroups.Switch(g, now).Stop.Count > 0, i > 0, i < s.Groups.Count - 1));
         }

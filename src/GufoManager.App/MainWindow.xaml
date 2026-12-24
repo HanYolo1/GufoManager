@@ -1021,6 +1021,13 @@
                                             <ContextMenu>
                                                 <MenuItem Header="Help me pick..." Command="{Binding HelpMePickCommand}"
                                                           ToolTip="Say what it's for (chatting, coding, voice...) and Gufo Manager suggests one of your models for each"/>
+                                                <MenuItem Header="Starter groups" ToolTip="Ready-made for one use. Suggests models to download where you have none; shows everything first.">
+                                                    <MenuItem Header="Chatting..." Command="{Binding StarterGroupCommand}" CommandParameter="{x:Static core:GroupUse.Chatting}"/>
+                                                    <MenuItem Header="Coding..." Command="{Binding StarterGroupCommand}" CommandParameter="{x:Static core:GroupUse.Coding}"/>
+                                                    <MenuItem Header="Voice..." Command="{Binding StarterGroupCommand}" CommandParameter="{x:Static core:GroupUse.Voice}"/>
+                                                    <MenuItem Header="Documents..." Command="{Binding StarterGroupCommand}" CommandParameter="{x:Static core:GroupUse.Documents}"/>
+                                                    <MenuItem Header="Images..." Command="{Binding StarterGroupCommand}" CommandParameter="{x:Static core:GroupUse.Images}"/>
+                                                </MenuItem>
                                                 <MenuItem Header="Copy what's running..." Command="{Binding NewGroupFromRunningCommand}"/>
                                                 <MenuItem Header="Start empty..." Command="{Binding NewEmptyGroupCommand}"/>
                                             </ContextMenu>
@@ -1033,7 +1040,7 @@
                                     <Button Content="Cancel" Command="{Binding CancelSwitchCommand}" VerticalAlignment="Center" AutomationProperties.Name="Cancel starting or switching"
                                             ToolTip="Stops before the next step; models already stopped or started stay so" Visibility="{Binding SwitchCancellable, Converter={StaticResource BoolToVis}}"/>
                                 </WrapPanel>
-                                <TextBlock Text="A group is a set of models you use together, such as Coding or Voice. Start them all at once." Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                <TextBlock Text="A group is a set of models you use together, such as Coding or Voice. Start them all at once. New group > Starter groups has ready-made ones." Style="{StaticResource Hint}" TextWrapping="Wrap"
                                            Visibility="{Binding NoGroups, Converter={StaticResource BoolToVis}}"/>
                                 <ItemsControl ItemsSource="{Binding GroupCards}" Focusable="False" AutomationProperties.Name="Groups">
                                     <ItemsControl.ItemsPanel>

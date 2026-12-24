@@ -54,6 +54,7 @@ public class PageScreenshots(AppUnderTest app)
             }
             Open("Run", "Overview");
             GroupEditor(Path.Combine(dir, $"{width}x{height}-{++n:00}-Group-editor.png"));
+            StarterGroup(Path.Combine(dir, $"{width}x{height}-{++n:00}-Starter-group.png"));
             Open("Connect", "Connections");
             AddConnection(Path.Combine(dir, $"{width}x{height}-{++n:00}-Connection-add.png"), Path.Combine(dir, $"{width}x{height}-{++n:00}-Connection-key.png"), "Test app " + width);
             Open("Run", "Overview");
@@ -108,6 +109,15 @@ public class PageScreenshots(AppUnderTest app)
         Save(new IntPtr(heading!.Current.NativeWindowHandle), path);
         Assert.True(AppUnderTest.Find(heading, "If the model isn't running", ControlType.ComboBox) is not null, "The group's rules don't show");
         Invoke(heading, "Cancel");
+        Thread.Sleep(400);
+    }
+
+    /// <summary>New group > Starter groups > Voice: what it would use and download; nothing is saved.</summary>
+    private void StarterGroup(string path)
+    {
+        var w = StarterGroupTests.OpenStarter(app, "Voice...");
+        Save(new IntPtr(w.Current.NativeWindowHandle), path);
+        Invoke(w, "Cancel");
         Thread.Sleep(400);
     }
 
@@ -236,7 +246,7 @@ public class PageScreenshots(AppUnderTest app)
         Thread.Sleep(200);
     }
 
-    private static void Save(IntPtr hwnd, string path)
+    internal static void Save(IntPtr hwnd, string path)
     {
         GetWindowRect(hwnd, out var r);
         int w = r.Right - r.Left, h = r.Bottom - r.Top;

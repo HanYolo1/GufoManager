@@ -19,9 +19,11 @@ The first start finds Gufo (on PATH, in `%LOCALAPPDATA%\Programs\Gufo` or in `C:
 the latest Gufo into a folder you pick. It then runs `gufo diagnose` once to check the PC, and shows a summary of
 what it found: Gufo's version, GPU memory, installed models, servers already running and where things are.
 
-**Get started** comes next: the Models page opens, with a note. Get a model there (its size shows first);
-nothing downloads until you choose one. Every model you install can run at once: Gufo Manager makes a setup for it
-by itself, with Gufo's recommended settings.
+**What will you use Gufo for?** comes next: tick one or more uses (chatting, coding, voice, documents, images) and
+Gufo Manager shows the [starter group](#starter-groups) it would make, with the size of each download. Nothing is
+added or downloaded until you press **Create and download**; **Skip** leaves everything as it is, and you can get any
+model on the Models page instead. Every model you install can run at once: Gufo Manager makes a setup for it by
+itself, with Gufo's recommended settings.
 
 **Finding your way.** The sidebar has five pages: **Run** (your models and groups), **Connect** (apps, agents and
 devices), **Work** (what your agents do), **Monitor** (live, requests, speed, usage, hardware, activity) and
@@ -30,8 +32,8 @@ sidebar's foot shows the model apps use; click it to open its page. Help for a c
 
 Then:
 
-1. Wait for the download on the **Models** page to finish.
-2. On the **Run** page, press **Run** beside the model under "Ready to run" (or switch to a group).
+1. Wait for the downloads on the **Models** page to finish.
+2. On the **Run** page, press **Start** on your group, or **Run** beside a model under "Ready to run".
 3. Open its "..." menu > **Test chat** and send a message to check it answers.
 4. On **Connect**, pick your app's tile, or copy the address.
 
@@ -191,13 +193,33 @@ Undo).
   to switch at once; a switch that would cut off a request or pass your GPU memory warning always asks.
 - **New group**: **Help me pick** asks what it's for and suggests one of your installed models for each need, with
   the memory that takes and, where you measured them, their speed and quality on this PC. **Copy what's running**
-  saves what runs now; **Start empty** opens the editor.
+  saves what runs now; **Start empty** opens the editor. **Starter groups** suggest downloads too (see below).
 - **When an app asks for one of these models** (in the group's editor) says what happens if it isn't running (start
   it, ask you, or refuse), if it doesn't fit in GPU memory (ask, stop the least recently used, or refuse) and if
   you don't answer. Requests wait in a queue meanwhile. **Wait for my answer** and **Apps may stop models I
   started** are in the "..." menu.
 - **Export and import.** A group's file holds its name and each model's run settings, never keys, addresses,
   ports, folders, engines or extra options. Importing starts nothing and can be undone.
+
+### Starter groups
+
+**New group > Starter groups** makes a group for one use when you don't have the models for it yet. It opens the same
+window as Help me pick, with that use ticked. Your own models come first; a need none of them can do (you have none of
+that type, or none that fits the GPU) gets one to download. Gufo's catalog doesn't say which model suits which use, so
+these are Gufo Manager's suggestions, not Gufo's:
+
+| Starter | Models, where you have none |
+| --- | --- |
+| Chatting, Coding | Text: Qwen4 35B-A3B (Q4) |
+| Voice | Text, speech to text: Qwen3-ASR, text to speech: Qwen3-TTS |
+| Documents | Text, embeddings: EmbeddingGemma 2, reranker: Qwen3-Reranker 0.6B |
+| Images | Image: Qwen-Image 2.1 Turbo |
+
+When the whole group wouldn't fit the GPU with it, or the GPU's memory isn't known yet, the text model is Qwen3.8 27B
+(Q4) instead. Change any model, or pick **Leave out** to skip a download. The window says how much is downloaded and
+how much space is free. **Create and download** adds the group and queues the downloads on the Models page; nothing
+starts by itself, and your other groups and model settings stay as they are. **Undo** takes the group back and stops
+its downloads. Until a model is there, the group's card says it isn't downloaded.
 
 ## Models
 

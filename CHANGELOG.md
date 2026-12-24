@@ -5,6 +5,10 @@
 - **Five pages**: Run, Connect, Work, Monitor and Models, with Privacy in Settings.
 - **Groups** replace task profiles: sets of models that run together, on the Run page. A model can be in several.
   Your profiles become groups. **Going back to 0.65.4 loses groups made or changed since.**
+- **Starter groups** replace the starter profiles: Chatting, Coding, Voice, Documents and Images, under New group on the
+  Run page and at the first start. They use your models where they fit and suggest one to download where you have none;
+  nothing is added or downloaded before you press Create, and Undo takes it back. Contexts are no longer set per use.
+- A group whose models aren't all downloaded says so on its card, and switching to it asks first.
 - **Starting on request**: each group says what happens when an app asks for a model that isn't running or doesn't
   fit: start it, ask you, make room or refuse. Requests wait in a queue.
 - **Connections**: each device, app and agent has its own key, permission (use, start, or also edit groups) and

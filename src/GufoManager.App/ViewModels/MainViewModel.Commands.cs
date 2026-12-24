@@ -1,3 +1,4 @@
+using GufoManager.Core.Servers;
 using GufoManager.Core.Settings;
 
 namespace GufoManager.App.ViewModels;
@@ -85,6 +86,8 @@ public sealed partial class MainViewModel
         void Cmd(string title, string hint, int page, System.Windows.Input.ICommand command) =>
             list.Add(new(title, hint, () => { SelectedTab = page; if (command.CanExecute(null)) command.Execute(null); }));
         Cmd("New group: help me pick...", "Run page", Pages.Server, HelpMePickCommand);
+        foreach (var use in Enum.GetValues<GroupUse>())
+            Act($"New group: starter for {GroupPicker.UseName(use)}...", "Shows its models and downloads first", () => { SelectedTab = Pages.Server; StarterGroupCommand.Execute(use); });
         Cmd("New group: copy what's running...", "Run page", Pages.Server, NewGroupFromRunningCommand);
         Cmd("New group: start empty...", "Run page", Pages.Server, NewEmptyGroupCommand);
         Cmd("Import a group...", "Run page", Pages.Server, ImportGroupCommand);

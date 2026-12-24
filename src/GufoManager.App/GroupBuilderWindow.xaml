@@ -5,8 +5,8 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <DockPanel Margin="24">
         <StackPanel DockPanel.Dock="Top">
-            <TextBlock Text="Help me pick" FontSize="20" FontWeight="SemiBold"/>
-            <TextBlock TextWrapping="Wrap" Opacity="0.85" Margin="0,4,0,0"
+            <TextBlock x:Name="Heading" Text="Help me pick" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Intro" TextWrapping="Wrap" Opacity="0.85" Margin="0,4,0,0"
                        Text="What is this group for? Gufo Manager suggests one of your installed models for each need. Change any of them."/>
             <ItemsControl x:Name="UseBoxes" Focusable="False" Margin="0,12,0,0" AutomationProperties.Name="What it's for">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -20,7 +20,7 @@
         </StackPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
-                <Button Content="Cancel" IsCancel="True" MinWidth="96" Margin="0,0,8,0"/>
+                <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" MinWidth="96" Margin="0,0,8,0"/>
                 <Button x:Name="CreateButton" Content="Create" IsDefault="True" Click="Create_Click" MinWidth="120" Style="{StaticResource Primary}"
                         ToolTip="Saves the group. Nothing starts until you switch to it."/>
             </StackPanel>
@@ -32,6 +32,7 @@
         <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <TextBlock x:Name="FitText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             <ProgressBar x:Name="FitBar" Height="6" Margin="0,6,0,0" MaxWidth="360" HorizontalAlignment="Left" Width="360" AutomationProperties.Name="GPU memory this group takes"/>
+            <TextBlock x:Name="DownloadText" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
             <TextBlock x:Name="Problem" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,12,0,0">
