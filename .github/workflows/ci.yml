@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    # fresh-redesign: pull requests into the redesign get the same checks.
     branches: [main, fresh-redesign]
 
 permissions:
