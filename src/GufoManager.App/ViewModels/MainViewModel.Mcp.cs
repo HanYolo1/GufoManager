@@ -12,7 +12,7 @@ namespace GufoManager.App.ViewModels;
 
 /// <summary>
 /// 0.13.0: Gufo Manager's MCP server. Agents read what runs (list_models, memory_use, list_groups); with the
-/// user's OK in Settings they can also start and stop servers and switch groups, within the same limits as
+/// user's OK on the Connect page they can also start and stop servers and switch groups, within the same limits as
 /// a group switch: never a server started elsewhere, never one that's busy, never past the GPU memory warning.
 /// </summary>
 public sealed partial class MainViewModel
@@ -39,9 +39,7 @@ public sealed partial class MainViewModel
         StopMcp();
         var s = _host.Settings;
         _mcp ??= new McpServer(new LiveMcpTools(this, Dispatcher.CurrentDispatcher), AppVersion.Replace("Gufo Manager ", ""), McpInstructions);
-        var control = !s.McpControl ? "Starting, stopping and group switches are off (turn them on in Settings)."
-            : s.McpTokenAsked ? "Starting, stopping and group switches are on, for apps with the token."
-            : "Starting, stopping and group switches are on.";
+        Gateway.ToolsProblem = "";
         if (!s.McpEnabled)
         {
             McpOn = false;
@@ -54,7 +52,7 @@ public sealed partial class MainViewModel
         var host = new McpHttpHost(s.McpPort, (text, authorized, ct) => server.HandleTextAsync(text, new McpCaller
         {
             Authorized = authorized,
-            CanManage = _host.Settings.McpManage,
+            CanManage = AgentAccess.Programs(_host.Settings) == ToolAccess.Edit,
             OnControl = (tool, arg, r, outcome) =>
             {
                 if (outcome == McpOutcome.Done || McpServer.Tools.FirstOrDefault(t => t.Name == tool) is not { Manage: true }) return;
@@ -67,13 +65,13 @@ public sealed partial class MainViewModel
             host.Start();
             _mcpHost = host;
             McpOn = true;
-            McpStatus = $"On at {McpUrl} (this PC only). {control}";
+            McpStatus = $"On at {McpUrl} (this PC only). What agents may do is under Connections.";
         }
         catch (SocketException e)
         {
             host.Dispose();
             McpOn = false;
-            McpStatus = $"Couldn't use port {s.McpPort}: {ServerManager.PortProblem(s.McpPort, e)}. Pick another port in Settings.";
+            McpStatus = Gateway.ToolsProblem = $"Couldn't use port {s.McpPort} for the agent tools: {ServerManager.PortProblem(s.McpPort, e)}. Pick another port under Connections, Programs without a connection.";
         }
         OnPropertyChanged(nameof(McpUrl));
     }
@@ -97,12 +95,13 @@ public sealed partial class MainViewModel
                 // An agent working for a device may know this PC's own endpoint: that gives it no more than its device has.
                 !caller.Remote && McpServer.Tools.Any(t => t.Name == name && t.Control) && vm._host.Tasks.Going.Any(t => t.ConnectionId is not null)
                     ? Task.FromResult(McpToolResult.Error("Not while a task from another device goes on. Apps with their own connection can, and so can you in Gufo Manager."))
-                    : vm.McpCallAsync(name, arguments, caller.Remote)).Task.Unwrap();
+                    : vm.McpCallAsync(name, arguments, caller.Remote ? vm.Gateway.AccessNow.Tools : AgentAccess.Programs(vm._host.Settings), caller.Remote)).Task.Unwrap();
     }
 
     private static McpToolResult Json(JsonNode node) => new(node.ToJsonString(McpJson.Indented));
 
-    private async Task<McpToolResult> McpCallAsync(string name, JsonObject args, bool remote = false, ConnectionScope? scope = null)
+    /// <param name="may">What the caller may do: programs on this PC, devices with the shared key and connections each have their own.</param>
+    private async Task<McpToolResult> McpCallAsync(string name, JsonObject args, ToolAccess may, bool remote = false, ConnectionScope? scope = null)
     {
         switch (name)
         {
@@ -111,15 +110,15 @@ public sealed partial class MainViewModel
                 var directory = BuildServerDirectory(managerRunning: true, scope);
                 return new McpToolResult(remote ? McpRedact.Json(JsonNode.Parse(directory))!.ToJsonString(McpJson.Indented) : directory);
             case "memory_use": return await McpMemoryAsync();
-            case "list_groups": return McpGroups(remote, scope);
+            case "list_groups": return McpGroups(may >= ToolAccess.Start, remote, scope);
             case "recent_errors": return await McpRecentErrorsAsync(McpServer.Arg(args, "name") is { } en ? SetupIdFor(en) ?? en : null, remote, scope);
             case "benchmark_results": return await McpBenchmarksAsync(McpServer.Arg(args, "model"));
             case "model_updates": return McpModelUpdates();
             case "settings_advice": return await McpAdviceAsync(McpServer.Arg(args, "name") is { } an ? SetupIdFor(an) ?? an : null, scope);
         }
-        if (!_host.Settings.McpControl) return McpToolResult.Error(McpServer.ControlOff);
+        if (may < ToolAccess.Start) return McpToolResult.Error(McpServer.ControlOff);
         if (_switching) return McpToolResult.Error("A group switch is running in Gufo Manager. Try again once it's done.");
-        if (ManageTools.Contains(name)) return McpManage(name, args, remote);
+        if (ManageTools.Contains(name)) return may < ToolAccess.Edit ? McpToolResult.Error(McpServer.ManageOff) : McpManage(name, args, remote);
         return name switch
         {
             "start_model" => McpServer.Arg(args, "name") is { } n ? (SetupIdFor(n) is { } id ? await McpStartAsync(id) : McpToolResult.Error(NotFound(n)))
@@ -285,7 +284,7 @@ public sealed partial class MainViewModel
     }
 
     /// <param name="remote">For another device: names and text with paths taken out, as for list_models.</param>
-    private McpToolResult McpGroups(bool remote = false, ConnectionScope? scope = null)
+    private McpToolResult McpGroups(bool mayStart, bool remote = false, ConnectionScope? scope = null)
     {
         var now = ServersNow(details: false);
         var groups = scope?.Groups ?? _host.Settings.Groups;
@@ -321,7 +320,7 @@ public sealed partial class MainViewModel
         {
             ["activeGroup"] = active?.Name,
             ["groups"] = list,
-            ["controlToolsOn"] = scope?.MayStart ?? _host.Settings.McpControl,
+            ["controlToolsOn"] = mayStart,
         };
         return Json(remote ? McpRedact.Json(result)! : result);
     }
@@ -463,7 +462,7 @@ public sealed partial class MainViewModel
     private bool McpHttpUsable()
     {
         if (!McpUseHttp || _host.Settings.McpEnabled) return true;
-        TextServer.CopiedText = "The MCP endpoint is turned off in Settings: turn it on, or choose \"Start Gufo Manager as a program\".";
+        TextServer.CopiedText = "Agent tools are turned off under Connections: turn them on, or choose \"Start Gufo Manager as a program\".";
         return false;
     }
 

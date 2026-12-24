@@ -28,6 +28,8 @@ public sealed partial class MainViewModel
     }
     /// <summary>The link from On this PC's manual setup to the other devices' addresses (shown on Other devices only).</summary>
     [RelayCommand] private void ShowOtherDevices() => ConnectOther = true;
+    /// <summary>The link from Other devices to what each one may do.</summary>
+    [RelayCommand] private void ShowConnections() => ConnectList = true;
 
     // ---- Settings: "Options" and "Updates"
     private int _settings = Pages.Options;

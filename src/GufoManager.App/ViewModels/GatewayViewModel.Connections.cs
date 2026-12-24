@@ -24,7 +24,7 @@ public sealed partial class GatewayViewModel
 {
     public ObservableCollection<ConnectionRow> Connections { get; } = new();
     public bool HasConnections => Connections.Count > 0;
-    public bool NoConnections => !HasConnections && !HasExistingKey;
+    public bool NoConnections => !HasConnections && !HasExisting;
     public int Waiting => _asking.Count;
     /// <summary>Connections that used their key for the first time, and from where.</summary>
     private readonly Dictionary<string, string> _asking = new();
@@ -37,16 +37,6 @@ public sealed partial class GatewayViewModel
     public bool CanLetIn => HasConnections && _host.Connections.Problem is null && ConnectionsNote.Length > 0;
 
     public bool HasExistingKey => _host.Connections.Data.ExistingKeyHash is not null;
-    public string ExistingText
-    {
-        get
-        {
-            var a = AccessNow;
-            var may = a.ManageInEffect ? "start, stop, switch and edit" : a.McpControlInEffect ? "start, stop and switch" : a.Mcp ? "use models, read the tools" : "use models";
-            return $"One shared key from before connections  ·  all models  ·  {may}";
-        }
-    }
-
     private List<Connection> Saved => _host.Connections.Data.Connections;
 
     private void RefreshConnections()
@@ -60,8 +50,9 @@ public sealed partial class GatewayViewModel
                 : !c.Approved ? "Waiting for its first use" : "",
             _asking.ContainsKey(c.Id), c.Paused)).ToList();
         if (!rows.SequenceEqual(Connections)) { Connections.Clear(); foreach (var r in rows) Connections.Add(r); }
-        foreach (var n in new[] { nameof(HasConnections), nameof(NoConnections), nameof(ConnectionsNote), nameof(CanLetIn), nameof(HasExistingKey), nameof(ExistingText), nameof(Waiting), nameof(NavBadge), nameof(NavBadgeTip) })
+        foreach (var n in new[] { nameof(HasConnections), nameof(NoConnections), nameof(ConnectionsNote), nameof(CanLetIn), nameof(HasExistingKey), nameof(HasExisting), nameof(ExistingName), nameof(ExistingText), nameof(ProgramsText), nameof(Waiting), nameof(NavBadge), nameof(NavBadgeTip) })
             OnPropertyChanged(n);
+        RemoveExistingKeyCommand.NotifyCanExecuteChanged();
     }
 
     private static string Ago(DateTime t) => t.Date == DateTime.Today ? "at " + t.ToString("t", CultureInfo.CurrentCulture) : t.ToString("d MMM", CultureInfo.CurrentCulture);
@@ -235,7 +226,7 @@ public sealed partial class GatewayViewModel
         ShowKeyOnce(new Connection { Name = "Existing devices", Kind = ConnectionKind.Device }, key);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasExistingKey))]
     private void RemoveExistingKey()
     {
         if (!Shell.ConfirmRisky("Every device that uses the shared key loses access at once. Add a connection for each one you still use. Remove the shared key?", "Existing devices")) return;

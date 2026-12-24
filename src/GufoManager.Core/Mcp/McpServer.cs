@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace GufoManager.Core.Mcp;
 
-/// <summary>A tool an agent can call. <paramref name="Control"/> tools change what runs and are off until turned on in Settings.</summary>
+/// <summary>A tool an agent can call. <paramref name="Control"/> tools change what runs and are off until turned on on the Connect page.</summary>
 /// <param name="Manage">Redesign: creates, edits or deletes groups and setups; a control tool behind its own switch too.</param>
 public sealed record McpTool(string Name, string Title, string Description, JsonObject InputSchema, bool Control, bool Manage = false);
 
@@ -126,7 +126,7 @@ public sealed class McpServer
 
     private static JsonObject NameList(string description) => new() { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = description };
     public const string ManageOff = "Turned off: creating, editing and deleting groups and setups through MCP or the REST API is off until the user " +
-        "turns it on in Gufo Manager's Settings (and, for other devices, on Connect > Other devices).";
+        "turns it on on Gufo Manager's Connect page.";
 
     private static JsonObject OptionalArg(string name, string description) => new()
     {
@@ -135,7 +135,7 @@ public sealed class McpServer
         ["additionalProperties"] = false,
     };
 
-    public const string ControlOff = "Turned off: start, stop and group switching through MCP are off until the user turns them on in Gufo Manager's Settings.";
+    public const string ControlOff = "Turned off: start, stop and group switching through MCP are off until the user turns them on on Gufo Manager's Connect page.";
 
     /// <summary>An agent says what it works on, for the Work page. Only for connections: other callers have no name to show.</summary>
     public const string ReportTool = "report_progress";
@@ -284,7 +284,7 @@ public sealed class McpServer
 
     /// <summary>0.62.0: what a control tool says when another device calls it.</summary>
     public const string NotFromOtherDevices = "Not from other devices: starting, stopping and group switches through MCP are off for other devices. " +
-        "The user can turn them on on Gufo Manager's Connect > Other devices. Reading works.";
+        "The user can turn them on on Gufo Manager's Connect page. Reading works.";
 
     private async Task<JsonNode?> HandleOneAsync(JsonNode? message, McpCaller caller, CancellationToken ct)
     {

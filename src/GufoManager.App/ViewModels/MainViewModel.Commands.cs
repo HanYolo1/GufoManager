@@ -111,6 +111,7 @@ public sealed partial class MainViewModel
         Cmd("Add Gufo Manager to Hermes...", "Connect apps, asks first", Pages.Connect, WriteMcpHermesCommand);
         Cmd("Add Gufo Manager to Continue...", "Connect apps, asks first", Pages.Connect, WriteMcpContinueCommand);
         Cmd("Add Gufo Manager to LM Studio...", "Connect apps, asks first", Pages.Connect, WriteMcpLmStudioCommand);
+        Act("What agents may do", "Connect > Connections: agent tools (MCP), their token and port, start and stop, edit groups", () => SelectedTab = Pages.Connections);
         Cmd("Clear usage counts...", "Monitor > Usage, asks first", Pages.Usage, Usage.ClearCommand);
         Cmd("Privacy check", "Settings > Privacy: who can reach your servers, the firewall, what goes over the internet", Pages.Privacy, Privacy.RunCheckCommand);
         Cmd("Measure a power mode...", "Monitor > Hardware: speed and power in Silent, Performance or Turbo", Pages.Hardware, Hardware.MeasureModeCommand);
@@ -149,7 +150,7 @@ public sealed partial class MainViewModel
         {
             ("Folders", "Gufo, models, Hugging Face cache, logs"), ("Startup and closing", "start with Windows, close to tray"),
             ("Notifications", "what shows a notification"), ("Updates", "checks, pre-releases, versions kept, speed check"),
-            ("GPU memory and sleep", "memory warning, keep the PC awake"), ("Gufo Manager for agents (MCP)", "agent tools"),
+            ("GPU memory and sleep", "memory warning, keep the PC awake"),
             ("Backups", "settings backups and restore"),
         })
             list.Add(new($"Settings: {title}", hint, () => SelectedTab = Pages.Settings));

@@ -7,7 +7,7 @@ namespace GufoManager.App.ViewModels;
 
 /// <summary>
 /// Redesign: agents (MCP) and other devices (the REST API) creating, editing and deleting groups and setups. Behind
-/// their own setting (Settings, and Connect > Other devices for other devices), with the same name rules as the app,
+/// their own permission (Connect > Connections, checked by the caller), with the same name rules as the app,
 /// a setup's safe settings only (<see cref="SetupEdits"/>), never a running setup, and each change in Activity with Undo.
 /// </summary>
 public sealed partial class MainViewModel
@@ -16,7 +16,6 @@ public sealed partial class MainViewModel
 
     private McpToolResult McpManage(string name, JsonObject args, bool remote)
     {
-        if (!_host.Settings.McpManage) return McpToolResult.Error(McpServer.ManageOff);
         var how = remote ? " (from another device)" : " (by an agent, through MCP)";
         return name switch
         {

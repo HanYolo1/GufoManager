@@ -42,7 +42,7 @@ public class SettingsHistoryTests
         b.Groups.Add(new ModelGroup { Id = "code", Name = "Coding", Models = { "text" } });
         var c = SettingsHistory.Changes(a, b);
         Assert.Contains("GPU memory warning (%) 90 → 80", c);
-        Assert.Contains("agent tools can start and stop servers off → on", c);
+        Assert.Contains("programs without a connection can start and stop servers off → on", c);
         Assert.Contains("stay on Gufo version not set → 0.41.0", c);
         Assert.Contains("added model settings Speech to text", c);
         Assert.Contains("removed model settings Embeddings", c);

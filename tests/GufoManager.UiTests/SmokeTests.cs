@@ -109,6 +109,13 @@ public sealed class AppUnderTest : IDisposable
             settings["GatewayStartAny"] = true;
             settings["GatewayPort"] = GatewayPort;
             settings["GatewayNetwork"] = true;
+            // Agent tools on: programs may start models with the token, and so may devices with the shared key
+            settings["McpEnabled"] = true;
+            settings["McpPort"] = 39291;
+            settings["McpControl"] = true;
+            settings["McpTokenRequired"] = true;
+            settings["GatewayMcp"] = true;
+            settings["GatewayMcpControl"] = true;
             settings["GatewayRanges"] = new[] { "100.64.0.0/10 NetBird" };
             Directory.CreateDirectory(local);
             var rows = new List<object>();
