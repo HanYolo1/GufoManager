@@ -1,4 +1,5 @@
-using System.IO;
+using System.IO;
+
 using System.Runtime.InteropServices;
 using System.Windows.Automation;
 using System.Windows.Interop;
@@ -115,7 +116,7 @@ public class PageScreenshots(AppUnderTest app)
     /// <summary>New group > Starter groups > Voice: what it would use and download; nothing is saved.</summary>
     private void StarterGroup(string path)
     {
-        var w = StarterGroupTests.OpenStarter(app, "Voice...");
+        var w = StarterGroupTests.OpenStarter(app.Window, app.Process.Id, "Voice...");
         Save(new IntPtr(w.Current.NativeWindowHandle), path);
         Invoke(w, "Cancel");
         Thread.Sleep(400);
