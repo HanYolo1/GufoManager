@@ -48,11 +48,11 @@
                     </ItemsControl>
                 </Expander>
 
-                <!-- Folders the file names that aren't on this PC -->
+                <!-- Folders the file names that aren't used here: not on this PC, or Gufo's own -->
                 <StackPanel x:Name="FoldersBox" Margin="0,16,0,0">
-                    <TextBlock Text="Folders that aren't on this PC" FontWeight="SemiBold"/>
+                    <TextBlock Text="Folders that stay as they are here" FontWeight="SemiBold"/>
                     <TextBlock Opacity="0.75" TextWrapping="Wrap" Margin="0,2,0,6"
-                               Text="These keep this PC's folder. Pick another one if your files are somewhere else here."/>
+                               Text="The file's folder isn't on this PC, or it's Gufo's own folder, which a file never changes. Pick another one if your files are somewhere else here."/>
                     <ItemsControl x:Name="Folders" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>

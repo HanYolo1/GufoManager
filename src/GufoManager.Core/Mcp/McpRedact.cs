@@ -12,7 +12,11 @@ public static partial class McpRedact
     // 0.65.3: a space goes along when a backslash follows on the same line ("D:\My Models\x.gguf"), so no folder is left behind.
     // The look ahead ends at the first backslash and after 260 characters (a folder name has at most 255), so its cost
     // stays in line with the text's length.
-    private const string Rest = @"(?:[^\s""'<>|]|[ ](?=[^""'<>|:\r\n\\]{0,260}\\))*";
+    // 0.67.1: the same for forward slashes ("D:/My Models/x.gguf"), but not after a file's name or punctuation, so
+    // "D:/x.gguf 12 tokens/s" keeps its file name. An apostrophe inside a word ("O'Brien") doesn't end a path either.
+    private const string InWord = @"(?<=\w)'(?=\w)";
+    private const string Rest = @"(?:[^\s""'<>|]|" + InWord + @"|[ ](?=(?:[^""'<>|:\r\n\\]|" + InWord + @"){0,260}\\)" +
+        @"|(?<!(?:[,;:]|\.(?:gguf|safetensors|exe|dll|log|json|txt|bin)))[ ](?=(?:[^""'<>|:\r\n\\/]|" + InWord + @"){0,260}/))*";
 
     /// <summary>
     /// No pattern may keep the PC busy: after this long the whole text is withheld (<see cref="Withheld"/>). Ordinary
@@ -23,8 +27,8 @@ public static partial class McpRedact
     /// <summary>What another device gets when a text couldn't be checked in time.</summary>
     public const string Withheld = "(text left out: Gufo Manager couldn't check it for private paths in time)";
 
-    // "C:\x", "\\server\x", and "C:folder\x" (relative to the drive's current folder).
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9])[A-Za-z]:(?:[\\/]|[^\s""'<>|:\\/]{1,255}\\)|\\\\[^\\/\s]+[\\/])" + Rest, RegexOptions.CultureInvariant, TimeoutMs)]
+    // "C:\x", "\\server\x", "//server/x" (not the "//" of a URL), and "C:folder\x" (relative to the drive's current folder).
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9])[A-Za-z]:(?:[\\/]|[^\s""'<>|:\\/]{1,255}\\)|\\\\[^\\/\s]+[\\/]|(?<![\w:/])//[^\\/\s""'<>|]+/)" + Rest, RegexOptions.CultureInvariant, TimeoutMs)]
     private static partial Regex WindowsPath();
 
     [GeneratedRegex(@"(?:(?<![a-z0-9])[a-z]:)?[\\/](?:Users|home)[\\/][^\\/""'<>|]+(?=[\\/])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, TimeoutMs)]

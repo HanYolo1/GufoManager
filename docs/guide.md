@@ -601,8 +601,8 @@ Simple/Advanced switch; 0.59.2 removed it.)
    - **Models the other PC had**, ticked to download, with the total. The button says how much it will download
      ("Load and download 77.7 GB"); untick models to load the settings only. Models you added yourself are looked
      for again in this PC's folders.
-   - **What changes** in the settings, and **folders that aren't on this PC** (they keep this PC's folder; pick
-     another if your files are elsewhere).
+   - **What changes** in the settings, and **folders that stay as they are here**: those that aren't on this PC, and
+     Gufo's own folder, which a file never changes (pick another if your files are elsewhere).
    - **To do by hand**: apps to set up again on Connect apps, and anything else Gufo Manager can't do for you.
 3. Your current settings are saved first (Settings, Restore a backup... goes back to them), and the load is
    written to Activity. Agent tools (MCP) and agent control keep this PC's switches: a file never turns them on.

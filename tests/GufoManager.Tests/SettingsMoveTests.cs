@@ -63,8 +63,8 @@ public class SettingsMoveTests
         var here = new AppSettings { GufoDir = @"C:\Gufo", ModelsDir = @"C:\llm\gufo", GgufDir = @"C:\gguf", HfHome = @"C:\hf", LogDir = @"C:\logs" };
         var file = new AppSettings { GufoDir = @"D:\Gufo", ModelsDir = @"D:\llm\gufo", GgufDir = @"C:\gguf\", HfHome = @"E:\hf", LogDir = @"C:\logs", CacheDir = @"D:\cache" };
         var dirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"E:\hf", @"D:\Gufo" };
-        var missing = SettingsMove.MissingFolders(here, file, dirs.Contains, f => false);
-        // D:\Gufo exists but has no gufo.exe; E:\hf exists; C:\gguf\ is the same folder as here.
+        var missing = SettingsMove.KeptFolders(here, file, dirs.Contains);
+        // D:\Gufo exists, but which gufo.exe runs is this PC's to choose; E:\hf exists; C:\gguf\ is the same folder as here.
         Assert.Equal(new[] { "Gufo folder", "Models folder", "Prompt cache folder" }, missing.Select(m => m.Name));
         Assert.Equal(@"C:\llm\gufo", missing[1].Here);
         Assert.Equal("", missing[2].Here);
@@ -73,6 +73,22 @@ public class SettingsMoveTests
         Assert.Equal(@"C:\Gufo", file.GufoDir);
         Assert.Equal(@"C:\llm\gufo", file.ModelsDir);
         Assert.Null(file.CacheDir); // "beside the models folder", as on this PC
+    }
+
+    [Fact]
+    public void A_loaded_file_never_changes_which_gufo_runs()
+    {
+        var here = new AppSettings { GufoDir = @"C:\Gufo", ModelsDir = @"C:\llm" };
+        var file = new AppSettings { GufoDir = @"\\nas\share\gufo", ModelsDir = @"C:\llm" };
+        // Everything the file names can be reached from here, its gufo.exe too.
+        var kept = Assert.Single(SettingsMove.KeptFolders(here, file, _ => true));
+        Assert.Equal(new MoveFolder("Gufo folder", @"\\nas\share\gufo", @"C:\Gufo"), kept);   // the window shows both
+        SettingsMove.SetFolder(file, kept.Name, kept.Here);
+        Assert.DoesNotContain(SettingsTransfer.Differences(here, file), l => l.StartsWith("Gufo folder", StringComparison.Ordinal));
+        SettingsTransfer.ApplyInto(here, file);
+        Assert.Equal(@"C:\Gufo", here.GufoDir);
+        // The same folder written another way isn't listed.
+        Assert.Empty(SettingsMove.KeptFolders(here, new AppSettings { GufoDir = @"c:\gufo\", ModelsDir = @"C:\llm" }, _ => true));
     }
 
     [Fact]
