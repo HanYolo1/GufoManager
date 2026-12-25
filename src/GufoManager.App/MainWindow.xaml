@@ -336,7 +336,7 @@
                                     <WrapPanel Margin="0,2,0,0" Visibility="{Binding MtpChoiceVisible, Converter={StaticResource BoolToVis}}">
                                         <CheckBox Content="Use the separate MTP file" IsChecked="{Binding UseSeparateMtpFile}" MinWidth="0" VerticalAlignment="Center"/>
                                         <Button Style="{StaticResource Info}" AutomationProperties.Name="About the separate MTP file" Margin="0,-12,0,-12"
-                                                ToolTip="Gufo lists this file as an optional download and doesn't say whether to use it once installed. Off by default because of a measurement on this machine, not a Gufo recommendation (Qwen4 35B-A3B, 5 Dec 2026): 96.3 tokens/s with the file, 97.2 with the main weights' MTP part, and the file uses about 300 MB more GPU memory. Applies at the next restart."/>
+                                                ToolTip="Gufo lists this file as an optional download for this model, so it isn't used unless you tick this: the server then drafts with it instead of the model's default speed-up. Applies at the next restart."/>
                                     </WrapPanel>
                                     <WrapPanel Margin="0,4,0,0" Visibility="{Binding MtpOfferVisible, Converter={StaticResource BoolToVis}}">
                                         <TextBlock Text="{Binding MtpOfferText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,4"/>

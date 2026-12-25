@@ -145,7 +145,7 @@ public sealed class McpServer
         new McpTool("list_models", "List models and their setups",
             "Every installed model Gufo Manager can run, as setups (one per model, or more when the user made more): the " +
             "setup's nickname (the name to use), whether it is the model's default setup, kind (llm, embedding, rerank, asr, " +
-            "tts, image), port, OpenAI-style base URL, model, whether it runs, and servers started outside Gufo Manager. Also " +
+            "tts, image, video, decision, audio-generation), port, OpenAI-style base URL, model, whether it runs, and servers started outside Gufo Manager. Also " +
             "the groups and which one matches what runs now. Use a running setup's baseUrl and model to send it requests.",
             NoArgs(), false),
         new McpTool("memory_use", "GPU memory use",

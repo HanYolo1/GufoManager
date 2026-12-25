@@ -609,7 +609,7 @@ public sealed partial class ModelsViewModel : ObservableObject
             Shell.Error($"There isn't room for {row.Name}: {DiskSpace.DriveOf(ModelsDir)} has {Format.Size(free)} free and it needs about {Format.Size(total)} (plus 1 GB to spare).\n\nRemove a model you don't use and try again.");
             return;
         }
-        var fit = GpuRoom?.Invoke() is { } room ? MemoryPlan.FitLine(room.Total, room.Free, new[] { (row.Id, row.Model.DefaultBytes) }) : null;
+        var fit = GpuRoom?.Invoke() is { } room ? MemoryPlan.FitLine(room.Total, room.Free, new[] { (row.Id, row.Model.DefaultBytes) }, row.Model.StreamsExperts) : null;
         if (!Shell.Confirm($"Download {row.Name} (about {Format.Size(total)})?\n\n   {row.Id}{parts}\n\n" +
             (fit is null ? "" : fit + "\n\n") + "Downloads run one at a time; you can keep using Gufo Manager.")) return;
         Jobs.Enqueue(new GufoJob($"Downloading {row.Id}", ModelParts.InstallArgs(row.Id, chosen.Select(p => p.Role)), row.Id));
