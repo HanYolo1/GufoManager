@@ -66,8 +66,8 @@ they're busy the servers answer more slowly.
 - **Context calculator** (text servers, under Context and Sessions): the GPU memory those settings need, as the
   model's part plus the cache for the context and sessions, and whether that fits under your warning. **Compare
   contexts** shows other contexts and session counts side by side; a click on one sets it for the next restart.
-  For a model Gufo streams from the SSD (DeepSeek V4.1 Flash) it says so instead: its experts fill whatever GPU
-  memory is free.
+  For a model Gufo can stream from the SSD (DeepSeek V4.1 Flash, NemoChonk Nano) it says so instead: when it doesn't
+  fit, its experts fill whatever memory is free.
 - **Nickname...** (beside Model) gives the model a short name for cards, the sidebar, Usage and notifications,
   such as "Qwen 27 Main" for a fine-tune with a long file name. The file and the name apps use stay as they are;
   an empty nickname goes back to the model's own name. The same is in each model's "..." menu on the Models
@@ -234,7 +234,7 @@ Models page. The profile is yours afterwards: it isn't changed when the suggesti
   server using it offers **Update...** too. You get one Windows notification for each new set of files.
   Updating asks first and downloads only what changed.
 - **Get models** lists Gufo's catalog with a search box and a type filter. It says when a model is bigger than
-  the GPU's memory. DeepSeek V4.1 Flash runs anyway: Gufo keeps its dense part in GPU memory and streams the rest
+  the GPU's memory. Some run anyway, such as DeepSeek V4.1 Flash: Gufo keeps the dense part in GPU memory and streams the rest
   from the SSD, more slowly, so its row says "Streams from the SSD", and starting it doesn't warn from its file size. One Download button per model; tick optional parts on the model first.
 - Downloads run one after another (`gufo model install`), and files are checked (`gufo model verify`) after a
   download and once a month. **Cancel**, beside the progress at the bottom, stops the running task. For a

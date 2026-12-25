@@ -100,12 +100,15 @@ public sealed class MemoryPlan
     /// A line for the download question: how the largest model compares with the GPU. Information only:
     /// downloading doesn't use GPU memory.
     /// </summary>
-    public static string? FitLine(long total, long free, IEnumerable<(string Name, long Bytes)> models)
+    public static string? FitLine(long total, long free, IEnumerable<(string Name, long Bytes)> models, bool streams = false)
     {
         var largest = models.Where(m => m.Bytes > 0).OrderByDescending(m => m.Bytes).FirstOrDefault();
         if (total <= 0 || largest.Bytes <= 0) return null;
         var many = models.Count(m => m.Bytes > 0) > 1;
         var who = many ? $"The largest, {largest.Name}," : $"{largest.Name}";
+        // 0.66.0: a model Gufo streams from the SSD runs without fitting.
+        if (streams && largest.Bytes > free)
+            return $"{who} is bigger than the {Gb(free)} of GPU memory free now, so Gufo streams part of it from the SSD: it runs, more slowly.";
         if (largest.Bytes > total)
             return $"{who} needs at least {Gb(largest.Bytes)} of GPU memory to run, more than this GPU's {Gb(total)}.";
         var fitsNow = largest.Bytes <= free
