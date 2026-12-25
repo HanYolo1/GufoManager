@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.67.0
+
+- **Music servers.** Gufo's YuE 2 music models have their own server type, "Music and sound" (`gufo serve
+  audio-generation`, port 8088). Install `yue2-3b` on the Models page, then Add a server. Apps send requests to
+  `/v1/audio/music`; Gufo calls this endpoint experimental. Needs Gufo 0.43.0 or later.
+
 ## 0.66.0
 
 - **NemoChonk Nano starts.** Gufo Manager gave Gufo the main model file where its separate MTP file belongs, and Gufo

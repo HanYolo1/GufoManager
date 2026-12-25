@@ -93,7 +93,7 @@ public sealed class McpServer
     public static readonly IReadOnlyList<McpTool> Tools = new[]
     {
         new McpTool("list_servers", "List Gufo servers",
-            "Every Gufo server Gufo Manager knows about: id, name, kind (llm, embedding, rerank, asr, tts, image), port, " +
+            "Every Gufo server Gufo Manager knows about: id, name, kind (llm, embedding, rerank, asr, tts, image, video, decision, audio-generation), port, " +
             "OpenAI-style base URL, model, whether it runs, and whether it was started outside Gufo Manager. Also the task " +
             "profiles and which one matches what runs now. Use a running server's baseUrl and model to send it requests.",
             NoArgs(), false),
