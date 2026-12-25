@@ -160,7 +160,7 @@ public static class ModelKinds
         ["qwen_image_21"] = ("Image", Servers.ServerKind.Image),
         ["minimax_h3"] = ("Video", Servers.ServerKind.Video),
         ["upscale"] = ("Video upscale", null),
-        ["yue2"] = ("Music and sound", null),   // Gufo 0.43.0: gufo serve audio-generation; no server here yet
+        ["yue2"] = ("Music and sound", Servers.ServerKind.AudioGeneration),   // Gufo 0.43.0
     };
 
     /// <summary>

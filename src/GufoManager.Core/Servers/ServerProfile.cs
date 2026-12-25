@@ -1,11 +1,15 @@
 namespace GufoManager.Core.Servers;
 
 /// <summary>The kinds of server `gufo serve` can run; the value is its subcommand.</summary>
-public enum ServerKind { Llm, Asr, Tts, Embedding, Rerank, Image, Video, Decision }
+public enum ServerKind { Llm, Asr, Tts, Embedding, Rerank, Image, Video, Decision, AudioGeneration }
 
 public static class ServerKinds
 {
-    public static string Subcommand(this ServerKind k) => k.ToString().ToLowerInvariant();
+    public static string Subcommand(this ServerKind k) => k switch
+    {
+        ServerKind.AudioGeneration => "audio-generation",   // 0.67.0
+        _ => k.ToString().ToLowerInvariant(),
+    };
 
     public static string DisplayName(this ServerKind k) => k switch
     {
@@ -17,17 +21,19 @@ public static class ServerKinds
         ServerKind.Image => "Image",
         ServerKind.Video => "Video",
         ServerKind.Decision => "Decision",
+        ServerKind.AudioGeneration => "Music and sound",
         _ => k.ToString(),
     };
 
     public static ServerKind? Parse(string? subcommand) =>
-        Enum.TryParse<ServerKind>(subcommand, ignoreCase: true, out var k) ? k : null;
+        Enum.GetValues<ServerKind>().Where(k => k.Subcommand().Equals(subcommand, StringComparison.OrdinalIgnoreCase))
+            .Select(k => (ServerKind?)k).FirstOrDefault();
 }
 
 /// <summary>Ports for new servers: one default per kind, else the first free one from 8090.</summary>
 public static class ServerPorts
 {
-    /// <summary>8080 text, 8081 speech to text, 8082 text to speech, 8083 embeddings, 8084 reranker, 8085 image, 8086 video, 8087 decision.</summary>
+    /// <summary>8080 text, 8081 speech to text, 8082 text to speech, 8083 embeddings, 8084 reranker, 8085 image, 8086 video, 8087 decision, 8088 music and sound.</summary>
     public static int Default(ServerKind kind) => 8080 + (int)kind;
 
     public const int FirstSpare = 8090;

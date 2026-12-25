@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 $exe = (Get-Command $Gufo -ErrorAction SilentlyContinue).Source
 if (-not $exe) { throw "gufo.exe not found: $Gufo (pass -Gufo with its full path)" }
 
-$kinds = 'llm', 'asr', 'tts', 'embedding', 'rerank', 'image', 'video', 'decision'
+$kinds = 'llm', 'asr', 'tts', 'embedding', 'rerank', 'image', 'video', 'decision', 'audio-generation'
 $userDir = [Environment]::GetFolderPath('UserProfile')
 $userName = [Environment]::UserName
 
