@@ -1,11 +1,29 @@
 # Changelog
 
-## 0.65.5
+## 0.67.1
 
 - **Loading a settings file** never changes which Gufo runs: the Gufo folder stays as this PC has it, even when the
   file's folder has a gufo.exe, and the Load window shows both, with **Change...** to pick another.
 - **MCP from other devices**: paths written with forward slashes (D:/My Models/..., //nas/...) and folder names with
   an apostrophe are now left out whole too.
+
+## 0.67.0
+
+- **Music servers.** Gufo's YuE 2 music models have their own server type, "Music and sound" (`gufo serve
+  audio-generation`, port 8088). Install `yue2-3b` on the Models page, then Add a server. Apps send requests to
+  `/v1/audio/music`; Gufo calls this endpoint experimental. Needs Gufo 0.43.0 or later.
+
+## 0.66.0
+
+- **NemoChonk Nano starts.** Gufo Manager gave Gufo the main model file where its separate MTP file belongs, and Gufo
+  refused to load it. It now uses the speed-up part Gufo downloads with each model, so models a later Gufo adds work the
+  same way. Flash-Next had the same mistake. Qwen4 35B-A3B Q4 now uses Gufo's default, DFlash2, instead of MTP when that
+  part is installed; tick "Use the separate MTP file" to keep MTP if you have that file.
+- **Models that stream from the SSD** are read from Gufo's own help instead of a fixed list, so NemoChonk Nano (from Gufo
+  0.45.0) and later ones get no "too big" note or memory warning. The download question says they stream, too.
+- **A model that isn't on this PC** is said so before the start: a model not installed (Gufo 0.45.0 would start
+  downloading it unseen) or a GGUF file that's gone.
+- **Speed-up Off** is passed to Gufo, which from 0.45.0 turns a model's default speed-up on by itself.
 
 ## 0.65.4
 

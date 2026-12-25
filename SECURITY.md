@@ -48,7 +48,7 @@ with the device's address and its own result, from inside the MCP dispatcher, ba
 an MCP request is at most 1 MB (checked while reading), 20 messages a batch and 3 control calls; every answer
 to them, refusals and errors included, passes through one filter (`McpRedact`, 0.65.3; before that, only
 `recent_errors` and `list_servers` did): full file paths (with a drive or a network share, written with \ or, from
-0.65.5, /) become the file's name, command lines are left out, and so is
+0.67.1, /) become the file's name, command lines are left out, and so is
 your user name in free text. Ids and names you gave servers and profiles stay, because the device needs them. After 5 wrong keys within a minute, the Gateway
 refuses that address for a minute (429). The MCP endpoint itself stays on 127.0.0.1. The
 Gufo servers themselves keep listening on 127.0.0.1. Other devices get at most 16 connections of their own, and a
@@ -61,7 +61,7 @@ all the wrong ones came from that same address (0.65.3). When a request can't be
 that the model isn't available, not which servers and profiles there are.
 
 Loading a settings file never changes who may come in, what agent tools may do, where Gufo updates come from, which
-programs other engines run (both from 0.65.3) or which folder gufo.exe runs from (0.65.5): those stay as this PC has
+programs other engines run (both from 0.65.3) or which folder gufo.exe runs from (0.67.1): those stay as this PC has
 them, and the Load window says so. The Gufo folder changes only when you pick another one in that window.
 
 Each endpoint serves at most 32 connections at once and refuses large requests (MCP 1 MB, Gateway 100 MB),

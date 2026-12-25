@@ -64,7 +64,7 @@ public static class SettingsMove
 
     /// <summary>
     /// The folders in the file that keep this PC's own: those that aren't on this PC, and the Gufo folder whenever it's
-    /// another one (0.65.5: gufo.exe runs from it, so only the user picks it, even when the file's folder has one).
+    /// another one (0.67.1: gufo.exe runs from it, so only the user picks it, even when the file's folder has one).
     /// Another folder that exists, or one that's the same as here, isn't listed.
     /// </summary>
     public static List<MoveFolder> KeptFolders(AppSettings current, AppSettings imported, Func<string, bool> dirExists)

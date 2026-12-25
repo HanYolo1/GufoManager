@@ -12,7 +12,7 @@ public static partial class McpRedact
     // 0.65.3: a space goes along when a backslash follows on the same line ("D:\My Models\x.gguf"), so no folder is left behind.
     // The look ahead ends at the first backslash and after 260 characters (a folder name has at most 255), so its cost
     // stays in line with the text's length.
-    // 0.65.5: the same for forward slashes ("D:/My Models/x.gguf"), but not after a file's name or punctuation, so
+    // 0.67.1: the same for forward slashes ("D:/My Models/x.gguf"), but not after a file's name or punctuation, so
     // "D:/x.gguf 12 tokens/s" keeps its file name. An apostrophe inside a word ("O'Brien") doesn't end a path either.
     private const string InWord = @"(?<=\w)'(?=\w)";
     private const string Rest = @"(?:[^\s""'<>|]|" + InWord + @"|[ ](?=(?:[^""'<>|:\r\n\\]|" + InWord + @"){0,260}\\)" +

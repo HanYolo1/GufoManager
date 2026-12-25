@@ -34,6 +34,7 @@ public static partial class ReleaseRelevance
         ServerKind.Image => new[] { "image", "images" },
         ServerKind.Video => new[] { "video" },
         ServerKind.Decision => new[] { "decision" },
+        ServerKind.AudioGeneration => new[] { "music", "audio-generation", "sound-effects" },
         _ => Array.Empty<string>(),
     };
 

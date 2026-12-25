@@ -39,7 +39,7 @@ Then:
 ![The Server page: "All good: 3 servers running, no updates" with Stop all beside it; the text server, nicknamed Qwen 27 Main, running with a red Stop; speech-to-text and embeddings servers running with outlined red Stop buttons; an image server and a second text server with a long GGUF file name stopped (sample data in a test copy)](screenshots/overview.png)
 
 The **Server** page has a card for each server: the text (LLM) server first, then the others (speech to text,
-text to speech, embeddings, reranker, image, video). At the top, one line says whether everything is OK; it turns
+text to speech, embeddings, reranker, image, video, music and sound). At the top, one line says whether everything is OK; it turns
 amber only when something needs you, with a button to where each thing is fixed. Each card says what the server
 is doing: "Loading",
 "Working on 1 request · 45 s", or its last answer's tokens and speed. A text server's card also shows how much of
@@ -56,7 +56,7 @@ they're busy the servers answer more slowly.
   Stopping one nothing uses offers "Undo" for 10 seconds instead of asking. Restarting the text server can wait
   for a request to finish (up to 2 minutes).
 - **Add a server...** adds one of a kind you have a model for, on that kind's usual port (8080 text, 8081
-  speech to text, 8082 text to speech, 8083 embeddings, 8084 reranker, 8085 image), or a free one from 8090.
+  speech to text, 8082 text to speech, 8083 embeddings, 8084 reranker, 8085 image, 8088 music and sound), or a free one from 8090.
   When the usual port is taken, it names the program holding it.
   The new server's Settings page opens; **Start** at its top starts it and goes back to the Overview.
 - **Settings** for a server: model, port, context, sessions and speed-up (MTP, DFlash2). A new server uses
@@ -66,8 +66,8 @@ they're busy the servers answer more slowly.
 - **Context calculator** (text servers, under Context and Sessions): the GPU memory those settings need, as the
   model's part plus the cache for the context and sessions, and whether that fits under your warning. **Compare
   contexts** shows other contexts and session counts side by side; a click on one sets it for the next restart.
-  For a model Gufo streams from the SSD (DeepSeek V4.1 Flash) it says so instead: its experts fill whatever GPU
-  memory is free.
+  For a model Gufo can stream from the SSD (DeepSeek V4.1 Flash, NemoChonk Nano) it says so instead: when it doesn't
+  fit, its experts fill whatever memory is free.
 - **Nickname...** (beside Model) gives the model a short name for cards, the sidebar, Usage and notifications,
   such as "Qwen 27 Main" for a fine-tune with a long file name. The file and the name apps use stay as they are;
   an empty nickname goes back to the model's own name. The same is in each model's "..." menu on the Models
@@ -79,6 +79,17 @@ they're busy the servers answer more slowly.
   saves what you see.
 - **Test chat** (text servers) asks the server something. With a second text server running, **Compare with**
   sends one message to both at once and shows both answers with their tokens, time and tokens per second.
+
+### Music and sound
+
+Gufo's YuE 2 models (`yue2-3b`, about 8 GB with its decoder) write songs from a description and, if you like, lyrics.
+Install one on the Models page, then **Add a server... > Music and sound**. It needs Gufo 0.43.0 or later. Gufo
+Manager starts and stops the server but has no page for making songs: an app or script sends requests to
+`http://127.0.0.1:8088/v1/audio/music`, which Gufo calls experimental, so it may change.
+
+- Gufo keeps finished songs in the `media-jobs` folder in its own folder and deletes them after an hour, so save the
+  ones you want. `--ttl <seconds>` and `--root <folder>` under **Extra options** change that.
+- YuE 2's license (CC BY-NC 4.0) doesn't allow commercial use.
 
 ### On the NPU
 
@@ -234,7 +245,7 @@ Models page. The profile is yours afterwards: it isn't changed when the suggesti
   server using it offers **Update...** too. You get one Windows notification for each new set of files.
   Updating asks first and downloads only what changed.
 - **Get models** lists Gufo's catalog with a search box and a type filter. It says when a model is bigger than
-  the GPU's memory. DeepSeek V4.1 Flash runs anyway: Gufo keeps its dense part in GPU memory and streams the rest
+  the GPU's memory. Some run anyway, such as DeepSeek V4.1 Flash: Gufo keeps the dense part in GPU memory and streams the rest
   from the SSD, more slowly, so its row says "Streams from the SSD", and starting it doesn't warn from its file size. One Download button per model; tick optional parts on the model first.
 - Downloads run one after another (`gufo model install`), and files are checked (`gufo model verify`) after a
   download and once a month. **Cancel**, beside the progress at the bottom, stops the running task. For a
