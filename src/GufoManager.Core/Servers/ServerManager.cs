@@ -154,27 +154,6 @@ public sealed class ServerManager
     public bool SupportsMtp(string model) =>
         ServerArgs.SupportsMtp(model, Catalog, InstalledManifest.Load(_settings().ModelsDir));
 
-    /// <summary>
-    /// The --mtp-model file for a profile: the model's installed MTP component if it has one,
-    /// else its weights (whose GGUF carries the MTP head), or a hand-picked GGUF itself.
-    /// </summary>
-    public string? MtpFileFor(ServerProfile p)
-    {
-        if (p.Kind != ServerKind.Llm || p.Mtp == false) return null;
-        var s = _settings();
-        if (ServerArgs.IsGgufPath(p.Model)) return p.Mtp == true && File.Exists(p.Model) ? p.Model : null;
-        EnsureCatalog();
-        if (!ServerArgs.WantsDraft(p, Catalog)) return null;
-        var man = InstalledManifest.Load(s.ModelsDir);
-        if (!ServerArgs.SupportsMtp(p.Model, Catalog, man)) return null;
-        var separate = p.UseSeparateMtpFile ? man?.ComponentPath(s.ModelsDir, p.Model, "mtp") : null;
-        var fromManifest = separate ?? man?.WeightsPath(s.ModelsDir, p.Model);
-        if (fromManifest is not null) return fromManifest;
-        var dir = Path.Combine(s.ModelsDir, p.Model);
-        if (!Directory.Exists(dir)) return null;
-        return Directory.EnumerateFiles(dir, "*00001-of-*.gguf", SearchOption.AllDirectories).FirstOrDefault();
-    }
-
     private DateTime _helpFor;
     /// <summary>One refresh of the help and catalog at a time; it guards <see cref="_helpFor"/> too.</summary>
     private readonly SemaphoreSlim _refreshing = new(1, 1);
@@ -200,7 +179,11 @@ public sealed class ServerManager
             if (stamp == default || stamp == _helpFor) return;
             _helpFor = stamp;
             var r = _cli.RunAsync(new[] { "serve", "llm", "--help" }, null).GetAwaiter().GetResult();
-            if (r.Ok) ServerArgs.HelpModes = ServerArgs.ParseSpeculativeModes(r.Output);
+            if (r.Ok)
+            {
+                ServerArgs.HelpModes = ServerArgs.ParseSpeculativeModes(r.Output);
+                ServerArgs.StreamingProviders = ServerArgs.ParseStreamingProviders(r.Output);
+            }
             // 0.37.0: which other kinds take --npu, and for which models.
             var npu = new Dictionary<ServerKind, IReadOnlyList<string>>();
             foreach (var k in Enum.GetValues<ServerKind>().Where(k => k != ServerKind.Llm))
@@ -241,29 +224,97 @@ public sealed class ServerManager
     public bool SupportsDraft(string model) =>
         ServerArgs.SupportsDraft(model, Catalog, InstalledManifest.Load(_settings().ModelsDir));
 
+    /// <summary>The draft model a profile runs with, or null for none (see <see cref="ResolveDraft"/>).</summary>
+    public ServerArgs.Draft? DraftFor(ServerProfile p) => ResolveDraft(p).Draft;
+
     /// <summary>
-    /// The draft model a profile runs with: MTP for models that have an MTP head (as before),
-    /// otherwise an installed DFlash2 or DSpark part from the model's install record. The
-    /// option that passes the file is the one the catalog gives for that part.
+    /// 0.66.0: which draft part a profile uses, going by what Gufo's catalog and the model's own files say, never by the
+    /// model's name, so a model a later Gufo adds works the same way:
+    /// 1. the separate MTP file, when the user chose it;
+    /// 2. the part Gufo downloads by default (NemoChonk's MTP file, DeepSeek's DSpark, Flash-Next's DFlash2);
+    /// 3. the MTP part inside the main weights, only when they have one (Qwen4): Gufo refuses to load a model whose
+    ///    --mtp-model file holds no MTP part;
+    /// 4. any other draft part that's installed.
     /// </summary>
-    public ServerArgs.Draft? DraftFor(ServerProfile p)
+    private (ServerArgs.Draft? Draft, MtpSource Source) ResolveDraft(ServerProfile p)
     {
+        var none = ((ServerArgs.Draft?)null, new MtpSource(MtpSourceKind.None, null, null));
+        if (p.Kind != ServerKind.Llm) return none;
         EnsureServeHelp();
         // 0.41.0: the user's own model says which speed-up it uses (its MTP block, or a DFlash2 drafter).
-        if (p.Kind == ServerKind.Llm && Models.OwnModels.Find(p.OwnModel) is { } own) return Models.OwnModels.Draft(own);
-        var mtp = MtpFileFor(p);
-        if (mtp is not null) return ServerArgs.Draft.Mtp(mtp);
-        if (p.Kind != ServerKind.Llm || ServerArgs.IsGgufPath(p.Model) || !ServerArgs.WantsDraft(p, Catalog)) return null;
-        var s = _settings();
-        var man = InstalledManifest.Load(s.ModelsDir);
-        foreach (var c in man?.Find(p.Model.Trim())?.Components ?? Enumerable.Empty<InstalledComponent>())
+        if (Models.OwnModels.Find(p.OwnModel) is { } own)
+            return Models.OwnModels.Draft(own) is { } o ? (o, new MtpSource(KindOf(o.Mode, MtpSourceKind.HandPicked), o.File, null)) : none;
+        if (ServerArgs.IsGgufPath(p.Model))
+            return p.Mtp == true && File.Exists(p.Model)
+                ? (ServerArgs.Draft.Mtp(p.Model), new MtpSource(MtpSourceKind.HandPicked, p.Model, null)) : none;
+        EnsureCatalog();
+        if (!ServerArgs.WantsDraft(p, Catalog)) return none;
+
+        var dir = _settings().ModelsDir;
+        var id = p.Model.Trim();
+        var man = InstalledManifest.Load(dir);
+        var listed = Catalog?.Find(id)?.Components.Where(IsDraft).ToList() ?? new List<CatalogComponent>();
+        bool hasSeparate = man?.ComponentPath(dir, id, "mtp") is not null;
+
+        (ServerArgs.Draft, MtpSource)? Part(string role, string? option)
         {
-            if (ServerArgs.SpeculativeMode(c.Role, c.Option) is not { } mode || mode == "mtp") continue;
-            if (man!.ComponentPath(s.ModelsDir, p.Model.Trim(), c.Role) is not { } file) continue;
-            var option = c.Option is { Length: > 0 } o && o.StartsWith("--", StringComparison.Ordinal) ? o : ServerArgs.DraftOption(mode);
-            return new ServerArgs.Draft(mode, option, file);
+            if (ServerArgs.SpeculativeMode(role, option) is not { } mode || man?.ComponentPath(dir, id, role) is not { } file) return null;
+            var opt = option is { Length: > 0 } x && x.StartsWith("--", StringComparison.Ordinal) ? x : ServerArgs.DraftOption(mode);
+            return (new ServerArgs.Draft(mode, opt, file), new MtpSource(KindOf(mode, MtpSourceKind.SeparateFile), file, null, OffersChoice()));
         }
-        return null;
+        // The "separate MTP file" choice is only one when something else would be used without it.
+        bool OffersChoice() => hasSeparate && !listed.Any(c => c.Role.Equals("mtp", StringComparison.OrdinalIgnoreCase) && IsDefaultPart(c))
+                               && (listed.Any(IsDefaultPart) || WeightsMtp() is not null);
+        string? WeightsMtp()
+        {
+            var weights = man?.WeightsPath(dir, id);
+            if (weights is null || !ServerArgs.SupportsMtp(id, Catalog, man)) return null;
+            // A header that can't be read: only a model whose MTP file is optional is known to draft from its own weights.
+            var has = HasMtp(weights) ?? !listed.Any(IsDefaultPart);
+            return has ? weights : null;
+        }
+
+        if (p.UseSeparateMtpFile && Part("mtp", "--mtp-model") is { } chosen) return chosen;
+        foreach (var c in listed.Where(IsDefaultPart))
+            if (Part(c.Role, c.Option) is { } part) return part;
+
+        // A default part that isn't on disk is offered, whatever is used meanwhile.
+        var missing = listed.FirstOrDefault(c => IsDefaultPart(c) && !ModelParts.IsInstalled(man, dir, id, c.Role));
+        if (WeightsMtp() is { } own1)
+            return (ServerArgs.Draft.Mtp(own1), new MtpSource(MtpSourceKind.MainWeights, own1,
+                missing ?? (hasSeparate ? null : listed.FirstOrDefault(c => c.Role.Equals("mtp", StringComparison.OrdinalIgnoreCase))), OffersChoice()));
+        foreach (var c in man?.Find(id)?.Components ?? Enumerable.Empty<InstalledComponent>())
+            if (Part(c.Role, c.Option) is { } part) return (part.Item1, part.Item2 with { Offered = missing });
+        return (null, new MtpSource(MtpSourceKind.None, null, missing ?? listed.FirstOrDefault(c => !ModelParts.IsInstalled(man, dir, id, c.Role))));
+    }
+
+    private static bool IsDraft(CatalogComponent c) => ServerArgs.SpeculativeMode(c.Role, c.Option) is not null;
+    /// <summary>A part Gufo downloads with the model, not only when asked.</summary>
+    private static bool IsDefaultPart(CatalogComponent c) =>
+        c.IsRequired || c.Install.Equals("default", StringComparison.OrdinalIgnoreCase);
+
+    private static MtpSourceKind KindOf(string mode, MtpSourceKind mtp) => mode switch
+    {
+        "mtp" => mtp,
+        "dspark" => MtpSourceKind.DSpark,
+        _ => MtpSourceKind.DFlash2,
+    };
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Stamp, bool? Has)> MtpHeaders = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether a model file's header lists an MTP part; null when it can't be read. Kept while the file is unchanged.</summary>
+    private static bool? HasMtp(string weights)
+    {
+        try
+        {
+            var stamp = File.GetLastWriteTimeUtc(weights);
+            if (MtpHeaders.TryGetValue(weights, out var known) && known.Stamp == stamp) return known.Has;
+            bool? has = null;
+            try { has = Models.GgufHeader.Read(weights).HasMtp; } catch (InvalidDataException) { }
+            MtpHeaders[weights] = (stamp, has);
+            return has;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>
@@ -283,36 +334,29 @@ public sealed class ServerManager
     public List<string> ArgumentsFor(ServerProfile p) =>
         p.IsOtherEngine
             ? Engines.Find(p.Engine) is { } e ? Engines.Arguments(e, p) : new List<string>()
-            : ServerArgs.Build(p, DraftFor(p), p.DiskCache ? DiskCacheDirFor(p) : null, Models.OwnModels.Find(p.OwnModel));
+            : ServerArgs.Build(p, DraftFor(p), p.DiskCache ? DiskCacheDirFor(p) : null, Models.OwnModels.Find(p.OwnModel),
+                speedUpOff: p.Mtp == false && !ServerArgs.IsGgufPath(p.Model) && SupportsDraft(p.Model));
 
     /// <summary>
     /// Where a profile's draft model comes from (MTP file, main weights' MTP part, DFlash2...),
     /// and a draft part Gufo offers that isn't installed.
     /// </summary>
-    public MtpSource DescribeMtp(ServerProfile p)
+    public MtpSource DescribeMtp(ServerProfile p) => ResolveDraft(p).Source;
+
+    /// <summary>
+    /// 0.66.0: why a server's model can't start because it isn't on this PC, or null. From Gufo 0.45.0 `gufo serve` would
+    /// otherwise start downloading it, hundreds of GB for the largest, with nothing showing here.
+    /// </summary>
+    public string? MissingModel(ServerProfile p)
     {
-        var file = MtpFileFor(p);
-        if (file is null)
-        {
-            var draft = DraftFor(p);
-            if (draft is not null)
-                return new MtpSource(draft.Mode == "dspark" ? MtpSourceKind.DSpark : MtpSourceKind.DFlash2, draft.File, null);
-            if (p.Kind != ServerKind.Llm || ServerArgs.IsGgufPath(p.Model) || !ServerArgs.WantsDraft(p, Catalog)) return new MtpSource(MtpSourceKind.None, null, null);
-            // A draft part the catalog lists for this model but that isn't on disk: offer it.
-            var s0 = _settings();
-            var man0 = InstalledManifest.Load(s0.ModelsDir);
-            var missing = Catalog?.Find(p.Model.Trim())?.Components.FirstOrDefault(c =>
-                ServerArgs.SpeculativeMode(c.Role, c.Option) is { } m && m != "mtp" && !ModelParts.IsInstalled(man0, s0.ModelsDir, p.Model.Trim(), c.Role));
-            return new MtpSource(MtpSourceKind.None, null, missing);
-        }
-        if (ServerArgs.IsGgufPath(p.Model)) return new MtpSource(MtpSourceKind.HandPicked, file, null);
-        var s = _settings();
-        var man = InstalledManifest.Load(s.ModelsDir);
-        bool hasSeparate = ModelParts.IsInstalled(man, s.ModelsDir, p.Model, "mtp");
-        if (hasSeparate && p.UseSeparateMtpFile) return new MtpSource(MtpSourceKind.SeparateFile, file, null, true);
-        if (hasSeparate) return new MtpSource(MtpSourceKind.MainWeights, file, null, true);
-        var offer = Catalog?.Find(p.Model)?.OptionalComponents.FirstOrDefault(c => c.Role.Equals("mtp", StringComparison.OrdinalIgnoreCase));
-        return new MtpSource(MtpSourceKind.MainWeights, file, offer);
+        var model = p.Model.Trim();
+        if (p.IsOtherEngine || model.Length == 0) return null;
+        if (ServerArgs.IsGgufPath(model))
+            return !Path.IsPathFullyQualified(model) || File.Exists(model) ? null
+                : $"The model's file isn't there any more: {model}. Pick another model in this server's settings, or put the file back.";
+        // Only a model Gufo's list has and its install record doesn't: anything else (a Hugging Face repository) is Gufo's to judge.
+        if (Catalog?.Find(model) is not { IsInstalled: false } || InstalledManifest.Load(_settings().ModelsDir)?.Find(model) is not null) return null;
+        return $"{model} isn't installed. Download it on the Models page, or choose another model in this server's settings.";
     }
 
     /// <summary>
@@ -405,6 +449,7 @@ public sealed class ServerManager
         if (!File.Exists(s.GufoExe)) return $"gufo.exe isn't at {s.GufoExe}. Install Gufo on the Updates page, or pick its folder in Settings.";
         if (s.HardwareProblem is { } hw) return hw;
         if (string.IsNullOrWhiteSpace(p.Model)) return "Choose a model first.";
+        if (MissingModel(p) is { } missing) return missing;
         var running = FindProcess(p, GufoProcesses.List());
         if (running is not null) return $"Something is already serving on port {p.Port}.";
         if (PortInUse(p.Port)) return ExternalReasonFor(p.Port, GufoProcesses.List());

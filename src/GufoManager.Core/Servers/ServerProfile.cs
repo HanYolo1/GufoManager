@@ -97,10 +97,8 @@ public sealed class ServerProfile
     public bool? Mtp { get; set; }
 
     /// <summary>
-    /// MTP from the separate MTP file instead of the MTP part of the main weights. Downloading the
-    /// file is opt-in as Gufo's catalog says (install "optional"). Gufo says nothing about using it
-    /// once installed; off by default because of our own measurement on this machine (Qwen4 35B-A3B,
-    /// 5 Dec 2026: 96.3 vs 97.2 tokens/s, about 300 MB more GPU memory with the file).
+    /// The separate MTP file instead of the model's default speed-up, for a model whose file is only an optional download
+    /// (Qwen4, Flash-Next). Where Gufo downloads the MTP file with the model (NemoChonk), it's used without this.
     /// </summary>
     public bool UseSeparateMtpFile { get; set; }
 

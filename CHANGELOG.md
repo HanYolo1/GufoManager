@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.66.0
+
+- **NemoChonk Nano starts.** Gufo Manager gave Gufo the main model file where its separate MTP file belongs, and Gufo
+  refused to load it. It now uses the speed-up part Gufo downloads with each model, so models a later Gufo adds work the
+  same way. Flash-Next had the same mistake. Qwen4 35B-A3B Q4 now uses Gufo's default, DFlash2, instead of MTP when that
+  part is installed; tick "Use the separate MTP file" to keep MTP if you have that file.
+- **Models that stream from the SSD** are read from Gufo's own help instead of a fixed list, so NemoChonk Nano (from Gufo
+  0.45.0) and later ones get no "too big" note or memory warning. The download question says they stream, too.
+- **A model that isn't on this PC** is said so before the start: a model not installed (Gufo 0.45.0 would start
+  downloading it unseen) or a GGUF file that's gone.
+- **Speed-up Off** is passed to Gufo, which from 0.45.0 turns a model's default speed-up on by itself.
+
 ## 0.65.4
 
 - **Updating Gufo**: nothing can start a Gufo server while the update or a rollback swaps versions. Before, an app
