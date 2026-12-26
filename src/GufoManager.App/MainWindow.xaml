@@ -1371,12 +1371,11 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <!-- the one shared key from before connections -->
-                            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10" Visibility="{Binding HasExistingKey, Converter={StaticResource BoolToVis}}">
+                            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10" Visibility="{Binding HasExisting, Converter={StaticResource BoolToVis}}">
                                 <DockPanel>
                                     <TextBlock Text="&#xE8D7;" Style="{StaticResource Icon}" FontSize="18" VerticalAlignment="Center" Margin="4,0,14,0"/>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Content="Edit" Margin="8,0,0,0" AutomationProperties.Name="Edit Existing devices"
-                                                Command="{Binding DataContext.ShowOtherDevicesCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                        <Button Content="Edit" Margin="8,0,0,0" AutomationProperties.Name="Edit Existing devices" Command="{Binding EditExistingCommand}"/>
                                         <Button Style="{StaticResource More}" MinWidth="40" Margin="4,0,0,0" ToolTip="More" ui:MenuButton.IsEnabled="True" AutomationProperties.Name="More for Existing devices">
                                             <Button.ContextMenu>
                                                 <ContextMenu>
@@ -1388,10 +1387,33 @@
                                         </Button>
                                     </StackPanel>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Existing devices" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding ExistingName}" FontWeight="SemiBold"/>
                                         <TextBlock Text="{Binding ExistingText}" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                 </DockPanel>
+                            </Border>
+                            <!-- programs here that send no key of their own -->
+                            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10">
+                                <DockPanel>
+                                    <TextBlock Text="&#xE756;" Style="{StaticResource Icon}" FontSize="18" VerticalAlignment="Center" Margin="4,0,14,0"/>
+                                    <Button DockPanel.Dock="Right" Content="Edit" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Edit Programs without a connection" Command="{Binding EditProgramsCommand}"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Programs without a connection" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding ProgramsText}" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding ToolsProblem}" Foreground="{DynamicResource SystemFillColorCautionBrush}" TextWrapping="Wrap" Visibility="{Binding ToolsProblem, Converter={StaticResource TextToVisible}}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10,0,0">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <CheckBox IsChecked="{Binding ToolsOn}" MinWidth="0" VerticalAlignment="Center" Content="Agent tools (MCP)"/>
+                                        <Button Style="{StaticResource Info}" AutomationProperties.Name="About agent tools" Margin="0,-12,0,-12"
+                                                ToolTip="Lets agents ask Gufo Manager what runs, and start, stop or change what their row above allows. Off turns the tools off for every row, tasks from devices included. Everyone can still use models."/>
+                                    </StackPanel>
+                                    <TextBlock Text="Off for every row above. They can still use models." Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="28,2,0,0"
+                                               Visibility="{Binding ToolsOff, Converter={StaticResource BoolToVis}}"/>
+                                </StackPanel>
                             </Border>
                         </StackPanel>
                     </Border>
@@ -1834,13 +1856,13 @@
                                 <WrapPanel>
                                     <TextBlock Text="Gufo Manager for agents (MCP)" Style="{StaticResource Section}" Margin="0,0,0,0" VerticalAlignment="Center"/>
                                     <Button Style="{StaticResource Info}" AutomationProperties.Name="About Gufo Manager for agents" Margin="2,-12,12,-12"
-                                            ToolTip="Agent tools that support MCP can ask Gufo Manager which servers run (base URL and model), how much GPU memory is in use, and which groups you have. If you turn it on in Settings, they can also start and stop servers and switch groups, but never a server started elsewhere, one that's busy, or a start past your GPU memory warning. They can also read why a server stopped and its recent errors, your benchmark results, pending model updates and settings advice from usage. Gufo Manager never picks a model or routes requests. Tools: list_models, memory_use, list_groups, recent_errors, benchmark_results, model_updates, settings_advice; and start_model, stop_model, switch_group when turned on in Settings."/>
+                                            ToolTip="Agent tools that support MCP can ask Gufo Manager which servers run (base URL and model), how much GPU memory is in use, and which groups you have. If you allow it under Connections, they can also start and stop servers and switch groups, but never a server started elsewhere, one that's busy, or a start past your GPU memory warning. They can also read why a server stopped and its recent errors, your benchmark results, pending model updates and settings advice from usage. Gufo Manager never picks a model or routes requests. Tools: list_models, memory_use, list_groups, recent_errors, benchmark_results, model_updates, settings_advice; and start_model, stop_model, switch_group when turned on in Settings."/>
                                     <TextBlock Style="{StaticResource Hint}" Text="{Binding McpStatus}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                                 </WrapPanel>
                                 <WrapPanel Margin="0,6,0,0">
                                     <TextBlock Text="Connect by" VerticalAlignment="Center" Margin="0,0,8,4"/>
                                     <RadioButton Style="{StaticResource Segment}" GroupName="McpTransport" Content="Local address (HTTP)" IsChecked="{Binding McpUseHttp}" Margin="0,0,4,4"
-                                                 ToolTip="The tool talks to the running Gufo Manager at its local address. Needs Gufo Manager running, with the MCP endpoint on (Settings)."/>
+                                                 ToolTip="The tool talks to the running Gufo Manager at its local address. Needs Gufo Manager running, with agent tools on (Connections)."/>
                                     <RadioButton Style="{StaticResource Segment}" GroupName="McpTransport" Content="Start Gufo Manager as a program" IsChecked="{Binding McpUseStdio}" Margin="0,0,4,4"
                                                  ToolTip="The tool starts GufoManager.exe --mcp itself. It passes requests to the running Gufo Manager, or reads the last saved server list when Gufo Manager isn't running."/>
                                 </WrapPanel>
@@ -1952,31 +1974,11 @@
                                                Visibility="{Binding RangeMessage, Converter={StaticResource TextToVisible}}"/>
                                     <CheckBox IsChecked="{Binding RequireKey}" MinWidth="0" Margin="0,8,0,0" Content="Require a key" AutomationProperties.Name="Require a key from other devices"
                                               ToolTip="Recommended. Devices send the key where their app asks for an API key. Programs on this PC never need it."/>
-                                    <Expander Margin="0,8,0,0" HorizontalAlignment="Stretch" AutomationProperties.Name="What existing devices may do">
-                                        <Expander.Header>
-                                            <TextBlock Text="What existing devices (the shared key) may do" FontWeight="SemiBold"/>
-                                        </Expander.Header>
-                                        <StackPanel>
-                                    <CheckBox IsChecked="{Binding McpForDevices}" MinWidth="0" Margin="0,8,0,0" Content="Let them read Gufo Manager's MCP tools"
-                                              AutomationProperties.Name="Let other devices read Gufo Manager's MCP tools"
-                                              ToolTip="For an app on the other device that speaks MCP: the reading tools (servers, models, GPU memory, groups, errors, benchmarks). Same networks and key as above."/>
-                                    <CheckBox IsChecked="{Binding McpControlForDevices}" IsEnabled="{Binding McpForDevices}" MinWidth="0" Margin="28,4,0,0" Content="Also let them start, stop and switch groups"
-                                              AutomationProperties.Name="Also let other devices start, stop and switch groups through MCP"
-                                              ToolTip="Needs Require a key, and starting and stopping for agent tools on in Settings. The memory check and busy checks apply, and each action is written to Activity with the device's address."/>
-                                    <TextBlock Text="{Binding McpControlNote}" Style="{StaticResource Hint}" Margin="56,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                               Visibility="{Binding McpControlNote, Converter={StaticResource TextToVisible}}"/>
-                                    <CheckBox IsChecked="{Binding ManageForDevices}" IsEnabled="{Binding McpControlForDevices}" MinWidth="0" Margin="56,4,0,0" Content="Also let them create, edit and delete groups and model settings"
-                                              AutomationProperties.Name="Also let other devices create, edit and delete groups and model settings"
-                                              ToolTip="Names, context and a few run settings, never engines, options, paths or ports. A running model can't be changed. Needs the same as starting and stopping, plus the matching setting for agent tools in Settings. Each change is in Activity and can be undone."/>
-                                    <TextBlock Text="{Binding ManageNote}" Style="{StaticResource Hint}" Margin="84,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                               Visibility="{Binding ManageNote, Converter={StaticResource TextToVisible}}"/>
-                                    <CheckBox IsChecked="{Binding RestForDevices}" IsEnabled="{Binding McpForDevices}" MinWidth="0" Margin="28,4,0,0" Content="Also answer as a REST API"
-                                              AutomationProperties.Name="Also let other devices use the same tools as a REST API"
-                                              ToolTip="For scripts and apps that don't speak MCP: GET /gufo/v1/models, and POST /gufo/v1/models/{name}/start or /stop and /gufo/v1/groups/{name}/switch when starting and stopping is allowed above. Always needs the key."/>
-                                    <TextBlock Text="{Binding RestNote}" Style="{StaticResource Hint}" Margin="56,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                               Visibility="{Binding RestNote, Converter={StaticResource TextToVisible}}"/>
-                                        </StackPanel>
-                                    </Expander>
+                                    <TextBlock Margin="0,8,0,0" Style="{StaticResource Hint}" TextWrapping="Wrap">
+                                        <Run Text="What each device may do is under"/>
+                                        <Hyperlink Command="{Binding DataContext.ShowConnectionsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   AutomationProperties.Name="Show what each device may do">Connections</Hyperlink><Run Text="."/>
+                                    </TextBlock>
                                     <!-- 0.65.0: devices that used it since Gufo Manager started, and blocked ones -->
                                     <StackPanel Margin="0,10,0,0" Visibility="{Binding HasDevices, Converter={StaticResource BoolToVis}}">
                                         <TextBlock Text="Devices" FontWeight="SemiBold"/>
@@ -3404,7 +3406,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- 0.34.2: GPU memory and agent tools stacked in one column, so the two columns end near each other. -->
+                            <!-- What agents may do is on Connect, Connections. -->
                             <StackPanel>
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
@@ -3424,75 +3426,6 @@
                                                     ToolTip="Stops Windows from sleeping (the screen can still turn off) while Gufo Manager is running."/>
                                         </StackPanel>
                                         <ComboBox MinWidth="200" HorizontalAlignment="Stretch" ItemsSource="{Binding KeepAwakeChoices}" SelectedIndex="{Binding KeepAwakeIndex}" AutomationProperties.Name="Keep the PC awake"/>
-                                    </StackPanel>
-                                </Border>
-
-                                <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="Agent tools (MCP)" Style="{StaticResource Section}"/>
-                                            <Button Style="{StaticResource Info}" AutomationProperties.Name="About agent tools" Margin="2,-12,0,-8"
-                                                    ToolTip="Set up a tool on the Connect page. Without the local address, tools that start Gufo Manager as a program still read the saved server list."/>
-                                        </StackPanel>
-                                        <CheckBox IsChecked="{Binding McpEnabled}" Margin="0,1" ToolTip="For apps on this PC only">
-                                            <TextBlock Text="Turn on agent tools" TextWrapping="Wrap"/>
-                                        </CheckBox>
-                                        <ui:InfoAfter Margin="0,4,0,1">
-                                            <CheckBox IsChecked="{Binding McpControl}" MinWidth="0" VerticalAlignment="Center">
-                                                <TextBlock Text="Let them start and stop servers" TextWrapping="Wrap"/>
-                                            </CheckBox>
-                                            <Button Style="{StaticResource Info}" AutomationProperties.Name="About letting agent tools control servers" Margin="0,-12,0,-12"
-                                                    ToolTip="They can also switch groups. Off by default. When on, Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would pass your GPU memory warning."/>
-                                        </ui:InfoAfter>
-                                        <CheckBox IsChecked="{Binding McpManage}" IsEnabled="{Binding McpControl}" Margin="28,2,0,1" MinWidth="0"
-                                                  AutomationProperties.Name="Also let agent tools create, edit and delete groups and model settings"
-                                                  ToolTip="Off by default. Names, context and a few run settings only, never engines, options, paths or ports, and never a running model. Each change is in Activity and can be undone.">
-                                            <TextBlock Text="Also let them create, edit and delete groups and model settings" TextWrapping="Wrap"/>
-                                        </CheckBox>
-                                        <!-- 0.59.2: the port and the token, rarely changed, folded -->
-                                        <ToggleButton x:Name="McpMore" Cursor="Hand" Padding="0,4" Margin="0,6,0,0"
-                                                      HorizontalAlignment="Left" AutomationProperties.Name="Port and token" ToolTip="Show the port and the token">
-                                            <ToggleButton.Template>
-                                                <ControlTemplate TargetType="ToggleButton">
-                                                    <Border Background="Transparent" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
-                                                </ControlTemplate>
-                                            </ToggleButton.Template>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="Port and token" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
-                                                <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Margin="6,2,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Text" Value="&#xE70D;"/>
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding IsChecked, ElementName=McpMore}" Value="True"><Setter Property="Text" Value="&#xE70E;"/></DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </StackPanel>
-                                        </ToggleButton>
-                                        <StackPanel Margin="0,2,0,2" Visibility="{Binding IsChecked, ElementName=McpMore, Converter={StaticResource BoolToVis}}">
-                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
-                                            <TextBlock Text="Port" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                            <TextBox Width="80" Text="{Binding McpPort, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="MCP port" IsEnabled="{Binding McpEnabled}"/>
-                                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" Text="default 41180"/>
-                                        </StackPanel>
-                                        <!-- 0.44.0: the token, only while control is on -->
-                                        <WrapPanel Margin="0,4,0,1" Visibility="{Binding McpControl, Converter={StaticResource BoolToVis}}">
-                                            <CheckBox IsChecked="{Binding McpTokenRequired}" MinWidth="0" VerticalAlignment="Center">
-                                                <TextBlock Text="Only for apps with the token" TextWrapping="Wrap"/>
-                                            </CheckBox>
-                                            <Button Style="{StaticResource Info}" AutomationProperties.Name="About the MCP token" Margin="0,-12,0,-12"
-                                                    ToolTip="On by default. Apps set up from Connect apps get the token; others can still read but can't start, stop or switch. For an app set up by hand, copy the token and send it as &quot;Authorization: Bearer &lt;token&gt;&quot;."/>
-                                            <Button Content="Copy token" Command="{Binding CopyMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                    Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
-                                            <Button Content="Make a new token..." Command="{Binding NewMcpTokenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                    ToolTip="Replaces the token: apps with the old one can no longer start, stop or switch servers"
-                                                    Visibility="{Binding McpTokenRequired, Converter={StaticResource BoolToVis}}"/>
-                                        </WrapPanel>
-                                        </StackPanel>
-                                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                                   Text="{Binding DataContext.McpStatus, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

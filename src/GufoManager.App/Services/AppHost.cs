@@ -208,6 +208,8 @@ public sealed class AppHost
         if (Store.MovedFrom is { } movedFrom)
             Activity.Record($"Settings now live in {Path.GetDirectoryName(Store.FilePath)} (local AppData). The old settings.json in " +
                             $"{Path.GetDirectoryName(movedFrom)} is left as it was, for an older version; it's no longer changed. servers.json stays where it was.");
+        foreach (var line in Store.AccessChanges) Activity.Record(line);
+        if (Store.AccessChanges.Count > 0 && Store.CorruptCopy is null) Save();   // so it's done, and said, once
         ApplyPrivacy();
         // 0.58.0: Gufo Manager's own updates in Activity, like Gufo's (the weekly summary counts them).
         if (previousVersion is { Length: > 0 } pv && pv != Version) Activity.Record($"Gufo Manager updated: {pv} to {Version}");

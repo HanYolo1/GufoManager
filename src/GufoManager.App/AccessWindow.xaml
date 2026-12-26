@@ -1,0 +1,48 @@
+<Window x:Class="GufoManager.App.AccessWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Programs without a connection" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="24">
+        <TextBlock x:Name="Heading" DockPanel.Dock="Top" Text="Programs without a connection" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Cancel" IsCancel="True" MinWidth="96" Margin="0,0,8,0"/>
+            <Button Content="Save" IsDefault="True" Click="Save_Click" MinWidth="120" Style="{StaticResource Primary}"/>
+        </StackPanel>
+        <TextBlock x:Name="Problem" DockPanel.Dock="Bottom" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
+                   Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel>
+                <TextBlock x:Name="Intro" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                <TextBlock Text="What may they do with the agent tools?" FontWeight="SemiBold" Margin="0,16,0,4"/>
+                <RadioButton x:Name="LevelNone" GroupName="Access" Content="Nothing, only use models"/>
+                <RadioButton x:Name="LevelRead" GroupName="Access" Content="See models, groups, memory and errors"/>
+                <RadioButton x:Name="LevelStart" GroupName="Access" Content="Also start and stop models, and switch groups"
+                             ToolTip="Never a model started elsewhere, a busy one, or a start past your GPU memory warning."/>
+                <RadioButton x:Name="LevelEdit" GroupName="Access" Content="Also make and change groups and model settings"
+                             ToolTip="Names, context and a few run settings, never engines, options, paths or ports, and never a running model. Each change is in Activity, with Undo."/>
+                <TextBlock x:Name="NoKey" Text="Require a key is off (Other devices), so for now they can only see." Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="28,4,0,0"
+                           Foreground="{DynamicResource SystemFillColorCautionBrush}" Visibility="Collapsed"/>
+                <CheckBox x:Name="RestBox" Content="Also as a REST API, for scripts" MinWidth="0" Margin="0,12,0,0"
+                          ToolTip="The same permission at /gufo/v1, always with the key: GET /gufo/v1/models, POST /gufo/v1/models/{name}/start and so on."/>
+                <StackPanel x:Name="ProgramsPanel" Visibility="Collapsed">
+                    <StackPanel x:Name="TokenPanel">
+                        <CheckBox x:Name="TokenBox" Content="Only with the token" MinWidth="0" Margin="0,12,0,0"
+                                  ToolTip="Recommended. Programs you set up on Connect &gt; On this PC get the token. Others can only see."/>
+                        <WrapPanel x:Name="TokenButtons" Margin="28,4,0,0">
+                            <Button Content="Copy token" Command="{Binding CopyMcpTokenCommand}" Margin="0,0,8,0"/>
+                            <Button Content="New token..." Command="{Binding NewMcpTokenCommand}" ToolTip="Programs with the old one can no longer start or stop models"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding TokenText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="28,4,0,0" AutomationProperties.LiveSetting="Polite"
+                                   Visibility="{Binding TokenText, Converter={StaticResource TextToVisible}}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                        <TextBlock Text="Port" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox x:Name="PortBox" Width="90" AutomationProperties.Name="Agent tools port"/>
+                        <TextBlock Text="programs you set up need the new one if you change it" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

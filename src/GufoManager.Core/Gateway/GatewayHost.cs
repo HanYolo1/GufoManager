@@ -659,12 +659,12 @@ public sealed class GatewayHost : IDisposable
         var path = h.Target.Split('?')[0];
         if (path.StartsWith("/gufo/", StringComparison.Ordinal))
             return connection is null && !network.RestInEffect
-                    ? (404, "Not found: the REST API for other devices is off. It can be turned on on the Connect page, under Other devices.")
+                    ? (404, "Not found: the REST API for other devices is off. It can be turned on on the Connect page, under Connections.")
                 : RestMethods(path) is not { Count: > 0 } methods ? (404, "Not found: see Gufo Manager's guide (Gateway, Other devices) for the REST API's paths.")
                 : !methods.Contains(h.Method) ? (405, $"Method not allowed: send {string.Join(" or ", methods)}")
                 : null;
         if (path == "/mcp")
-            return connection is null && !network.Mcp ? (404, "Not found: MCP for other devices is off. It can be turned on on the Connect page, under Other devices.")
+            return connection is null && !network.Mcp ? (404, "Not found: MCP for other devices is off. It can be turned on on the Connect page, under Connections.")
                 : h.Method != "POST" ? (405, "Method not allowed: send MCP requests with POST")
                 : null;
         if (path != "/models" && !path.StartsWith("/v1/", StringComparison.Ordinal))

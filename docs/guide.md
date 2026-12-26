@@ -313,9 +313,20 @@ own permission. **Add a connection...** asks what it is, what it may do and with
 - A **device** can also be allowed to run tasks (see [Work](#work-agents-and-tasks)), and be limited to one address.
 
 The key shows once, with a QR code for phones; Gufo Manager keeps only its hash, so a lost key is replaced (**New
-key...**), not shown again. **Pause** stops one connection at once and **Remove** ends it. **Existing devices** is
-the one key every device shared before; what it may do is on **Other devices**. Connections aren't part of
+key...**), not shown again. **Pause** stops one connection at once and **Remove** ends it. Connections aren't part of
 settings backups or exported settings.
+
+This page is the one place that says what agents may do. Each row has its own permission, and changing one doesn't
+change another. Below the connections are:
+
+- **Existing devices**: the one key every device shared before. **Edit** chooses what those devices may do with the
+  [agent tools](#agent-tools-mcp): nothing, see, also start and stop models, or also change groups and model
+  settings, and whether the same works as a REST API. Starting, changing and the REST API need **Require a key**
+  (Other devices). With that off, this row is **Devices without a key**.
+- **Programs without a connection**: any program on this PC that uses the agent tools without a key of its own.
+  **Edit** has the same choices (they can always see), the token and the port.
+- **Agent tools (MCP)** turns the tools off for every row at once, tasks from devices included. Models still
+  work, and programs that start `GufoManager.exe --mcp` still read the saved list of servers.
 
 ## Connect apps
 
@@ -420,24 +431,23 @@ models running here through the Gateway. Your servers themselves stay on this PC
   If devices on a VPN can't connect, check which network type Windows gave the VPN's adapter, and that Gufo Manager
   is allowed on it.
 - If "Start it when an app asks for it" is on, allowed devices can start a stopped server too (of the group, or any of yours, as Which servers says).
-- **Let them read Gufo Manager's MCP tools** (off by default) gives an app on the other device that speaks MCP the
-  reading tools: servers, models, GPU memory, groups, errors, benchmarks. Its address appears with the others,
-  ending in `/mcp`, and it takes the same key. Turning agent tools off in Settings turns this off too. Requests
+- **Agent tools on other devices**: a device with its own connection has what its connection allows. For devices with
+  the shared key, choose it on **Connections**, **Existing devices**, **Edit** (nothing by default). Seeing covers servers, models, GPU memory, groups, errors and benchmarks. The address appears with the others,
+  ending in `/mcp`, and it takes the same key. Requests
   from other devices are limited to 1 MB and 20 messages, and error excerpts they get leave out file paths and
   command lines.
-- **Also let them start, stop and switch groups** (off by default, asks first) adds the control tools for those
-  devices. It works only while **Require a key** is on and starting and stopping for agent tools is on in Settings;
-  a line under the checkbox says when it isn't in effect. The memory check and busy checks apply as on this PC, and
+- **Also start and stop models, and switch groups** (asks first) works for them only while **Require a key** is on.
+  What programs on this PC may do makes no difference. The memory check and busy checks apply as on this PC, and
   each action is written to Activity with the device's address, refused ones too. At most 3 such actions go in
   one request.
-- **REST API** (other devices, optional): with **Let them read Gufo Manager's MCP tools** on, tick **Also answer
-  as a REST API**. It always needs the key, sent as `Authorization: Bearer <key>`. `GET /gufo/v1/models` lists the
+- **REST API** (other devices, optional): a connection can use it as it is; for the shared key, tick **Also as a REST
+  API** in the same window. It always needs the key, sent as `Authorization: Bearer <key>`. `GET /gufo/v1/models` lists the
   models and their setups; `POST /gufo/v1/models/{name}/start` and `/stop` start or stop one (a setup's name, or a
   model's name for its default setup); `POST /gufo/v1/groups/{name}/switch` switches group. Starting, stopping and
-  switching work only while **Also let them start, stop and switch groups** is on, and each is written to Activity
+  switching work only for a device that may do that, and each is written to Activity
   with the device's address. A refusal answers 403 (not allowed) or 409 (refused, with the reason). Requests from web
-  pages are refused, as for the rest of the Gateway. With **Also let them create, edit and delete groups and
-  setups** on too (under starting and stopping; it also needs the same setting for agent tools in Settings):
+  pages are refused, as for the rest of the Gateway. For the shared key with **Also make and change groups and model
+  settings** (a connection that may edit gets the group ones only):
   `GET /gufo/v1/groups`; `POST /gufo/v1/groups` with a JSON body (`name`, `setups`, `context`); `PATCH` and
   `DELETE /gufo/v1/groups/{name}`; `POST /gufo/v1/setups` (`from`, `name`); `PATCH` and `DELETE
   /gufo/v1/setups/{name}` (a `PATCH` body takes `name`, `context`, `sessions`, `mtp`, `npu`, `restartOnCrash`,
@@ -512,26 +522,29 @@ starting `GufoManager.exe --mcp`. Connect apps has copy buttons for each tool, a
 only: it can't load Gufo's models. Apps on other devices (a phone's chat app, another PC) reach the same tools
 through the Gateway at its address ending in `/mcp`, once you allow it: see [Gateway](#gateway), Other devices.
 
+What each caller may do is on **Connect > Connections**: a connection has its own permission, and so have **Programs
+without a connection** and **Existing devices**. See [Connections](#connections).
+
 - **Read tools**, always on: `list_models` (every model and its setups, with whether they run), `memory_use`,
   `list_groups` (each group's setups, memory and load time, and what a switch would stop and start), and (0.33.0) `recent_errors` (why a
   server stopped, in plain words, and its last errors), `benchmark_results` (your speed and quality runs),
   `model_updates` (pending model updates) and `settings_advice` (context and sessions advice from usage). They
   only read; they need Gufo Manager running.
-- **Control tools**, off until you turn them on in Settings: `start_model` and `stop_model` (a setup's nickname, or
+- **Control tools**, off until you allow them there: `start_model` and `stop_model` (a setup's nickname, or
   a model's name for its default setup) and `switch_group`.
   Even then Gufo Manager refuses servers other apps started, busy servers, and starts that would pass the GPU
   memory warning, and shows a notification when an agent does something.
-- **Group and setup tools**, off until you tick **Also let them create, edit and delete groups and setups**
-  under control in Settings: `create_group`, `edit_group` (name, setups, context per setup), `delete_group`,
+- **Group and setup tools**, off until you allow **Also make and change groups and model settings** (a connection that
+  may edit groups gets the group tools only): `create_group`, `edit_group` (name, setups, context per setup), `delete_group`,
   `add_setup` (a copy of a setup with its own name), `edit_setup`, `delete_setup` and `set_default_setup`. An agent
   can change a setup's name, context, sessions, MTP, NPU, restart on crash and idle stop, never its engine, extra
   options, paths, folders or port, and never while it runs. Names follow the same rules as in the app. At most 3
   changes go in one request; each is written to Activity (refused ones too) and can be undone in Gufo Manager.
-- **MCP token** (0.44.0): turning control on also turns on **Only for apps with the token**. Apps set up from
-  Connect apps get the token; others can read but not control. **Copy token** gives it for an app set up by hand
-  (`Authorization: Bearer <token>`); **Make a new token...** replaces it, so apps with the old one lose control
+- **MCP token** (0.44.0), for programs without a connection: letting them start models also ticks **Only with the
+  token**. Apps set up from Connect apps get the token; others can read but not control. **Copy token** gives it for an app set up by hand
+  (`Authorization: Bearer <token>`); **New token...** replaces it, so apps with the old one lose control
   until set up again. If the token is required but missing, control is refused until Gufo Manager makes a new one.
-  Turning control or the token on or off is written to Activity. The token is stored in plain text in
+  Changing what they may do is written to Activity. The token is stored in plain text in
   settings.json, like your other settings: it keeps other apps from controlling servers by accident or from a web
   page, not from a program already running as you, which could read the file.
 
@@ -630,7 +643,7 @@ Simple/Advanced switch; 0.59.2 removed it.)
   Windows 11's Mica Alt material, with the pages on a layer as in Windows' own Settings; Windows 10, or Windows 11
   with transparency effects off, gives a solid background.
 - **Settings**: folders, starting with Windows, closing to the notification area, notifications, the GPU memory
-  warning, keeping the PC awake, update checks, the MCP server and its control tools. Changes save as you make
+  warning, keeping the PC awake and update checks. Changes save as you make
   them (0.41.1). The file is `%LOCALAPPDATA%\GufoManager\settings.json`. Before 0.55.0 it was in
   `%APPDATA%\GufoManager`, which can roam to other PCs; 0.55.0 copies it once (Activity says so) and leaves the old
   file as it was, for an older version after a downgrade. Changes made since aren't in that old file.
@@ -644,8 +657,7 @@ Simple/Advanced switch; 0.59.2 removed it.)
   - **Start with Windows** starts Gufo Manager in the notification area. The servers that start
     automatically then wait 60 seconds (0 to 600), so signing in isn't slowed down. With **Only when plugged
     in**, on battery they wait until the PC is plugged in. Starting a server by hand is never held back.
-  - **Agent tools (MCP)**: Turn on agent tools, Let them start and stop servers, and **Port and token** for the
-    endpoint's port and the MCP token.
+  - What agents may do isn't here: see [Connections](#connections).
   - **Restore a backup...** (under Updates): the settings and records are backed up on the first start of
     each new version (the last 5 are kept); pick one to go back to it.
 - **Your settings** (at the end of Settings > Options): save them to a file, load them from one, or open the
@@ -672,7 +684,7 @@ Simple/Advanced switch; 0.59.2 removed it.)
      Gufo's own folder, which a file never changes (pick another if your files are elsewhere).
    - **To do by hand**: apps to set up again on Connect, and anything else Gufo Manager can't do for you.
 3. Your current settings are saved first (Settings, Restore a backup... goes back to them), and the load is
-   written to Activity. Agent tools (MCP) and agent control keep this PC's switches: a file never turns them on.
+   written to Activity. What agents may do stays as this PC has it: a file never allows more.
    Where Gufo updates come from and the programs of your other engines stay as they are here too; an engine this PC
    doesn't have is added without its program, for you to pick in Settings > Other engines.
 

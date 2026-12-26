@@ -3,6 +3,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using GufoManager.Core.Mcp;
 using GufoManager.Core.Util;
 
 namespace GufoManager.Core.Gateway;
@@ -130,6 +131,23 @@ public sealed class NetworkAccess
     public bool Manage { get; init; }
     /// <summary>Only with control in effect (MCP, control, a key asked for and set).</summary>
     public bool ManageInEffect => McpControlInEffect && Manage;
+    /// <summary>What devices with the shared key may do with the agent tools now.</summary>
+    public ToolAccess Tools => ManageInEffect ? ToolAccess.Edit : McpControlInEffect ? ToolAccess.Start : Mcp ? ToolAccess.Read : ToolAccess.None;
+
+    /// <summary>Who may come in from other devices, as the settings say. What programs on this PC may do doesn't count here.</summary>
+    public static NetworkAccess From(Settings.AppSettings s, string? existingKeyHash) => new()
+    {
+        OwnNetwork = s.GatewayOwnNetwork,
+        Ranges = s.GatewayRanges.Select(e => IpRange.FromEntry(e).Range).OfType<IpRange>().ToList(),
+        Blocked = s.GatewayBlocked.Select(BlockKey).OfType<string>().ToHashSet(),
+        KeyHash = existingKeyHash,
+        RequireKey = s.GatewayRequireKey,
+        Mcp = s.GatewayMcp && s.McpEnabled,
+        McpControl = s.GatewayMcpControl,
+        Rest = s.GatewayRest,
+        Manage = s.GatewayManage,
+    };
+
     /// <summary>The networks this PC is on now (read again at most every 30 seconds by default).</summary>
     public Func<IReadOnlyList<LocalNetwork>> Local { get; init; } = LocalNetworks.Cached;
 

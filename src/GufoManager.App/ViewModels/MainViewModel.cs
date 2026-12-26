@@ -16,8 +16,8 @@ public enum ServerPage { Overview, Settings, Log, Benchmarks, Chat }
 public static class Pages
 {
     public const int Server = 0, Connect = 1, Work = 2, Monitor = 3, Models = 4, Settings = 5, Help = 6;
-    /// <summary>Redesign: places that are part of a page: Connect's "Other devices", Settings' views, and Monitor's (Benchmarks is under Speed).</summary>
-    public const int Gateway = 100, Options = 101, Updates = 102, Privacy = 103, Live = 110, Requests = 111, Benchmarks = 112, Usage = 113, Hardware = 114, Activity = 115;
+    /// <summary>Redesign: places that are part of a page: Connect's "Other devices" and "Connections", Settings' views, and Monitor's (Benchmarks is under Speed).</summary>
+    public const int Gateway = 100, Options = 101, Updates = 102, Privacy = 103, Connections = 104, Live = 110, Requests = 111, Benchmarks = 112, Usage = 113, Hardware = 114, Activity = 115;
 }
 
 /// <summary>A coloured part of the GPU memory bar: who uses it, and its share of the total.</summary>
@@ -92,7 +92,8 @@ public sealed partial class MainViewModel : ObservableObject
         get => _selectedTab;
         set
         {
-            if (value == Pages.Gateway) { ConnectOther = true; value = Pages.Connect; }
+            if (value == Pages.Connections) { ConnectList = true; value = Pages.Connect; }
+            else if (value == Pages.Gateway) { ConnectOther = true; value = Pages.Connect; }
             else if (value is Pages.Options or Pages.Updates or Pages.Privacy) { ShowSettings(value); value = Pages.Settings; }
             else if (value is >= Pages.Live and <= Pages.Activity) { ShowMonitor(value); value = Pages.Monitor; }
             if (SetProperty(ref _selectedTab, value)) TabChanged(value);
@@ -543,8 +544,7 @@ public sealed partial class MainViewModel : ObservableObject
         Updates.GufoChanged += async () => { await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
         Settings.Saved += async () => { await Updates.LoadInstalledAsync(); await Models.RefreshAsync(); TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); };
 
-        Settings.McpChanged += StartMcp;
-        Settings.McpChanged += Gateway.McpSettingsChanged;   // 0.62.0: MCP on/off and control decide what other devices get
+        Gateway.ToolsChanged += StartMcp;
         Settings.GetModels = Models.GetMoved;
         Settings.MoveHere = () => new Core.Settings.MoveContext(CheckServers(), _host.Settings.McpPort,
             CheckFiles().Where(f => File.Exists(f.Path)).Select(f => { try { return (f.App, File.ReadAllText(f.Path)); } catch (IOException) { return (f.App, ""); } catch (UnauthorizedAccessException) { return (f.App, ""); } }).ToList());
