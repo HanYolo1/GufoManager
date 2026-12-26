@@ -97,7 +97,7 @@ public static class OutsideServers
     /// </summary>
     public static string? FindLog(string logDir, int port, ServerKind kind, string? id = null)
     {
-        var k = kind.ToString().ToLowerInvariant();
+        var k = kind.Subcommand();
         var names = new List<string> { $"outside-{port}.log" };
         if (id is not null) names.AddRange(new[] { $"{id}.log", $"{id}.err.log" });
         names.AddRange(new[] { $"{k}.err.log", $"{k}.log", $"{k}-{port}.log", $"{port}.log" });

@@ -84,6 +84,27 @@ public static partial class ServerArgs
     public static IReadOnlyCollection<string> HelpModes { get => _helpModes; set => _helpModes = value; }
 
     /// <summary>
+    /// 0.66.0: the providers whose models the installed Gufo streams from the SSD when they don't fit, as its help names
+    /// them after --stream-experts ("(deepseek41)"); null until the help has been read.
+    /// </summary>
+    public static IReadOnlyList<string>? StreamingProviders { get => _streamingProviders; set => _streamingProviders = value; }
+    private static volatile IReadOnlyList<string>? _streamingProviders;
+
+    /// <summary>
+    /// The names in --stream-experts's last brackets, with everything else in them left out; empty when the option isn't
+    /// there or names none.
+    /// </summary>
+    public static IReadOnlyList<string> ParseStreamingProviders(string help)
+    {
+        var line = help.Split('\n').FirstOrDefault(l => Regex.IsMatch(l, @"^\s*--stream-experts(\[|=|\s|$)"));
+        var m = line is null ? Match.Empty : Regex.Match(line.TrimEnd(), @"\(([^()]*)\)$");
+        return m.Success
+            ? m.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Where(x => Regex.IsMatch(x, @"^[A-Za-z0-9][\w.\-]*$")).ToList()
+            : Array.Empty<string>();
+    }
+
+    /// <summary>
     /// The modes in `gufo serve llm --help`'s "--speculative &lt;MODE&gt;  HTTP draft backend: dspark, dflash2, mtp, or off".
     /// </summary>
     public static IReadOnlyList<string> ParseSpeculativeModes(string help) => ParseModes(help);
@@ -156,7 +177,8 @@ public static partial class ServerArgs
     /// <param name="draft">The draft model for speculative decoding, or null to run without.</param>
     /// <param name="diskCacheDir">The --cache-disk folder when the profile keeps its cache on disk.</param>
     /// <param name="own">0.41.0: the user's own model this server runs, for its sampler settings and vision part.</param>
-    public static List<string> Build(ServerProfile p, Draft? draft, string? diskCacheDir, Models.OwnModel? own = null)
+    /// <param name="speedUpOff">0.66.0: says so to Gufo: from 0.45.0 it turns a model's default speed-up on by itself.</param>
+    public static List<string> Build(ServerProfile p, Draft? draft, string? diskCacheDir, Models.OwnModel? own = null, bool speedUpOff = false)
     {
         var extra = Split(p.ExtraArgs);
         // An option typed under Extra options wins over the same one set by a form field.
@@ -179,6 +201,7 @@ public static partial class ServerArgs
                 // An MTP block inside the model file needs no draft file (Gufo: "the model then drafts from itself").
                 if (draft.Option.Length > 0) { a.Add(draft.Option); a.Add(draft.File); }
             }
+            else if (speedUpOff && !Typed("--speculative")) { a.Add("--speculative"); a.Add("off"); }
             if (own is not null)
             {
                 a.AddRange(Models.OwnModels.SamplingArgs(own, llamaCpp: false, Typed));

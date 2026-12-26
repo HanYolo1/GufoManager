@@ -71,8 +71,8 @@ A model's page is titled with its name and has the tabs **Settings**, **Log**, *
 - **Context calculator** (text servers, under Context and Sessions): the GPU memory those settings need, as the
   model's part plus the cache for the context and sessions, and whether that fits under your warning. **Compare
   contexts** shows other contexts and session counts side by side; a click on one sets it for the next restart.
-  For a model Gufo streams from the SSD (DeepSeek V4.1 Flash) it says so instead: its experts fill whatever GPU
-  memory is free.
+  For a model Gufo can stream from the SSD (DeepSeek V4.1 Flash, NemoChonk Nano) it says so instead: when it doesn't
+  fit, its experts fill whatever memory is free.
 - **Nickname...** (beside Model) gives the model a short name for cards, the sidebar, Usage and notifications,
   such as "Qwen 27 Main" for a fine-tune with a long file name. The file and the name apps use stay as they are;
   an empty nickname goes back to the model's own name. The same is in each model's "..." menu on the Models
@@ -84,6 +84,18 @@ A model's page is titled with its name and has the tabs **Settings**, **Log**, *
   saves what you see.
 - **Test chat** (text servers) asks the server something. With a second text server running, **Compare with**
   sends one message to both at once and shows both answers with their tokens, time and tokens per second.
+
+### Music and sound
+
+Gufo's YuE 2 models (`yue2-3b`, about 8 GB with its decoder) write songs from a description and, if you like, lyrics.
+Install one on the Models page, then press **Run** beside it on the Run page. It needs Gufo 0.43.0 or later. Gufo
+Manager starts and stops the model but has no page for making songs: an app or script sends requests to
+`/v1/audio/music` at its address (**Copy the address** in its "..." menu; usually `http://127.0.0.1:8088`), which
+Gufo calls experimental, so it may change.
+
+- Gufo keeps finished songs in the `media-jobs` folder in its own folder and deletes them after an hour, so save the
+  ones you want. `--ttl <seconds>` and `--root <folder>` under **Extra options** change that.
+- YuE 2's license (CC BY-NC 4.0) doesn't allow commercial use.
 
 ### On the NPU
 
@@ -237,7 +249,7 @@ its downloads. Until a model is there, the group's card says it isn't downloaded
   server using it offers **Update...** too. You get one Windows notification for each new set of files.
   Updating asks first and downloads only what changed.
 - **Get models** lists Gufo's catalog with a search box and a type filter. It says when a model is bigger than
-  the GPU's memory. DeepSeek V4.1 Flash runs anyway: Gufo keeps its dense part in GPU memory and streams the rest
+  the GPU's memory. Some run anyway, such as DeepSeek V4.1 Flash: Gufo keeps the dense part in GPU memory and streams the rest
   from the SSD, more slowly, so its row says "Streams from the SSD", and starting it doesn't warn from its file size. One Download button per model; tick optional parts on the model first.
 - Downloads run one after another (`gufo model install`), and files are checked (`gufo model verify`) after a
   download and once a month. **Cancel**, beside the progress at the bottom, stops the running task. For a
@@ -678,8 +690,8 @@ Simple/Advanced switch; 0.59.2 removed it.)
    - **Models the other PC had**, ticked to download, with the total. The button says how much it will download
      ("Load and download 77.7 GB"); untick models to load the settings only. Models you added yourself are looked
      for again in this PC's folders.
-   - **What changes** in the settings, and **folders that aren't on this PC** (they keep this PC's folder; pick
-     another if your files are elsewhere).
+   - **What changes** in the settings, and **folders that stay as they are here**: those that aren't on this PC, and
+     Gufo's own folder, which a file never changes (pick another if your files are elsewhere).
    - **To do by hand**: apps to set up again on Connect, and anything else Gufo Manager can't do for you.
 3. Your current settings are saved first (Settings, Restore a backup... goes back to them), and the load is
    written to Activity. Agent tools (MCP) and agent control keep this PC's switches: a file never turns them on.

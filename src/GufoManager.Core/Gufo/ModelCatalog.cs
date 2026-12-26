@@ -38,9 +38,12 @@ public sealed class CatalogModel
     /// <summary>
     /// 0.60.2: Gufo runs it even when it's bigger than GPU memory: it keeps the dense weights in memory and streams
     /// the routed experts from the SSD through a cache sized to the free memory (`--stream-experts`, automatic when
-    /// the model doesn't fit; DeepSeek V4.1 Flash from Gufo 0.41.0). Its file size says nothing about its GPU use.
+    /// the model doesn't fit; DeepSeek V4.1 Flash from Gufo 0.41.0, NemoChonk Nano from 0.45.0). Its file size says nothing
+    /// about its GPU use. 0.66.0: which models is read from the installed Gufo's help, so later ones need no update here.
     /// </summary>
-    [JsonIgnore] public bool StreamsExperts => StreamingExtensions.Contains(Extension);
+    [JsonIgnore] public bool StreamsExperts => StreamingExtensions.Contains(Extension)
+        || (Provider is { Length: > 0 } p && ServerArgs.StreamingProviders?.Contains(p, StringComparer.OrdinalIgnoreCase) == true);
+    /// <summary>The types known to stream, for before Gufo's help has been read.</summary>
     public static readonly IReadOnlySet<string> StreamingExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "deepseek41flash" };
 
     /// <summary>
@@ -157,7 +160,7 @@ public static class ModelKinds
         ["qwen_image_21"] = ("Image", Servers.ServerKind.Image),
         ["minimax_h3"] = ("Video", Servers.ServerKind.Video),
         ["upscale"] = ("Video upscale", null),
-        ["yue2"] = ("Music and sound", null),   // Gufo 0.43.0: gufo serve audio-generation; no server here yet
+        ["yue2"] = ("Music and sound", Servers.ServerKind.AudioGeneration),   // Gufo 0.43.0
     };
 
     /// <summary>

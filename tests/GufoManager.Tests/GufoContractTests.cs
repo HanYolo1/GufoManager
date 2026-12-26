@@ -24,7 +24,9 @@ public class GufoContractTests
     private static string Dir(string version) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "gufo-" + version);
     private static string Read(string version, string file) => File.ReadAllText(Path.Combine(Dir(version), file)).ReplaceLineEndings("\n");
 
-    private static readonly ServerKind[] Kinds = Enum.GetValues<ServerKind>();
+    /// <summary>The kinds a version has: audio-generation came with 0.42.0.</summary>
+    private static IEnumerable<ServerKind> KindsOf(string version) =>
+        Enum.GetValues<ServerKind>().Where(k => k != ServerKind.AudioGeneration || new Version(version) >= new Version(0, 42, 0));
 
     [Theory, MemberData(nameof(Versions))]
     public void The_version_line_parses(string version)
@@ -39,7 +41,7 @@ public class GufoContractTests
     public void Every_server_kind_is_a_serve_subcommand(string version)
     {
         var serve = Read(version, "serve-help.txt");
-        foreach (var k in Kinds)
+        foreach (var k in KindsOf(version))
         {
             Assert.Matches(@"(?m)^\s+" + k.Subcommand() + @"\s", serve);
             Assert.True(File.Exists(Path.Combine(Dir(version), $"serve-{k.Subcommand()}-help.txt")), $"no recorded help for serve {k.Subcommand()}");
@@ -56,7 +58,7 @@ public class GufoContractTests
     [Theory, MemberData(nameof(Versions))]
     public void Every_option_the_app_sends_is_one_gufo_lists(string version)
     {
-        foreach (var kind in Kinds)
+        foreach (var kind in KindsOf(version))
         {
             var listed = UpdatePolicy.HelpOptions(Read(version, $"serve-{kind.Subcommand()}-help.txt"));
             Assert.True(UpdatePolicy.IsServeHelp(listed), $"serve {kind.Subcommand()} --help doesn't look like serve help");
@@ -70,7 +72,7 @@ public class GufoContractTests
     [Theory, MemberData(nameof(Versions))]
     public void Sessions_go_only_to_kinds_that_take_them(string version)
     {
-        foreach (var kind in Kinds)
+        foreach (var kind in KindsOf(version))
         {
             bool listed = UpdatePolicy.HelpOptions(Read(version, $"serve-{kind.Subcommand()}-help.txt")).Contains("--sessions");
             Assert.Equal(listed, ServerArgs.TakesSessions(kind));
