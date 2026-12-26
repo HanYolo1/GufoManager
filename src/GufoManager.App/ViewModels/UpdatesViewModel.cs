@@ -62,6 +62,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
     /// <summary>"What happened" is shown from the start of an update or rollback until the next check.</summary>
     [ObservableProperty] private bool _showLog;
     private string? _installedVersion;
+    public string? InstalledVersion => _installedVersion;
     private DateTime? _checkedAt;
 
     /// <summary>Raised after Gufo changed (update or rollback), so other tabs refresh.</summary>
@@ -328,7 +329,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
 
     /// <summary>
     /// Checks each server's options against `gufo serve &lt;kind&gt; --help` of the installed Gufo (run after every
-    /// update and rollback, and from the Updates page), so an option a new version dropped shows before a start fails.
+    /// update and rollback, and from Settings > Updates), so an option a new version dropped shows before a start fails.
     /// </summary>
     public async Task CheckOptionsAsync(bool notify)
     {
@@ -358,7 +359,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             ? $"All your servers' options work with {version} (checked {DateTime.Now:HH:mm})."
             : $"{version} doesn't list these options your servers use, so they may not start:\n{UpdatePolicy.Describe(problems)}\n" +
               "Change them on each server's Settings page (Extra options), or roll back.";
-        if (notify && problems.Count > 0) _host.RaiseNotify("Check your server options", $"{version} doesn't list some options your servers use. See the Updates page.", problem: true, page: Pages.Updates);
+        if (notify && problems.Count > 0) _host.RaiseNotify("Check your server options", $"{version} doesn't list some options your servers use. See Settings > Updates.", problem: true, page: Pages.Updates);
     }
 
     private bool CanUpdate() => !Busy && UpdateAvailable && Latest is not null;

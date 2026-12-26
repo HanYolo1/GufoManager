@@ -50,11 +50,15 @@ public sealed class AppSettings
     /// <summary>0.60.0: more folders "Find models on this PC" looks in (Models > Bring your own model > Add a folder...).</summary>
     public List<string> ModelFolders { get; set; } = new();
 
-    /// <summary>Task profiles: named sets of servers to run (Server page, tray menu).</summary>
-    public List<TaskProfile> Profiles { get; set; } = new();
+    /// <summary>Groups: named sets of servers to run (Run page, tray menu).</summary>
+    public List<ModelGroup> Groups { get; set; } = new();
+    /// <summary>What a new group's rules start as.</summary>
+    public GroupRules NewGroupRules { get; set; } = new();
+    /// <summary>How long a question about a start waits for an answer, in seconds.</summary>
+    public int StartAnswerSeconds { get; set; } = 60;
+    /// <summary>A start for an app may stop models the user started by hand (off by default).</summary>
+    public bool MayStopHandStarted { get; set; }
 
-    /// <summary>0.53.0: when to suggest (or, per rule, switch to) a profile.</summary>
-    public List<ProfileRule> ProfileRules { get; set; } = new();
 
     public bool StartWithWindows { get; set; }
     /// <summary>Started with Windows: seconds to wait before starting servers (0 to 600).</summary>
@@ -124,7 +128,7 @@ public sealed class AppSettings
     /// <summary>The Gufo version a model type this version doesn't know was first seen with (0.30.0).</summary>
     public Dictionary<string, string> NewKindsSeen { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The Gufo version whose "What changed" card on the Updates page was dismissed (0.31.0).</summary>
+    /// <summary>The Gufo version whose "What changed" card on Settings > Updates was dismissed (0.31.0).</summary>
     public string? DismissedGufoChanges { get; set; }
 
     /// <summary>The GPU's memory in bytes, as Gufo last reported it at load (0: not seen yet).</summary>
@@ -160,19 +164,24 @@ public sealed class AppSettings
     /// <summary>An update to install later ("tonight"), once its time has come and no server is busy.</summary>
     public GufoManager.Core.Updates.ScheduledUpdate? ScheduledUpdate { get; set; }
 
-    /// <summary>The MCP endpoint for agent tools (http://127.0.0.1:McpPort/mcp, this PC only). On by default; its tools only read.</summary>
+    /// <summary>The agent tools (MCP), for everyone: off, neither programs, connections nor devices get them. The endpoint
+    /// is http://127.0.0.1:McpPort/mcp, this PC only. On by default.</summary>
     public bool McpEnabled { get; set; } = true;
 
     public int McpPort { get; set; } = GufoManager.Core.Mcp.McpSettings.DefaultPort;
 
-    /// <summary>Let agents start and stop servers and switch task profiles through MCP (off until the user turns it on).</summary>
+    /// <summary>Programs on this PC without a connection may start and stop servers and switch groups through MCP (off by
+    /// default). Connections and devices have their own permission: see <see cref="Mcp.AgentAccess"/>.</summary>
     public bool McpControl { get; set; }
+    /// <summary>Redesign: with <see cref="McpControl"/>, those programs may also create, edit and delete groups and setups
+    /// (their safe settings only). Off by default.</summary>
+    public bool McpManage { get; set; }
     /// <summary>0.47.0: Advanced view (every option) or Simple (expert options hidden). Null until first decided: Simple for a new install, Advanced for an existing one.</summary>
     public bool? AdvancedView { get; set; }
 
     /// <summary>0.59.2: "System" (follow Windows), "Light" or "Dark".</summary>
     public string Theme { get; set; } = "System";
-    /// <summary>0.49.0: ask before reversible changes (deleting a profile, resetting options...) instead of offering Undo after them.</summary>
+    /// <summary>0.49.0: ask before reversible changes (deleting a group, resetting options...) instead of offering Undo after them.</summary>
     public bool AskBeforeReversible { get; set; }
     /// <summary>
     /// 0.44.0: ask for <see cref="McpToken"/> before the control tools act (turned on with them; the user may turn it
@@ -182,9 +191,9 @@ public sealed class AppSettings
     /// <summary>0.45.0: the Gateway, one local address for every Gufo server (off by default; 127.0.0.1 only).</summary>
     public bool GatewayEnabled { get; set; }
     public int GatewayPort { get; set; } = GufoManager.Core.Gateway.GatewayHost.DefaultPort;
-    /// <summary>0.46.0: start a stopped server of the task profile when an app asks the Gateway for it (off by default).</summary>
+    /// <summary>0.46.0: start a stopped server of the group when an app asks the Gateway for it (off by default).</summary>
     public bool GatewayStartOnDemand { get; set; }
-    /// <summary>0.62.0: with start on demand, apps may start any of Gufo Manager's servers, not only the task profile's.</summary>
+    /// <summary>0.62.0: with start on demand, apps may start any of Gufo Manager's servers, not only the group's.</summary>
     public bool GatewayStartAny { get; set; }
     /// <summary>How long a request waits for a start (and for GPU memory), in seconds.</summary>
     public int GatewayWaitSeconds { get; set; } = 120;
@@ -199,19 +208,38 @@ public sealed class AppSettings
     /// <summary>0.65.1: how the Models page sorts Installed and Get models (one of its sort choices).</summary>
     public string ModelsInstalledSort { get; set; } = "Suggested order";
     public string ModelsCatalogSort { get; set; } = "Suggested order";
-    /// <summary>0.65.0: other devices' addresses blocked on the Gateway page.</summary>
+    /// <summary>0.65.0: other devices' addresses blocked on Connect > Other devices.</summary>
     public List<string> GatewayBlocked { get; set; } = new();
     /// <summary>0.61.0: other devices must send <see cref="GatewayKey"/> as their API key (optional; on by default).</summary>
     public bool GatewayRequireKey { get; set; } = true;
     /// <summary>0.62.0: allowed devices may use Gufo Manager's MCP reading tools through the Gateway (/mcp). Off by default.</summary>
     public bool GatewayMcp { get; set; }
     /// <summary>0.62.0: with <see cref="GatewayMcp"/>, allowed devices may also start, stop and switch through MCP. Off by default;
-    /// works only while the Gateway asks for its key and MCP control (<see cref="McpControl"/>) is on.</summary>
+    /// works only while the Gateway asks for its key.</summary>
     public bool GatewayMcpControl { get; set; }
+    /// <summary>Redesign: with <see cref="GatewayMcp"/>, allowed devices may also use the same tools as a REST API at
+    /// /gufo/v1 (always with the key; start, stop and switch only with <see cref="GatewayMcpControl"/>). Off by default.</summary>
+    public bool GatewayRest { get; set; }
+    /// <summary>Redesign: with <see cref="GatewayMcpControl"/>, allowed devices may also create,
+    /// edit and delete groups and setups. Off by default; only with the key.</summary>
+    public bool GatewayManage { get; set; }
+    /// <summary>Redesign: <see cref="Mcp.AgentAccess.Version"/> once programs' and devices' permissions stand on their own
+    /// (see <see cref="Mcp.AgentAccess.Migrate"/>).</summary>
+    public int AccessVersion { get; set; }
     /// <summary>0.61.0: the Gateway's key for other devices. A secret: left out of saved settings files and Activity.</summary>
     public string? GatewayKey { get; set; }
-    /// <summary>0.46.0: the task profile last switched to; the Gateway's profile when what runs matches none.</summary>
-    public string? LastProfileId { get; set; }
+    /// <summary>0.46.0: the group last switched to; the Gateway's group when what runs matches none.</summary>
+    public string? LastGroupId { get; set; }
+    /// <summary>Redesign: 2 once settings use setups and the new groups (see <see cref="Servers.Setups.FreshStart"/>).</summary>
+    public int Layout { get; set; }
+    /// <summary>Redesign: the setup pinned as Main ("Set as default"); null = the active group's chat model.</summary>
+    public string? MainSetupId { get; set; }
+    /// <summary>Redesign: the group switched to when Gufo Manager starts; null = none.</summary>
+    public string? StartupGroupId { get; set; }
+    /// <summary>Redesign review: ports of deleted setups, not handed out again soon (an app set up for one would quietly get another model). The last 20.</summary>
+    public List<int> RetiredPorts { get; set; } = new();
+    /// <summary>Redesign: show what a group switch stops and starts before it runs (a risky switch always asks).</summary>
+    public bool AskBeforeSwitch { get; set; } = true;
     /// <summary>0.44.0: the MCP token, made when first needed. Left out of saved settings files and diagnostics.</summary>
     public string? McpToken { get; set; }
 

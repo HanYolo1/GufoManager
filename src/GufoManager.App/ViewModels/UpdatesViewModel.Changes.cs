@@ -8,7 +8,7 @@ namespace GufoManager.App.ViewModels;
 /// <summary>
 /// 0.31.0: what a new Gufo changed, as far as Gufo Manager can see: new and removed models, new model types, draft
 /// methods and server options, and options your servers pass that its help no longer lists. Worked out the first
-/// time the app sees a new Gufo version (whoever installed it), and shown on the Updates page until dismissed.
+/// time the app sees a new Gufo version (whoever installed it), and shown on Settings > Updates until dismissed.
 /// </summary>
 public sealed partial class UpdatesViewModel
 {

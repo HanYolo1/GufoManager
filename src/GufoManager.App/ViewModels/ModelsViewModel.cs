@@ -33,7 +33,7 @@ public sealed partial class ModelPartViewModel : ObservableObject
     [ObservableProperty] private bool _isChosen;
 }
 
-public sealed partial class ModelRowViewModel : ObservableObject
+public sealed partial class ModelRowViewModel : ObservableObject, ILibraryRow
 {
     public CatalogModel Model { get; }
     public ModelRowViewModel(CatalogModel m, string status, Func<string, bool>? partInstalled = null, IReadOnlyList<string>? outdated = null,
@@ -77,6 +77,11 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public IReadOnlyList<ModelPartViewModel> Parts { get; }
 
     public string Id => Model.Id;
+    public string LibraryName => Name;
+    public string LibraryKind => Kind;
+    public long LibraryBytes => OnDiskBytes is > 0 and var b ? b : Model.DefaultBytes;
+    /// <summary>"52 tok/s, 41/50 questions", measured on this PC; "" when it wasn't.</summary>
+    [ObservableProperty] private string _measured = "";
     /// <summary>0.59.2: an optional part can be added (in the ... menu, under "Add an optional part").</summary>
     public bool HasAddableParts => Parts.Any(p => p.CanAdd);
     /// <summary>0.59.2: its nickname, shown beside its name; empty when it has none.</summary>
@@ -114,8 +119,11 @@ public sealed partial class ModelRowViewModel : ObservableObject
     public bool IsTask => ModelBrowse.IsTask(Status);
     public string TaskText => IsTask ? char.ToUpperInvariant(Status[0]) + Status[1..] : "";
 
-    /// <summary>"Used by Text model": the servers set up to run it.</summary>
-    [ObservableProperty] private string _usedBy = "";
+    /// <summary>"In groups: Coding, Voice chat": the groups that run it.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(UnusedVisible))] private string _usedBy = "";
+    /// <summary>Redesign: "Last used 5 weeks ago" for an installed model no setup ran for a while; "" otherwise.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(UnusedVisible))] private string _unused = "";
+    public bool UnusedVisible => Unused.Length > 0 && UsedBy.Length == 0;
     /// <summary>A warning when the model is bigger than the GPU's memory.</summary>
     [ObservableProperty] private string? _tooBig;
     /// <summary>0.60.3: the explanation behind "Streams from the SSD", for a model Gufo streams that's bigger than the GPU.</summary>
@@ -218,10 +226,17 @@ public sealed partial class ModelsViewModel : ObservableObject
     };
     public ObservableCollection<string> Kinds { get; } = new() { ModelBrowse.AllKinds };
     [ObservableProperty] private string _kind = ModelBrowse.AllKinds;
+
+    /// <summary>Redesign: "Get one" from Help me pick: the list shows models of this kind (nothing is downloaded).</summary>
+    public void ShowKind(Core.Servers.ServerKind kind)
+    {
+        Search = "";
+        if (Rows.FirstOrDefault(r => r.Model.ServerKind == kind) is { } row && Kinds.Contains(row.Kind)) Kind = row.Kind;
+    }
     partial void OnKindChanged(string value) => FilterCatalog();
     /// <summary>0.41.1: models whose files are missing don't count as installed; the title says how many need files.</summary>
     /// <summary>0.59.2: just the count; the banner and each row's tag say which need files.</summary>
-    public string InstalledTitle => $"Installed ({InstalledRows.Count})";
+    public string InstalledTitle => $"Library ({LibraryRows.Count})";
     /// <summary>0.59.0: one banner for every model with missing files, instead of a warning on each row.</summary>
     public bool HasRepairs => InstalledRows.Count(r => r.Missing.Count > 0) > 1;
     public string RepairAllText => InstalledRows.Where(r => r.Missing.Count > 0).ToList() is { Count: > 1 } rows
@@ -297,13 +312,12 @@ public sealed partial class ModelsViewModel : ObservableObject
             OnPropertyChanged(nameof(ModelsDir));
             if (cat is null)
             {
-                SelectionText = _host.Cli.Exists ? "Couldn't run gufo to list models." : $"gufo.exe isn't at {_host.Settings.GufoExe}. Install Gufo on the Updates page.";
+                SelectionText = _host.Cli.Exists ? "Couldn't run gufo to list models." : $"gufo.exe isn't at {_host.Settings.GufoExe}. Install Gufo on Settings > Updates.";
                 _emptyReason = SelectionText; OnPropertyChanged(nameof(EmptyText));
                 Split();
                 return;
             }
             SelectionText = "";
-            var servers = _host.Settings.Servers.Select(p => (p.Name, p.Model)).ToList();
             var gpuTotal = GpuRoom?.Invoke()?.Total ?? 0;
             var updates = Core.Gufo.ModelUpdates.Find(cat, manifest, gpuTotal);
             foreach (var m in cat.Models.OrderBy(m => m.IsInstalled ? 0 : m.NeedsExtension ? 2 : 1).ThenBy(m => m.Kind).ThenBy(m => m.Id))
@@ -318,7 +332,8 @@ public sealed partial class ModelsViewModel : ObservableObject
                     m.IsInstalled ? ModelParts.Outdated(m, manifest?.Find(m.Id)) : null, updates.FirstOrDefault(u => u.Id == m.Id));
                 foreach (var part in row.Parts) part.IsChosen = chosen.Contains(m.Id + "+" + part.Role);
                 row.Check = _host.Checks.Get(m.Id);
-                row.UsedBy = ModelBrowse.UsedBy(servers, m.Id);
+                row.UsedBy = ModelBrowse.InGroups(_host.Settings, p => p.OwnModel is null && p.Model.Trim().Equals(m.Id, StringComparison.OrdinalIgnoreCase));
+                if (m.IsInstalled) row.Unused = Core.Servers.Setups.UnusedText(Core.Servers.Setups.LastUsed(_host.Settings, m.Id), DateTime.Now);
                 if (row.IsNewKind) row.NewKindSeenIn = _host.Settings.NewKindsSeen.GetValueOrDefault(m.Extension) ?? "";
                 row.KindPicked = PickKind;
                 if (!m.IsInstalled) row.TooBig = ModelBrowse.TooBig(m.DefaultBytes, gpuTotal, m.StreamsExperts);
@@ -333,6 +348,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                 : "Gufo lists no models that work without an extra extension. Tick 'Also show models that need an extra extension' to see the others.";
             OnPropertyChanged(nameof(EmptyText));
             Split();
+            if (!ShowOwn && _host.Settings.OwnModels.Count > 0) await RefreshOwnAsync();   // on its own view it's read when that opens
             _ = MeasureDiskUseAsync(Rows.Where(r => r.Installed).ToList()).ContinueWith(t => App.LogError("Measuring the models' disk use failed", t.Exception!), TaskContinuationOptions.OnlyOnFaulted);
         }
         finally { Loading = false; }
@@ -347,14 +363,14 @@ public sealed partial class ModelsViewModel : ObservableObject
         var dir = ModelsDir;
         var sizes = await Task.Run(() => installed.Select(r => DiskSpace.FolderBytes(Path.Combine(dir, r.Id))).ToList());
         for (int i = 0; i < installed.Count; i++) installed[i].OnDiskBytes = sizes[i];
+        if (InstalledSort == "Size, largest first") FillLibrary();
         var free = DiskSpace.FreeBytes(dir);
         var drive = DiskSpace.DriveOf(dir);
         var freeText = free is { } f ? $"{Format.Size(f)} free on {drive}." : "";
         // Nothing installed: just the free space, and no word about blobs yet.
-        DiskText = installed.Count == 0
-            ? ("No models installed yet. " + freeText).Trim()
-            : $"Installed models use {(sizes.Sum() > 0 ? Format.Size(sizes.Sum()) : "0 MB")} on {drive}" + (free is { } f2 ? $" ({Format.Size(f2)} free)." : ".") +
-              " Remove models with Remove, not by deleting files.";
+        DiskText = installed.Count == 0 ? ("No models installed yet. " + freeText).Trim()
+            : sizes.Sum() == 0 ? freeText
+            : $"Installed models use {Format.Size(sizes.Sum())} on {drive}" + (free is { } f2 ? $" ({Format.Size(f2)} free)." : ".");
     }
 
     /// <summary>Fills the two views from <see cref="Rows"/>. The first time, an empty Installed view opens Get models instead.</summary>
@@ -370,13 +386,16 @@ public sealed partial class ModelsViewModel : ObservableObject
         foreach (var k in kinds) Kinds.Add(k);
         Kind = Kinds.Contains(kind) ? kind : ModelBrowse.AllKinds;
         FilterCatalog();
-        OnPropertyChanged(nameof(InstalledTitle));
+        FillLibrary();
         OnPropertyChanged(nameof(RepairAllText)); OnPropertyChanged(nameof(HasRepairs)); OnPropertyChanged(nameof(HasUpdates));
         var updates = InstalledRows.Count(r => r.HasUpdate);
         var broken = InstalledRows.Count(r => r.NeedsRepair);
         var last = _host.Checks.LastFullCheck;
+        var unused = InstalledRows.Where(r => r.UnusedVisible).ToList();
+        long unusedBytes = unused.Sum(r => r.OnDiskBytes ?? r.Model.DefaultBytes);
         InstalledSummary = string.Join(" · ", new[]
         {
+            unused.Count == 0 ? "" : $"{unused.Count} not used for a month or more ({Format.Size(unusedBytes)})",
             updates == 1 ? "1 update" : updates > 1 ? $"{updates} updates" : "",
             broken > 0 && !HasRepairs ? $"{broken} to download again" : "",   // 0.59.2: not when the banner says it
             InstalledRows.Count == 0 ? "" : last is { } t ? $"checked {Format.When(t)}" : "not all checked yet",
@@ -485,7 +504,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         var serving = _host.Settings.Servers.Where(p => p.Model == row.Id && Core.Servers.ServerManager.FindProcess(p, procs) is not null).ToList();
         if (serving.Count > 0)
         {
-            if (!Shell.Confirm($"{string.Join(", ", serving.Select(s => s.Name))} is using {row.Name}, and updating replaces its files. Stop it first?\n\nStart it again from the Server page afterwards.")) return;
+            if (!Shell.Confirm($"{string.Join(", ", serving.Select(s => s.Name))} is using {row.Name}, and updating replaces its files. Stop it first?\n\nStart it again from the Run page afterwards.")) return;
             foreach (var p in serving) await _host.Servers.StopAsync(p);
         }
         Jobs.Enqueue(new GufoJob($"Updating {row.Id}", new[] { "model", "update", row.Id }, row.Id));
@@ -521,6 +540,33 @@ public sealed partial class ModelsViewModel : ObservableObject
     {
         foreach (var m in models)
             Jobs.Enqueue(new GufoJob($"Downloading {m.Id}", ModelParts.InstallArgs(m.Id, m.Parts), m.Id));
+    }
+
+    /// <summary>Catalog models that aren't installed and that Gufo can download and run, for the starter groups.</summary>
+    public List<Core.Servers.RunnableModel> Downloadable() => Rows.Where(r => !r.Installed && r.Model.CanDownload && r.Model.ServerKind is not null)
+        .Select(r => new Core.Servers.RunnableModel(r.Id, r.Name, r.Model.ServerKind!.Value, r.Id, r.Model.DefaultBytes)).ToList();
+
+    /// <summary>Queues these downloads (already agreed to). Returns the ones that weren't queued or running before.</summary>
+    public List<string> Download(IEnumerable<string> ids)
+    {
+        var queued = new List<string>();
+        foreach (var id in ids)
+        {
+            var args = ModelParts.InstallArgs(id);
+            if (Jobs.IsQueuedOrRunning(string.Join(' ', args))) continue;
+            Jobs.Enqueue(new GufoJob($"Downloading {id}", args, id));
+            SetRowStatus(id, Jobs.Current?.ModelId == id ? "working on it..." : "queued");
+            queued.Add(id);
+        }
+        return queued;
+    }
+
+    /// <summary>Undo of <see cref="Download"/>: takes them off the queue and stops the one running; the part downloaded is kept.</summary>
+    public void TakeBack(IReadOnlyCollection<string> ids)
+    {
+        foreach (var id in ids)
+            if (Jobs.RemoveQueued(id) > 0 && Rows.FirstOrDefault(r => r.Id == id) is { } row) row.Status = row.Model.Status;
+        if (Jobs.Current is { ModelId: { } now, Args: ["model", "install", ..] } && ids.Contains(now)) _ = Jobs.CancelCurrent();
     }
 
     private void SetRowStatus(string id, string status)
@@ -605,12 +651,12 @@ public sealed partial class ModelsViewModel : ObservableObject
         var row = part.Row;
         if (Jobs.Current?.ModelId == row.Id || Jobs.Pending.Any(j => j.ModelId == row.Id)) { Shell.Info($"{row.Name} already has a task queued; try again when it's done."); return; }
         if (!Shell.Confirm($"Download this optional part of {row.Name}?\n\n   {part.Label} ({part.Size})\n\n" +
-            "Running servers keep running. A server that can use it switches to it at its next restart; the Server page offers to restart.")) return;
+            "Running servers keep running. A server that can use it switches to it at its next restart; the Run page offers to restart.")) return;
         Jobs.Enqueue(new GufoJob($"Downloading {row.Id}: {part.Label}", ModelParts.InstallArgs(row.Id, new[] { part.Role }), row.Id));
         row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
     }
 
-    /// <summary>Adds an optional part by model id and role (from the Server page).</summary>
+    /// <summary>Adds an optional part by model id and role (from the Run page).</summary>
     public void AddPartById(string modelId, string role) =>
         AddPart(Rows.FirstOrDefault(r => r.Id == modelId)?.Parts.FirstOrDefault(p => p.Role.Equals(role, StringComparison.OrdinalIgnoreCase)));
 

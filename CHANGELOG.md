@@ -1,5 +1,28 @@
 # Changelog
 
+## Not released: the redesign
+
+- **Five pages**: Run, Connect, Work, Monitor and Models, with Privacy in Settings.
+- **Groups** replace task profiles: sets of models that run together, on the Run page. A model can be in several.
+  Your profiles become groups. **Going back to 0.67.1 or older loses groups made or changed since.**
+- **Starter groups** replace the starter profiles: Chatting, Coding, Voice, Documents and Images, under New group on the
+  Run page and at the first start. They use your models where they fit and suggest one to download where you have none;
+  nothing is added or downloaded before you press Create, and Undo takes it back. Contexts are no longer set per use.
+- A group whose models aren't all downloaded says so on its card, and switching to it asks first.
+- **Starting on request**: each group says what happens when an app asks for a model that isn't running or doesn't
+  fit: start it, ask you, make room or refuse. Requests wait in a queue.
+- **Connections**: each device, app and agent has its own key, permission (use, start, or also edit groups) and
+  models. The key every device shared keeps working, as Existing devices.
+- **What agents may do is in one place**, Connect > Connections. The agent switches in Settings and under Other devices
+  are now two rows there: **Programs without a connection** and **Existing devices**, each with its own permission.
+  **Agent tools (MCP)** turns the tools off for everyone. Nobody may do more than before: a tick that had no effect
+  is turned off, and Activity says so.
+- **Work**: what your agents do, step by step, and **tasks**: a goal for Claude Code or Codex in a folder you
+  approved. Trusted devices can start Claude Code once you allow it (off by default, over a VPN, one at a time).
+- **Monitor**: live, requests, speed, usage, hardware and activity in one place.
+- **Models**: one library of Gufo's and your own models, recommended settings with reasons, and Move to Gufo.
+- **Privacy** lists what Gufo Manager keeps, each with Clear. What's asked and answered is never stored.
+
 ## 0.67.1
 
 - **Loading a settings file** never changes which Gufo runs: the Gufo folder stays as this PC has it, even when the

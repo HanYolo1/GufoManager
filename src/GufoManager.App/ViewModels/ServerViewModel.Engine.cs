@@ -98,7 +98,7 @@ public sealed partial class ServerViewModel
     private void NotifyEngine()
     {
         foreach (var n in new[] { nameof(EngineId), nameof(EngineName), nameof(EngineNote), nameof(EngineModelHint), nameof(EngineCommandText),
-                                  nameof(BaseUrl), nameof(ConnectLine), nameof(EngineChoices) })
+                                  nameof(BaseUrl), nameof(EngineChoices) })
             OnPropertyChanged(n);
         UpdatePendingRestart();
     }

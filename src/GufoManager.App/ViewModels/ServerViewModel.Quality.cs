@@ -166,7 +166,7 @@ public sealed partial class ServerViewModel
             await Task.Run(async () =>
             {
                 var psi = new ProcessStartInfo("powershell.exe") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
-                foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-Command", script }) psi.ArgumentList.Add(a);
+                foreach (var a in new[] { "-NoGroup", "-NonInteractive", "-Command", script }) psi.ArgumentList.Add(a);
                 using var p = Process.Start(psi);
                 if (p is not null)
                 {

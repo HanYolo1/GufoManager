@@ -17,7 +17,7 @@ public static class SetupSummary
         {
             new("Gufo", f.GufoVersion is { Length: > 0 } v
                 ? $"Gufo {v}, in {f.GufoDir}."
-                : $"Gufo isn't installed yet (looked in {f.GufoDir}). The Updates page installs it."),
+                : $"Gufo isn't installed yet (looked in {f.GufoDir}). The Settings > Updates installs it."),
             new("GPU memory", f.GpuTotalBytes > 0
                 ? $"{MemoryPlan.Gb(f.GpuTotalBytes)} for models (from Gufo's log when the text server loaded)."
                 : "Known once the text server has loaded a model: Windows doesn't report it for this kind of GPU."),
@@ -27,10 +27,10 @@ public static class SetupSummary
             new("Servers running now", f.RunningServers.Count > 0
                 ? string.Join("\n", f.RunningServers)
                 : "None."),
-            new("Text server", f.TextServerSetup + (f.TextServerRunning ? "" : "\nIt isn't running: Start is on the Server page.")),
+            new("Text server", f.TextServerSetup + (f.TextServerRunning ? "" : "\nIt isn't running: Start is on the Run page.")),
             new("Where things are", $"Settings: {f.SettingsFile}\nServer logs: {f.LogDir}"),
             new("Next", "Connect apps gives each app its base URL and model name. Settings can start Gufo Manager with Windows and " +
-                        "start the text server with it. Task profiles on the Server page switch between sets of servers."),
+                        "start the text server with it. Groups on the Run page switch between sets of servers."),
         };
         return list;
     }

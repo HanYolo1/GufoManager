@@ -50,13 +50,26 @@ public static class Shell
         }
     }
 
+    /// <summary>A key: kept out of Windows' clipboard history and not sent to the user's other devices.</summary>
+    public static void CopySecret(string text)
+    {
+        var data = new DataObject();
+        data.SetText(text);
+        foreach (var no in new[] { "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard" }) data.SetData(no, new MemoryStream(new byte[4]));
+        try { Clipboard.SetDataObject(data, true); Copies++; }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            Error("Windows didn't let Gufo Manager use the clipboard just now (another program had it open). Try Copy again.");
+        }
+    }
+
     public static void Info(string text, string title = "Gufo Manager") => Show(text, title, MessageBoxButton.OK, MessageBoxImage.Information);
 
     /// <summary>0.55.0: Connect's preview in the app's own window (theme, monospace JSON); true for Connect.</summary>
     public static bool ConfirmConnect(string title, string intro, string path, string entryLabel, string entry, string? oldLabel, string? oldEntry, string outro, string okText)
     {
         var w = new ConnectWindow(title, intro, path, entryLabel, entry, oldLabel, oldEntry, outro, okText);
-        if (Application.Current?.MainWindow is { IsVisible: true } owner) w.Owner = owner;
+        if (InFront is { } owner) w.Owner = owner;
         else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         return w.ShowDialog() == true;
     }
@@ -71,8 +84,12 @@ public static class Shell
     public static bool ConfirmRisky(string text, string title = "Gufo Manager") =>
         Show(text, title, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
 
+    /// <summary>The window in use: an open dialog, else the main window; null when none shows.</summary>
+    internal static Window? InFront =>
+        Application.Current?.Windows.OfType<Window>().LastOrDefault(w => w is { IsVisible: true, IsActive: true }) ?? (Application.Current?.MainWindow is { IsVisible: true } m ? m : null);
+
     private static MessageBoxResult Show(string text, string title, MessageBoxButton buttons, MessageBoxImage image) =>
-        Application.Current?.MainWindow is { IsVisible: true } w
+        InFront is { } w
             ? MessageBox.Show(w, text, title, buttons, image)
             : MessageBox.Show(text, title, buttons, image);
 

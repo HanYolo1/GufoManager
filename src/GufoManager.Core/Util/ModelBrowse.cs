@@ -44,9 +44,11 @@ public static class ModelBrowse
     public static bool CantRun(long bytes, long gpuTotal, bool streams) => !streams && TooBig(bytes, gpuTotal) is not null;
 
     /// <summary>"Used by Text model, Embeddings": the servers set up to run this model, or "" for none.</summary>
-    public static string UsedBy(IEnumerable<(string Name, string Model)> servers, string id)
+    /// <summary>Redesign: "In groups: Coding, Voice chat": the groups that run any setup of the model ("" for none).</summary>
+    public static string InGroups(Settings.AppSettings s, Func<Servers.ServerProfile, bool> ofModel)
     {
-        var names = servers.Where(s => s.Model.Trim().Equals(id, StringComparison.OrdinalIgnoreCase)).Select(s => s.Name).Distinct().ToList();
-        return names.Count == 0 ? "" : "Used by " + string.Join(", ", names);
+        var ids = s.Servers.Where(ofModel).Select(p => p.Id).ToHashSet();
+        var names = s.Groups.Where(t => t.Models.Any(ids.Contains)).Select(t => t.Name).ToList();
+        return names.Count == 0 ? "" : (names.Count == 1 ? "In group: " : "In groups: ") + string.Join(", ", names);
     }
 }

@@ -6,10 +6,10 @@ using GufoManager.Core.Servers;
 
 namespace GufoManager.App.ViewModels;
 
-/// <summary>One program on the Connect apps page: which server it uses and since when, or when it was last seen.</summary>
+/// <summary>One program on the Connect page: which server it uses and since when, or when it was last seen.</summary>
 public sealed record AppLine(string Program, string Server, string Detail);
 
-/// <summary>"Connected now" and "Seen earlier today" on the Connect apps page.</summary>
+/// <summary>"Connected now" and "Seen earlier today" on the Connect page.</summary>
 public sealed partial class ConnectedAppsViewModel : ObservableObject
 {
     private readonly AppHost _host;
@@ -56,7 +56,7 @@ public sealed partial class ConnectedAppsViewModel : ObservableObject
     }
 
     private string ServerOf(int port) =>
-        _host.Settings.Servers.FirstOrDefault(p => p.Port == port) is { } p ? $"{p.Name} (port {port})" : $"Server on port {port}";
+        _host.Settings.Servers.FirstOrDefault(p => p.Port == port) is { } p ? $"{p.DisplayName} (port {port})" : $"Server on port {port}";
 
     // Only touch the list when it changed, so the page doesn't flicker every 2 seconds.
     private static void Replace(ObservableCollection<AppLine> list, IReadOnlyList<AppLine> lines)

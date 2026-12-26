@@ -49,23 +49,31 @@ public class SmallWindowTests(AppUnderTest app)
         finally
         {
             SetWindowPos(hwnd, IntPtr.Zero, before.Left, before.Top, before.Right - before.Left, before.Bottom - before.Top, 0x0014);
-            Open("Server", null);
+            Open("Run", null);
         }
         Assert.True(problems.Count == 0, $"At {width}x{height}:\n" + string.Join("\n", problems));
     }
 
     private static IEnumerable<(string Page, string? Sub)> AllPages()
     {
-        foreach (var sub in new[] { "Overview", "Settings", "Log", "Benchmarks", "Test chat" }) yield return ("Server", sub);
-        foreach (var page in new[] { "Models", "Connect apps", "Gateway", "Privacy", "Usage", "Hardware", "Updates", "Settings", "Help" }) yield return (page, null);
+        foreach (var sub in new[] { "Overview", "Settings", "Log", "Benchmarks", "Test chat" }) yield return ("Run", sub);
+        // Redesign: the sidebar's pages, and the views inside Connect and Settings
+        yield return ("Models", null);
+        yield return ("Connect", "Connections");
+        yield return ("Connect", "On this PC");
+        yield return ("Connect", "Other devices");
+        yield return ("Work", null);
+        foreach (var sub in new[] { "Live", "Requests", "Speed", "Usage", "Hardware", "Activity" }) yield return ("Monitor", sub);
+        yield return ("Settings", "Options");
+        yield return ("Settings", "Updates");
+        yield return ("Settings", "Privacy");
+        yield return ("Help", null);
     }
 
     private void Open(string page, string? sub)
     {
-        if (page == "Server") { app.OpenServerPage(sub ?? "Overview"); return; }
-        var tab = AppUnderTest.Find(app.Window, page, ControlType.TabItem)!;
-        ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        Thread.Sleep(600);
+        app.OpenPage(page, sub);
+        Thread.Sleep(200);
     }
 
     private List<string> Check(string where, double scale)

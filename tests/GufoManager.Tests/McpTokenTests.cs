@@ -20,21 +20,21 @@ public class McpTokenTests
     }
 
     private static string Call(string tool) =>
-        $$$"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{"id":"text"} } }""";
+        $$$"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{"name":"text"} } }""";
 
     [Fact]
     public async Task Without_the_token_control_tools_refuse_and_reading_tools_answer()
     {
         var tools = new FakeTools();
         var s = new McpServer(tools, "x");
-        var stop = JsonNode.Parse((await s.HandleTextAsync(Call("stop_server"), authorized: false))!)!;
+        var stop = JsonNode.Parse((await s.HandleTextAsync(Call("stop_model"), authorized: false))!)!;
         Assert.True((bool)stop["result"]!["isError"]!);
         Assert.Contains("MCP token", (string?)stop["result"]!["content"]![0]!["text"]);
-        var list = JsonNode.Parse((await s.HandleTextAsync(Call("list_servers"), authorized: false))!)!;
+        var list = JsonNode.Parse((await s.HandleTextAsync(Call("list_models"), authorized: false))!)!;
         Assert.False((bool)list["result"]!["isError"]!);
-        Assert.Equal(new[] { "list_servers" }, tools.Calls);
-        await s.HandleTextAsync(Call("stop_server"), authorized: true);
-        Assert.Equal(new[] { "list_servers", "stop_server" }, tools.Calls);
+        Assert.Equal(new[] { "list_models" }, tools.Calls);
+        await s.HandleTextAsync(Call("stop_model"), authorized: true);
+        Assert.Equal(new[] { "list_models", "stop_model" }, tools.Calls);
     }
 
     private static McpHttpHost.Head H(params (string, string)[] headers) =>
@@ -60,13 +60,13 @@ public class McpTokenTests
         host.Start();
         using var http = new HttpClient();
         var url = McpHttpHost.Url(host.Port);
-        var without = await (await http.PostAsync(url, new StringContent(Call("start_server"), Encoding.UTF8, "application/json"))).Content.ReadAsStringAsync();
+        var without = await (await http.PostAsync(url, new StringContent(Call("start_model"), Encoding.UTF8, "application/json"))).Content.ReadAsStringAsync();
         Assert.Contains("MCP token", without);
-        using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(Call("start_server"), Encoding.UTF8, "application/json") };
+        using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(Call("start_model"), Encoding.UTF8, "application/json") };
         req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "secret");
         var with = await http.SendAsync(req);
         Assert.Equal(HttpStatusCode.OK, with.StatusCode);
-        Assert.Equal(new[] { "start_server" }, tools.Calls);
+        Assert.Equal(new[] { "start_model" }, tools.Calls);
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public class McpTokenTests
         using var host = new McpHttpHost(0, (text, ok, ct) => s.HandleTextAsync(text, ok, ct), () => "");
         host.Start();
         using var http = new HttpClient();
-        var answer = await (await http.PostAsync(McpHttpHost.Url(host.Port), new StringContent(Call("start_server"), Encoding.UTF8, "application/json"))).Content.ReadAsStringAsync();
+        var answer = await (await http.PostAsync(McpHttpHost.Url(host.Port), new StringContent(Call("start_model"), Encoding.UTF8, "application/json"))).Content.ReadAsStringAsync();
         Assert.Contains("MCP token", answer);
         Assert.Empty(tools.Calls);
     }

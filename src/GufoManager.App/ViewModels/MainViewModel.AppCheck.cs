@@ -84,7 +84,7 @@ public sealed partial class MainViewModel
         _host.Save();
         if (first || !s.WeeklySummaryNotify) return;
         var last = Usage.Summary(monday.AddDays(-7));
-        if (!last.Quiet) _host.RaiseNotify($"Your week with Gufo ({last.Range})", last.Brief + " More on the Usage page.", page: Pages.Usage);
+        if (!last.Quiet) _host.RaiseNotify($"Your week with Gufo ({last.Range})", last.Brief + " More under Monitor > Usage.", page: Pages.Usage);
     }
 
     /// <summary>A check a minute after start (once the servers' state is known), then every 30 minutes.</summary>

@@ -4,7 +4,7 @@
 [![CI](https://github.com/HanYolo1/GufoManager/actions/workflows/ci.yml/badge.svg)](https://github.com/HanYolo1/GufoManager/actions/workflows/ci.yml)
 
 A Windows app for running [Gufo](https://github.com/gufo-org/gufo) on your own PC: start and stop its servers,
-switch between task profiles, download and check models, install Gufo updates safely, and connect your apps and
+switch between groups of models, download and check models, install Gufo updates safely, and connect your apps and
 agent tools to it. Unofficial and community-made; not part of Gufo.
 
 **[Download the latest release](https://github.com/HanYolo1/GufoManager/releases/latest)** ·
@@ -21,7 +21,7 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 - **Careful updates.** Gufo downloads are checked against their SHA-256 and tried in a staging folder before
   they're swapped in. The previous version is kept for rollback, and the speed is measured again afterwards.
 - **GPU memory kept in check.** Starting a server that would go past your memory warning asks first, and a
-  profile switch stops servers before it starts new ones.
+  group switch stops servers before it starts new ones.
 - **One place for every server**, including ones started by agents such as Hermes, with a restart if one stops
   unexpectedly.
 - **Made for Strix Halo.** Speech, voice and embedding servers can run on the Ryzen AI NPU, other programs using
@@ -44,21 +44,22 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
    user only, with no admin prompt.
 2. **First run.** Gufo Manager finds Gufo (or offers to install it into a folder you pick) and runs
    `gufo diagnose` once to check the PC.
-3. **Get started.** Pick what you'll use Gufo for first (Chat, Coding, Voice, Search/RAG or Art). Gufo Manager
-   shows the servers, profile and downloads it would add, with their size, and adds nothing until you say Yes.
-   A starter downloads about 20 to 50 GB, so the first download can take a while.
-4. **Connect your app.** On Connect apps, pick your app's tile: Connect sets it up for you, or Copy gives you its
+3. **Say what it's for.** Tick chatting, coding, voice, documents or images: Gufo Manager suggests the models and
+   shows their size (20 to 50 GB for most, so the first download can take a while). Nothing downloads until you
+   press Create and download. Or skip it and pick any model on the Models page.
+4. **Run it.** On the Run page, press Start on the group, or Run beside a model under Ready to run.
+5. **Connect your app.** On Connect, pick your app's tile: Connect sets it up for you, or Copy gives you its
    settings to paste.
 
 ## Features
 
 **Run**
-- [Servers](docs/guide.md#servers): a card and a page for each server, with a status line that turns amber only
-  when something needs you.
+- [Servers](docs/guide.md#servers): every installed model ready to run, in two-line rows with one button, recently
+  used first; a status line that turns amber only when something needs you.
 - [Context calculator](docs/guide.md#servers): the GPU memory a context and sessions need, before you start.
-- [Task profiles](docs/guide.md#task-profiles): switch sets of servers in one click, after a preview; make one
-  from the servers and models you have with New profile..., or start from a starter that uses your models.
-- [Profile rules](docs/guide.md#profile-rules): suggest a profile by time of day or power source.
+- [Groups](docs/guide.md#groups): switch sets of models in one click, after a one-line preview; Help
+  me pick suggests your models for each use, and starter groups suggest what to download; export and import without
+  keys or addresses.
 - [Benchmarks](docs/guide.md#benchmarks): speed and Gufo's quality check in one table, with run-to-run comparison.
 - [Blind A/B test](docs/guide.md#blind-ab-test): two servers answer the same message; pick the better one unseen.
 - [Why is it slow?](docs/guide.md#why-is-it-slow): heat, power mode, other programs, a full context, in plain words.
@@ -71,10 +72,12 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
   Hugging Face cache or any folder.
 
 **Connect**
+- [Connections](docs/guide.md#connections): each device, app and agent with its own key, permission and groups.
+- [Work](docs/guide.md#work-agents-and-tasks): what your agents do, and tasks you start here or from a trusted device.
 - [Connect apps](docs/guide.md#connect-apps): VS Code, Continue, Hermes, GitHub Copilot, OpenCode, Cline and
   more, set up in one click with Undo.
-- [Gateway](docs/guide.md#gateway): one address for all your servers; apps name a model or an alias, and a
-  stopped one can start when asked (the task profile's, or any of yours). Other devices on your network or VPN
+- [Gateway](docs/guide.md#gateway): one address for all your models; apps name a setup or a model, and a
+  stopped one can start when asked (by its group's rules). Other devices on your network or VPN
   can use it too, with an optional key; wrong keys are slowed down.
 - [Privacy](docs/guide.md#privacy): Gufo's servers stay on this PC, and a check of what's reachable, including
   other devices using the Gateway.
@@ -83,6 +86,7 @@ agent tools to it. Unofficial and community-made; not part of Gufo.
 
 **Keep it running**
 - [Updates](docs/guide.md#updates): Gufo and Gufo Manager, checked, staged, with rollback and a known-good setup.
+- [Monitor](docs/guide.md#monitor): live, requests, speed, usage and activity in one place.
 - [Usage and Your week](docs/guide.md#connect-apps): requests and tokens per app, and a weekly summary.
 - [Hardware](docs/guide.md#hardware-power-and-heat): GPU heat, power and speed per watt in each power mode.
 - [Undo](docs/guide.md#undo), [Moving to a new PC](docs/guide.md#moving-to-a-new-pc) and

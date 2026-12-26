@@ -14,13 +14,13 @@ namespace GufoManager.Core.Gateway;
 /// <param name="ClientPort">The app's own TCP port, to find which program sent it.</param>
 /// <param name="Asked">The model name the app sent ("" for none).</param>
 /// <param name="ServedBy">The server that answered, or null when refused.</param>
-public sealed record GatewayRecord(DateTime Time, int ClientPort, string Method, string Path, string Asked, string? Alias,
+public sealed record GatewayRecord(DateTime Time, int ClientPort, string Method, string Path, string Asked,
     string? ServedBy, string? Model, int Status, long Milliseconds, long? FirstByteMilliseconds, string? Error, string? ServerId = null, bool Started = false,
-    string? From = null);
+    string? From = null, string? ConnectionId = null, string? ConnectionName = null);
 
 /// <summary>
 /// 0.45.0: the Gateway. One OpenAI-compatible address on 127.0.0.1 that passes each request to the Gufo server
-/// running the model it names (or an alias of the active task profile). The body passes unchanged, except the
+/// running the model it names (a setup's name, or a model's own name for its default setup). The body passes unchanged, except the
 /// "model" field, which is set to the name the server answers to. Answers stream back as they come. Each answer
 /// says who answered in an X-Gufo-Served-By header. Nothing is stored.
 /// </summary>
@@ -102,15 +102,81 @@ public sealed class GatewayHost : IDisposable
     public int Port { get; private set; }
     /// <summary>Requests being answered now.</summary>
     public int InFlight => Volatile.Read(ref _inFlight);
+
+    private readonly object _useGate = new();
+    private readonly Dictionary<string, int> _inUse = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _held = new(StringComparer.Ordinal);
+
+    /// <summary>Requests one server is answering through the Gateway now, by its id.</summary>
+    public int InFlightFor(string id) { lock (_useGate) return _inUse.GetValueOrDefault(id); }
+
     /// <summary>
-    /// 0.46.0: start on demand. Given a stopped server of the task profile and the app's TCP port, starts it and waits
+    /// Before a server is stopped automatically: true when it answers nothing, and from then on new requests for it wait
+    /// until <see cref="Unhold"/>. So a request can't arrive between the check and the stop.
+    /// </summary>
+    public bool TryHold(string id)
+    {
+        lock (_useGate) return !_inUse.ContainsKey(id) && _held.Add(id);
+    }
+
+    /// <param name="stoppedFor">It was stopped to make room for this model: requests that waited are told so, rather than starting it again.</param>
+    public void Unhold(string id, string? stoppedFor = null)
+    {
+        lock (_useGate)
+        {
+            _held.Remove(id);
+            if (stoppedFor is null) _madeRoom.Remove(id); else _madeRoom[id] = (stoppedFor, Environment.TickCount64);
+        }
+    }
+
+    private readonly Dictionary<string, (string For, long At)> _madeRoom = new(StringComparer.Ordinal);
+
+    private string? MadeRoomFor(string id)
+    {
+        lock (_useGate) return !_held.Contains(id) && _madeRoom.TryGetValue(id, out var m) && Environment.TickCount64 - m.At < 5000 ? m.For : null;
+    }
+
+    private bool Enter(string? id)
+    {
+        if (id is null) return true;
+        lock (_useGate)
+        {
+            if (_held.Contains(id)) return false;
+            _inUse[id] = _inUse.GetValueOrDefault(id) + 1;
+            return true;
+        }
+    }
+
+    private void Leave(string? id)
+    {
+        if (id is null) return;
+        lock (_useGate)
+            if (_inUse.GetValueOrDefault(id) is > 1 and var n) _inUse[id] = n - 1; else _inUse.Remove(id);
+    }
+
+    /// <summary>Counts the request as the server's. While that server is being stopped, waits and looks again who answers.</summary>
+    private async Task<GatewayRoute> EnterAsync(string? asked, GatewayRoute route, Func<Task<GatewaySnapshot>> snapshot, CancellationToken ct)
+    {
+        while (route.Ok && !Enter(route.Server!.Id))
+        {
+            var waitedFor = route.Server!;
+            await Task.Delay(100, ct);
+            if (waitedFor.Id is { } id && MadeRoomFor(id) is { } other)
+                return GatewayRoute.Fail($"{waitedFor.Name} was just stopped to make room for {other}. Try again shortly.", 503);
+            route = GatewayRouter.Resolve(asked, await snapshot());
+        }
+        return route;
+    }
+    /// <summary>
+    /// 0.46.0: start on demand. Given a stopped server of the group and who asks, starts it and waits
     /// until it answers; returns null when it does, or why not. Null (the default): never start anything.
     /// </summary>
-    public Func<GatewayServer, int, CancellationToken, Task<string?>>? StartOnDemand { get; set; }
+    public Func<GatewayServer, GatewayCaller, CancellationToken, Task<string?>>? StartOnDemand { get; set; }
 
     /// <summary>0.62.0: answers an MCP request from another device (null when there's nothing to send back): the body, the
-    /// device's address, and whether control tools are allowed (<see cref="NetworkAccess.McpControlInEffect"/>).</summary>
-    public Func<string, string, bool, CancellationToken, Task<string?>>? Mcp { get; set; }
+    /// device's address, whether control tools are allowed (<see cref="NetworkAccess.McpControlInEffect"/>), and how it
+    /// came ("MCP", or "REST" for a /gufo/v1 request turned into the same tool call).</summary>
+    public Func<string, GatewayCaller, bool, string, CancellationToken, Task<string?>>? Mcp { get; set; }
     /// <summary>While a server starts, streaming requests get a comment line this often (so apps don't time out).</summary>
     public TimeSpan KeepAliveEvery { get; set; } = TimeSpan.FromSeconds(5);
 
@@ -125,6 +191,37 @@ public sealed class GatewayHost : IDisposable
     private NetworkAccess? _network;
     /// <summary>Whether it listens on the network (it was started with <see cref="Network"/> set).</summary>
     public bool OnNetwork { get; private set; }
+
+    /// <summary>
+    /// The connections, each with its own key. Replacing the list ends what a removed, paused or re-keyed connection is
+    /// still receiving; the others go on.
+    /// </summary>
+    public IReadOnlyList<Connection> Connections
+    {
+        get => Volatile.Read(ref _connections);
+        set
+        {
+            var list = value.Select(c => c.Copy()).ToList();
+            Volatile.Write(ref _connections, list);
+            List<CancellationTokenSource> end;
+            lock (_calls)
+                end = _calls.Where(kv => !StillValid(kv.Value, list)).Select(kv => kv.Key).ToList();
+            foreach (var c in end) try { c.Cancel(); } catch (ObjectDisposedException) { }
+        }
+    }
+    private IReadOnlyList<Connection> _connections = Array.Empty<Connection>();
+    private readonly Dictionary<CancellationTokenSource, Connection> _calls = new();
+
+    /// <summary>Same key, not paused, and not narrowed since: a call that started with more rights ends.</summary>
+    private static bool StillValid(Connection was, IReadOnlyList<Connection> now) =>
+        now.FirstOrDefault(c => c.Id == was.Id) is { Paused: false, Approved: true } c && c.KeyHash == was.KeyHash
+        && c.Level >= was.Level && c.Kind == was.Kind && c.OnlyFrom == was.OnlyFrom && (c.AllModels || (!was.AllModels && was.Groups.All(c.Groups.Contains)));
+
+    /// <summary>Whether requests without a connection may start a stopped model; a connection's own permission decides for it.</summary>
+    public bool OthersMayStart { get; set; } = true;
+
+    /// <summary>A key was used for the first time: the user must approve it (on a worker thread; once a request).</summary>
+    public event Action<Connection, string>? ApprovalNeeded;
 
     public static string Url(int port) => $"http://127.0.0.1:{port}/v1";
 
@@ -169,7 +266,7 @@ public sealed class GatewayHost : IDisposable
         catch { l.Stop(); throw; }
     }
 
-    /// <summary>"MCP tools/call list_servers": what an MCP request asked, for Recent requests.</summary>
+    /// <summary>"MCP tools/call list_models": what an MCP request asked, for Recent requests.</summary>
     public static string McpWhat(string body)
     {
         try
@@ -248,7 +345,7 @@ public sealed class GatewayHost : IDisposable
                 client.Dispose();
                 try
                 {
-                    Served?.Invoke(new GatewayRecord(DateTime.Now, remote?.Port ?? 0, "", "(connection)", "", null, null, null, 403, 0, null,
+                    Served?.Invoke(new GatewayRecord(DateTime.Now, remote?.Port ?? 0, "", "(connection)", "", null, null, 403, 0, null,
                         $"{from} {why}", From: from));
                 }
                 catch (Exception) { /* a listener's problem must never break the Gateway */ }
@@ -283,6 +380,10 @@ public sealed class GatewayHost : IDisposable
             string? asked = null;
             GatewayRoute? route = null;
             bool started = false;
+            Connection? connection = null;
+            var caller = new GatewayCaller(clientPort, from, null);
+            CancellationTokenSource? mine = null;
+            string? entered = null;   // the server this request counts for (EnterAsync), given back below
             var progress = new Progress();
             NetworkStream? stream = null;
             try
@@ -300,21 +401,28 @@ public sealed class GatewayHost : IDisposable
                 {
                     const string slow = "Too many requests: wrong keys from this device. Wait a minute, then send the Gateway's key.";
                     await WriteErrorAsync(stream, 429, slow, _cts.Token, "rate_limit_error", null);
-                    Record(from, clientPort, head, "", null, null, 429, clock, null, slow);
+                    Record(caller, head, "", null, 429, clock, null, slow);
                     return;
                 }
-                var refusal = from is null ? Refusal(head, Port) : RemoteRefusal(head, Port, address!, Network);
+                // A connection's own key says who it is. An unused key that ran out counts as unknown.
+                connection = ConnectionStore.Find(Connections, Keys.Sent(head["authorization"], head["x-api-key"]));
+                if (connection is not null && (connection.Expired(Now()) || !connection.UsableFrom(from is null ? null : address))) connection = null;
+                caller = new GatewayCaller(clientPort, from, connection);
+                var refusal = from is null ? Refusal(head, Port) ?? OldKeyRefusal(head, connection) ?? (connection is null ? null : ConnectionRefusal(connection)) : RemoteRefusal(head, Port, address!, Network, connection);
                 if (from is not null && refusal is not { Status: 403 }) KeyThrottle(from, failed: refusal is { Status: 401 }, ok: refusal is null || refusal.Value.Status != 401);
                 if (refusal is { } r)
                 {
+                    // Only a request that would otherwise be let in asks the user: the network, Host and Origin were fine.
+                    if (connection is { Approved: false, Paused: false } && ConnectionRefusal(connection) == refusal)
+                        try { ApprovalNeeded?.Invoke(connection, from ?? "this PC"); } catch (Exception) { }
                     await WriteErrorAsync(stream, r.Status, r.Text, _cts.Token, r.Status == 401 ? "authentication_error" : "forbidden", null);
-                    Record(from, clientPort, head, "", null, null, r.Status, clock, null, r.Text);
+                    Record(caller, head, "", null, r.Status, clock, null, r.Text);
                     return;
                 }
 
                 byte[] body;
                 // 0.62.0 review: MCP bodies are limited to 1 MB while reading, not after reading up to 100 MB.
-                bool mcpPath = head.Target.Split('?')[0] == "/mcp";
+                bool mcpPath = head.Target.Split('?')[0] is "/mcp" || head.Target.StartsWith("/gufo/", StringComparison.Ordinal);
                 try { body = await reader.ReadBodyAsync(head, idle.Token, mcpPath ? McpHttpHost.MaxBody : null); }
                 catch (InvalidDataException e)
                 {
@@ -325,57 +433,103 @@ public sealed class GatewayHost : IDisposable
                 // The app hanging up cancels the request to Gufo (we answer with Connection: close, so nothing more is read).
                 using var call = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
                 _ = WatchHangUpAsync(stream, call);
+                if (connection is not null)
+                {
+                    lock (_calls) _calls[call] = connection;
+                    mine = call;
+                    // Removed or changed while its body was being read: checked again now that the call can be ended.
+                    if (!StillValid(connection, Connections)) return;
+                }
+                async Task<GatewaySnapshot> Seen()
+                {
+                    var all = await _snapshot(call.Token);
+                    return connection is null ? all with { StartAllowed = OthersMayStart } : all.For(connection);
+                }
 
                 var path = head.Target.Split('?')[0];
                 if (path == "/mcp")
                 {
-                    // 0.62.0: only other devices come here (RemoteRefusal let it through); programs on this PC have the MCP endpoint itself.
-                    if (from is null || Mcp is null)
+                    // 0.62.0: other devices (RemoteRefusal let them through) and connections; other programs here have the MCP endpoint itself.
+                    if ((from is null && connection is null) || Mcp is null)
                     {
-                        await WriteErrorAsync(stream, 404, "Not found: programs on this PC use Gufo Manager's MCP endpoint (Connect apps, Agent tools).", call.Token);
-                        Record(from, clientPort, head, "", null, null, 404, clock, null, "MCP is for other devices here");
+                        await WriteErrorAsync(stream, 404, "Not found: without a connection's key, programs on this PC use Gufo Manager's MCP endpoint (Connect, On this PC).", call.Token);
+                        Record(caller, head, "", null, 404, clock, null, "MCP here needs a connection's key");
+                        return;
+                    }
+                    if (head.Method != "POST")
+                    {
+                        await WriteErrorAsync(stream, 405, "Method not allowed: send MCP requests with POST", call.Token);
                         return;
                     }
                     var text = Encoding.UTF8.GetString(body);
-                    var answer = await Mcp(text, from, Network?.McpControlInEffect == true, call.Token);
+                    var answer = await Mcp(text, caller, MayControl(connection), "MCP", call.Token);
                     if (answer is null) await WriteAsync(stream, 202, "application/json", Array.Empty<byte>(), null, call.Token);
                     else await WriteAsync(stream, 200, "application/json", Encoding.UTF8.GetBytes(answer), null, call.Token);
-                    Record(from, clientPort, head, McpWhat(text), null, "Gufo Manager (MCP)", answer is null ? 202 : 200, clock, null, null);
+                    Record(caller, head, McpWhat(text), "Gufo Manager (MCP)", answer is null ? 202 : 200, clock, null, null);
+                    return;
+                }
+                if (path.StartsWith("/gufo/", StringComparison.Ordinal))
+                {
+                    // REST for other devices only (RemoteRefusal let it through): the same MCP tool call, gates and Activity.
+                    if (from is null || Mcp is null || RestTool(head.Method, path) is not { } rest)
+                    {
+                        await WriteErrorAsync(stream, 404, "Not found: the REST API is for other devices; programs on this PC use Gufo Manager's MCP endpoint.", call.Token);
+                        Record(caller, head, "", null, 404, clock, null, "REST is for other devices here");
+                        return;
+                    }
+                    if (RestArguments(rest.Arguments, rest.Body, body, out var bodyError) is not { } restArgs)
+                    {
+                        await WriteErrorAsync(stream, 400, bodyError!, call.Token);
+                        Record(caller, head, $"REST {head.Method} {path}", null, 400, clock, null, bodyError);
+                        return;
+                    }
+                    var rpc = new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call",
+                        ["params"] = new System.Text.Json.Nodes.JsonObject { ["name"] = rest.Tool, ["arguments"] = restArgs },
+                    }.ToJsonString(McpJson.Compact);
+                    var (status, json, why) = RestAnswer(await Mcp(rpc, caller, MayControl(connection), "REST", call.Token));
+                    await WriteAsync(stream, status, "application/json", Encoding.UTF8.GetBytes(json), null, call.Token);
+                    Record(caller, head, $"REST {head.Method} {path}", "Gufo Manager (REST)", status, clock, null, why);
                     return;
                 }
                 if (head.Method == "GET" && path is "/v1/models" or "/models")
                 {
                     // 0.61.0: with start on demand, stopped models it can start are listed too, so apps (a phone's) can pick them.
-                    var list = GatewayRouter.ModelList(await _snapshot(call.Token), StartOnDemand is not null);
+                    var seen = await Seen();
+                    var list = GatewayRouter.ModelList(seen, StartOnDemand is not null && seen.StartAllowed);
                     await WriteAsync(stream, 200, "application/json", Encoding.UTF8.GetBytes(list), null, call.Token);
                     return;
                 }
 
                 asked = ModelOf(head, body);
-                route = GatewayRouter.Resolve(asked, await _snapshot(call.Token));
-                if (!route.Ok && route.Startable is { } wanted && StartOnDemand is { } start)
+                var view = await Seen();
+                route = await EnterAsync(asked, GatewayRouter.Resolve(asked, view), Seen, call.Token);
+                if (route.Ok) entered = route.Server!.Id;
+                if (!route.Ok && route.Startable is { } wanted && view.StartAllowed && StartOnDemand is { } start)
                 {
                     // Start it for the app. A streaming request gets its answer's head now and comment lines while it loads.
                     bool sent = progress.HeadSent = IsStream(head, body);
                     if (sent) await WriteHeadAsync(stream, 200, "text/event-stream", wanted.Name, wanted.ServedModel.Length > 0 ? wanted.ServedModel : wanted.ConfiguredModel, call.Token);
-                    var starting = start(wanted, clientPort, call.Token);
+                    var starting = start(wanted, caller, call.Token);
                     while (sent && await Task.WhenAny(starting, Task.Delay(KeepAliveEvery, call.Token)) != starting)
                         await WriteChunkAsync(stream, Encoding.UTF8.GetBytes($": Gufo Manager is starting {Ascii(wanted.Name)} for this request\n\n"), call.Token);
                     var why = await starting;
-                    route = why is null ? GatewayRouter.Resolve(asked, await _snapshot(call.Token)) : GatewayRoute.Fail(why, 503);
+                    route = why is null ? await EnterAsync(asked, GatewayRouter.Resolve(asked, await Seen()), Seen, call.Token) : GatewayRoute.Fail(why, 503);
+                    if (route.Ok) entered = route.Server!.Id;
                     started = route.Ok;
                     if (!route.Ok && sent)
                     {
-                        await WriteChunkAsync(stream, Encoding.UTF8.GetBytes("data: " + GatewayRouter.ErrorBody(ErrorFor(from, asked, route), "server_error", null) + "\n\n"), call.Token);
+                        await WriteChunkAsync(stream, Encoding.UTF8.GetBytes("data: " + GatewayRouter.ErrorBody(ErrorFor(caller.Label, asked, route), "server_error", null) + "\n\n"), call.Token);
                         await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), call.Token);
-                        Record(from, clientPort, head, asked ?? "", route.Alias, wanted.Name, 503, clock, null, route.Error, null, wanted.Id);
+                        Record(caller, head, asked ?? "", wanted.Name, 503, clock, null, route.Error, null, wanted.Id);
                         return;
                     }
                 }
                 if (!route.Ok)
                 {
-                    await WriteErrorAsync(stream, route.Status, ErrorFor(from, asked, route), call.Token);
-                    Record(from, clientPort, head, asked ?? "", route.Alias, null, route.Status, clock, null, route.Error);
+                    await WriteErrorAsync(stream, route.Status, ErrorFor(caller.Label, asked, route), call.Token);
+                    Record(caller, head, asked ?? "", null, route.Status, clock, null, route.Error);
                     return;
                 }
 
@@ -383,13 +537,13 @@ public sealed class GatewayHost : IDisposable
                 try
                 {
                     var (status, firstByte) = await ForwardAsync(stream, head, body, asked, route, clock, progress, call.Token);
-                    Record(from, clientPort, head, asked ?? "", route.Alias, route.Server!.Name, status, clock, firstByte, null, route.Model, route.Server.Id, started);
+                    Record(caller, head, asked ?? "", route.Server!.Name, status, clock, firstByte, null, route.Model, route.Server.Id, started);
                 }
                 catch (Exception e) when (e is HttpIOException or HttpRequestException && progress.Answering)
                 {
                     // The server stopped while answering (it crashed or was stopped). The app sees the answer end
                     // without its last chunk; Recent requests says what happened.
-                    Record(from, clientPort, head, asked ?? "", route.Alias, route.Server!.Name, 502, clock, progress.FirstByte,
+                    Record(caller, head, asked ?? "", route.Server!.Name, 502, clock, progress.FirstByte,
                         $"{route.Server.Name} stopped while answering.", route.Model, route.Server.Id, started);
                 }
                 catch (HttpRequestException e)
@@ -402,14 +556,14 @@ public sealed class GatewayHost : IDisposable
                         await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), call.Token);
                     }
                     else await WriteErrorAsync(stream, 502, text, call.Token, "server_error", null);
-                    Record(from, clientPort, head, asked ?? "", route.Alias, route.Server.Name, 502, clock, null, detail, route.Model, route.Server.Id, started);
+                    Record(caller, head, asked ?? "", route.Server.Name, 502, clock, null, detail, route.Model, route.Server.Id, started);
                 }
                 finally { Interlocked.Decrement(ref _inFlight); }
             }
             catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or InvalidDataException or ObjectDisposedException)
             {
                 if (head is not null && e is OperationCanceledException && !_cts.IsCancellationRequested)
-                    Record(from, clientPort, head, asked ?? "", route?.Alias, route?.Server?.Name, 499, clock, progress.FirstByte,
+                    Record(caller, head, asked ?? "", route?.Server?.Name, 499, clock, progress.FirstByte,
                         "The app hung up before the answer finished.", route?.Model, route?.Server?.Id, started);
             }
             catch (Exception e)
@@ -420,10 +574,18 @@ public sealed class GatewayHost : IDisposable
                     try { await WriteErrorAsync(stream, 500, from is null ? "Gufo Manager's Gateway failed: " + e.Message : "Gufo Manager's Gateway failed. Details are on the PC running it.", _cts.Token, "server_error", null); }
                     catch (Exception w) when (w is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
                 if (head is not null)
-                    Record(from, clientPort, head, asked ?? "", route?.Alias, route?.Server?.Name, 500, clock, null, "The Gateway failed: " + e.Message, route?.Model);
+                    Record(caller, head, asked ?? "", route?.Server?.Name, 500, clock, null, "The Gateway failed: " + e.Message, route?.Model);
+            }
+            finally
+            {
+                Leave(entered);
+                if (mine is not null) lock (_calls) _calls.Remove(mine);
             }
         }
     }
+
+    /// <summary>Starting and stopping through the tools: by the connection's own permission, else as set for existing devices.</summary>
+    private bool MayControl(Connection? c) => c?.MayStart ?? Network?.McpControlInEffect == true;
 
     private static async Task WatchHangUpAsync(NetworkStream stream, CancellationTokenSource call)
     {
@@ -436,13 +598,14 @@ public sealed class GatewayHost : IDisposable
         try { call.Cancel(); } catch (ObjectDisposedException) { }
     }
 
-    private void Record(string? from, int clientPort, McpHttpHost.Head h, string asked, string? alias, string? servedBy, int status, Stopwatch clock,
+    private void Record(GatewayCaller by, McpHttpHost.Head h, string asked, string? servedBy, int status, Stopwatch clock,
         long? firstByte, string? error, string? model = null, string? serverId = null, bool started = false)
     {
         try
         {
-            Served?.Invoke(new GatewayRecord(DateTime.Now, clientPort, h.Method, h.Target.Split('?')[0], asked, alias, servedBy, model,
-                status, clock.ElapsedMilliseconds, firstByte, error, serverId, started, from));
+            // Manage review M-L1: what the caller sent (its path, the model it asked for) without hidden characters, and cut.
+            Served?.Invoke(new GatewayRecord(DateTime.Now, by.Port, SafeText.Line(h.Method, 16), SafeText.Line(h.Target.Split('?')[0], 200), SafeText.Line(asked, 200),
+                servedBy, model, status, clock.ElapsedMilliseconds, firstByte, error is null ? null : SafeText.Line(error, 2000), serverId, started, by.From, by.Connection?.Id, by.Connection?.Name));
         }
         catch (Exception) { /* a listener's problem must never break a request */ }
     }
@@ -456,38 +619,172 @@ public sealed class GatewayHost : IDisposable
         var path = h.Target.Split('?')[0];
         if (!McpHttpHost.IsLocalHost(h["host"], port)) return (403, "Forbidden: wrong Host");
         if (h["origin"] is { } origin && !McpHttpHost.IsLocalOrigin(origin)) return (403, "Forbidden: requests from web pages aren't allowed");
-        if (path != "/models" && !path.StartsWith("/v1/", StringComparison.Ordinal))
+        if (path != "/models" && path != "/mcp" && !path.StartsWith("/v1/", StringComparison.Ordinal))
             return (404, "Not found: Gufo Manager's Gateway answers under /v1 (for example /v1/chat/completions)");
         return null;
     }
+
+    /// <summary>Hash of the shared key ("Existing devices"); programs here may still send it.</summary>
+    public string? SharedKeyHash { get; set; }
+
+    /// <summary>
+    /// A program on this PC that sends one of Gufo Manager's keys nobody has any more: a removed connection. Without this
+    /// it would go on as a program without a key.
+    /// </summary>
+    private (int Status, string Text)? OldKeyRefusal(McpHttpHost.Head h, Connection? connection) =>
+        connection is null && Keys.Sent(h["authorization"], h["x-api-key"]) is { } sent && sent.StartsWith("gm-", StringComparison.Ordinal)
+            && !Keys.Matches(sent, SharedKeyHash) && !Keys.Matches(sent, Network?.KeyHash)
+            ? (401, "Unauthorized: this key isn't in use any more. Make a new one on Gufo Manager's Connect page.") : null;
 
     /// <summary>
     /// 0.61.0: the same checks for a request from another device: its address must be in an allowed network, the key
     /// sent when one is asked for, Host this PC (an address, or its name with any suffix such as .local or a VPN's
     /// domain) with this port, and no web page's Origin (a page on that device could otherwise use the models).
     /// </summary>
-    public static (int Status, string Text)? RemoteRefusal(McpHttpHost.Head h, int port, IPAddress address, NetworkAccess? network)
+    public static (int Status, string Text)? RemoteRefusal(McpHttpHost.Head h, int port, IPAddress address, NetworkAccess? network, Connection? connection = null)
     {
         if (network is not null && network.IsBlocked(address))
-            return (403, "Forbidden: this device is blocked on Gufo Manager's Gateway page.");
+            return (403, "Forbidden: this device is blocked on Gufo Manager's Connect > Other devices.");
         if (network is null || !network.Allows(address))
-            return (403, $"Forbidden: {address} isn't on a network Gufo Manager's Gateway accepts. Add it on the Gateway page, under Other devices.");
+            return (403, $"Forbidden: {address} isn't on a network Gufo Manager's Gateway accepts. Add it on the Connect page, under Other devices.");
         if (!IsThisPcHost(h["host"], port)) return (403, "Forbidden: wrong Host");
         // Security review: refuses requests web pages send (fetch, forms: Origin and/or Sec-Fetch-*). An http:// address
         // typed into a browser arrives without either and gets the key check like any app; that's acceptable only
         // because GET answers here (/v1/models) change nothing and a page can't read them. Keep GET side-effect free.
         if (h["origin"] is not null || h.Headers.Keys.Any(k => k.StartsWith("sec-fetch-", StringComparison.OrdinalIgnoreCase)))
             return (403, "Forbidden: requests from web pages aren't allowed");
-        if (!network.KeyOk(h["authorization"], h["x-api-key"]))
-            return (401, "Unauthorized: send the Gateway's key as the API key (Gateway page, Other devices).");
+        if (connection is null && !network.KeyOk(h["authorization"], h["x-api-key"]))
+            return (401, "Unauthorized: send this device's key as the API key (Gufo Manager's Connect page makes one).");
+        if (connection is not null && ConnectionRefusal(connection) is { } no) return no;
         var path = h.Target.Split('?')[0];
+        if (path.StartsWith("/gufo/", StringComparison.Ordinal))
+            return connection is null && !network.RestInEffect
+                    ? (404, "Not found: the REST API for other devices is off. It can be turned on on the Connect page, under Connections.")
+                : RestMethods(path) is not { Count: > 0 } methods ? (404, "Not found: see Gufo Manager's guide (Gateway, Other devices) for the REST API's paths.")
+                : !methods.Contains(h.Method) ? (405, $"Method not allowed: send {string.Join(" or ", methods)}")
+                : null;
         if (path == "/mcp")
-            return !network.Mcp ? (404, "Not found: MCP for other devices is off. It can be turned on on the Gateway page, under Other devices.")
+            return connection is null && !network.Mcp ? (404, "Not found: MCP for other devices is off. It can be turned on on the Connect page, under Connections.")
                 : h.Method != "POST" ? (405, "Method not allowed: send MCP requests with POST")
                 : null;
         if (path != "/models" && !path.StartsWith("/v1/", StringComparison.Ordinal))
             return (404, "Not found: Gufo Manager's Gateway answers under /v1 (for example /v1/chat/completions)");
         return null;
+    }
+
+    /// <summary>Whether a request's key header is meant for the Gateway: there are keys here, or it looks like one of its own.</summary>
+    private bool KeepsKeys(string value) => Network?.KeyHash is not null || Connections.Count > 0 || value.Contains("gm-", StringComparison.Ordinal);
+
+    /// <summary>Why a known connection's request is refused now: paused, or not approved yet. Null when it may go on.</summary>
+    public static (int Status, string Text)? ConnectionRefusal(Connection c) =>
+        c.Paused ? (403, "Forbidden: this connection is paused in Gufo Manager.")
+        : !c.Approved ? (403, "Waiting for approval: open Gufo Manager on the PC and allow this connection on the Connect page, then try again.")
+        : null;
+
+    /// <summary>
+    /// The REST API (for other devices), each route an MCP tool: GET /gufo/v1/models and /gufo/v1/groups; POST
+    /// /gufo/v1/models/{name}/start and /stop; POST /gufo/v1/groups/{name}/switch; and, behind their own switch, POST
+    /// /gufo/v1/groups, PATCH and DELETE /gufo/v1/groups/{name}, POST /gufo/v1/setups, PATCH and DELETE
+    /// /gufo/v1/setups/{name}, POST /gufo/v1/setups/{name}/default; and for connections that may run tasks, GET and POST
+    /// /gufo/v1/tasks, GET /gufo/v1/task-choices, POST /gufo/v1/tasks/{id}/stop. A name is one path segment, percent-decoded (a setup's
+    /// name, a model's name, or a group's name or id: the same rule as MCP). Body: the tool's other arguments (JSON).
+    /// </summary>
+    private static List<(string Method, string Tool, JsonObject Arguments, bool Body)> RestRoutes(string path)
+    {
+        var routes = new List<(string, string, JsonObject, bool)>();
+        var parts = path.Split('/');
+        if (parts.Length < 4 || parts[0] != "" || parts[1] != "gufo" || parts[2] != "v1") return routes;
+        if (parts.Length == 4)
+        {
+            if (parts[3] == "models") routes.Add(("GET", "list_models", new(), false));
+            if (parts[3] == "groups") { routes.Add(("GET", "list_groups", new(), false)); routes.Add(("POST", "create_group", new(), true)); }
+            if (parts[3] == "setups") routes.Add(("POST", "add_setup", new(), true));
+            if (parts[3] == "tasks") { routes.Add(("GET", "list_tasks", new(), false)); routes.Add(("POST", "start_task", new(), true)); }
+            if (parts[3] == "task-choices") routes.Add(("GET", "task_choices", new(), false));
+            return routes;
+        }
+        if (parts.Length is not (5 or 6)) return routes;
+        var name = Uri.UnescapeDataString(parts[4]).Trim();
+        // Review L2: no control characters, bidi overrides or other format characters, or line and paragraph separators.
+        if (name.Length is 0 or > 200 || SafeText.HasHidden(name))
+            return routes;
+        JsonObject One(string key) => new() { [key] = name };
+        if (parts.Length == 5)
+        {
+            if (parts[3] == "groups") { routes.Add(("PATCH", "edit_group", One("group"), true)); routes.Add(("DELETE", "delete_group", One("group"), false)); }
+            if (parts[3] == "setups") { routes.Add(("PATCH", "edit_setup", One("setup"), true)); routes.Add(("DELETE", "delete_setup", One("setup"), false)); }
+            return routes;
+        }
+        switch (parts[3], parts[5])
+        {
+            case ("tasks", "stop"): routes.Add(("POST", "stop_task", One("id"), false)); break;
+            case ("models", "start"): routes.Add(("POST", "start_model", One("name"), false)); break;
+            case ("models", "stop"): routes.Add(("POST", "stop_model", One("name"), false)); break;
+            case ("groups", "switch"): routes.Add(("POST", "switch_group", One("group"), false)); break;
+            case ("setups", "default"): routes.Add(("POST", "set_default_setup", One("setup"), false)); break;
+        }
+        return routes;
+    }
+
+    /// <summary>The methods a REST path takes (empty: no such path).</summary>
+    public static IReadOnlyList<string> RestMethods(string path) => RestRoutes(path).Select(r => r.Method).ToList();
+
+    /// <summary>The MCP tool a REST request is, with the arguments from its path, and whether it takes a JSON body. Null: no such route.</summary>
+    public static (string Method, string Tool, JsonObject Arguments, bool Body)? RestTool(string method, string path) =>
+        RestRoutes(path).Where(r => r.Method == method).Select(r => ((string, string, JsonObject, bool)?)r).FirstOrDefault();
+
+    /// <summary>
+    /// The arguments of a REST request: its path's, plus a JSON object body's other keys (the path's can't be replaced).
+    /// Null with an error when the body isn't a JSON object.
+    /// </summary>
+    public static JsonObject? RestArguments(JsonObject fromPath, bool takesBody, byte[] body, out string? error)
+    {
+        error = null;
+        var args = (JsonObject)fromPath.DeepClone();
+        if (!takesBody || body.Length == 0 || Encoding.UTF8.GetString(body).Trim().Length == 0) return args;
+        JsonNode? node;
+        // Manage review L5: a key given twice is refused, not left to whichever one the parser keeps.
+        try
+        {
+            node = JsonNode.Parse(body, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = 16 });
+            if (node is not JsonObject o) { error = "The body must be a JSON object."; return null; }
+            foreach (var (k, v) in o)
+                if (!args.ContainsKey(k)) args[k] = v?.DeepClone();
+        }
+        catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
+        {
+            error = "The body must be a JSON object, with each key once.";
+            return null;
+        }
+        return args;
+    }
+
+    /// <summary>
+    /// A REST answer from the MCP one: the tool's JSON as it is (a sentence as {"message": ...}) with 200; a refusal as
+    /// {"error": {"message": ...}} with 403 (not allowed: control off, or not from other devices) or 409 (refused: not
+    /// found, busy, memory); anything else 500. Also the error text, for Recent requests.
+    /// </summary>
+    public static (int Status, string Json, string? Error) RestAnswer(string? mcpAnswer)
+    {
+        static string Err(string message, string type) =>
+            new System.Text.Json.Nodes.JsonObject { ["error"] = new System.Text.Json.Nodes.JsonObject { ["message"] = message, ["type"] = type } }.ToJsonString(McpJson.Compact);
+        System.Text.Json.Nodes.JsonNode? node = null;
+        try { node = mcpAnswer is null ? null : System.Text.Json.Nodes.JsonNode.Parse(mcpAnswer); }
+        catch (System.Text.Json.JsonException) { }
+        if (node?["error"]?["message"]?.GetValue<string>() is { } rpcError) return (403, Err(rpcError, "forbidden"), rpcError);
+        if (node?["result"] is not System.Text.Json.Nodes.JsonObject result || result["content"]?[0]?["text"]?.GetValue<string>() is not { } text)
+            return (500, Err("Gufo Manager gave no answer.", "server_error"), "no answer");
+        if (result["isError"]?.GetValue<bool>() == true)
+        {
+            bool notAllowed = text == McpServer.NotFromOtherDevices || text == McpServer.NeedsToken || text == McpServer.ManageOff || text.StartsWith("Turned off", StringComparison.Ordinal);
+            return notAllowed ? (403, Err(text, "forbidden"), text) : (409, Err(text, "refused"), text);
+        }
+        try
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(text) is System.Text.Json.Nodes.JsonObject or System.Text.Json.Nodes.JsonArray) return (200, text, null);
+        }
+        catch (System.Text.Json.JsonException) { }
+        return (200, new System.Text.Json.Nodes.JsonObject { ["message"] = text }.ToJsonString(McpJson.Compact), null);
     }
 
     /// <summary>
@@ -532,14 +829,14 @@ public sealed class GatewayHost : IDisposable
 
     /// <summary>
     /// 0.65.3: why a request wasn't routed. This PC's programs get the full reason; another device (<paramref name="from"/>)
-    /// gets no server or profile names, only what it asked for. The full reason is in Recent requests.
+    /// gets no server or group names, only what it asked for. The full reason is in Recent requests.
     /// </summary>
     public static string ErrorFor(string? from, string? asked, GatewayRoute route) =>
         from is null ? route.Error! : route.Status switch
         {
             400 => "Name a model in the request's \"model\" field. /v1/models lists them.",
             404 => $"No model here answers to \"{SafeText.Line(asked?.Trim())}\". /v1/models lists them.",
-            _ => $"\"{SafeText.Line(asked?.Trim())}\" isn't available right now. Gufo Manager's Gateway page, on the PC running it, says why.",
+            _ => $"\"{SafeText.Line(asked?.Trim())}\" isn't available right now. On the PC running Gufo Manager, Recent requests (Connect > Other devices) says why.",
         };
 
     /// <summary>The "model" the request names: a JSON body's field, or a form's "model" part; null when none.</summary>
@@ -612,8 +909,8 @@ public sealed class GatewayHost : IDisposable
         foreach (var (name, value) in head.Headers)
         {
             if (NotPassedOn.Contains(name)) continue;
-            // 0.61.0: the Gateway's key is for the Gateway: it isn't passed on (or written to a server's log).
-            if (Network?.Key is { Length: > 0 } && (name.Equals("authorization", StringComparison.OrdinalIgnoreCase) || name.Equals("x-api-key", StringComparison.OrdinalIgnoreCase)))
+            // 0.61.0: keys for the Gateway aren't passed on (or written to a server's log), a removed connection's included.
+            if (KeepsKeys(value) && (name.Equals("authorization", StringComparison.OrdinalIgnoreCase) || name.Equals("x-api-key", StringComparison.OrdinalIgnoreCase)))
                 continue;
             if (!req.Headers.TryAddWithoutValidation(name, value)) req.Content?.Headers.TryAddWithoutValidation(name, value);
         }

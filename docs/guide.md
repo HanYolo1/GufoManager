@@ -1,6 +1,6 @@
 # Gufo Manager guide
 
-How to do the everyday things in Gufo Manager: run servers, switch between task profiles, get models, connect
+How to do the everyday things in Gufo Manager: run servers, switch between groups, get models, connect
 your apps and agent tools, and keep Gufo up to date. For installing Gufo Manager itself, see the
 [README](../README.md).
 
@@ -8,9 +8,9 @@ Gufo Manager is unofficial and community-made. It runs [Gufo](https://github.com
 (`gufo serve`, `gufo model ...`, `gufo diagnose`); it doesn't serve models itself and never changes Gufo's files
 except when you install or roll back an update.
 
-**Contents:** [Getting started](#getting-started) · [Servers](#servers) · [Task profiles](#task-profiles) ·
-[Models](#models) · [Connect apps](#connect-apps) · [Gateway](#gateway) · [Privacy](#privacy) ·
-[Agent tools (MCP)](#agent-tools-mcp) · [Updates](#updates) · [Settings and Help](#settings-and-help) ·
+**Contents:** [Getting started](#getting-started) · [Servers](#servers) · [Groups](#groups) ·
+[Models](#models) · [Connect apps](#connect-apps) · [Connections](#connections) · [Gateway](#gateway) · [Work](#work-agents-and-tasks) · [Privacy](#privacy) ·
+[Agent tools (MCP)](#agent-tools-mcp) · [Monitor](#monitor) · [Updates](#updates) · [Settings and Help](#settings-and-help) ·
 [Finding things](#finding-things) · [Where things are](#where-things-are) · [Troubleshooting](#troubleshooting)
 
 ## Getting started
@@ -19,46 +19,51 @@ The first start finds Gufo (on PATH, in `%LOCALAPPDATA%\Programs\Gufo` or in `C:
 the latest Gufo into a folder you pick. It then runs `gufo diagnose` once to check the PC, and shows a summary of
 what it found: Gufo's version, GPU memory, installed models, servers already running and where things are.
 
-**Get started** comes next: pick what you'll use Gufo for first (Chat, Coding, Voice, Search/RAG or Art). Gufo
-Manager shows what it would set up for that use (see [Starter profiles](#starter-profiles)) and adds nothing
-until you say Yes. "Skip" leaves everything as it is; the same choices stay on the Server page.
+**What will you use Gufo for?** comes next: tick one or more uses (chatting, coding, voice, documents, images) and
+Gufo Manager shows the [starter group](#starter-groups) it would make, with the size of each download. Nothing is
+added or downloaded until you press **Create and download**; **Skip** leaves everything as it is, and you can get any
+model on the Models page instead. Every model you install can run at once: Gufo Manager makes a setup for it by
+itself, with Gufo's recommended settings.
 
-**Finding your way.** The sidebar groups the pages: **Run** (Server, Models), **Connect** (Connect apps, Gateway,
-Privacy) and **Insights** (Usage, Hardware), with Updates, Settings and Help below. Its foot shows the text server's
-state; click it to open that server's page. Help for a control is behind its ⓘ.
+**Finding your way.** The sidebar has five pages: **Run** (your models and groups), **Connect** (apps, agents and
+devices), **Work** (what your agents do), **Monitor** (live, requests, speed, usage, hardware, activity) and
+**Models**, with Settings and Help below. A dot on Settings means an update is ready (Settings > Updates). The
+sidebar's foot shows the model apps use; click it to open its page. Help for a control is behind its ⓘ.
 
 Then:
 
 1. Wait for the downloads on the **Models** page to finish.
-2. On the **Server** page, click the profile (or Start on a server).
-3. Open the server and send a message in its **Test chat** tab to check it answers.
-4. Copy the address from **Connect apps** into your app.
+2. On the **Run** page, press **Start** on your group, or **Run** beside a model under "Ready to run".
+3. Open its "..." menu > **Test chat** and send a message to check it answers.
+4. On **Connect**, pick your app's tile, or copy the address.
 
 ## Servers
 
 ![The Server page: "All good: 3 servers running, no updates" with Stop all beside it; the text server, nicknamed Qwen 27 Main, running with a red Stop; speech-to-text and embeddings servers running with outlined red Stop buttons; an image server and a second text server with a long GGUF file name stopped (sample data in a test copy)](screenshots/overview.png)
 
-The **Server** page has a card for each server: the text (LLM) server first, then the others (speech to text,
-text to speech, embeddings, reranker, image, video, music and sound). At the top, one line says whether everything is OK; it turns
-amber only when something needs you, with a button to where each thing is fixed. Each card says what the server
-is doing: "Loading",
-"Working on 1 request · 45 s", or its last answer's tokens and speed. A text server's card also shows how much of
-its context the last request filled ("Last request: 41k of 128k context (32%)"), in the caution colour from 85%.
-Under the GPU memory bar, "Also using the GPU" names other programs that keep the GPU busy or hold 1 GB or more of
-its memory (for example LM Studio's llama-server or a game). They share the GPU's memory bandwidth, so while
-they're busy the servers answer more slowly.
+The **Run** page has three parts. At the top, one line says whether everything is OK (it turns amber only when
+something needs you, with a button to where each thing is fixed), with **Stop all...** and the group picker.
+Then:
 
-- **Open a server** by clicking its card (or the › at its right). Its page is titled with the server's type and
-  model ("Text · Qwen 27 Main") and has the tabs **Settings**, **Log**, **Benchmarks** and **Test chat** (the
-  last two for text servers). **All servers** goes back.
-- **Start, Stop, Restart.** Stop is red: filled on the text server, outlined on the others. Restart is in the
-  card's "..." menu. Stopping a server that's answering a request or used by an app says so first.
-  Stopping one nothing uses offers "Undo" for 10 seconds instead of asking. Restarting the text server can wait
-  for a request to finish (up to 2 minutes).
-- **Add a server...** adds one of a kind you have a model for, on that kind's usual port (8080 text, 8081
-  speech to text, 8082 text to speech, 8083 embeddings, 8084 reranker, 8085 image, 8088 music and sound), or a free one from 8090.
-  When the usual port is taken, it names the program holding it.
-  The new server's Settings page opens; **Start** at its top starts it and goes back to the Overview.
+- **Running**: each model that runs, in two lines: its name and type, then what it's doing ("Running",
+  "Loading · 0:12 of about 0:40"), its GPU memory and the apps using it. A note to act on (newer model files)
+  takes the second line, in the accent colour. **Stop** is the one button; stopping one nothing uses offers
+  "Undo" instead of asking, and stopping one that's busy says so first. The "..." menu has Test chat, Settings,
+  Log, Benchmarks, Connect an app, Copy the address, Why is it slow?, Restart, and for a server another program
+  started, Manage this server. Click a row to open its page.
+- **GPU memory**: the bar, and "Also using the GPU" for other programs that keep the GPU busy or hold 1 GB or more
+  (they share its memory bandwidth, so the servers answer more slowly meanwhile).
+- **Ready to run**: every installed model that isn't running, the ones you used most recently first, with "Show
+  all" for the rest, a search box and a type filter. Each row says its size, whether it fits in free GPU memory
+  ("Stop Voice first to fit") and how long it took to load last time ("Loads in about 40 s"). **Run** starts it;
+  › opens its settings. A model with more than one setup shows a setup picker beside Run.
+
+A model's page is titled with its name and has the tabs **Settings**, **Log**, **Benchmarks** and **Test chat**
+(the last two for text models). **All servers** goes back.
+
+- **Setups.** A setup is a model with its settings (context, sessions, speed-up). Each model gets one by itself; add
+  another for the same model with different settings (for example a long-context one) in its Settings. Apps and
+  agent tools use a setup's nickname, or the model's name for its default setup.
 - **Settings** for a server: model, port, context, sessions and speed-up (MTP, DFlash2). A new server uses
   Gufo's recommended setup; anything you change shows "changed · reset", and the line at the top says what the
   running server loaded with ("Running with Gufo's defaults: 128k context, 2 sessions..."). Rarely used options
@@ -83,9 +88,10 @@ they're busy the servers answer more slowly.
 ### Music and sound
 
 Gufo's YuE 2 models (`yue2-3b`, about 8 GB with its decoder) write songs from a description and, if you like, lyrics.
-Install one on the Models page, then **Add a server... > Music and sound**. It needs Gufo 0.43.0 or later. Gufo
-Manager starts and stops the server but has no page for making songs: an app or script sends requests to
-`http://127.0.0.1:8088/v1/audio/music`, which Gufo calls experimental, so it may change.
+Install one on the Models page, then press **Run** beside it on the Run page. It needs Gufo 0.43.0 or later. Gufo
+Manager starts and stops the model but has no page for making songs: an app or script sends requests to
+`/v1/audio/music` at its address (**Copy the address** in its "..." menu; usually `http://127.0.0.1:8088`), which
+Gufo calls experimental, so it may change.
 
 - Gufo keeps finished songs in the `media-jobs` folder in its own folder and deletes them after an hour, so save the
   ones you want. `--ttl <seconds>` and `--root <folder>` under **Extra options** change that.
@@ -113,8 +119,8 @@ NPU is ready. A change takes effect when the server next starts.
 
 ### Benchmarks
 
-The **Benchmarks** tab (text servers) holds both of Gufo Manager's measurements of the running server, in
-one table, newest first:
+A text model's **Benchmarks** tab measures the running model. The runs of every model are saved and listed on the
+**Speed** tab of Monitor, newest first; **See its runs** on the tab opens it filtered to that model:
 
 - **Measure speed** sends the same short prompt 4 times and records generation and prompt speed, time to first
   token, draft tokens accepted and the GPU memory in use. **Cancel** stops it; nothing is saved. The **...** menu
@@ -155,7 +161,7 @@ accepted, GPU memory, total time, Gufo version and settings. Speed within 3% sho
   (`share\gufo\eval`). **Copy the questions file there...** copies it after asking; Windows asks for
   administrator rights.
 
-**GPU memory.** The bar on the Server page shows each server's share, other programs and what's free, with a
+**GPU memory.** The bar on the Run page shows each server's share, other programs and what's free, with a
 line at your warning level (90% unless you change it). Starting a server that would pass it asks first, with
 the model's expected size (what it used last time on this PC, else its file size).
 
@@ -174,8 +180,7 @@ program with an OpenAI-style API. It never downloads or installs one: you point 
 1. Settings > **Other engines**: pick llama.cpp, Lemonade or "Custom command", press **Add an engine...** and choose
    its .exe. The command line has `{model}`, `{port}`, `{context}` and `{host}`, filled in for each server; it
    must have `{port}`. An option whose value is left empty (context at the engine's default) is left out.
-2. Server page > **Add a server** > "On llama.cpp" (or your engine's name), or switch an existing text server's
-   **Engine** at the top of its Settings (while it's stopped; "Add an engine..." beside it opens step 1). Its
+2. Open a text model's page (Run page, ›) and switch its **Engine** at the top of its Settings (while it's stopped; "Add an engine..." beside it opens step 1). Its
    model can be a GGUF file, a model folder, or for Lemonade a model name from Lemonade's own list. For a split
    model pick any of its parts; picking its vision part (mmproj-*.gguf) uses the model beside it, and for
    llama.cpp the vision part can go along with --mmproj.
@@ -187,53 +192,52 @@ options (speed-up, sessions, hang timeout, prompt cache, quality check) don't ap
 options in its command line or the server's "Extra options". Its problems stay out of "Copy diagnostics", which
 is for reports about Gufo, and usage counts from Gufo's logs don't cover it.
 
-## Task profiles
+## Groups
 
-A profile is a named set of servers, such as Coding (the text server) or Voice (text, speech to text and text to
-speech). Click one to switch: Gufo Manager first shows what stops (and what that cuts off), what starts and the
-GPU memory afterwards. Stops go first, then starts. The profile that matches what runs now has a tick. The tray
-menu has a Profiles submenu. If a server doesn't start, **Try again** starts just those again and **Open log**
-shows why. While a model loads, its card shows how long it has been loading; Stop works meanwhile.
+A group is a named set of models that run together, such as Coding (a text model and embeddings) or Voice (text,
+speech to text and text to speech). A model can be in several groups. Groups are cards on the **Run** page: each
+shows its models, the GPU memory they need and about how long they take to load, with one button to run it or
+switch to it; its "..." menu has Edit, Rename, Duplicate, Export, Start with Gufo Manager, Move and Delete (with
+Undo).
 
-The profile tools are in the "..." menu beside Stop all, at the top of the Server page; the profiles themselves
-show as a row of buttons once you have one.
+- **Switching** stops what isn't in the group, then starts what is. First a short question says what happens
+  ("Stops Voice, starts Coding and Embeddings, about 1 minute"). Untick **Ask before switching** (the "..." menu)
+  to switch at once; a switch that would cut off a request or pass your GPU memory warning always asks.
+- **New group**: **Help me pick** asks what it's for and suggests one of your installed models for each need, with
+  the memory that takes and, where you measured them, their speed and quality on this PC. **Copy what's running**
+  saves what runs now; **Start empty** opens the editor. **Starter groups** suggest downloads too (see below).
+- **When an app asks for one of these models** (in the group's editor) says what happens if it isn't running (start
+  it, ask you, or refuse), if it doesn't fit in GPU memory (ask, stop the least recently used, or refuse) and if
+  you don't answer. Requests wait in a queue meanwhile. **Wait for my answer** and **Apps may stop models I
+  started** are in the "..." menu.
+- **Export and import.** A group's file holds its name and each model's run settings, never keys, addresses,
+  ports, folders, engines or extra options. Importing starts nothing and can be undone.
 
-- **New profile...** makes a profile from the servers you have (tick them) and new servers for models you have:
-  your installed Gufo models and your own (Bring your own model). Pick a model and, for text, a context; new
-  servers stay stopped until you switch to the profile. Nothing is downloaded. Creating it is written to Activity,
-  with an Undo.
-- **Save as a profile...** remembers what runs now.
-- Right-click a profile to update it to what runs now, rename or delete it.
-- Profiles don't change a server's settings. For a different text model per task, add a second text server.
+### Starter groups
 
-### Starter profiles
+**New group > Starter groups** makes a group for one use when you don't have the models for it yet. It opens the same
+window as Help me pick, with that use ticked. Your own models come first; a need none of them can do (you have none of
+that type, or none that fits the GPU) gets one to download. Gufo's catalog doesn't say which model suits which use, so
+these are Gufo Manager's suggestions, not Gufo's:
 
-**Starter profiles** (in the same "..." menu as "Save as a profile...") adds a ready-made profile for one use, with Gufo
-Manager's suggested models. Gufo's catalog doesn't say which model suits which use, so these are Gufo Manager's
-suggestion, not Gufo's:
-
-| Profile | Servers and models |
+| Starter | Models, where you have none |
 | --- | --- |
-| Chat | Text: Qwen4 35B-A3B (Q4), 32k context |
-| Coding | Text: Qwen4 35B-A3B (Q4), 128k context |
-| Voice | Text (as Chat), speech to text: Qwen3-ASR, text to speech: Qwen3-TTS |
-| Search/RAG | Text (as Chat), embeddings: EmbeddingGemma 2, reranker: Qwen3-Reranker 0.6B |
-| Art | Image: Qwen-Image 2.1 Turbo |
+| Chatting, Coding | Text: Qwen4 35B-A3B (Q4) |
+| Voice | Text, speech to text: Qwen3-ASR, text to speech: Qwen3-TTS |
+| Documents | Text, embeddings: EmbeddingGemma 2, reranker: Qwen3-Reranker 0.6B |
+| Images | Image: Qwen-Image 2.1 Turbo |
 
-On a GPU with less than 24 GB, the text model is Qwen3.8 27B (Q4) instead.
-
-Where you have a model of the same kind, it's used instead of a download: the same model in another file first
-(Q8 for Q4), then, for text, the largest of yours that fits the GPU. A starter opens the same window as New
-profile..., filled in: servers you have with the same model and context are ticked, each new server's model can be
-changed to another of yours, and the line at the bottom says what would still be downloaded, its size and the free
-space on the models drive. On Create profile the servers and the profile are added and any downloads queue on the
-Models page. The profile is yours afterwards: it isn't changed when the suggestions change.
+When the whole group wouldn't fit the GPU with it, or the GPU's memory isn't known yet, the text model is Qwen3.8 27B
+(Q4) instead. Change any model, or pick **Leave out** to skip a download. The window says how much is downloaded and
+how much space is free. **Create and download** adds the group and queues the downloads on the Models page; nothing
+starts by itself, and your other groups and model settings stay as they are. **Undo** takes the group back and stops
+its downloads. Until a model is there, the group's card says it isn't downloaded.
 
 ## Models
 
 ![The Models page, Installed (8): a banner to download the missing files of all eight models, then each model with its type, size and the server that uses it; the Qwen3.8 27B model shows its nickname, "Qwen 27 Main" (sample data in a test copy)](screenshots/models.png)
 
-- **Installed** lists your models with the servers that use them, and whether newer files are available or files
+- **Library** lists every model on this PC, Gufo's and your own, with the servers that use them, and whether newer files are available or files
   are damaged. Each has Update or Download again where needed; its "..." menu has Nickname..., Add an optional
   part (such as a separate MTP file), Check files, Open folder and Remove. Models with the same name (Gufo's Q4 and Q8 builds) show their quantization.
 - **What a later Gufo adds.** A model status Gufo Manager doesn't know is shown as "Gufo says: ...". A new type of
@@ -259,6 +263,16 @@ Models page. The profile is yours afterwards: it isn't changed when the suggesti
   prompt caches of stopped servers. Nothing is ticked; each line says what deleting it means. Installed models
   are never in the list.
 
+### Move to Gufo
+
+A model another engine runs gets **Move to Gufo** when Gufo's own check says it can load the file: Gufo Manager then
+runs it with Gufo. **Move back to** its engine, in the row's "..." menu, undoes it.
+
+### Recommended settings
+
+A model's Settings say what Gufo Manager recommends for context, sessions and speed-up on this PC, from its free
+GPU memory and your own measurements, and why. Each line has its own **Use**; nothing changes by itself.
+
 ### Bring your own model
 
 **Bring your own model** (Models page) runs GGUF models that aren't in Gufo's catalog: a fine-tune, another quant,
@@ -283,8 +297,8 @@ out of Gufo bug reports.
    - **Vision part**: the mmproj file found beside it, another one, or None.
    - **Samplers**: filled from the file's own recommendation when it has one; type the values from the model's
      page otherwise. Empty means the engine's default. Options typed under a server's Extra options win.
-3. **Add a server** makes a stopped text server of its own on a spare port and opens its Settings, with Start at
-   the top. Changes on the card apply when the server next starts.
+3. It then shows on the Run page under Ready to run, with a setup of its own; **Settings** opens it. Changes
+   apply when it next starts.
 
 Gufo runs Qwen3.8 GGUFs only with a chat template it knows. Fine-tunes often change the template; such a file is
 flagged "Gufo won't run this file". Run it on llama.cpp instead (Settings > Other engines, then its card's Engine).
@@ -310,7 +324,35 @@ UD-Q8_K_XL), matched from each file's header: architecture, layers, experts, tra
 or base model. That list is information only: sizes, folders and which servers use each. Nothing is ticked or
 removed there; remove the one you don't use the usual way (Models page, Bring your own model, or LM Studio).
 
+## Connections
+
+**Connect > Connections** lists the devices, apps and agents that may use your models. Each has its own key and its
+own permission. **Add a connection...** asks what it is, what it may do and with which models:
+
+- **What it may do**: use models that run; also start and stop them; or also make, change and delete groups. A
+  connection that edits groups can use only the models it may use itself, and never changes a model's settings.
+- **Which models**: some of your groups, or all models. It isn't told about any others.
+- A **device** can also be allowed to run tasks (see [Work](#work-agents-and-tasks)), and be limited to one address.
+
+The key shows once, with a QR code for phones; Gufo Manager keeps only its hash, so a lost key is replaced (**New
+key...**), not shown again. **Pause** stops one connection at once and **Remove** ends it. Connections aren't part of
+settings backups or exported settings.
+
+This page is the one place that says what agents may do. Each row has its own permission, and changing one doesn't
+change another. Below the connections are:
+
+- **Existing devices**: the one key every device shared before. **Edit** chooses what those devices may do with the
+  [agent tools](#agent-tools-mcp): nothing, see, also start and stop models, or also change groups and model
+  settings, and whether the same works as a REST API. Starting, changing and the REST API need **Require a key**
+  (Other devices). With that off, this row is **Devices without a key**.
+- **Programs without a connection**: any program on this PC that uses the agent tools without a key of its own.
+  **Edit** has the same choices (they can always see), the token and the port.
+- **Agent tools (MCP)** turns the tools off for every row at once, tasks from devices included. Models still
+  work, and programs that start `GufoManager.exe --mcp` still read the saved list of servers.
+
 ## Connect apps
+
+On the **Connect** page, **On this PC**. (**Other devices** is the [Gateway](#gateway).)
 
 ![Connect apps: a tile for each app (VS Code, Continue, Hermes, GitHub Copilot, OpenCode, Cline, OpenClaw, Unsloth Studio, Other tools), Connected now, and Manual setup with the base URL, model name and API key to copy (sample data)](screenshots/connect-apps.png)
 
@@ -330,7 +372,7 @@ server is stopped too.
     comments, or a shape Gufo Manager doesn't expect, is left alone and the settings go to the clipboard instead.
     The Undo bar puts the file back (unless the app changed it since). Each Connect is in Activity.
 - **Copy for Hermes, all roles** and **Copy for Continue, all roles** give a model per role (main model, side
-  tasks, embeddings, reranker, speech to text) from the servers running now or from a task profile.
+  tasks, embeddings, reranker, speech to text) from the servers running now or from a group.
 - **Apps' saved settings** (0.34.0) reads the settings files of the apps above and says, per app, which server
   it uses and whether anything no longer matches: a port with no server, a model name the server doesn't serve
   (Gufo refuses it), a context larger than the server's, or Gufo Manager's tools on an old port. It only reads
@@ -340,12 +382,12 @@ server is stopped too.
     catalog id. An app you set up by hand with the catalog id now gets an error: this check lists it as "a model
     name the server doesn't serve"; copy the app's settings again from this page.
 - **Connected now** lists programs with a connection open to your servers; **Seen earlier today** the ones that
-  left (**Clear** forgets them; the Usage page's counts stay). Connections are checked every 2 seconds, so a very
+  left (**Clear** forgets them; the Usage tab's counts stay). Connections are checked every 2 seconds, so a very
   short one can be missed.
 - **servers.json** (path on this page) lists every server with its kind, address, model, whether it runs and the
-  task profiles. Agent tools can read it to choose a model themselves. To give apps one address instead, see Gateway.
+  groups. Agent tools can read it to choose a model themselves. To give apps one address instead, see Gateway.
 
-The **Usage** page shows requests and tokens per program and server, over a day to 90 days. Gufo's log doesn't
+The **Usage** tab of Monitor shows requests and tokens per program and server, over a day to 90 days. Gufo's log doesn't
 say who sent a request, so each one counts for the program connected to that server at the time.
 
 **Your week**, at the top of Usage, sums up this week or last week in a few lines: requests per app, reply speed
@@ -356,16 +398,15 @@ against the week before, unexpected stops, updates, disk space, and models with 
 
 ## Gateway
 
-![The Gateway page while it's on: its address http://127.0.0.1:41100/v1 with Copy and Turn off, the port, and Other devices: "Let other devices use your models" ticked, This PC's network (none trusted right now), a NetBird range 100.64.0.0/10, and Require a key with the key partly hidden (sample data)](screenshots/gateway.png)
+![Connect > Other devices while it's on: its address http://127.0.0.1:41100/v1 with Copy and Turn off, the port, and Other devices: "Let other devices use your models" ticked, This PC's network (none trusted right now), a NetBird range 100.64.0.0/10, and Require a key with the key partly hidden (sample data)](screenshots/gateway.png)
 
-Optional, off until you press **Turn on** on the **Gateway** page. Apps then use one base URL,
+Optional, off until you press **Turn on** on the **Connect** page, **Other devices**. Apps then use one base URL,
 `http://127.0.0.1:41100/v1`, and name a model. Gufo Manager passes each request to the Gufo server running that
 model, changing only the model name to the one that server answers to.
 
-- It never picks a model on its own: only the model the app names, or an **alias** you set. An unknown or stopped
-  model gets an error listing the names that work now.
-- **Aliases** (such as `code` or `fast`) belong to a task profile and work while that profile is the active one.
-  Edit them on the Gateway page. `GET /v1/models` lists the names that work now.
+- It never picks a model on its own: only the setup the app names, by its **name** (shown on its page; rename it
+  with **Name...**), or a model's own name for that model's default setup. An unknown or stopped model gets an
+  error listing the names that work now. `GET /v1/models` lists the names that work now.
 - Answers stream back as they come, and an app hanging up cancels its request. The `X-Gufo-Served-By` header
   names the server that answered.
 - It listens on this PC only (unless you let other devices in, below) and stores nothing that's asked or answered. The page lists the last 30 requests
@@ -378,11 +419,11 @@ model, changing only the model name to the one that server answers to.
 - An app should keep its connection open until the answer ends: closing its sending side early counts as hanging
   up, which cancels the request (common SDKs don't do this).
 - **When a model isn't running** (off by default): tick "Start it when an app asks for it" and a request for a
-  stopped server of the task profile (the active one, or the one you last switched to) starts it and waits. If
+  stopped server of the group (the active one, or the one you last switched to) starts it and waits. If
   the start would pass your GPU memory warning, the request waits for memory instead, up to the time you set.
   Servers the Gateway started stop again after the time you set unused; yours are never stopped. While it's on,
   the model list apps see (`/v1/models`) includes those stopped models too (`"gufo_running": false`), so an app,
-  on a phone for example, can pick one and start it. **Which servers** decides which: those **In the task profile**
+  on a phone for example, can pick one and start it. **Which servers** decides which: those **In the group**
   (the default), or **Any of your servers**, so an app lists and can start every server Gufo Manager runs whose
   model is installed. Servers started outside Gufo Manager are never started.
 
@@ -406,33 +447,79 @@ models running here through the Gateway. Your servers themselves stay on this PC
 - **Address to use on the other device** lists each address of this PC that the networks above allow, by adapter
   (such as "Wi-Fi 192.168.1.20" and "NetBird 100.92.1.5"), with its full base URL and Copy, plus this PC's name,
   which keeps working when the router hands out another address (alone, with .local, or with this PC's DNS suffix,
-  which may include your VPN's). The list follows network changes. The same
-  addresses are under **Connect apps > Manual setup > From another device**. The model is a name from **Names apps
-  can use now**.
+  which may include your VPN's). The list follows network changes (Connect >
+  On this PC, Manual setup, links to it). The model is a name from **Names apps can use now**.
 - Windows asks whether Gufo Manager may use the network the first time: allow it for the network types you mean.
   If devices on a VPN can't connect, check which network type Windows gave the VPN's adapter, and that Gufo Manager
   is allowed on it.
-- If "Start it when an app asks for it" is on, allowed devices can start a stopped server too (of the task profile, or any of yours, as Which servers says).
-- **Let them read Gufo Manager's MCP tools** (off by default) gives an app on the other device that speaks MCP the
-  reading tools: servers, models, GPU memory, profiles, errors, benchmarks. Its address appears with the others,
-  ending in `/mcp`, and it takes the same key. Turning agent tools off in Settings turns this off too. Requests
+- If "Start it when an app asks for it" is on, allowed devices can start a stopped server too (of the group, or any of yours, as Which servers says).
+- **Agent tools on other devices**: a device with its own connection has what its connection allows. For devices with
+  the shared key, choose it on **Connections**, **Existing devices**, **Edit** (nothing by default). Seeing covers servers, models, GPU memory, groups, errors and benchmarks. The address appears with the others,
+  ending in `/mcp`, and it takes the same key. Requests
   from other devices are limited to 1 MB and 20 messages, and error excerpts they get leave out file paths and
   command lines.
-- **Also let them start, stop and switch profiles** (off by default, asks first) adds the control tools for those
-  devices. It works only while **Require a key** is on and starting and stopping for agent tools is on in Settings;
-  a line under the checkbox says when it isn't in effect. The memory check and busy checks apply as on this PC, and
+- **Also start and stop models, and switch groups** (asks first) works for them only while **Require a key** is on.
+  What programs on this PC may do makes no difference. The memory check and busy checks apply as on this PC, and
   each action is written to Activity with the device's address, refused ones too. At most 3 such actions go in
   one request.
+- **REST API** (other devices, optional): a connection can use it as it is; for the shared key, tick **Also as a REST
+  API** in the same window. It always needs the key, sent as `Authorization: Bearer <key>`. `GET /gufo/v1/models` lists the
+  models and their setups; `POST /gufo/v1/models/{name}/start` and `/stop` start or stop one (a setup's name, or a
+  model's name for its default setup); `POST /gufo/v1/groups/{name}/switch` switches group. Starting, stopping and
+  switching work only for a device that may do that, and each is written to Activity
+  with the device's address. A refusal answers 403 (not allowed) or 409 (refused, with the reason). Requests from web
+  pages are refused, as for the rest of the Gateway. For the shared key with **Also make and change groups and model
+  settings** (a connection that may edit gets the group ones only):
+  `GET /gufo/v1/groups`; `POST /gufo/v1/groups` with a JSON body (`name`, `setups`, `context`); `PATCH` and
+  `DELETE /gufo/v1/groups/{name}`; `POST /gufo/v1/setups` (`from`, `name`); `PATCH` and `DELETE
+  /gufo/v1/setups/{name}` (a `PATCH` body takes `name`, `context`, `sessions`, `mtp`, `npu`, `restartOnCrash`,
+  `stopWhenIdleMinutes`); `POST /gufo/v1/setups/{name}/default`. They're the group and setup tools of
+  [Agent tools](#agent-tools-mcp), with the same limits.
 - Requests from a device that isn't allowed, without the key, or sent by a web page are refused (a device that
   isn't allowed is cut off before anything is read). An address typed into a phone's browser gets the same key
   check as an app, so it answers "Unauthorized" without the key: a quick way to see the device can reach this PC. A device that sends a wrong key 5 times within a minute is
   refused for a minute. Other devices get at most 16 connections of their own; Activity gets one line
-  a minute with how many and from where. Recent requests shows each device's address, and the Privacy page lists
+  a minute with how many and from where. Recent requests shows each device's address, and the Privacy tab in Settings lists
   devices using the Gateway now. Turning it on or off, the networks and new keys are written to Activity.
 - **Devices** lists each device that used the Gateway since Gufo Manager started, with its requests and when it
   was last seen (the 50 most recent; blocked ones always stay). **Block** refuses its address whatever key it
   sends; **Unblock** undoes it. Blocking is saved and written to Activity. A device can
   come back with another address, so a new key is still the sure way to cut one off.
+
+## Work: agents and tasks
+
+**Work** shows what your agents do: each task with its steps, the models each step used, its requests and how long
+it took. An agent with its own connection can say what it works on with the `report_progress` tool; one that says
+nothing has its requests grouped by time. Names and counts are kept, never what was asked or answered.
+
+**Start a task...** gives an agent on this PC a goal, a folder to work in and, if you like, a group whose models
+start first. The goal and the answer show on the task until Gufo Manager closes; its name stays in the list. A
+task may take an hour at most. **Stop** ends one and **Stop all** ends every one, and quitting Gufo Manager stops
+them too.
+
+**Task settings...** (the "..." menu) has what tasks may use:
+
+- **Agents**: Claude Code and Codex, when their own Windows programs (`claude.exe`, `codex.exe`) are found. They
+  are allowed as they are then: one that changed since, such as by an update, runs again once you tick it again. They
+  use their own permissions and their own choice of model. Codex only reads files unless its settings allow more.
+- **Folders**: add only ones you trust. For tasks you start here, Claude Code runs the hooks and tool servers a
+  folder's own settings name, without asking. Folders with Gufo's or Gufo Manager's own files can't be added.
+- **Let devices start tasks** (off by default): then a device whose connection has **Run tasks with your agents**
+  can start one, one at a time and ten an hour at most, choosing from the agents and folders above by name. It can't send a program, an
+  option or a path. It works over a VPN (100.64.0.0/10, which NetBird and Tailscale use) only, unless you also
+  allow your own network, where the key and the goal travel unencrypted. Turning any of this off, or pausing the
+  connection, stops its task. Devices can start Claude Code only: it then gets no tool servers, can't read
+  outside the folder (Claude Code 2.1.257 or later), and does only what your own Claude Code settings
+  always allow. The folder's own settings don't count, so a task can't give the next one more rights. (Codex could read any file on this PC and use its own tool servers.)
+- **Tasks from devices may change files here** (a tick for each folder, off by default): such a task may then change
+  and delete files in that folder and its subfolders without asking. Gufo Manager can't undo that, so keep a copy or
+  use Git. Claude Code still protects folders such as `.git` and `.claude`, and other commands still need your
+  own Claude Code settings to allow them. Taking the tick away stops a task that was started with it.
+
+  While a device's task runs, apps on this PC without a connection can't start, stop or change anything through the agent tools.
+
+Every start and end is in Activity. Devices use the MCP tools `task_choices`, `start_task`, `list_tasks` and
+`stop_task`, or `GET /gufo/v1/task-choices`, `GET` and `POST /gufo/v1/tasks` and `POST /gufo/v1/tasks/{id}/stop`.
 
 ## Privacy
 
@@ -457,26 +544,52 @@ starting `GufoManager.exe --mcp`. Connect apps has copy buttons for each tool, a
 only: it can't load Gufo's models. Apps on other devices (a phone's chat app, another PC) reach the same tools
 through the Gateway at its address ending in `/mcp`, once you allow it: see [Gateway](#gateway), Other devices.
 
-- **Read tools**, always on: `list_servers`, `memory_use`, `list_profiles`, and (0.33.0) `recent_errors` (why a
+What each caller may do is on **Connect > Connections**: a connection has its own permission, and so have **Programs
+without a connection** and **Existing devices**. See [Connections](#connections).
+
+- **Read tools**, always on: `list_models` (every model and its setups, with whether they run), `memory_use`,
+  `list_groups` (each group's setups, memory and load time, and what a switch would stop and start), and (0.33.0) `recent_errors` (why a
   server stopped, in plain words, and its last errors), `benchmark_results` (your speed and quality runs),
   `model_updates` (pending model updates) and `settings_advice` (context and sessions advice from usage). They
   only read; they need Gufo Manager running.
-- **Control tools**, off until you turn them on in Settings: `start_server`, `stop_server`, `switch_profile`.
+- **Control tools**, off until you allow them there: `start_model` and `stop_model` (a setup's nickname, or
+  a model's name for its default setup) and `switch_group`.
   Even then Gufo Manager refuses servers other apps started, busy servers, and starts that would pass the GPU
   memory warning, and shows a notification when an agent does something.
-- **MCP token** (0.44.0): turning control on also turns on **Only for apps with the token**. Apps set up from
-  Connect apps get the token; others can read but not control. **Copy token** gives it for an app set up by hand
-  (`Authorization: Bearer <token>`); **Make a new token...** replaces it, so apps with the old one lose control
+- **Group and setup tools**, off until you allow **Also make and change groups and model settings** (a connection that
+  may edit groups gets the group tools only): `create_group`, `edit_group` (name, setups, context per setup), `delete_group`,
+  `add_setup` (a copy of a setup with its own name), `edit_setup`, `delete_setup` and `set_default_setup`. An agent
+  can change a setup's name, context, sessions, MTP, NPU, restart on crash and idle stop, never its engine, extra
+  options, paths, folders or port, and never while it runs. Names follow the same rules as in the app. At most 3
+  changes go in one request; each is written to Activity (refused ones too) and can be undone in Gufo Manager.
+- **MCP token** (0.44.0), for programs without a connection: letting them start models also ticks **Only with the
+  token**. Apps set up from Connect apps get the token; others can read but not control. **Copy token** gives it for an app set up by hand
+  (`Authorization: Bearer <token>`); **New token...** replaces it, so apps with the old one lose control
   until set up again. If the token is required but missing, control is refused until Gufo Manager makes a new one.
-  Turning control or the token on or off is written to Activity. The token is stored in plain text in
+  Changing what they may do is written to Activity. The token is stored in plain text in
   settings.json, like your other settings: it keeps other apps from controlling servers by accident or from a web
   page, not from a program already running as you, which could read the file.
 
+## Monitor
+
+- **Live**: what each running model does now, and GPU memory.
+- **Requests**: each request's app, model, time and whether it failed, never what was asked or answered.
+- **Speed**: every speed measurement and quality check run on this PC, for all models. Tick a run to see it, two to
+  compare, and filter by model. Measure a model on its own page (Run, ›, Benchmarks), where **See its runs** opens
+  this page filtered to it.
+- **Usage**: requests and tokens per app, and Your week.
+- **Hardware**: see [Hardware](#hardware-power-and-heat).
+- **Activity**: what Gufo Manager did, newest first: starts, stops, crashes, updates, group switches, settings
+  changes, tasks and apps connecting. Show all or only problems, search, **Copy** what's shown, or **Clear...**
+  (Undo brings it back).
+
 ## Updates
 
-![The Updates page: Gufo 0.42.0 with Check now, Release page and Stay on this version, all servers' options working with it; the known-good setup with Mark as known good; and previous versions kept for rollback (sample data)](screenshots/updates.png)
+Updates are in **Settings > Updates**. A dot on Settings in the sidebar means one is ready.
 
-**Gufo.** The Updates page checks Gufo's GitHub releases. An update is downloaded, its SHA-256 checked, tested
+![The Settings > Updates: Gufo 0.42.0 with Check now, Release page and Stay on this version, all servers' options working with it; the known-good setup with Mark as known good; and previous versions kept for rollback (sample data)](screenshots/updates.png)
+
+**Gufo.** Settings > Updates checks Gufo's GitHub releases. An update is downloaded, its SHA-256 checked, tested
 in a staging folder, then swapped in; servers restart afterwards. The previous version is kept for rollback.
 
 - **What changed for you**: the release notes show first the lines that mention an option your servers pass,
@@ -502,7 +615,7 @@ in a staging folder, then swapped in; servers restart afterwards. The previous v
   fails.
 
 **Gufo Manager** (0.17.0 and later) checks its own releases once a day and says when one is out; **Check now** on
-the Updates page checks for both Gufo and Gufo Manager (0.31.1 and later). "Download and
+Settings > Updates checks for both Gufo and Gufo Manager (0.31.1 and later). "Download and
 install" checks the setup against its published SHA-256, then upgrades in place; servers keep running and
 settings are backed up first. It never installs anything without asking.
 
@@ -512,18 +625,6 @@ In Test chat, when two text servers run, tick **Blind** next to **Compare**. Bot
 as "Answer A" and "Answer B", in a random order and without names, tokens or time, so only the text can be judged.
 Pick **A**, **B** or **About the same** to see which server gave which; Test chat counts the votes for this
 session. A model that shows its reasoning and one that doesn't can still be told apart by that.
-
-## Profile rules
-
-**Profile rules...** (the "..." menu beside Stop all on the Server page) sets when a profile fits: a time window ("from 9:00 to
-18:00 on weekdays"; "22:00 to 7:00" runs past midnight), on battery, or plugged in. When a rule starts to apply,
-Gufo Manager suggests its profile once: a line by the profile buttons with **Switch...** and **Not now**, and a
-notification. Nothing switches unless you say so.
-
-Tick **Switch on its own** on a rule to let it switch without asking. It never stops a server that's answering
-requests or being used, and won't push GPU memory past your warning; then it only suggests, and says why. Each
-switch is in Activity, and the Undo bar runs what ran before again. Untick a rule to pause it. Rules loaded from
-another PC's settings only suggest until switching is allowed again here.
 
 ## Why is it slow?
 
@@ -541,7 +642,7 @@ going on now and lists likely reasons, most likely first, each with what to do:
 
 ## Hardware: power and heat
 
-The **Hardware** page reads the AMD GPU's temperature, power, clock and use through AMD's own monitoring library
+The **Hardware** tab of Monitor reads the AMD GPU's temperature, power, clock and use through AMD's own monitoring library
 (ADLX, installed with the AMD driver), read-only, every 2 seconds while the page shows. If the library is missing
 or a version Gufo Manager doesn't know, the page says so and shows no readings.
 
@@ -564,7 +665,7 @@ Simple/Advanced switch; 0.59.2 removed it.)
   Windows 11's Mica Alt material, with the pages on a layer as in Windows' own Settings; Windows 10, or Windows 11
   with transparency effects off, gives a solid background.
 - **Settings**: folders, starting with Windows, closing to the notification area, notifications, the GPU memory
-  warning, keeping the PC awake, update checks, the MCP server and its control tools. Changes save as you make
+  warning, keeping the PC awake and update checks. Changes save as you make
   them (0.41.1). The file is `%LOCALAPPDATA%\GufoManager\settings.json`. Before 0.55.0 it was in
   `%APPDATA%\GufoManager`, which can roam to other PCs; 0.55.0 copies it once (Activity says so) and leaves the old
   file as it was, for an older version after a downgrade. Changes made since aren't in that old file.
@@ -578,14 +679,14 @@ Simple/Advanced switch; 0.59.2 removed it.)
   - **Start with Windows** starts Gufo Manager in the notification area. The servers that start
     automatically then wait 60 seconds (0 to 600), so signing in isn't slowed down. With **Only when plugged
     in**, on battery they wait until the PC is plugged in. Starting a server by hand is never held back.
-  - **Agent tools (MCP)**: Turn on agent tools, Let them start and stop servers, and **Port and token** for the
-    endpoint's port and the MCP token.
+  - What agents may do isn't here: see [Connections](#connections).
   - **Restore a backup...** (under Updates): the settings and records are backed up on the first start of
     each new version (the last 5 are kept); pick one to go back to it.
-- **Help**: Check this PC (`gufo diagnose` again), Copy diagnostics for bug reports (your user name, tokens and
-  this PC's ids removed), the setup summary, export and import of settings, the terminal environment, and the
-  **Activity** list: what happened lately (starts, stops, profile switches, notifications, updates, and from
-  0.35.0 each settings change, in words).
+- **Your settings** (at the end of Settings > Options): save them to a file, load them from one, or open the
+  settings folder.
+- **Help**: **Troubleshoot** (Check this PC, which runs `gufo diagnose` again; Copy diagnostics for bug reports, with
+  your user name, tokens and this PC's ids removed; the setup summary; the terminal environment), Find a command,
+  the guide, shortcuts and About.
 - **Accessibility**: Windows contrast themes, keyboard navigation and screen readers work throughout; every
   control has a name a screen reader reads.
 
@@ -593,25 +694,25 @@ Simple/Advanced switch; 0.59.2 removed it.)
 
 ## Moving to a new PC
 
-1. On the old PC: **Help, Save settings to a file...** Your settings, servers and folders are always saved. You
+1. On the old PC: **Settings, Save to a file...** (under Your settings) Your settings, servers and folders are always saved. You
    can also include which apps are connected (ticked). The file lists your models but holds no model files, no
    paths of apps' own files and no MCP token.
-2. On the new PC: install Gufo and Gufo Manager, then **Help, Load settings from a file...** Before anything
+2. On the new PC: install Gufo and Gufo Manager, then **Settings, Load from a file...** Before anything
    changes, a window shows:
    - **Models the other PC had**, ticked to download, with the total. The button says how much it will download
      ("Load and download 77.7 GB"); untick models to load the settings only. Models you added yourself are looked
      for again in this PC's folders.
    - **What changes** in the settings, and **folders that stay as they are here**: those that aren't on this PC, and
      Gufo's own folder, which a file never changes (pick another if your files are elsewhere).
-   - **To do by hand**: apps to set up again on Connect apps, and anything else Gufo Manager can't do for you.
+   - **To do by hand**: apps to set up again on Connect, and anything else Gufo Manager can't do for you.
 3. Your current settings are saved first (Settings, Restore a backup... goes back to them), and the load is
-   written to Activity. Agent tools (MCP) and agent control keep this PC's switches: a file never turns them on.
+   written to Activity. What agents may do stays as this PC has it: a file never allows more.
    Where Gufo updates come from and the programs of your other engines stay as they are here too; an engine this PC
    doesn't have is added without its program, for you to pick in Settings > Other engines.
 
 ## Undo
 
-Changes that can be taken back exactly happen without a question: deleting or changing a profile, putting a
+Changes that can be taken back exactly happen without a question: deleting or changing a group, putting a
 server's options back to Gufo's defaults, clearing usage, removing an engine, no longer managing a server. A bar at
 the bottom of the window says what changed, with **Undo** (or Ctrl+Z, when you're not typing in a box) for 15
 seconds; a newer change replaces the offer. Activity lists both the change and the undo. Anything that deletes
@@ -621,7 +722,7 @@ tick **Ask before changes that can be undone** in Settings.
 ## Finding things
 
 Press **Ctrl+K** anywhere (or "Find a command (Ctrl+K)..." on the Help page) and type a few letters: a page, a
-server to start, stop or show, a profile to switch to, a starter profile, a group of settings, or any action
+model to start, stop or show, a group to switch to, a group of settings, or any action
 that doesn't need a row picked first: Stop all, measure speed, suggest settings, restart the text server, copy
 an address or an MCP setting, update all models, update Gufo, export or import settings, free up disk space,
 check this PC, copy diagnostics and more. Enter runs it; actions still ask first as they always do.
@@ -649,9 +750,9 @@ check this PC, copy diagnostics and more. Enter runs it; actions still ask first
   its port, Gufo didn't accept an option, or Gufo stopped with an internal error. It also says what to try, and
   the log line it read shows when you point at the text. The notification and the Activity list say the same.
 - **A server won't start.** Its Log tab usually says why. A port held by another program is named in the
-  message. "Check server options" (Updates page, under "...") names options the installed Gufo doesn't know.
+  message. "Check server options" (Settings > Updates, under "...") names options the installed Gufo doesn't know.
 - **"This PC isn't supported"** comes from `gufo diagnose`: Gufo needs an AMD Strix Halo GPU (gfx1151) and a
-  recent driver. Help > Check this PC runs it again after a driver update.
+  recent driver. Help > Troubleshoot > Check this PC runs it again after a driver update.
 - **An update made things worse.** Updates > Previous versions > Roll back. For Gufo Manager's own settings:
   Settings > Updates > Restore a backup. If you marked a known-good setup, Updates > Return to known good puts
   both back.
@@ -668,7 +769,7 @@ below (on GitHub, in your browser, for the version you have installed). Pointing
 #### Its port is in use
 
 Another program (often another server, or a second copy of one) holds the port. Change the port in the server's
-settings, or stop the program that holds it: the Server page also lists servers other apps started.
+settings, or stop the program that holds it: the Run page also lists servers other apps started.
 
 #### Gufo didn't accept an option
 
@@ -701,7 +802,7 @@ and **Why is it slow?** on the Benchmarks tab shows memory that spilled into sha
 
 #### Gufo stopped with an internal error
 
-Gufo hit a bug it couldn't recover from. Start it again. If it keeps happening, check the Updates page for a newer
+Gufo hit a bug it couldn't recover from. Start it again. If it keeps happening, check Settings > Updates for a newer
 Gufo, and Help > Copy diagnostics gives what an issue report needs.
 
 #### Something asked it to shut down

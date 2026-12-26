@@ -13,8 +13,8 @@ namespace GufoManager.App.Services;
 /// </summary>
 public sealed record TrayServer(string Title, string State, StatusTone Tone, string? ToggleText, Action Toggle, string BaseUrl, Action Show);
 
-/// <summary>A task profile in the tray menu's "Profiles" submenu (ticked when it's what runs now).</summary>
-public sealed record TrayProfile(string Name, bool IsActive, Action Switch);
+/// <summary>A group in the tray menu's "Groups" submenu (ticked while all its models run).</summary>
+public sealed record TrayGroup(string Name, bool IsActive, Action Toggle);
 
 /// <summary>The notification-area icon: open the window, each server with Start/Stop, check for updates, quit.</summary>
 public sealed class TrayIcon : IDisposable
@@ -38,8 +38,8 @@ public sealed class TrayIcon : IDisposable
     /// <summary>The servers to list, asked for each time the menu opens.</summary>
     public Func<IReadOnlyList<TrayServer>>? Servers { get; set; }
 
-    /// <summary>The task profiles, asked for each time the menu opens.</summary>
-    public Func<IReadOnlyList<TrayProfile>>? Profiles { get; set; }
+    /// <summary>The groups, asked for each time the menu opens.</summary>
+    public Func<IReadOnlyList<TrayGroup>>? Groups { get; set; }
 
     public TrayIcon()
     {
@@ -81,14 +81,14 @@ public sealed class TrayIcon : IDisposable
             _menu.Items.Insert(at++, item);
             _serverItems.Add(item);
         }
-        IReadOnlyList<TrayProfile> profiles;
-        try { profiles = Profiles?.Invoke() ?? Array.Empty<TrayProfile>(); }
-        catch (Exception) { profiles = Array.Empty<TrayProfile>(); }
-        if (profiles.Count > 0)
+        IReadOnlyList<TrayGroup> groups;
+        try { groups = Groups?.Invoke() ?? Array.Empty<TrayGroup>(); }
+        catch (Exception) { groups = Array.Empty<TrayGroup>(); }
+        if (groups.Count > 0)
         {
-            var menu = new ToolStripMenuItem("Profiles");
-            foreach (var p in profiles)
-                menu.DropDownItems.Add(new ToolStripMenuItem(p.Name, null, (_, _) => p.Switch()) { Checked = p.IsActive });
+            var menu = new ToolStripMenuItem("Groups");
+            foreach (var p in groups)
+                menu.DropDownItems.Add(new ToolStripMenuItem(p.Name, null, (_, _) => p.Toggle()) { Checked = p.IsActive });
             _menu.Items.Insert(at++, menu);
             _serverItems.Add(menu);
         }

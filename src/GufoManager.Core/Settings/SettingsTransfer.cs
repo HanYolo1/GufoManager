@@ -64,13 +64,15 @@ public static class SettingsTransfer
     {
         var lines = new List<string>();
         if (imported.McpEnabled && !current.McpEnabled)
-            lines.Add("On the other PC, agent tools (MCP) were on. They stay off here: turn them on in Settings if you want them.");
+            lines.Add("On the other PC, agent tools (MCP) were on. They stay off here: turn them on on the Connect page if you want them.");
         if (imported.McpControl && !current.McpControl)
-            lines.Add("On the other PC, agent control (start, stop, switch) was on. It stays off here: turning it on asks first, in Settings.");
+            lines.Add("On the other PC, programs without a connection could start and stop models. Here they still can't: change that on the Connect page if you want it.");
         if (imported.GatewayEnabled && !current.GatewayEnabled)
-            lines.Add("On the other PC, the Gateway was on. It stays off here: turn it on from the Gateway page if you want it.");
-        if (imported.ProfileRules.Any(r => r.SwitchOnItsOwn))
-            lines.Add("Some profile rules switched on their own on the other PC. Here they only suggest: allow switching per rule in Server > Rules.");
+            lines.Add("On the other PC, the Gateway was on. It stays off here: turn it on from Connect > Other devices if you want it.");
+        if (imported.Layout < Setups.Layout && (imported.Servers.Count > 0 || imported.Groups.Count > 0))
+            lines.Add("This file is from before the new Run page, so its servers and profiles aren't loaded. The model settings and groups here stay.");
+        else if (imported.StartupGroupId is { Length: > 0 })
+            lines.Add("On the other PC, a group started with Gufo Manager. Here none does until you pick one on the Run page.");
         // 0.65.3: what Gufo Manager downloads and runs is this PC's to choose.
         if (!string.Equals(imported.ReleaseRepo, current.ReleaseRepo, StringComparison.OrdinalIgnoreCase))
             lines.Add($"The file gets Gufo updates from {imported.ReleaseRepo}. Kept here: {current.ReleaseRepo}. To change it, use Settings, Updates.");
@@ -100,28 +102,35 @@ public static class SettingsTransfer
             nameof(AppSettings.HardwareProblem), nameof(AppSettings.HardwareCheckedFor),
             nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.MeasuredGpuShapes), nameof(AppSettings.WeeklySummaryShown), nameof(AppSettings.ScheduledUpdate),
             nameof(AppSettings.Move), nameof(AppSettings.McpToken),
-            // Agent tools stay as this PC has them: turning them on (control above all) asks first, in Settings.
-            nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpTokenRequired),
+            // Agent tools stay as this PC has them: turning them on (control above all) asks first, on the Connect page.
+            nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpManage), nameof(AppSettings.McpTokenRequired),
             nameof(AppSettings.GatewayEnabled), nameof(AppSettings.GatewayPort),
             // 0.61.0: letting other devices in stays as this PC has it (turning it on asks first).
             nameof(AppSettings.GatewayNetwork), nameof(AppSettings.GatewayKey),
             // Security review (0.61.0): who may come in stays as this PC has it too, so a file can't widen it or drop the key.
             nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges), nameof(AppSettings.GatewayBlocked),
-            nameof(AppSettings.GatewayMcp), nameof(AppSettings.GatewayMcpControl),
-            nameof(AppSettings.GatewayStartOnDemand), nameof(AppSettings.GatewayStartAny),
+            nameof(AppSettings.GatewayMcp), nameof(AppSettings.GatewayMcpControl), nameof(AppSettings.GatewayRest), nameof(AppSettings.GatewayManage),
+            nameof(AppSettings.AccessVersion),
+            nameof(AppSettings.GatewayStartOnDemand), nameof(AppSettings.GatewayStartAny), nameof(AppSettings.MayStopHandStarted),
+            // Redesign review: the layout, the startup group and the Main pin are this PC's (a file can't start
+            // models at every launch, or bring back the old layout and with it a fresh start that drops the import).
+            nameof(AppSettings.Layout), nameof(AppSettings.StartupGroupId), nameof(AppSettings.MainSetupId),
+            nameof(AppSettings.Groups),
             // 0.65.3: where Gufo updates come from (their checksums come from the same place) and which programs run.
             nameof(AppSettings.ReleaseRepo), nameof(AppSettings.Engines));
         target.EnsureMcpToken();
         // An engine this PC doesn't have comes over without its program: it can't run until the user picks one here.
         foreach (var e in imported.Engines.Where(e => SameEngine(target, e) is null).ToList())
             target.Engines.Add(new EngineDef { Id = e.Id, Name = e.Name, Exe = "", Args = e.Args, ApiPath = e.ApiPath, Preset = e.Preset });
-        // 0.53.0: rules come over, but only suggest here until allowed again on this PC.
-        target.ProfileRules = imported.ProfileRules.Select(r => { r.SwitchOnItsOwn = false; return r; }).ToList();
+        // An old-layout file: only its general settings (its servers and groups were made the old way).
+        if (imported.Layout < Setups.Layout) return;
+        target.Groups = imported.Groups;
         foreach (var p in imported.Servers)
         {
             if (target.FindServer(p.Id) is { } existing) CopyProperties(p, existing);
             else target.Servers.Add(p);
         }
+        Setups.Tidy(target);
     }
 
     private static void CopyProperties<T>(T from, T to, params string[] skip)
@@ -154,8 +163,8 @@ public static class SettingsTransfer
         Cmp("Keep the PC awake", current.KeepAwake, imported.KeepAwake);
         Cmp("Notifications", NotifyPolicy.Describe(current), NotifyPolicy.Describe(imported));
         Cmp("Stay on Gufo version", current.PinnedGufoVersion ?? "(not pinned)", imported.PinnedGufoVersion ?? "(not pinned)");
-        static string Names(AppSettings s) => s.Profiles.Count == 0 ? "(none)" : string.Join(", ", s.Profiles.Select(p => $"{p.Name} [{string.Join(" ", p.Servers)}]"));
-        Cmp("Task profiles", Names(current), Names(imported));
+        static string Names(AppSettings s) => s.Groups.Count == 0 ? "(none)" : string.Join(", ", s.Groups.Select(p => $"{p.Name} [{string.Join(" ", p.Models)}]"));
+        Cmp("groups", Names(current), Names(imported));
         // 0.42.0: the user's own models and other engines, by name, and where their files are.
         static string Own(AppSettings s) => s.OwnModels.Count == 0 ? "(none)" : string.Join(", ", s.OwnModels.Select(m => $"{m.Name} ({m.Path})"));
         Cmp("Your own models", Own(current), Own(imported));
