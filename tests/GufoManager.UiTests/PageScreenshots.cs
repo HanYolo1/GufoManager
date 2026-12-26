@@ -58,6 +58,9 @@ public class PageScreenshots(AppUnderTest app)
             StarterGroup(Path.Combine(dir, $"{width}x{height}-{++n:00}-Starter-group.png"));
             Open("Connect", "Connections");
             AddConnection(Path.Combine(dir, $"{width}x{height}-{++n:00}-Connection-add.png"), Path.Combine(dir, $"{width}x{height}-{++n:00}-Connection-key.png"), "Test app " + width);
+            Dialog("Edit Programs without a connection", "Programs without a connection", Path.Combine(dir, $"{width}x{height}-{++n:00}-Programs-access.png"));
+            if (Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1")
+                Dialog("Edit Existing devices", "Existing devices", Path.Combine(dir, $"{width}x{height}-{++n:00}-Existing-devices-access.png"));
             Open("Run", "Overview");
             if (Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1")
             {

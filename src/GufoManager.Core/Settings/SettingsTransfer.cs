@@ -64,9 +64,9 @@ public static class SettingsTransfer
     {
         var lines = new List<string>();
         if (imported.McpEnabled && !current.McpEnabled)
-            lines.Add("On the other PC, agent tools (MCP) were on. They stay off here: turn them on in Settings if you want them.");
+            lines.Add("On the other PC, agent tools (MCP) were on. They stay off here: turn them on on the Connect page if you want them.");
         if (imported.McpControl && !current.McpControl)
-            lines.Add("On the other PC, agent control (start, stop, switch) was on. It stays off here: turning it on asks first, in Settings.");
+            lines.Add("On the other PC, programs without a connection could start and stop models. Here they still can't: change that on the Connect page if you want it.");
         if (imported.GatewayEnabled && !current.GatewayEnabled)
             lines.Add("On the other PC, the Gateway was on. It stays off here: turn it on from Connect > Other devices if you want it.");
         if (imported.Layout < Setups.Layout && (imported.Servers.Count > 0 || imported.Groups.Count > 0))
@@ -102,7 +102,7 @@ public static class SettingsTransfer
             nameof(AppSettings.HardwareProblem), nameof(AppSettings.HardwareCheckedFor),
             nameof(AppSettings.GpuTotalBytes), nameof(AppSettings.MeasuredGpuBytes), nameof(AppSettings.MeasuredGpuShapes), nameof(AppSettings.WeeklySummaryShown), nameof(AppSettings.ScheduledUpdate),
             nameof(AppSettings.Move), nameof(AppSettings.McpToken),
-            // Agent tools stay as this PC has them: turning them on (control above all) asks first, in Settings.
+            // Agent tools stay as this PC has them: turning them on (control above all) asks first, on the Connect page.
             nameof(AppSettings.McpEnabled), nameof(AppSettings.McpPort), nameof(AppSettings.McpControl), nameof(AppSettings.McpManage), nameof(AppSettings.McpTokenRequired),
             nameof(AppSettings.GatewayEnabled), nameof(AppSettings.GatewayPort),
             // 0.61.0: letting other devices in stays as this PC has it (turning it on asks first).
@@ -110,6 +110,7 @@ public static class SettingsTransfer
             // Security review (0.61.0): who may come in stays as this PC has it too, so a file can't widen it or drop the key.
             nameof(AppSettings.GatewayRequireKey), nameof(AppSettings.GatewayOwnNetwork), nameof(AppSettings.GatewayRanges), nameof(AppSettings.GatewayBlocked),
             nameof(AppSettings.GatewayMcp), nameof(AppSettings.GatewayMcpControl), nameof(AppSettings.GatewayRest), nameof(AppSettings.GatewayManage),
+            nameof(AppSettings.AccessVersion),
             nameof(AppSettings.GatewayStartOnDemand), nameof(AppSettings.GatewayStartAny), nameof(AppSettings.MayStopHandStarted),
             // Redesign review: the layout, the startup group and the Main pin are this PC's (a file can't start
             // models at every launch, or bring back the old layout and with it a fresh start that drops the import).

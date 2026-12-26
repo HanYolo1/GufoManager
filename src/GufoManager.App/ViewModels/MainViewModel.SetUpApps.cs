@@ -37,7 +37,7 @@ public sealed partial class MainViewModel
         try
         {
             if (app != "continue-model" && !_host.Settings.McpEnabled)
-                Shell.Info("Agent tools are turned off in Settings, so this agent gets an error until you turn them on.", connection.Name);
+                Shell.Info("Agent tools are turned off on the Connect page (Connections), so this agent gets an error until you turn them on.", connection.Name);
             switch (app)
             {
                 case "claude": return await SetUpClaudeAsync(c);

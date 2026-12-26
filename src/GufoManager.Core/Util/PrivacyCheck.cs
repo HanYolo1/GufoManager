@@ -107,12 +107,12 @@ public static class PrivacyCheck
             items.Add(new PrivacyItem(PrivacyTone.Good, "Gufo Manager's own addresses: this PC only",
                 $"{Capital(string.Join(" and ", own))} listen on 127.0.0.1, whatever the switch above says. The Gateway keeps no request text."));
         if (s.McpOn && s.McpControl && s.McpManage)
-            items.Add(new PrivacyItem(PrivacyTone.Note, "Agent tools can change your groups and model settings",
+            items.Add(new PrivacyItem(PrivacyTone.Note, "Programs without a connection can change your groups and model settings",
                 "They can create, edit and delete groups and model settings (names, context and a few run settings; never engines, options, paths or ports). " +
-                "Each change is in Activity and can be undone.", PrivacyAction.OpenAgentTools, "Agent tools settings"));
+                "Each change is in Activity and can be undone.", PrivacyAction.OpenAgentTools, "Open Connections"));
         if (s.McpOn && s.McpControl && !s.McpToken)
-            items.Add(new PrivacyItem(PrivacyTone.Note, "Agent tools can start and stop servers without a token",
-                "Any program on this PC can use them. A token limits them to the apps you give it to.", PrivacyAction.OpenAgentTools, "Agent tools settings"));
+            items.Add(new PrivacyItem(PrivacyTone.Note, "Programs without a connection can start and stop servers without a token",
+                "Any program on this PC can use them. A token limits them to the apps you give it to.", PrivacyAction.OpenAgentTools, "Open Connections"));
 
         // 4. Windows Firewall.
         if (firewall is null)

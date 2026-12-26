@@ -42,14 +42,14 @@ public sealed partial class MainViewModel
         // 0.62.0: MCP for other devices, read-only. The server is made here, on the UI thread its tools need.
         var mcp = _mcp ??= new McpServer(new LiveMcpTools(this, Dispatcher.CurrentDispatcher), AppVersion.Replace("Gufo Manager ", ""), McpInstructions);
         var ui = Dispatcher.CurrentDispatcher;
-        // With control allowed (key asked for and set, MCP control on), the Gateway's key stands in for the MCP token.
+        // With control allowed (for devices with the shared key: key asked for and set), the Gateway's key stands in for the MCP token.
         Gateway.McpForOthers = async (text, by, control, via, ct) =>
         {
             if (!_host.Settings.McpEnabled)
-                return McpServer.Error(null, -32601, "Gufo Manager's MCP tools are turned off in its Settings.").ToJsonString(McpJson.Compact);
+                return McpServer.Error(null, -32601, "Gufo Manager's agent tools are turned off on its Connect page.").ToJsonString(McpJson.Compact);
             // 0.62.0 review: each control call is written to Activity with its own result, from the dispatch path itself.
             // Redesign: creating, editing and deleting only while that's in effect (read live, like control).
-            bool manage = control && by.Connection is { } its ? its.MayEdit : control && Gateway.AccessNow.ManageInEffect && _host.Settings.McpControl;
+            bool manage = control && by.Connection is { } its ? its.MayEdit : control && Gateway.AccessNow.ManageInEffect;
             var caller = McpCaller.OtherDevice(control, (tool, arg, r, outcome) => _ = ui.BeginInvoke(() =>
                 _host.Activity.Record($"Gateway: {by.Label} used {via} {tool} {arg}".TrimEnd() + outcome switch
                 {

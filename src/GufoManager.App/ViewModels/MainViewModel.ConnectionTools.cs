@@ -11,7 +11,7 @@ public sealed record ConnectionScope(List<ModelGroup> Groups, HashSet<string> Mo
 
 /// <summary>
 /// The agent tools for a connection: the same tools, kept to its groups. Its own permission decides about starting and
-/// stopping (not the switch for programs on this PC), and it never stops what the user started or another group uses.
+/// stopping (not what programs without a connection may do), and it never stops what the user started or another group uses.
 /// </summary>
 public sealed partial class MainViewModel
 {
@@ -43,7 +43,7 @@ public sealed partial class MainViewModel
         }
         if (name is not ("start_model" or "stop_model" or "switch_group"))
             return McpServer.Tools.First(t => t.Name == name).Control ? McpToolResult.Error("Not for this connection.")
-                : await McpCallAsync(name, args, remote: true, now.AllModels ? null : scope);
+                : await McpCallAsync(name, args, now.MayStart ? ToolAccess.Start : ToolAccess.Read, remote: true, now.AllModels ? null : scope);
         if (!now.MayStart) return McpToolResult.Error("This connection may only use models that run.");
         if (_switching) return McpToolResult.Error("A group switch is running in Gufo Manager. Try again once it's done.");
         var which = McpServer.Arg(args, name == "switch_group" ? "group" : "name");

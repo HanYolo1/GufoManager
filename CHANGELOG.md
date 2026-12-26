@@ -13,6 +13,10 @@
   fit: start it, ask you, make room or refuse. Requests wait in a queue.
 - **Connections**: each device, app and agent has its own key, permission (use, start, or also edit groups) and
   models. The key every device shared keeps working, as Existing devices.
+- **What agents may do is in one place**, Connect > Connections. The agent switches in Settings and under Other devices
+  are now two rows there: **Programs without a connection** and **Existing devices**, each with its own permission.
+  **Agent tools (MCP)** turns the tools off for everyone. Nobody may do more than before: a tick that had no effect
+  is turned off, and Activity says so.
 - **Work**: what your agents do, step by step, and **tasks**: a goal for Claude Code or Codex in a folder you
   approved. Trusted devices can start Claude Code once you allow it (off by default, over a VPN, one at a time).
 - **Monitor**: live, requests, speed, usage, hardware and activity in one place.

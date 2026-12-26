@@ -17,6 +17,9 @@ public class CommandSearchCoverageTests
     {
         ["BackToServers"] = "the back link on a server's own page; Go to Server opens the list",
         ["ShowOtherDevices"] = "a link on Connect > On this PC; Ctrl+K has Connect: other devices",
+        ["ShowConnections"] = "a link on Connect > Other devices; Ctrl+K has What agents may do",
+        ["EditPrograms"] = "the Programs without a connection row's Edit button on Connect; What agents may do is listed",
+        ["EditExisting"] = "the Existing devices row's Edit button on Connect; What agents may do is listed",
         // Redesign: per row or per card; Ctrl+K lists the pages, the groups (Switch to) and New group.
         ["DuplicateGroup"] = "a group card's menu",
         ["MakeDefaultSetup"] = "a server page's Setup... menu (per setup)",
@@ -64,7 +67,7 @@ public class CommandSearchCoverageTests
         ["AllowConnection"] = "a connection's row on Connect, when it first connects",
         ["RefuseConnection"] = "a connection's row on Connect, when it first connects",
         ["CopyDeviceUrl"] = "a button on each address's own row (Connect > Other devices, Other devices)",
-        ["CopyMcpToken"] = "a secret: copied only from beside its setting (Settings, Agent tools), never from search",
+        ["CopyMcpToken"] = "a secret: copied only from beside its setting (Connect > Connections), never from search",
         ["GetSelectedModel"] = "the Download beside that Start when the model isn't downloaded; Models has the download",
         ["SelectServer"] = Row, ["OpenSettingsFor"] = Row, ["OpenLogFor"] = Row, ["CopyUrl"] = Row,
         ["BrowseEngineFolder"] = Row, ["AddEngineFromServer"] = "the Engine row of a server's Settings; Ctrl+K has Add another engine", ["BrowseExe"] = Row, ["RemoveEngine"] = Row,

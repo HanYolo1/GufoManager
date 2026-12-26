@@ -22,7 +22,7 @@ public static class SettingsHistory
         nameof(AppSettings.ScheduledUpdate), nameof(AppSettings.LastGpuDriver),
         nameof(AppSettings.McpToken), // a secret: never written to Activity
         nameof(AppSettings.GatewayKey), // 0.61.0: likewise
-        nameof(AppSettings.LastGroupId), nameof(AppSettings.RetiredPorts),
+        nameof(AppSettings.LastGroupId), nameof(AppSettings.RetiredPorts), nameof(AppSettings.AccessVersion),
     };
 
     /// <summary>A setup's fields Gufo Manager keeps by itself, or that have their own Activity entry (name, default).</summary>
@@ -60,11 +60,11 @@ public static class SettingsHistory
         [nameof(AppSettings.PinnedGufoVersion)] = "stay on Gufo version",
         [nameof(AppSettings.McpEnabled)] = "agent tools (MCP)",
         [nameof(AppSettings.McpPort)] = "agent tools port",
-        [nameof(AppSettings.McpControl)] = "agent tools can start and stop servers",
-        [nameof(AppSettings.McpManage)] = "agent tools can create, edit and delete groups and model settings",
+        [nameof(AppSettings.McpControl)] = "programs without a connection can start and stop servers",
+        [nameof(AppSettings.McpManage)] = "programs without a connection can create, edit and delete groups and model settings",
         [nameof(AppSettings.AdvancedView)] = "Advanced view",
         [nameof(AppSettings.AskBeforeReversible)] = "ask before changes that can be undone",
-        [nameof(AppSettings.McpTokenRequired)] = "agent control only with the token",
+        [nameof(AppSettings.McpTokenRequired)] = "programs without a connection start and stop only with the token",
         [nameof(AppSettings.GatewayEnabled)] = "Gateway",
         [nameof(AppSettings.GatewayPort)] = "Gateway port",
         [nameof(AppSettings.GatewayStartOnDemand)] = "Gateway starts servers apps ask for",

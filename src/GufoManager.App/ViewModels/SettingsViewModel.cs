@@ -44,19 +44,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>0.34.2: the one line Help shows; the details fold away under it.</summary>
     [ObservableProperty] private string _environmentLine = "";
     [ObservableProperty] private string _savedText = "Changes save as you make them.";
-    /// <summary>0.13.0: the MCP endpoint for agent tools, its port, and whether agents may start, stop and switch.</summary>
-    [ObservableProperty] private bool _mcpEnabled = true;
-    [ObservableProperty] private int _mcpPort = GufoManager.Core.Mcp.McpSettings.DefaultPort;
-    [ObservableProperty] private bool _mcpControl;
-    [ObservableProperty] private bool _mcpManage;
-    /// <summary>0.44.0: ask for the MCP token before the control tools act; turned on with them.</summary>
-    [ObservableProperty] private bool _mcpTokenRequired;
-
     /// <summary>Raised after settings were saved.</summary>
     public event Action? Saved;
-
-    /// <summary>Raised after a save that changed the MCP settings (the endpoint restarts).</summary>
-    public event Action? McpChanged;
 
     public string SettingsFile => _host.Store.FilePath;
 
@@ -74,7 +63,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         nameof(StartWithWindows), nameof(LoginStartDelaySeconds), nameof(LoginStartOnlyOnPower), nameof(CloseToTray), nameof(StopServersOnExit),
         nameof(CheckForUpdatesOnStart), nameof(CheckForAppUpdates), nameof(CheckSpeedAfterGufoUpdate), nameof(IncludePrereleases),
         nameof(KeepBackups), nameof(ReleaseRepo), nameof(GpuWarnPercent), nameof(KeepAwakeIndex), nameof(ShowNotifications), nameof(NotifyProblems), nameof(AskBeforeReversible),
-        nameof(McpEnabled), nameof(McpPort), nameof(McpControl), nameof(McpManage), nameof(McpTokenRequired),
     };
     private bool _loading;
     private System.Windows.Threading.DispatcherTimer? _saveTimer;
@@ -91,50 +79,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Saves a change still waiting for its pause (the app is closing).</summary>
     public void SaveNow() { if (_saveTimer is { IsEnabled: true }) { _saveTimer.Stop(); Save(quiet: true); } }
-
-    // Agent control asks once, when it's switched on.
-    partial void OnMcpControlChanged(bool value)
-    {
-        if (_loading || !value || _host.Settings.McpControl) return;
-        if (!Shell.ConfirmRisky("Let agent tools connected through MCP start and stop Gufo servers and switch groups?\n\n" +
-                "Gufo Manager still refuses servers started elsewhere, servers that are busy, and starts that would take GPU memory past your warning. " +
-                "Each time an agent does one of these, a notification says so (when notifications are on).\n\n" +
-                "Only apps with the MCP token can do this (you can turn that off). Apps you set up before need setting up again " +
-                "from Connect apps, so they get the token; until then they can still read but not control.", "Agent control"))
-            McpControl = false;
-        else McpTokenRequired = true; // 0.44.0: protected by a token from the start; the user may turn it off
-    }
-
-    // Redesign: creating, editing and deleting asks once, when it's switched on.
-    partial void OnMcpManageChanged(bool value)
-    {
-        if (_loading || !value || _host.Settings.McpManage) return;
-        if (!Shell.ConfirmRisky("Let agent tools create, edit and delete your groups and model settings?\n\n" +
-                "They can change names, context and a few run settings; never engines, extra options, paths, folders or ports, and never a running model. " +
-                "Each change is written to Activity and can be undone in Gufo Manager.", "Agent control"))
-            McpManage = false;
-    }
-
-    /// <summary>Review fix: replaces the MCP token, so apps with the old one can no longer control servers.</summary>
-    [RelayCommand]
-    private void NewMcpToken()
-    {
-        if (!Shell.Confirm("Make a new MCP token?\n\nApps with the old token can no longer start, stop or switch servers " +
-                           "(they can still read). Set them up again from Connect apps to give them the new one.", "New MCP token")) return;
-        _host.Settings.McpToken = AppSettings.NewMcpToken();
-        _host.Save();
-        _host.Activity.Record("Made a new MCP token; the old one no longer works");
-        SavedText = "New token made. Set apps up again from Connect apps, or copy it.";
-    }
-
-    /// <summary>0.44.0: copies the MCP token, for an app set up by hand ("Authorization: Bearer ...").</summary>
-    [RelayCommand]
-    private void CopyMcpToken()
-    {
-        if (_host.Settings.McpTokenInUse is not { } t) { Shell.Info("No token is asked for now."); return; }
-        Shell.Copy(t);
-        SavedText = "Token copied. Send it as the header \"Authorization: Bearer <token>\"; apps set up from Connect apps already have it.";
-    }
 
     // 0.59.2: the Simple/Advanced view is gone (one view); AppSettings.AdvancedView is kept for older settings files.
 
@@ -172,7 +116,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         KeepBackups = s.KeepBackups; ReleaseRepo = s.ReleaseRepo;
         GpuWarnPercent = s.GpuWarnPercent; KeepAwakeIndex = (int)s.KeepAwake;
         ShowNotifications = s.ShowNotifications; NotifyProblems = !s.HideProblemNotices; AskBeforeReversible = s.AskBeforeReversible;
-        McpEnabled = s.McpEnabled; McpPort = s.McpPort; McpControl = s.McpControl; McpManage = s.McpManage; McpTokenRequired = s.McpTokenRequired;
         RefreshEnvironment();
         RefreshBackups();
     }
@@ -237,7 +180,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (new[] { GufoDir, ModelsDir, GgufDir, HfHome, LogDir, CacheDir }.Any(string.IsNullOrWhiteSpace)) return "The folders can't be empty.";
         if (!Path.IsPathFullyQualified(CacheDir.Trim())) return "The prompt cache folder must be a full path, for example D:\\gufo-cache.";
         if (!System.Text.RegularExpressions.Regex.IsMatch(ReleaseRepo.Trim(), @"^[\w.-]+/[\w.-]+$")) return "The release repository must look like owner/name, for example gufo-org/gufo.";
-        if (!GufoManager.Core.Mcp.McpSettings.ValidPort(McpPort)) return "The MCP port must be between 1024 and 65535.";
         return null;
     }
 
@@ -264,17 +206,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.GpuWarnPercent = GpuWarnPercent = MemoryPlan.ClampWarn(GpuWarnPercent);
         s.KeepAwake = Enum.IsDefined((KeepAwakeMode)KeepAwakeIndex) ? (KeepAwakeMode)KeepAwakeIndex : KeepAwakeMode.Off;
         s.ShowNotifications = ShowNotifications; s.HideProblemNotices = !NotifyProblems; s.AskBeforeReversible = AskBeforeReversible;
-        bool mcpChanged = s.McpEnabled != McpEnabled || s.McpPort != McpPort || s.McpControl != McpControl || s.McpTokenRequired != McpTokenRequired;
-        // Transparency: switching agent control or its token is written to Activity in words, with who may control.
-        if (s.McpControl != McpControl)
-            _host.Activity.Record(McpControl ? "Agent control turned on (start, stop and group switches through MCP" + (McpTokenRequired ? ", for apps with the token)" : ")")
-                                             : "Agent control turned off");
-        else if (McpControl && s.McpTokenRequired != McpTokenRequired)
-            _host.Activity.Record(McpTokenRequired ? "Agent control now asks for the MCP token" : "Agent control no longer asks for the MCP token: any app on this PC can use it");
-        if (s.McpManage != McpManage)
-            _host.Activity.Record(McpManage ? "Agent tools can now create, edit and delete groups and model settings" : "Agent tools can no longer create, edit or delete groups and model settings");
-        s.McpEnabled = McpEnabled; s.McpPort = McpPort; s.McpControl = McpControl; s.McpManage = McpManage; s.McpTokenRequired = McpTokenRequired;
-        if (s.McpTokenRequired && string.IsNullOrEmpty(s.McpToken)) s.McpToken = AppSettings.NewMcpToken();
         bool autostartChanged = s.StartWithWindows != StartWithWindows || Autostart.IsEnabled() != StartWithWindows;
         s.StartWithWindows = StartWithWindows;
         if (autostartChanged)
@@ -284,7 +215,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         RefreshEnvironment();
         SavedText = $"Saved at {DateTime.Now:HH:mm:ss}.";
         if (!quiet || before != (s.GufoDir, s.ModelsDir, s.GgufDir, s.HfHome, s.LogDir, s.CacheDir, s.ReleaseRepo, s.IncludePrereleases)) Saved?.Invoke();
-        if (mcpChanged) McpChanged?.Invoke();
     }
 
     [RelayCommand]

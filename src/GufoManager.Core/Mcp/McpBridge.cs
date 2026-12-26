@@ -12,7 +12,7 @@ namespace GufoManager.Core.Mcp;
 /// </summary>
 public sealed class DirectoryFileTools(string serversJsonPath) : IMcpTools
 {
-    public const string NotRunning = "Gufo Manager isn't running (or its MCP endpoint is turned off in Settings)";
+    public const string NotRunning = "Gufo Manager isn't running (or its agent tools are turned off on its Connect page)";
 
     public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct) => Task.FromResult(Call(name));
 
