@@ -62,7 +62,8 @@ public sealed partial class MainViewModel
             p.Models.Count == 0 ? "Runs no Gufo Manager servers" : "Runs: " + string.Join(", ",
                 p.Models.Select(id => now.FirstOrDefault(x => x.Id == id)?.Name).OfType<string>().DefaultIfEmpty("(its servers were removed)")))).ToList();
         var key = string.Join("|", groups.Select(g => $"{g.Id}:{g.Name}:{ModelGroups.StateText(g, now)}:{string.Join(",", g.Models)}")) + "|" + string.Join(",", now.Where(x => x.Running).Select(x => x.Id))
-                  + "|" + string.Join(",", _host.Settings.Servers.Select(x => x.DisplayName)) + $"|{_memory?.Total}|{_host.Settings.StartupGroupId}";
+                  + "|" + string.Join(",", _host.Settings.Servers.Select(x => x.DisplayName)) + $"|{_memory?.Total}|{_host.Settings.StartupGroupId}"
+                  + "|" + string.Join(",", groups.SelectMany(g => g.Models).Distinct().Where(id => _host.Settings.FindServer(id) is { } p && MissingNow(p, now)));
         if (key == _chipsKey) return;
         _chipsKey = key;
         GroupChips.Clear();
@@ -80,6 +81,7 @@ public sealed partial class MainViewModel
         if (_switching) return;
         var plan = ModelGroups.Switch(group, ServersNow());
         if (plan.NothingToDo) { Shell.Info($"What runs now is already \"{group.Name}\"."); return; }
+        if (!OkWithoutMissing(group, plan)) return;
         // Redesign: the preview can be turned off; a switch that cuts something off or passes the memory warning still asks.
         bool Ask(SwitchPlan p)
         {
@@ -325,7 +327,12 @@ public sealed partial class MainViewModel
             {
                 if (Cancelled()) return errors;
                 SwitchText = $"{doing} {group.Name}, {++step} of {total}: starting {s.Name}...";
-                if (_host.Settings.FindServer(s.Id) is { } starting) NoteStart(starting, auto);
+                if (_host.Settings.FindServer(s.Id) is { } starting)
+                {
+                    // Gufo would exit at once, which reads as a crash: say what's missing instead.
+                    if (!starting.IsOtherEngine && Models.Missing(starting.Model)) { errors.Add($"{s.Name}: it isn't downloaded. Get it on the Models page."); continue; }
+                    NoteStart(starting, auto);
+                }
                 if (s.Id == TextServer.Profile.Id)
                 {
                     // Said once, with whatever else didn't start; "" is the user's own No to damaged files.

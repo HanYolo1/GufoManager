@@ -17,7 +17,7 @@ public sealed partial class UseBox : ObservableObject
     [ObservableProperty] private bool _on;
 }
 
-/// <summary>A model in a need's list ("Share the chat model" has none).</summary>
+/// <summary>A model in a need's list ("Share the chat model" and "Leave out" have none).</summary>
 public sealed record PickChoice(RunnableModel? Model, string Label)
 {
     public override string ToString() => Label;
@@ -26,7 +26,7 @@ public sealed record PickChoice(RunnableModel? Model, string Label)
 /// <summary>A need with the model picked for it.</summary>
 public sealed partial class NeedRow : ObservableObject
 {
-    public NeedRow(BuilderNeed need, Func<RunnableModel, long> bytesOf, Func<RunnableModel, string> measured)
+    public NeedRow(BuilderNeed need, Func<RunnableModel, long> bytesOf, Func<RunnableModel, string> measured, IReadOnlyCollection<RunnableModel> downloadable)
     {
         Need = need;
         Label = need.Label;
@@ -34,11 +34,18 @@ public sealed partial class NeedRow : ObservableObject
         if (need.Shares) list.Add(new PickChoice(null, "Share the chat model"));
         foreach (var m in need.Choices)
         {
+            if (downloadable.Contains(m))
+            {
+                list.Add(new PickChoice(m, m.Display + "  ·  download" + (m.Bytes > 0 ? $", {Format.Size(m.Bytes)}" : "")));
+                continue;
+            }
             var size = bytesOf(m) is > 0 and var b ? $"  ·  {MemoryPlan.Gb(b)}" : "";
             // Measured on this PC, where it was (speed and quality checks are for text models)
             var score = need.Kind == ServerKind.Llm && measured(m) is { Length: > 0 } t ? $"  ·  {t}" : "";
             list.Add(new PickChoice(m, m.Display + (need.Kind == ServerKind.Llm && GroupPicker.IsCoder(m) ? "  ·  coding model" : "") + size + score));
         }
+        // A download is never the only choice
+        if (!need.Shares && need.Choices.Any(downloadable.Contains)) list.Add(new PickChoice(null, "Leave out"));
         Choices = list;
         _picked = list.FirstOrDefault(c => c.Model == need.Suggested) ?? list.FirstOrDefault();
     }
@@ -53,9 +60,18 @@ public sealed partial class NeedRow : ObservableObject
     [ObservableProperty] private PickChoice? _picked;
 }
 
+/// <summary>Opens the builder for a starter group: needs you have no model for get one to download.</summary>
+/// <param name="Use">The starter picked: its uses are ticked at first, and it gives the name. Null: none ticked.</param>
+/// <param name="Downloadable">Catalog models that aren't installed.</param>
+/// <param name="FreeDisk">Free space on the models drive, or null when it can't be read.</param>
+/// <param name="FirstRun">The first start's step: "Skip" in place of Cancel.</param>
+public sealed record StarterOptions(GroupUse? Use, IReadOnlyList<RunnableModel> Downloadable, long? FreeDisk, string Drive, bool FirstRun = false);
+
 /// <summary>
 /// Redesign: New group > Help me pick. Uses (Chatting, Coding, Voice, Documents, Images), a suggested installed model
 /// for each need, the memory that takes and an editable name. Create saves the group; nothing starts or downloads.
+/// With <see cref="StarterOptions"/> it makes a starter group: the same, but it also suggests models to download, says how
+/// much that is, and the button then says "Create and download".
 /// </summary>
 public partial class GroupBuilderWindow : Window
 {
@@ -67,14 +83,23 @@ public partial class GroupBuilderWindow : Window
     private readonly IReadOnlyCollection<string> _names;
     private readonly ObservableCollection<NeedRow> _needs = new();
     private readonly List<UseBox> _uses;
+    private readonly StarterOptions? _starter;
     private bool _nameEdited, _settingName;
 
     public GroupBuilderWindow(IReadOnlyList<RunnableModel> installed, Func<RunnableModel, long> bytesOf, long totalGpu, long freeGpu, IReadOnlyCollection<string> names,
-                                Func<RunnableModel, string>? measured = null, Func<RunnableModel, double?>? score = null)
+                                Func<RunnableModel, string>? measured = null, Func<RunnableModel, double?>? score = null, StarterOptions? starter = null)
     {
         InitializeComponent();
+        _starter = starter;
         _installed = installed; _bytesOf = bytesOf; _measured = measured ?? (_ => ""); _score = score; _total = totalGpu; _free = freeGpu; _names = names;
-        _uses = Enum.GetValues<GroupUse>().Select(u => new UseBox(u)).ToList();
+        if (starter is not null)
+        {
+            Title = Heading.Text = starter.FirstRun ? "What will you use Gufo for?" : "Starter group";
+            Intro.Text = "Gufo Manager suggests your own models where they fit, and one to download where you have none. Change any of them. " +
+                         "Nothing downloads until you press Create" + (starter.FirstRun ? "; New group on the Run page has this again later." : ".");
+            if (starter.FirstRun) CancelButton.Content = "Skip";
+        }
+        _uses = Enum.GetValues<GroupUse>().Select(u => new UseBox(u) { On = starter?.Use is { } use && StarterGroups.UsesOf(use).Contains(u) }).ToList();
         foreach (var u in _uses) u.PropertyChanged += (_, _) => Rebuild();
         UseBoxes.ItemsSource = _uses;
         NeedRows.ItemsSource = _needs;
@@ -85,6 +110,8 @@ public partial class GroupBuilderWindow : Window
     public IReadOnlyList<GroupUse> Uses => _uses.Where(u => u.On).Select(u => u.Use).ToList();
     /// <summary>The models picked, once each.</summary>
     public IReadOnlyList<RunnableModel> Picked => _needs.Select(n => n.Picked?.Model).OfType<RunnableModel>().Distinct().ToList();
+    /// <summary>The picked models that have to be downloaded first.</summary>
+    public IReadOnlyList<RunnableModel> Downloads => _starter is null ? Array.Empty<RunnableModel>() : Picked.Where(_starter.Downloadable.Contains).ToList();
     /// <summary>Set when the user chose Get one: the kind to show on the Models page.</summary>
     public ServerKind? GetKind { get; private set; }
 
@@ -95,9 +122,10 @@ public partial class GroupBuilderWindow : Window
         var kept = _needs.ToDictionary(n => n.Need.Id, n => n.Picked?.Model);
         foreach (var n in _needs) n.PropertyChanged -= NeedChanged;
         _needs.Clear();
-        foreach (var need in GroupPicker.Needs(uses, _installed, _free, _bytesOf, _score))
+        foreach (var need in _starter is { } st ? StarterGroups.Needs(uses, _installed, st.Downloadable, _free, _bytesOf, _score)
+                                          : GroupPicker.Needs(uses, _installed, _free, _bytesOf, _score))
         {
-            var row = new NeedRow(need, _bytesOf, _measured);
+            var row = new NeedRow(need, _bytesOf, _measured, _starter?.Downloadable ?? Array.Empty<RunnableModel>());
             if (kept.TryGetValue(need.Id, out var m) && row.Choices.FirstOrDefault(c => c.Model == m) is { } c) row.Picked = c;
             row.PropertyChanged += NeedChanged;
             _needs.Add(row);
@@ -106,7 +134,7 @@ public partial class GroupBuilderWindow : Window
         if (!_nameEdited)
         {
             _settingName = true;
-            NameBox.Text = Unique(GroupPicker.NameFor(uses));
+            NameBox.Text = Unique(_starter?.Use is { } use && uses.SequenceEqual(StarterGroups.UsesOf(use)) ? GroupPicker.UseName(use) : GroupPicker.NameFor(uses));
             _settingName = false;
         }
         UpdateFit();
@@ -123,13 +151,14 @@ public partial class GroupBuilderWindow : Window
 
     private void UpdateFit()
     {
+        UpdateDownloads();
         var picked = Picked;
         long bytes = picked.Sum(_bytesOf);
         FitBar.Visibility = _total > 0 && picked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         FitBar.Maximum = Math.Max(1, _total);
         FitBar.Value = Math.Min(bytes, _total);
         if (picked.Count == 0) { FitText.Text = ""; return; }
-        if (_total <= 0) { FitText.Text = $"About {MemoryPlan.Gb(bytes)} in all."; return; }
+        if (_total <= 0) { FitText.Text = $"About {MemoryPlan.Gb(bytes)} GPU memory in all."; return; }
         var big = picked.MaxBy(_bytesOf)!;
         FitText.Text = bytes <= _total
             ? $"About {MemoryPlan.Gb(bytes)} of {MemoryPlan.Gb(_total)} GPU memory: fits."
@@ -137,6 +166,23 @@ public partial class GroupBuilderWindow : Window
               (_needs.Any(n => n.Need.Shares) ? ", or share the chat model for coding." : ".");
         FitText.Foreground = bytes > _total ? (System.Windows.Media.Brush)FindResource("SystemFillColorCriticalBrush") : (System.Windows.Media.Brush)FindResource("TextFillColorPrimaryBrush");
     }
+
+    private void UpdateDownloads()
+    {
+        var get = Downloads;
+        CreateButton.Content = get.Count > 0 ? "Create and download" : "Create";
+        DownloadText.Visibility = get.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (get.Count == 0) return;
+        long bytes = get.Sum(m => m.Bytes);
+        DownloadText.Text = $"Downloads {(get.Count == 1 ? "1 model" : $"{get.Count} models, one at a time")}" +
+                            (bytes > 0 ? $": {(get.Any(m => m.Bytes <= 0) ? "at least" : "about")} {Format.Size(bytes)}" : "; Gufo doesn't say how large") +
+                            (_starter!.FreeDisk is { } free ? $" ({_starter.Drive} has {Format.Size(free)} free)." : ".");
+    }
+
+    /// <summary>Why the downloads can't go ahead (no room for them), or null.</summary>
+    private string? DiskProblem() =>
+        _starter?.FreeDisk is { } free && Downloads is { Count: > 0 } get && get.Sum(m => m.Bytes) + DiskSpace.Margin > free
+            ? $"There isn't room on {_starter.Drive} for these downloads (plus 1 GB to spare). Leave one out, or free some space first." : null;
 
     private void GetOne_Click(object sender, RoutedEventArgs e)
     {
@@ -148,9 +194,9 @@ public partial class GroupBuilderWindow : Window
     private void Create_Click(object sender, RoutedEventArgs e)
     {
         string? problem = Uses.Count == 0 ? "Tick what it's for."
-            : Picked.Count == 0 ? "None of these has an installed model yet. Get one first."
+            : Picked.Count == 0 ? (_starter is null ? "None of these has an installed model yet. Get one first." : "Pick at least one model.")
             : GroupName.Length == 0 ? "Give it a name."
-            : _names.Contains(GroupName, StringComparer.OrdinalIgnoreCase) ? $"There's already a group called \"{GroupName}\"." : null;
+            : _names.Contains(GroupName, StringComparer.OrdinalIgnoreCase) ? $"There's already a group called \"{GroupName}\"." : DiskProblem();
         Problem.Text = problem ?? "";
         Problem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
         if (problem is null) DialogResult = true;

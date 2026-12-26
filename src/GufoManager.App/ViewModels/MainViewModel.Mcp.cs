@@ -437,6 +437,8 @@ public sealed partial class MainViewModel
         // Checked again on the plan that runs: what runs may have changed while this waited for its turn.
         if (mayStop is not null && plan.Stop.Any(x => !mayStop.Contains(x.Id))) return McpToolResult.Error("That would stop models this connection can't use, so Gufo Manager didn't switch.");
         if (plan.NothingToDo) return new McpToolResult($"What runs now is already \"{group.Name}\".");
+        if (NotDownloaded(plan) is { Count: > 0 } missing)
+            return McpToolResult.Error($"\"{group.Name}\" has models that aren't downloaded ({string.Join(", ", missing)}), so Gufo Manager didn't switch. The user can get them on the Models page.");
         if (plan.CutsSomethingOff)
             return McpToolResult.Error($"Switching to \"{group.Name}\" would stop busy servers ({string.Join("; ", plan.Stop.Where(x => x.Busy is not null).Select(x => $"{x.Name}: {x.Busy}"))}), so Gufo Manager didn't switch.");
         if (!_host.Settings.MayStopHandStarted && plan.Stop.Where(x => !_autoStarted.Contains(x.Id)).Select(x => x.Name).ToList() is { Count: > 0 } mine)

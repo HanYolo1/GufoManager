@@ -542,6 +542,33 @@ public sealed partial class ModelsViewModel : ObservableObject
             Jobs.Enqueue(new GufoJob($"Downloading {m.Id}", ModelParts.InstallArgs(m.Id, m.Parts), m.Id));
     }
 
+    /// <summary>Catalog models that aren't installed and that Gufo can download and run, for the starter groups.</summary>
+    public List<Core.Servers.RunnableModel> Downloadable() => Rows.Where(r => !r.Installed && r.Model.CanDownload && r.Model.ServerKind is not null)
+        .Select(r => new Core.Servers.RunnableModel(r.Id, r.Name, r.Model.ServerKind!.Value, r.Id, r.Model.DefaultBytes)).ToList();
+
+    /// <summary>Queues these downloads (already agreed to). Returns the ones that weren't queued or running before.</summary>
+    public List<string> Download(IEnumerable<string> ids)
+    {
+        var queued = new List<string>();
+        foreach (var id in ids)
+        {
+            var args = ModelParts.InstallArgs(id);
+            if (Jobs.IsQueuedOrRunning(string.Join(' ', args))) continue;
+            Jobs.Enqueue(new GufoJob($"Downloading {id}", args, id));
+            SetRowStatus(id, Jobs.Current?.ModelId == id ? "working on it..." : "queued");
+            queued.Add(id);
+        }
+        return queued;
+    }
+
+    /// <summary>Undo of <see cref="Download"/>: takes them off the queue and stops the one running; the part downloaded is kept.</summary>
+    public void TakeBack(IReadOnlyCollection<string> ids)
+    {
+        foreach (var id in ids)
+            if (Jobs.RemoveQueued(id) > 0 && Rows.FirstOrDefault(r => r.Id == id) is { } row) row.Status = row.Model.Status;
+        if (Jobs.Current is { ModelId: { } now, Args: ["model", "install", ..] } && ids.Contains(now)) _ = Jobs.CancelCurrent();
+    }
+
     private void SetRowStatus(string id, string status)
     {
         var r = Rows.FirstOrDefault(x => x.Id == id);

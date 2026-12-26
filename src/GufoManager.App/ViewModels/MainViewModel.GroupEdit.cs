@@ -18,8 +18,12 @@ public sealed partial class MainViewModel
         return runnable.SelectMany(m => Setups.For(_host.Settings, m)).Distinct().ToList();
     }
 
+    /// <summary>The checklist's setups: those, and the group's own whose model isn't downloaded (or is gone), so saving keeps them.</summary>
+    private List<ServerProfile> SetupsToTick(IEnumerable<string> included) =>
+        AllSetups().Union(included.Select(_host.Settings.FindServer).OfType<ServerProfile>()).ToList();
+
     private GroupEditWindow EditWindow(string heading, string save, string name, ISet<string> included, ModelGroup? editing) =>
-        new(heading, save, name, AllSetups(), included, EstimateBytes, _memory?.Total ?? _host.Settings.GpuTotalBytes,
+        new(heading, save, name, SetupsToTick(included), included, EstimateBytes, _memory?.Total ?? _host.Settings.GpuTotalBytes,
             _host.Settings.Groups.Where(p => p != editing).ToList(), (editing?.Rules ?? _host.Settings.NewGroupRules).Copy()) { Owner = Application.Current?.MainWindow };
 
     [RelayCommand]
@@ -53,21 +57,28 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void HelpMePick()
     {
+        var w = Builder(_memory?.Total ?? _host.Settings.GpuTotalBytes, null);
+        if (w.ShowDialog() != true) { ShowKindAsked(w); return; }
+        var setups = w.Picked.Select(m => Setups.For(_host.Settings, m).FirstOrDefault()).OfType<ServerProfile>().Select(p => p.Id).Distinct().ToList();
+        AddGroup(w.GroupName, setups);
+    }
+
+    /// <summary>"Get one..." closed the window: the Models page with that type.</summary>
+    private void ShowKindAsked(GroupBuilderWindow w)
+    {
+        if (w.GetKind is { } kind) { SelectedTab = Pages.Models; Models.View = ModelsView.Catalog; Models.ShowKind(kind); }
+    }
+
+    /// <summary>The window of Help me pick and, with <paramref name="starter"/>, of a starter group.</summary>
+    private GroupBuilderWindow Builder(long total, StarterOptions? starter)
+    {
         var s = _host.Settings;
-        long total = _memory?.Total ?? s.GpuTotalBytes;
         long Bytes(RunnableModel m) => Setups.For(s, m).FirstOrDefault() is { } p && EstimateBytes(p) is { } b ? b : m.Bytes;
         long room = _memory is { Total: > 0 } m ? Math.Max(0, m.Total - m.Other) : total;   // what other programs use stays used
         var runs = TextServer.AllBenchmarkRuns();
-        var w = new GroupBuilderWindow(Runnable(), Bytes, total, room, s.Groups.Select(p => p.Name).ToList(), m => Benchmarks.MeasuredText(runs, m.Model),
-            m => Benchmarks.QualityScore(runs, m.Model))
+        return new GroupBuilderWindow(Runnable(), Bytes, total, room, s.Groups.Select(p => p.Name).ToList(), m => Benchmarks.MeasuredText(runs, m.Model),
+            m => Benchmarks.QualityScore(runs, m.Model), starter)
         { Owner = Application.Current?.MainWindow };
-        if (w.ShowDialog() != true)
-        {
-            if (w.GetKind is { } kind) { SelectedTab = Pages.Models; Models.ShowKind(kind); }
-            return;
-        }
-        var setups = w.Picked.Select(m => Setups.For(s, m).FirstOrDefault()).OfType<ServerProfile>().Select(p => p.Id).Distinct().ToList();
-        AddGroup(w.GroupName, setups);
     }
 
     /// <summary>New group > Start empty: a name and the checklist, nothing ticked.</summary>
