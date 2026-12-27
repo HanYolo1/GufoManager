@@ -14,8 +14,8 @@ public class McpTests
         public List<string> Calls { get; } = new();
         public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct)
         {
-            Calls.Add(name + (McpServer.Arg(arguments, "id") is { } id ? ":" + id : ""));
-            return Task.FromResult(name == "stop_server" ? McpToolResult.Error("busy") : new McpToolResult("{\"ok\":true}"));
+            Calls.Add(name + (McpServer.Arg(arguments, "name") is { } id ? ":" + id : ""));
+            return Task.FromResult(name == "stop_model" ? McpToolResult.Error("busy") : new McpToolResult("{\"ok\":true}"));
         }
     }
 
@@ -38,13 +38,20 @@ public class McpTests
     [Fact]
     public async Task Tools_list_has_seven_read_tools_and_three_control_tools()
     {
-        var r = await Ask(new McpServer(new FakeTools(), "x"), """{"jsonrpc":"2.0","id":"a","method":"tools/list"}""");
+        // Manage review L1: the group and setup tools only for a caller set up with them.
+        var bare = await Ask(new McpServer(new FakeTools(), "x"), """{"jsonrpc":"2.0","id":"a","method":"tools/list"}""");
+        Assert.Equal(10, bare["result"]!["tools"]!.AsArray().Count);
+        var r = (JsonObject)JsonNode.Parse((await new McpServer(new FakeTools(), "x").HandleTextAsync("""{"jsonrpc":"2.0","id":"a","method":"tools/list"}""", new McpCaller { Authorized = true, CanManage = true }))!)!;
         var tools = r["result"]!["tools"]!.AsArray();
-        Assert.Equal(new[] { "list_servers", "memory_use", "list_profiles", "recent_errors", "benchmark_results", "model_updates",
-                             "settings_advice", "start_server", "stop_server", "switch_profile" },
+        Assert.Equal(new[] { "list_models", "memory_use", "list_groups", "recent_errors", "benchmark_results", "model_updates",
+                             "settings_advice", "start_model", "stop_model", "switch_group",
+                             "create_group", "edit_group", "delete_group", "add_setup", "edit_setup", "delete_setup", "set_default_setup" },   // report_progress: connections only
             tools.Select(t => (string?)t!["name"]));
         Assert.All(tools.Take(7), t => Assert.True((bool)t!["annotations"]!["readOnlyHint"]!));
-        Assert.All(tools.Skip(7), t => Assert.Contains("off until the user turns them on", (string?)t!["description"]));
+        Assert.All(tools.Skip(7).Take(3), t => Assert.Contains("off until the user turns them on", (string?)t!["description"]));
+        // Redesign: creating, editing and deleting, behind their own switch.
+        Assert.All(tools.Skip(10), t => Assert.Contains("creating, editing and deleting groups and setups through MCP or the REST API is off", (string?)t!["description"]));
+        Assert.All(tools.Skip(10), t => Assert.False((bool)t!["annotations"]!["readOnlyHint"]!));
         // 0.33.0: the new read tools take an optional argument or none, so calling them bare always works.
         Assert.All(tools.Skip(3).Take(4), t => Assert.Null(t!["inputSchema"]!["required"]));
         Assert.Equal("a", (string?)r["id"]);
@@ -67,18 +74,18 @@ public class McpTests
     {
         var tools = new FakeTools();
         var r = await Ask(new McpServer(tools, "x"),
-            """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"start_server","arguments":{"id":"asr"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}""");
+            """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"start_model","arguments":{"name":"asr"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}""");
         Assert.Equal("complete", (string?)r["result"]!["resultType"]);
         Assert.False((bool)r["result"]!["isError"]!);
         Assert.Equal("{\"ok\":true}", (string?)r["result"]!["content"]![0]!["text"]);
-        Assert.Equal(new[] { "start_server:asr" }, tools.Calls);
+        Assert.Equal(new[] { "start_model:asr" }, tools.Calls);
     }
 
     [Fact]
     public async Task Refusals_are_tool_errors_and_unknown_tools_are_protocol_errors()
     {
         var s = new McpServer(new FakeTools(), "x");
-        var refused = await Ask(s, """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"stop_server","arguments":{"id":"text"}}}""");
+        var refused = await Ask(s, """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"stop_model","arguments":{"name":"text"}}}""");
         Assert.True((bool)refused["result"]!["isError"]!);
         var unknown = await Ask(s, """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"rm_rf"}}""");
         Assert.Equal(-32602, (int)unknown["error"]!["code"]!);
@@ -133,7 +140,7 @@ public class McpTests
         var ok = await http.PostAsync(url, new StringContent("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         Assert.Equal("application/json", ok.Content.Headers.ContentType?.MediaType);
-        Assert.Contains("list_servers", await ok.Content.ReadAsStringAsync());
+        Assert.Contains("list_models", await ok.Content.ReadAsStringAsync());
         var note = await http.PostAsync(url, new StringContent("""{"jsonrpc":"2.0","method":"notifications/initialized"}""", Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.Accepted, note.StatusCode);
         Assert.Equal(HttpStatusCode.MethodNotAllowed, (await http.GetAsync(url)).StatusCode);
@@ -252,9 +259,9 @@ public class McpTests
           "format": 1,
           "updated": "2026-12-06T18:00:00-05:00",
           "managerRunning": false,
-          "activeProfile": { "id": "p1", "name": "Coding" },
+          "activeGroup": { "id": "p1", "name": "Coding" },
           "servers": [ { "id": "text", "port": 8080, "model": "qwen4-35b-a3b", "running": true } ],
-          "profiles": [ { "id": "p1", "name": "Coding", "servers": [ "text" ] } ]
+          "groups": [ { "id": "p1", "name": "Coding", "servers": [ "text" ] } ]
         }
         """;
 
@@ -280,9 +287,9 @@ public class McpTests
             var answers = await RunBridge(bridge,
                 """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}""",
                 """{"jsonrpc":"2.0","method":"notifications/initialized"}""",
-                """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_servers"}}""",
-                """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"start_server","arguments":{"id":"text"}}}""",
-                """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_profiles"}}""");
+                """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_models"}}""",
+                """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"start_model","arguments":{"name":"text"}}}""",
+                """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_groups"}}""");
             Assert.Equal(new[] { 1, 2, 3, 4 }, answers.Select(a => (int)a["id"]!));
             var list = (string)answers[1]["result"]!["content"]![0]!["text"]!;
             Assert.StartsWith("Gufo Manager isn't running", list);
@@ -347,15 +354,16 @@ public class McpTests
     [Fact]
     public void VS_Code_merge_keeps_other_servers_and_replaces_its_own_entry()
     {
-        var merged = JsonNode.Parse(McpClientConfig.MergeCopilot(
-            """{ "mcpServers": { "other": { "type": "stdio", "command": "npx" }, "gufo-manager": { "type": "http", "url": "old" } }, "keep": 1 }""", Stdio))!;
+        var merged = JsonNode.Parse(McpAppFiles.PlanCopilot(
+            """{ "mcpServers": { "other": { "type": "stdio", "command": "npx" }, "gufo-manager": { "type": "http", "url": "old", "tools": ["list_models"] } }, "keep": 1 }""", Stdio).Text!)!;
         Assert.Equal("npx", (string?)merged["mcpServers"]!["other"]!["command"]);
         Assert.Equal("stdio", (string?)merged["mcpServers"]!["gufo-manager"]!["type"]);
         Assert.Equal("--mcp", (string?)merged["mcpServers"]!["gufo-manager"]!["args"]![0]);
         Assert.Equal(1, (int)merged["keep"]!);
-        Assert.Equal("http://127.0.0.1:41180/mcp", (string?)JsonNode.Parse(McpClientConfig.MergeCopilot(null, Http))!["mcpServers"]!["gufo-manager"]!["url"]);
-        Assert.Throws<InvalidDataException>(() => McpClientConfig.MergeCopilot("{ broken", Http));
-        Assert.Throws<InvalidDataException>(() => McpClientConfig.MergeCopilot("""{ "mcpServers": [] }""", Http));
+        Assert.Equal("list_models", (string?)merged["mcpServers"]!["gufo-manager"]!["tools"]![0]);   // a choice of tools made by hand stays
+        Assert.Equal("http://127.0.0.1:41180/mcp", (string?)JsonNode.Parse(McpAppFiles.PlanCopilot(null, Http).Text!)!["mcpServers"]!["gufo-manager"]!["url"]);
+        Assert.Equal(McpClientConfig.HermesChange.CantMerge, McpAppFiles.PlanCopilot("{ broken", Http).Change);
+        Assert.Equal(McpClientConfig.HermesChange.CantMerge, McpAppFiles.PlanCopilot("""{ "mcpServers": [] }""", Http).Change);
     }
 
     [Fact]
@@ -530,5 +538,52 @@ public class McpTests
 
         foreach (var odd in new[] { "mcpServers: []\n", "mcpServers:\n  github:\n    command: npx\n", "mcpServers:\n\t- name: x\n", "mcpServers:\n  - a\nmcpServers:\n  - b\n" })
             Assert.Equal(McpClientConfig.HermesChange.CantMerge, McpAppFiles.PlanContinue(odd, Http).Change);
+    }
+
+    [Fact]
+    public void Continue_gets_a_model_with_the_connections_key_and_its_other_models_stay()
+    {
+        const string key = "gm-0123456789abcdef";
+        var yaml = "name: mine\nmodels:\n  - name: Other\n    provider: ollama\n    model: x\nmcpServers:\n  - name: GitHub\n    command: npx\n";
+        var plan = McpAppFiles.PlanContinueModel(yaml, "http://127.0.0.1:41100/v1", "qwen4", key);
+        Assert.Equal(McpClientConfig.HermesChange.Added, plan.Change);
+        Assert.Equal("name: mine\nmodels:\n  - name: Other\n    provider: ollama\n    model: x\n  - name: Gufo Manager\n    provider: openai\n    model: 'qwen4'\n" +
+            "    apiBase: 'http://127.0.0.1:41100/v1'\n    apiKey: 'gm-0123456789abcdef'\nmcpServers:\n  - name: GitHub\n    command: npx\n", plan.Text);
+        Assert.DoesNotContain(key, plan.NewEntry);   // the preview hides it
+        Assert.Contains("…cdef", plan.NewEntry);
+        Assert.Equal(McpClientConfig.HermesChange.AlreadyThere, McpAppFiles.PlanContinueModel(plan.Text!, "http://127.0.0.1:41100/v1", "qwen4", key).Change);
+        var kept = plan.Text!.Replace("model: 'qwen4'\n", "model: 'qwen4'\n    roles:\n      - chat\n");
+        var update = McpAppFiles.PlanContinueModel(kept, "http://127.0.0.1:41100/v1", "qwen4", "gm-fedcba9876543210");
+        Assert.Equal(McpClientConfig.HermesChange.Updated, update.Change);
+        Assert.Contains("roles:\n      - chat", update.Text);
+        Assert.DoesNotContain(key, update.Text);
+        Assert.Equal(McpClientConfig.HermesChange.CantMerge, McpAppFiles.PlanContinueModel("models: []\n", "u", "m", key).Change);
+    }
+
+    [Fact]
+    public void Claude_Code_is_set_up_with_its_own_command_and_the_preview_hides_the_key()
+    {
+        var c = new McpConnection(true, "http://127.0.0.1:41100/mcp", "x.exe", "gm-0123456789abcdef");
+        Assert.Equal(new[] { "mcp", "add", "--transport", "http", "--scope", "user", "gufo-manager", "http://127.0.0.1:41100/mcp", "--header", "Authorization: Bearer gm-0123456789abcdef" }, McpClientConfig.ClaudeAdd(c));
+        Assert.DoesNotContain("0123456789", McpClientConfig.HideTokens(McpClientConfig.ClaudeCode(c)));
+        var there = Path.Combine(@"C:\Users\me", ".local", "bin", "claude.exe");
+        Assert.Equal(there, McpClientConfig.FindClaude(@".;relative;C:\Windows", @"C:\Users\me", p => p == there));
+        Assert.Null(McpClientConfig.FindClaude(".", @"C:\Users\me", p => !Path.IsPathFullyQualified(p)));   // never one from the current folder
+    }
+
+    [Fact]
+    public async Task The_program_with_a_connections_key_asks_the_Gateway_and_never_lists_every_model_itself()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, "{\"GatewayEnabled\":true,\"GatewayPort\":41234}");
+            Assert.Equal("http://127.0.0.1:41234/mcp", McpBridge.GatewayFrom(file)!.ToString());
+            File.WriteAllText(file, "{\"GatewayEnabled\":false}");
+            Assert.Null(McpBridge.GatewayFrom(file));
+        }
+        finally { File.Delete(file); }
+        Assert.True((await new NoGatewayTools().CallAsync("list_models", new(), default)).IsError);
+        Assert.Contains("\"GUFO_MANAGER_KEY\": \"gm-x\"", McpClientConfig.AsProgram(@"C:\a\GufoManager.exe", "gm-x"));
     }
 }

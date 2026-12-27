@@ -26,6 +26,12 @@ public sealed class OwnModel
     public Dictionary<string, double> Sampling { get; set; } = new();
     /// <summary>What the file says it is, when it was added ("qwen4exp · 41 layers · 256 experts · Q8_0").</summary>
     public string Shape { get; set; } = "";
+    /// <summary>Gufo refused this file before, so it's worth saying when it no longer does.</summary>
+    public bool GufoRefused { get; set; }
+    /// <summary>The engine it was moved to Gufo from, so it can go back.</summary>
+    public string? MovedFrom { get; set; }
+    /// <summary>The user was told that Gufo can run it now (once).</summary>
+    public bool ToldGufoRuns { get; set; }
 }
 
 /// <summary>A GGUF file found on disk, with its header.</summary>
@@ -169,6 +175,16 @@ public static class OwnModels
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new HashSet<string>(); }
     }
     private static readonly Dictionary<string, (DateTime Stamp, IReadOnlySet<string> Hashes)> TemplateCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Notes whether Gufo refuses the file. True when a model that runs on another engine because Gufo refused it could
+    /// move to Gufo now. A model on another engine by choice is left alone.
+    /// </summary>
+    public static bool NoteGufoVerdict(OwnModel m, string? problem)
+    {
+        if (problem is not null) { m.GufoRefused = true; m.ToldGufoRuns = false; }
+        return problem is null && m.GufoRefused && m.Engine is not null;
+    }
 
     /// <summary>Why Gufo would refuse this file before loading it, or null: a pinned family whose template Gufo doesn't list.</summary>
     public static string? GufoTemplateProblem(GgufInfo info, IReadOnlySet<string> known) =>

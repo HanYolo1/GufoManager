@@ -3,6 +3,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using GufoManager.Core.Mcp;
 using GufoManager.Core.Util;
 
 namespace GufoManager.Core.Gateway;
@@ -84,7 +85,7 @@ public sealed class NetworkAccess
     public bool OwnNetwork { get; init; }
     public IReadOnlyList<IpRange> Ranges { get; init; } = Array.Empty<IpRange>();
     /// <summary>
-    /// 0.65.0: addresses blocked on the Gateway page, as <see cref="BlockKey"/> gives them: each one exact. Not by IPv6
+    /// 0.65.0: addresses blocked on Connect > Other devices, as <see cref="BlockKey"/> gives them: each one exact. Not by IPv6
     /// /64 (unlike the wrong-key throttle): on a home network every device, this PC included, shares one /64.
     /// </summary>
     public IReadOnlyCollection<string> Blocked { get; init; } = Array.Empty<string>();
@@ -110,8 +111,10 @@ public sealed class NetworkAccess
         if (a.AddressFamily == AddressFamily.InterNetworkV6 && a.ScopeId != 0) a = new IPAddress(a.GetAddressBytes());
         return a.ToString();
     }
-    /// <summary>The key other devices must send (when <see cref="RequireKey"/>).</summary>
-    public string? Key { get; init; }
+    /// <summary>Sets <see cref="KeyHash"/> from a key.</summary>
+    public string? Key { init => KeyHash = string.IsNullOrEmpty(value) ? null : Keys.Hash(value); }
+    /// <summary>Hash of the key "Existing devices" send (when <see cref="RequireKey"/>).</summary>
+    public string? KeyHash { get; init; }
     /// <summary>A key is asked for. Security review: with none stored, every other device is refused (fails closed).</summary>
     public bool RequireKey { get; init; }
     /// <summary>0.62.0: allowed devices may also use Gufo Manager's MCP tools at /mcp, the reading ones only.</summary>
@@ -119,7 +122,32 @@ public sealed class NetworkAccess
     /// <summary>0.62.0: with <see cref="Mcp"/>, they may also start, stop and switch. Only honoured with a key asked for and set.</summary>
     public bool McpControl { get; init; }
     /// <summary>Whether control through MCP is in effect for other devices: never without a key.</summary>
-    public bool McpControlInEffect => Mcp && McpControl && RequireKey && !string.IsNullOrEmpty(Key);
+    public bool McpControlInEffect => Mcp && McpControl && RequireKey && !string.IsNullOrEmpty(KeyHash);
+    /// <summary>Redesign: with <see cref="Mcp"/>, the same tools as a REST API at /gufo/v1 (control as <see cref="McpControlInEffect"/>).</summary>
+    public bool Rest { get; init; }
+    /// <summary>Whether the REST API is in effect: always with a key, also for reading.</summary>
+    public bool RestInEffect => Mcp && Rest && RequireKey && !string.IsNullOrEmpty(KeyHash);
+    /// <summary>Redesign: with control, they may also create, edit and delete groups and setups.</summary>
+    public bool Manage { get; init; }
+    /// <summary>Only with control in effect (MCP, control, a key asked for and set).</summary>
+    public bool ManageInEffect => McpControlInEffect && Manage;
+    /// <summary>What devices with the shared key may do with the agent tools now.</summary>
+    public ToolAccess Tools => ManageInEffect ? ToolAccess.Edit : McpControlInEffect ? ToolAccess.Start : Mcp ? ToolAccess.Read : ToolAccess.None;
+
+    /// <summary>Who may come in from other devices, as the settings say. What programs on this PC may do doesn't count here.</summary>
+    public static NetworkAccess From(Settings.AppSettings s, string? existingKeyHash) => new()
+    {
+        OwnNetwork = s.GatewayOwnNetwork,
+        Ranges = s.GatewayRanges.Select(e => IpRange.FromEntry(e).Range).OfType<IpRange>().ToList(),
+        Blocked = s.GatewayBlocked.Select(BlockKey).OfType<string>().ToHashSet(),
+        KeyHash = existingKeyHash,
+        RequireKey = s.GatewayRequireKey,
+        Mcp = s.GatewayMcp && s.McpEnabled,
+        McpControl = s.GatewayMcpControl,
+        Rest = s.GatewayRest,
+        Manage = s.GatewayManage,
+    };
+
     /// <summary>The networks this PC is on now (read again at most every 30 seconds by default).</summary>
     public Func<IReadOnlyList<LocalNetwork>> Local { get; init; } = LocalNetworks.Cached;
 
@@ -133,12 +161,7 @@ public sealed class NetworkAccess
     /// <summary>Whether a request brings the key ("Authorization: Bearer key" or "X-Api-Key: key"); true when none is asked for.</summary>
     public bool KeyOk(string? authorization, string? apiKey)
     {
-        if (!RequireKey) return true;
-        if (string.IsNullOrEmpty(Key)) return false;
-        var sent = apiKey?.Trim();
-        if (string.IsNullOrEmpty(sent) && authorization is { } a && a.TrimStart().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-            sent = a.TrimStart()[7..].Trim();
-        return sent is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(sent), Encoding.UTF8.GetBytes(Key));
+        return !RequireKey || Keys.Matches(Keys.Sent(authorization, apiKey), KeyHash);
     }
 
     /// <summary>The allowed ranges as a list for people: "192.168.1.0/24 (Wi-Fi), 100.64.0.0/10".</summary>

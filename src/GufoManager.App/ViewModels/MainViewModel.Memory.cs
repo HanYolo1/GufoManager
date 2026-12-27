@@ -8,10 +8,10 @@ using GufoManager.Core.Settings;
 using GufoManager.Core.Util;
 
 namespace GufoManager.App.ViewModels;
-/// <summary>The GPU memory planner on the Server page, and the check before a start.</summary>
+/// <summary>The GPU memory planner on the Run page, and the check before a start.</summary>
 public sealed partial class MainViewModel
 {
-    // ---- GPU memory planner (Server page) and the check before a start
+    // ---- GPU memory planner (Run page) and the check before a start
     /// <summary>The bar's coloured parts: one per Gufo server using GPU memory, then other programs.</summary>
     public System.Collections.ObjectModel.ObservableCollection<MemorySegment> MemorySegments { get; } = new();
     [ObservableProperty] private bool _hasMemory;
@@ -22,6 +22,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] private double _memoryWarnFraction = 0.9;
     private MemoryPlan? _memory;
     private DateTime _memoryAt;
+    private long _memoryTick = long.MinValue / 2;
 
     private static readonly System.Windows.Media.Brush[] ServerFills = new[] { "#3B82F6", "#8B5CF6", "#14B8A6", "#F59E0B", "#EC4899", "#22C55E" }
         .Select(c => { var b = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(c)); b.Freeze(); return (System.Windows.Media.Brush)b; }).ToArray();
@@ -99,8 +100,22 @@ public sealed partial class MainViewModel
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
     }
 
+    /// <summary>Reads the GPU's memory now. Windows can take a second to answer, so never on the window's thread.</summary>
+    private async Task ReadMemoryAsync()
+    {
+        var (used, byPid) = await Task.Run(() => (GpuMemory.AdapterUsed(), GpuMemory.ByProcess()));
+        ApplyMemory(used, byPid);
+    }
+
+    /// <summary>The same, when the last numbers are more than 15 seconds old.</summary>
+    private async Task FreshMemoryAsync()
+    {
+        if (_memory is null || Clock.Due(_memoryAt, DateTime.Now, TimeSpan.FromSeconds(15))) await ReadMemoryAsync();
+    }
+
     private void ApplyMemory(long? used, Dictionary<int, long> byPid)
     {
+        _memoryTick = Environment.TickCount64;
         _lastGpu = byPid;
         _memoryAt = DateTime.Now;
         var s = _host.Settings;
@@ -165,19 +180,41 @@ public sealed partial class MainViewModel
         if (changed) _host.Save();
     }
 
+    /// <summary>
+    /// What these model settings are expected to take: for Gufo's text models by their context and sessions (0.56.0),
+    /// else what the model took when it last ran here, else its files' size. Null: not known.
+    /// </summary>
+    private MemoryEstimate? EstimateFor(ServerProfile p)
+    {
+        var s = _host.Settings;
+        bool streams = !p.IsOtherEngine && Models.Streams(p.Model);
+        // 0.36.0: another engine's model is a file or folder of GGUF files.
+        var files = p.IsOtherEngine ? Core.Servers.Engines.ModelBytes(p.Model) is > 0 and var b ? b : (long?)null : Models.FileBytes(p.Model);
+        if (!streams && !p.IsOtherEngine && p.Kind == ServerKind.Llm)
+        {
+            var key = p.Model.Trim();
+            if (ContextMemory.Need(ModelHeaders.For(p.Model, s.ModelsDir), p.Context, p.Sessions, s.MeasuredGpuBytes.TryGetValue(key, out var m) ? m : null,
+                    s.MeasuredGpuShapes.TryGetValue(key, out var k) ? MemoryShape.Parse(k) : null, files) is { } need) return need.Estimate;
+        }
+        return MemoryPlan.Estimate(p.Model, s.MeasuredGpuBytes, files, streams);
+    }
+
     /// <summary>Before a start by hand: asks when it would take GPU memory past the warning.</summary>
     private bool ConfirmStart(ServerProfile p)
+    {
+        if (!OkForMemory(p)) return false;
+        NoteStart(p, auto: false);
+        return true;
+    }
+
+    private bool OkForMemory(ServerProfile p)
     {
         if (_host.Settings.GpuTotalBytes <= 0) return true;
         if (_memory is null || Clock.Due(_memoryAt, DateTime.Now, TimeSpan.FromSeconds(15)))
             ApplyMemory(GpuMemory.AdapterUsed(), GpuMemory.ByProcess());
-        if (_memory is not { } plan) return true;
-        // 0.36.0: another engine's model is a file or folder of GGUF files; its size is the estimate until it ran here.
-        var files = p.IsOtherEngine ? Core.Servers.Engines.ModelBytes(p.Model) is > 0 and var b ? b : (long?)null : Models.FileBytes(p.Model);
-        var estimate = MemoryPlan.Estimate(p.Model, _host.Settings.MeasuredGpuBytes, files, !p.IsOtherEngine && Models.Streams(p.Model));
-        // 0.56.0: the text server's estimate follows its context and sessions (the context calculator).
-        if (p == TextServer.Profile && TextServer.CalcEstimate is { } calc) estimate = calc;
-        else if (SelectedServer.Profile == p && SelectedServer.CalcEstimate is { } sel) estimate = sel;
+        if (_memory is not { } known) return true;
+        var plan = WithPending(known);
+        var estimate = EstimateFor(p);
         var what = p == TextServer.Profile ? $"the text server ({TextServer.ModelName})" : $"the {p.Kind.DisplayName()} server ({p.Model})";
         var question = plan.StartWarning(what, estimate);
         return question is null || Shell.ConfirmRisky(question, "Start server: GPU memory");

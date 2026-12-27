@@ -76,7 +76,7 @@ public static class StopReasons
             "The log's last lines say why. Checking the model's files rules out a damaged download.", StopFix.CheckFiles, GuideFiles),
         new(new[] { "panicked at", "fatal internal error", "fatal runtime error" },
             "Gufo itself stopped with an internal error.",
-            "Start it again. If it keeps happening, check the Updates page for a newer Gufo.", StopFix.None, GuideInternal),
+            "Start it again. If it keeps happening, check Settings > Updates for a newer Gufo.", StopFix.None, GuideInternal),
         new(new[] { "event=shutdown_requested" },
             "Something asked it to shut down.",
             "Another program, or a command typed elsewhere, stopped it. Untick \"Restart if it stops\" if that's expected.", StopFix.None, GuideShutdown),

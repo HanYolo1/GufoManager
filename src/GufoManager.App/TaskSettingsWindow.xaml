@@ -1,0 +1,72 @@
+<Window x:Class="GufoManager.App.TaskSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:GufoManager.App.Services"
+        Title="Task settings" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="24">
+        <TextBlock DockPanel.Dock="Top" Text="Task settings" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Cancel" IsCancel="True" MinWidth="96" Margin="0,0,8,0"/>
+            <Button Content="Save" IsDefault="True" Click="Save_Click" MinWidth="120" Style="{StaticResource Primary}"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel>
+                <TextBlock Text="Agents that may run tasks" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <ItemsControl x:Name="AgentList" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <CheckBox Content="{Binding Name}" IsChecked="{Binding Include}" ToolTip="{Binding Command}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Note}"/>
+                                <TextBlock Text="{Binding Path}" ToolTip="{Binding Path}" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="28,0,0,2"/>
+                                <TextBlock x:Name="NoteLine" Text="{Binding Note}" Style="{StaticResource Hint}" Margin="28,0,0,4"/>
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Note}" Value=""><Setter TargetName="NoteLine" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="NoAgents" Text="None found. Gufo Manager can run Claude Code and Codex, installed with their own Windows installers (not npm)." Style="{StaticResource Hint}" Visibility="Collapsed"/>
+                <ui:InfoAfter Margin="0,4,0,0">
+                    <TextBlock Text="An agent keeps its own permissions and its own choice of model." Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                    <Button Style="{StaticResource Info}" AutomationProperties.Name="About agents' permissions" Margin="0,-12,0,-12"
+                            ToolTip="Codex only reads files unless its own settings allow more."/>
+                </ui:InfoAfter>
+                <TextBlock Text="Folders they work in" FontWeight="SemiBold" Margin="0,16,0,4"/>
+                <ItemsControl x:Name="FolderList" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,2">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Remove" Style="{StaticResource Quiet}" Click="RemoveFolder_Click" AutomationProperties.Name="{Binding Path, StringFormat='Remove {0}'}"/>
+                                    <TextBlock Text="{Binding Path}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+                                </DockPanel>
+                                <CheckBox Content="Tasks from devices may change files here" IsChecked="{Binding Change}" Click="Change_Click"
+                                          IsEnabled="{Binding IsChecked, ElementName=DevicesBox}" AutomationProperties.Name="{Binding Path, StringFormat='Tasks from devices may change files in {0}'}" AutomationProperties.HelpText="{Binding Through}"/>
+                                <TextBlock x:Name="ThroughLine" Text="{Binding Through}" Style="{StaticResource Hint}" Margin="28,0,0,4"/>
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Through}" Value=""><Setter TargetName="ThroughLine" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ui:InfoAfter Margin="0,4,0,4">
+                    <TextBlock Text="Add only folders you trust." Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                    <Button Style="{StaticResource Info}" AutomationProperties.Name="About folders" Margin="0,-12,0,-12"
+                            ToolTip="For tasks you start on this PC, Claude Code runs the hooks and tool servers a folder's own settings name, without asking. Tasks from devices don't use a folder's settings."/>
+                </ui:InfoAfter>
+                <Button Content="Add a folder..." Click="AddFolder_Click" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+                <TextBlock Text="From your devices" FontWeight="SemiBold" Margin="0,16,0,4"/>
+                <CheckBox x:Name="DevicesBox" Content="Let devices start tasks"/>
+                <ui:InfoAfter Margin="28,0,0,4">
+                    <TextBlock Text="With Claude Code only, one task at a time, and only devices whose connection allows it." Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                    <Button Style="{StaticResource Info}" AutomationProperties.Name="About tasks from devices" Margin="0,-12,0,-12"
+                            ToolTip="Claude Code then gets no tool servers and stays in the folder. It changes files only in folders ticked for that above. What your own Claude Code settings always allow, such as a command, stays allowed; the folder's settings don't count."/>
+                </ui:InfoAfter>
+                <CheckBox x:Name="NetworkBox" Content="Also without a VPN, from your own network" IsEnabled="{Binding IsChecked, ElementName=DevicesBox}" Click="Network_Click"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

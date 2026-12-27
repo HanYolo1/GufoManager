@@ -89,4 +89,22 @@ public class ContextMemoryTests
     [InlineData("gufo.exe serve llm --model q", 0, 0)]
     public void Reads_context_and_sessions_from_a_running_server(string commandLine, long context, int sessions) =>
         Assert.Equal(new MemoryShape(context, sessions), ServerArgs.Shape(commandLine));
+
+    [Fact]
+    public void Two_settings_of_one_model_need_different_amounts()
+    {
+        long measured = 38469L << 20;
+        var ran = new MemoryShape(131072, 2);
+        var at128 = ContextMemory.Need(Qwen4(), 131072, 1, measured, ran, null)!;
+        var at256 = ContextMemory.Need(Qwen4(), 262144, 1, measured, ran, null)!;
+        Assert.Equal(131072 * 22528L, at256.Bytes - at128.Bytes);
+        Assert.Equal(measured, at256.Bytes);          // 256k x 1 holds as many tokens as the measured 128k x 2
+        Assert.True(at128.Estimate.Measured);
+        // Never run here: its files plus the cache, marked as an estimate. Nothing known: no estimate.
+        var files = ContextMemory.Need(Qwen4(), 131072, 1, null, null, 30L << 30)!;
+        Assert.Equal((30L << 30) + 131072 * 22528L, files.Bytes);
+        Assert.False(files.Estimate.Measured);
+        Assert.Null(ContextMemory.Need(Qwen4(), 131072, 1, null, null, null));
+        Assert.Null(ContextMemory.Need(null, 131072, 1, measured, ran, null));
+    }
 }

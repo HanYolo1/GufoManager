@@ -60,15 +60,17 @@ public partial class App : Application
         {
             var store = new SettingsStore();
             var servers = store.ServersJsonPath;
-            var fallback = new GufoManager.Core.Mcp.McpServer(new GufoManager.Core.Mcp.DirectoryFileTools(servers),
+            var key = Environment.GetEnvironmentVariable(GufoManager.Core.Mcp.McpBridge.KeyVariable) is { Length: > 0 } k ? k.Trim() : null;
+            var fallback = new GufoManager.Core.Mcp.McpServer(key is null ? new GufoManager.Core.Mcp.DirectoryFileTools(servers) : new GufoManager.Core.Mcp.NoGatewayTools(),
                 MainViewModel.AppVersion.Replace("Gufo Manager ", ""), MainViewModel.McpInstructions);
             using var http = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(3), UseProxy = false })
                 { Timeout = TimeSpan.FromMinutes(5) };
             var utf8 = new System.Text.UTF8Encoding(false);
             using var input = new StreamReader(Console.OpenStandardInput(), utf8);
             using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { NewLine = "\n" };
-            var bridge = new GufoManager.Core.Mcp.McpBridge(GufoManager.Core.Mcp.McpBridge.EndpointFrom(store.FilePath), fallback, http,
-                GufoManager.Core.Mcp.McpBridge.TokenFrom(store.FilePath));
+            var bridge = key is null
+                ? new GufoManager.Core.Mcp.McpBridge(GufoManager.Core.Mcp.McpBridge.EndpointFrom(store.FilePath), fallback, http, GufoManager.Core.Mcp.McpBridge.TokenFrom(store.FilePath))
+                : new GufoManager.Core.Mcp.McpBridge(GufoManager.Core.Mcp.McpBridge.GatewayFrom(store.FilePath), fallback, http, key);
             Task.Run(() => bridge.RunAsync(input, output)).GetAwaiter().GetResult();
             return 0;
         }
@@ -236,13 +238,13 @@ public partial class App : Application
         _tray.NotificationClicked += () => { ShowWindow(); if (_notifyPage is int page) _vm.SelectedTab = page; };
         _tray.IconFailed += e => WriteErrorLog("Couldn't draw the tray icon's status dot (showing the plain owl):\r\n" + e);
         _tray.Servers = () => _vm.TrayServers(ShowWindow);
-        _tray.Profiles = () => _vm.TrayProfiles();
+        _tray.Groups = () => _vm.TrayGroups();
         _tray.CheckUpdatesRequested += async () => { ShowWindow(); _vm.SelectedTab = Pages.Updates; await _vm.Updates.CheckForUpdatesAsync(quiet: false); };
         _tray.StopAllRequested += async () => { ShowWindow(); await _vm.StopAllCommand.ExecuteAsync(null); };
         _tray.QuitRequested += async () => await QuitAsync();
         _host.Notify += (title, text, page) => { _notifyPage = page; _tray.ShowNotification(title, text); };
         // The owl's dot follows the text server (as the header does); the tooltip counts all servers.
-        _vm.StatusUpdated += () => _tray.SetStatus($"Gufo Manager: {_vm.ServersSummary}", _vm.TextServer.StateTone);
+        _vm.StatusUpdated += () => _tray.SetStatus($"Gufo Manager: {_vm.ServersSummary}", _vm.Main.StateTone);
 
         if (!background) ShowWindow();
         if (notWritable is not null)
@@ -272,7 +274,6 @@ public partial class App : Application
         if (typeof(App).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
                 .OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "ReleaseTag")?.Value is { Length: > 0 } tag)
             Core.Servers.StopReasons.GuideRef = tag;
-        _vm.EditRules = (rules, profiles) => new ProfileRulesWindow(rules, profiles) { Owner = _window } is var w && w.ShowDialog() == true ? w.Result : null;
         _vm.ShowSlow = (name, report, again, open) => new SlowWindow(name, report, again, open) { Owner = _window }.ShowDialog();
         _vm.Settings.ShowLoad = (imported, name, extra) =>
         {
@@ -374,7 +375,7 @@ public partial class App : Application
         {
             if (ServerManager.FindProcess(p, procs) is not null) continue;
             var err = await Task.Run(() => _host.Servers.Start(p));
-            if (err is not null) _host.RaiseNotify("Couldn't start a Gufo server", $"{p.Name}: {err}", problem: true, page: Pages.Server);
+            if (err is not null) _host.RaiseNotify("Couldn't start a Gufo server", $"{p.DisplayName}: {err}", problem: true, page: Pages.Server);
         }
     }
 
@@ -552,6 +553,13 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        if (_host is not null)
+        {
+            foreach (var t in _host.Tasks.Going) TaskRunner.Stop(t, "Gufo Manager closed");
+            // Stopping takes a moment; an agent isn't left working with nobody to stop it.
+            for (int i = 0; i < 30 && _host.Tasks.Going.Count > 0; i++) Thread.Sleep(100);
+            _host.Work.Save(DateTime.Now, always: true);
+        }
         _tray?.Dispose();
         _showEvent?.Dispose();
         _quitEvent?.Dispose();

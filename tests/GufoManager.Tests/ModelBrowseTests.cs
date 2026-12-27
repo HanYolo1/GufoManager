@@ -53,10 +53,14 @@ public class ModelBrowseTests
     }
 
     [Fact]
-    public void Used_by_names_each_server_once()
+    public void In_groups_names_the_groups_that_run_any_setup_of_the_model()
     {
-        var servers = new[] { ("Text model", "qwen27-q8"), ("Second text", " QWEN27-Q8 "), ("Embeddings", "nomic"), ("Text model", "qwen27-q8") };
-        Assert.Equal("Used by Text model, Second text", ModelBrowse.UsedBy(servers, "qwen27-q8"));
-        Assert.Equal("", ModelBrowse.UsedBy(servers, "whisper"));
+        var s = new GufoManager.Core.Settings.AppSettings();
+        s.Servers.Add(new GufoManager.Core.Servers.ServerProfile { Id = "a", Model = "qwen27-q8" });
+        s.Servers.Add(new GufoManager.Core.Servers.ServerProfile { Id = "b", Model = "qwen27-q8" });
+        s.Groups.Add(new GufoManager.Core.Servers.ModelGroup { Id = "c", Name = "Coding", Models = { "b" } });
+        s.Groups.Add(new GufoManager.Core.Servers.ModelGroup { Id = "v", Name = "Voice chat", Models = { "a", "b" } });
+        Assert.Equal("In groups: Coding, Voice chat", ModelBrowse.InGroups(s, p => p.Model == "qwen27-q8"));
+        Assert.Equal("", ModelBrowse.InGroups(s, p => p.Model == "whisper"));
     }
 }

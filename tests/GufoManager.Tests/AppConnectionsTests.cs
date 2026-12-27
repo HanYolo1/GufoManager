@@ -2,7 +2,7 @@ using GufoManager.Core.Servers;
 
 namespace GufoManager.Tests;
 
-/// <summary>0.9.3: "Connected now" and "Seen recently" on the Connect apps page.</summary>
+/// <summary>0.9.3: "Connected now" and "Seen recently" on the Connect page.</summary>
 public class AppConnectionsTests
 {
     private static readonly DateTime T0 = new(2026, 12, 6, 16, 40, 0);

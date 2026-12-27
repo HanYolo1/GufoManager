@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace GufoManager.App.Services;
 
 /// <summary>
-/// 0.49.0: Undo instead of a confirmation, for changes that can be taken back exactly (deleting or changing a profile,
+/// 0.49.0: Undo instead of a confirmation, for changes that can be taken back exactly (deleting or changing a group,
 /// resetting a server's options, clearing usage, removing an engine or a managed server). The change happens at once;
 /// a bar at the bottom says what changed, with Undo (or Ctrl+Z) for 15 seconds. Deleting files, downloads, starts and
 /// stops still ask first. Both the change and its undo are written to Activity. Settings, "Ask before changes that can

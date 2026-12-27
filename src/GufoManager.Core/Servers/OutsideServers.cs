@@ -20,10 +20,10 @@ public sealed record OutsideServer(int Pid, int ParentPid, int Port, ServerKind 
 /// </summary>
 public static class OutsideServers
 {
-    /// <summary>Running `gufo serve` processes whose port isn't one of the profiles'.</summary>
-    public static List<OutsideServer> Find(IEnumerable<GufoProcess> processes, IEnumerable<ServerProfile> profiles)
+    /// <summary>Running `gufo serve` processes whose port isn't one of the groups'.</summary>
+    public static List<OutsideServer> Find(IEnumerable<GufoProcess> processes, IEnumerable<ServerProfile> groups)
     {
-        var ports = profiles.Select(p => p.Port).ToHashSet();
+        var ports = groups.Select(p => p.Port).ToHashSet();
         var list = new List<OutsideServer>();
         foreach (var p in processes)
         {

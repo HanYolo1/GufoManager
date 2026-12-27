@@ -5,7 +5,7 @@ using GufoManager.Core.Util;
 
 namespace GufoManager.App.ViewModels;
 
-/// <summary>0.48.0: the Overview's "Is everything OK?" line, refreshed with the 2-second poll while the Server page shows.</summary>
+/// <summary>0.48.0: the Overview's "Is everything OK?" line, refreshed with the 2-second poll while the Run page shows.</summary>
 public sealed partial class MainViewModel
 {
     [ObservableProperty] private string _statusLineText = "";

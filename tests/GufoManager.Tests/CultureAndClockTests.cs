@@ -23,7 +23,7 @@ public class CultureAndClockTests
     [InlineData("de-DE")]
     [InlineData("fr-FR")]
     [InlineData("tr-TR")]
-    public void Server_arguments_rule_times_and_settings_read_the_same_in_other_cultures(string culture)
+    public void Server_arguments_and_settings_read_the_same_in_other_cultures(string culture)
     {
         static string Args()
         {
@@ -32,7 +32,6 @@ public class CultureAndClockTests
         }
         Assert.Equal(Under("en-US", Args), Under(culture, Args));
 
-        Assert.True(Under(culture, () => ProfileRules.TryTime("7:30", out var t) && t == new TimeSpan(7, 30, 0)));
 
         var s = new AppSettings { GpuTotalBytes = 128L << 30 };
         var json = Under("en-US", () => System.Text.Json.JsonSerializer.Serialize(s, SettingsStore.Json));

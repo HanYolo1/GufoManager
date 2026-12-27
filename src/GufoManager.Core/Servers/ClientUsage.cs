@@ -52,7 +52,11 @@ public sealed class UsageTracker
     /// Returns the requests that finished since the last check, each credited. The first check of a port only
     /// notes what's already finished (Gufo Manager wasn't watching then), so nothing is counted twice or guessed.
     /// </summary>
-    public IReadOnlyList<CreditedRequest> Check(int port, IReadOnlyList<GufoLogLine> lines, IReadOnlyCollection<string> namesNow, DateTime now)
+    public IReadOnlyList<CreditedRequest> Check(int port, IReadOnlyList<GufoLogLine> lines, IReadOnlyCollection<string> namesNow, DateTime now) =>
+        CheckAll(port, lines, namesNow, now).Where(r => r.Request.Ok).ToList();
+
+    /// <summary>The same, with the requests that failed.</summary>
+    public IReadOnlyList<CreditedRequest> CheckAll(int port, IReadOnlyList<GufoLogLine> lines, IReadOnlyCollection<string> namesNow, DateTime now)
     {
         if (!_ports.TryGetValue(port, out var st)) _ports[port] = st = new PortState();
         var names = new HashSet<string>(namesNow, StringComparer.OrdinalIgnoreCase);
@@ -64,7 +68,7 @@ public sealed class UsageTracker
             s.Names.UnionWith(names);
         }
 
-        var finished = GufoLog.Finished(lines);
+        var finished = GufoLog.Ended(lines);
         var keys = new HashSet<string>();
         var result = new List<CreditedRequest>();
         foreach (var f in finished)
@@ -95,7 +99,11 @@ public sealed class UsageTracker
 /// <param name="DecodeSeconds">0.58.0: seconds spent generating the requests whose speed Gufo logged (for the weekly summary's speed).</param>
 /// <param name="TimedTokens">0.58.0: the tokens those requests generated.</param>
 public sealed record UsageRow(string Day, string Server, string Client, int Requests, long PromptTokens, long GeneratedTokens,
-    double DecodeSeconds = 0, long TimedTokens = 0);
+    double DecodeSeconds = 0, long TimedTokens = 0)
+{
+    /// <summary>The Gufo version that answered that day (the last one, if it was updated), for "since Gufo 0.44.0".</summary>
+    public string? Gufo { get; init; }
+}
 
 /// <summary>A program's totals over a period, for the table.</summary>
 public sealed record UsageTotal(string Client, string Server, int Requests, long PromptTokens, long GeneratedTokens);
@@ -125,7 +133,7 @@ public sealed class UsageBook
 
     public static string DayOf(DateTime t) => t.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
-    public void Add(DateTime when, string server, CreditedRequest r)
+    public void Add(DateTime when, string server, CreditedRequest r, string? gufo = null)
     {
         var day = DayOf(when);
         int i = _rows.FindIndex(x => x.Day == day && x.Server == server && string.Equals(x.Client, r.Client, StringComparison.OrdinalIgnoreCase));
@@ -135,6 +143,7 @@ public sealed class UsageBook
             Requests = old.Requests + 1,
             PromptTokens = old.PromptTokens + (r.Request.PromptTokens ?? 0),
             GeneratedTokens = old.GeneratedTokens + (r.Request.GeneratedTokens ?? 0),
+            Gufo = gufo ?? old.Gufo,
         };
         if (r.Request.DecodeTps is > 0 and var tps && r.Request.GeneratedTokens is > 1 and var gen)
             row = row with { DecodeSeconds = row.DecodeSeconds + gen / tps, TimedTokens = row.TimedTokens + gen };

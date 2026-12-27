@@ -19,7 +19,7 @@ public sealed record ServerStatus(
     public static readonly ServerStatus Stopped = new(ServerState.Stopped, null, null, Array.Empty<string>(), null);
 }
 
-/// <summary>Starts, stops and watches `gufo serve` processes for the configured profiles.</summary>
+/// <summary>Starts, stops and watches `gufo serve` processes for the configured groups.</summary>
 public sealed class ServerManager
 {
     private readonly Func<AppSettings> _settings;
@@ -446,7 +446,7 @@ public sealed class ServerManager
     private string? StartGufo(ServerProfile p)
     {
         var s = _settings();
-        if (!File.Exists(s.GufoExe)) return $"gufo.exe isn't at {s.GufoExe}. Install Gufo on the Updates page, or pick its folder in Settings.";
+        if (!File.Exists(s.GufoExe)) return $"gufo.exe isn't at {s.GufoExe}. Install Gufo on Settings > Updates, or pick its folder in Settings.";
         if (s.HardwareProblem is { } hw) return hw;
         if (string.IsNullOrWhiteSpace(p.Model)) return "Choose a model first.";
         if (MissingModel(p) is { } missing) return missing;
@@ -530,9 +530,9 @@ public sealed class ServerManager
             ? all.Where(x => FindProcess(p, new[] { x }) is not null).ToList()
             : all.Where(x => x.Serve?.Port == p.Port).ToList();
 
-    /// <summary>0.64.0: the profiles StopAsync would actually stop something for (the text server included), e.g. to count them before Quit.</summary>
-    public static List<ServerProfile> WouldStop(IEnumerable<ServerProfile> profiles, IReadOnlyList<GufoProcess> all) =>
-        profiles.Where(p => ProcessesFor(p, all).Count > 0).ToList();
+    /// <summary>0.64.0: the groups StopAsync would actually stop something for (the text server included), e.g. to count them before Quit.</summary>
+    public static List<ServerProfile> WouldStop(IEnumerable<ServerProfile> groups, IReadOnlyList<GufoProcess> all) =>
+        groups.Where(p => ProcessesFor(p, all).Count > 0).ToList();
 
     public async Task StopAsync(ServerProfile p)
     {

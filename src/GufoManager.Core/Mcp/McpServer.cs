@@ -1,10 +1,12 @@
+using GufoManager.Core.Servers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace GufoManager.Core.Mcp;
 
-/// <summary>A tool an agent can call. <paramref name="Control"/> tools change what runs and are off until turned on in Settings.</summary>
-public sealed record McpTool(string Name, string Title, string Description, JsonObject InputSchema, bool Control);
+/// <summary>A tool an agent can call. <paramref name="Control"/> tools change what runs and are off until turned on on the Connect page.</summary>
+/// <param name="Manage">Redesign: creates, edits or deletes groups and setups; a control tool behind its own switch too.</param>
+public sealed record McpTool(string Name, string Title, string Description, JsonObject InputSchema, bool Control, bool Manage = false);
 
 /// <summary>A tool's answer: text for the agent (JSON or a sentence), and whether it's a refusal or failure.</summary>
 public sealed record McpToolResult(string Text, bool IsError = false)
@@ -20,6 +22,9 @@ public interface IMcpTools
     /// <summary>0.62.0: the same for a caller on another device (<paramref name="remote"/>), whose answers leave out
     /// what only this PC should see, such as file paths.</summary>
     Task<McpToolResult> CallAsync(string name, JsonObject arguments, bool remote, CancellationToken ct) => CallAsync(name, arguments, ct);
+
+    /// <summary>The same, knowing who asks: a connection sees and starts only its own groups' models.</summary>
+    Task<McpToolResult> CallAsync(string name, JsonObject arguments, McpCaller caller, CancellationToken ct) => CallAsync(name, arguments, caller.Remote, ct);
 }
 
 /// <summary>0.62.1: how a control call ended, for Activity. Cancelled: the caller hung up after it started, so it may have finished.</summary>
@@ -34,16 +39,39 @@ public sealed class McpCaller
     public bool Authorized { get; init; } = true;
     public bool ReadOnly { get; init; }
     public bool Remote { get; init; }
+    /// <summary>The connection whose key was sent; null for programs on this PC and "Existing devices".</summary>
+    public Gateway.Connection? Connection { get; init; }
+    /// <summary>The other device's address; null for this PC.</summary>
+    public string? From { get; init; }
     public int MaxBatch { get; init; } = int.MaxValue;
     public int MaxControlCalls { get; init; } = int.MaxValue;
-    /// <summary>tool, its id or profile argument (at most 100 characters), result, and how it ended.</summary>
+    /// <summary>Redesign: whether the create, edit and delete tools are listed and may run (the app checks its own setting
+    /// as well). Off unless the caller is set up with it (manage review L1).</summary>
+    public bool CanManage { get; init; }
+    /// <summary>At most this many creates, edits and deletes in one request, from anywhere.</summary>
+    public int MaxManageCalls { get; init; } = 3;
+    internal int ManageCalls;
+    /// <summary>tool, its id or group argument (at most 100 characters), result, and how it ended.</summary>
     public Action<string, string, McpToolResult, McpOutcome>? OnControl { get; init; }
     internal int ControlCalls;
 
+    /// <summary>
+    /// The tools a connection limited to some groups gets: those whose answers can be kept to its models. The others
+    /// (benchmarks, updates, GPU memory by server) would name models it can't use.
+    /// </summary>
+    private static readonly HashSet<string> ForGroups = new(StringComparer.Ordinal)
+        { McpServer.ReportTool, "list_models", "list_groups", "recent_errors", "settings_advice", "start_model", "stop_model", "switch_group" };
+    public bool Has(string tool) => Connection is null ? tool != McpServer.ReportTool && !TaskRules.Tools.Contains(tool)
+        : TaskRules.Tools.Contains(tool) ? Connection.Tasks
+        : GroupTools.Contains(tool) ? Connection.MayEdit
+        // Model settings are the user's: no connection changes them.
+        : McpServer.Tools.All(t => t.Name != tool || !t.Manage) && (Connection.AllModels || ForGroups.Contains(tool));
+    private static readonly HashSet<string> GroupTools = new(StringComparer.Ordinal) { "create_group", "edit_group", "delete_group" };
+
     /// <summary>Limits for another device: 20 messages a batch, 3 control calls a request.</summary>
-    public static McpCaller OtherDevice(bool control, Action<string, string, McpToolResult, McpOutcome>? onControl) => new()
+    public static McpCaller OtherDevice(bool control, Action<string, string, McpToolResult, McpOutcome>? onControl, bool manage = false, Gateway.Connection? connection = null, string? from = null) => new()
     {
-        Authorized = control, ReadOnly = !control, Remote = true, MaxBatch = 20, MaxControlCalls = 3, OnControl = onControl,
+        Authorized = control, ReadOnly = !control, Remote = true, MaxBatch = 20, MaxControlCalls = 3, OnControl = onControl, CanManage = control && manage, Connection = connection, From = from,
     };
 }
 
@@ -81,6 +109,25 @@ public sealed class McpServer
         ["additionalProperties"] = false,
     };
 
+    private static JsonObject Prop(string type, string description) => new() { ["type"] = type, ["description"] = description };
+
+    /// <summary>An object schema with these properties, the first <paramref name="required"/> of them required.</summary>
+    private static JsonObject Props(int required, params (string Name, JsonObject Schema)[] props)
+    {
+        var p = new JsonObject();
+        foreach (var (n, s) in props) p[n] = s;
+        return new JsonObject
+        {
+            ["type"] = "object", ["properties"] = p,
+            ["required"] = new JsonArray(props.Take(required).Select(x => (JsonNode)x.Name).ToArray()),
+            ["additionalProperties"] = false,
+        };
+    }
+
+    private static JsonObject NameList(string description) => new() { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = description };
+    public const string ManageOff = "Turned off: creating, editing and deleting groups and setups through MCP or the REST API is off until the user " +
+        "turns it on on Gufo Manager's Connect page.";
+
     private static JsonObject OptionalArg(string name, string description) => new()
     {
         ["type"] = "object",
@@ -88,28 +135,33 @@ public sealed class McpServer
         ["additionalProperties"] = false,
     };
 
-    public const string ControlOff = "Turned off: start, stop and profile switching through MCP are off until the user turns them on in Gufo Manager's Settings.";
+    public const string ControlOff = "Turned off: start, stop and group switching through MCP are off until the user turns them on on Gufo Manager's Connect page.";
+
+    /// <summary>An agent says what it works on, for the Work page. Only for connections: other callers have no name to show.</summary>
+    public const string ReportTool = "report_progress";
 
     public static readonly IReadOnlyList<McpTool> Tools = new[]
     {
-        new McpTool("list_servers", "List Gufo servers",
-            "Every Gufo server Gufo Manager knows about: id, name, kind (llm, embedding, rerank, asr, tts, image, video, decision, audio-generation), port, " +
-            "OpenAI-style base URL, model, whether it runs, and whether it was started outside Gufo Manager. Also the task " +
-            "profiles and which one matches what runs now. Use a running server's baseUrl and model to send it requests.",
+        new McpTool("list_models", "List models and their setups",
+            "Every installed model Gufo Manager can run, as setups (one per model, or more when the user made more): the " +
+            "setup's nickname (the name to use), whether it is the model's default setup, kind (llm, embedding, rerank, asr, " +
+            "tts, image, video, decision, audio-generation), port, OpenAI-style base URL, model, whether it runs, and servers started outside Gufo Manager. Also " +
+            "the groups and which one matches what runs now. Use a running setup's baseUrl and model to send it requests.",
             NoArgs(), false),
         new McpTool("memory_use", "GPU memory use",
             "GPU memory now: total, used, free, what each Gufo server uses, and the user's warning level (Gufo Manager " +
             "won't start a server through MCP if that would go past it).",
             NoArgs(), false),
-        new McpTool("list_profiles", "List task profiles",
-            "The user's task profiles (named sets of servers, such as Coding or Voice), the servers in each, and which one " +
-            "matches what runs now.",
+        new McpTool("list_groups", "List groups",
+            "The user's groups (named sets of setups, such as Coding or Voice): the setups in each with their nickname, " +
+            "whether they run, memory and load time; which group matches what runs now and which starts with Gufo Manager; " +
+            "and what switch_group would stop and start now, and about how long it takes.",
             NoArgs(), false),
         new McpTool("recent_errors", "Why a server stopped, and recent errors",
             "For each of Gufo Manager's servers (or one, by id): whether it runs; if it stopped by itself, why, in plain " +
             "words, with what to try and the log line it was read from; and the last errors and warnings in its current " +
             "run's log. Read from Gufo's logs on this PC.",
-            OptionalArg("id", "A server's id, from list_servers. Leave out for every server."), false),
+            OptionalArg("name", "A setup's nickname, from list_models. Leave out for every setup."), false),
         new McpTool("benchmark_results", "Latest benchmark results",
             "The latest speed measurements and quality checks run in Gufo Manager on this PC, newest first: model and " +
             "quantization, Gufo version, settings, tokens per second, time to first token, and the quality score (questions " +
@@ -122,21 +174,68 @@ public sealed class McpServer
         new McpTool("settings_advice", "Settings advice from usage",
             "Suggestions for a text server's context and sessions, measured from its own log on this PC (the largest request, " +
             "requests at once). Only suggestions: nothing is changed, and Gufo's own recommendations for the model still apply.",
-            OptionalArg("id", "A text server's id, from list_servers. Leave out for every text server."), false),
-        new McpTool("start_server", "Start a Gufo server",
-            "Starts one of Gufo Manager's servers by its id (from list_servers). Refuses servers started outside Gufo Manager " +
-            "and starts that would take GPU memory past the user's warning. Returns once it is starting; it is ready when " +
-            "list_servers shows it running. " + ControlOff,
-            OneArg("id", "The server's id, from list_servers."), true),
-        new McpTool("stop_server", "Stop a Gufo server",
-            "Stops one of Gufo Manager's servers by its id. Refuses servers started outside Gufo Manager and servers that are " +
-            "busy (a request in progress, or a program connected). " + ControlOff,
-            OneArg("id", "The server's id, from list_servers."), true),
-        new McpTool("switch_profile", "Switch task profile",
-            "Switches to a task profile (by name or id, from list_profiles): stops the servers not in it and starts the ones " +
+            OptionalArg("name", "A text setup's nickname, from list_models. Leave out for every text setup."), false),
+        new McpTool("start_model", "Start a model",
+            "Starts an installed model: a setup by its nickname, or a model by its name (its default setup). Refuses starts " +
+            "that would take GPU memory past the user's warning. Returns once it is starting; it is ready when list_models " +
+            "shows it running. " + ControlOff,
+            OneArg("name", "A setup's nickname or a model's name, from list_models."), true),
+        new McpTool("stop_model", "Stop a model",
+            "Stops a running setup, by its nickname (or a model by its name). Refuses servers started outside Gufo Manager and " +
+            "setups that are busy (a request in progress, or a program connected). " + ControlOff,
+            OneArg("name", "A setup's nickname or a model's name, from list_models."), true),
+        new McpTool("switch_group", "Switch group",
+            "Switches to a group (by name or id, from list_groups): stops the servers not in it and starts the ones " +
             "that are. Refuses when a server it would stop is busy, or when the switch would take GPU memory past the user's " +
             "warning. " + ControlOff,
-            OneArg("profile", "The profile's name or id, from list_profiles."), true),
+            OneArg("group", "The group's name or id, from list_groups."), true),
+        // Redesign: creating, editing and deleting groups and setups (Manage tools: their own switch, 3 a request, Undo in the app)
+        new McpTool("create_group", "Create a group",
+            "Creates a group (never starts anything): a name, the setups it runs (setup or model names, from list_models) and " +
+            "Names: letters, digits, spaces, . - _, at most 40. " + ManageOff,
+            Props(1, ("name", Prop("string", "The new group's name.")), ("setups", NameList("Setup or model names, from list_models."))), true, true),
+        new McpTool("edit_group", "Edit a group",
+            "Renames a group, or replaces its setups. Anything left out stays. " + ManageOff,
+            Props(1, ("group", Prop("string", "The group's name or id, from list_groups.")), ("name", Prop("string", "A new name.")),
+                ("setups", NameList("The setups it runs now (replaces the list)."))), true, true),
+        new McpTool("delete_group", "Delete a group",
+            "Deletes a group. Its setups and models stay. The user can undo it in Gufo Manager. " + ManageOff,
+            OneArg("group", "The group's name or id, from list_groups."), true, true),
+        new McpTool("add_setup", "Add another setup of a model",
+            "Adds another setup of an installed model, a copy of the setup named (or of the model's default setup), with its own name " +
+            "and an automatic port. It isn't started. " + ManageOff,
+            Props(2, ("from", Prop("string", "A setup's name or a model's name, from list_models.")), ("name", Prop("string", "The new setup's name."))), true, true),
+        new McpTool("edit_setup", "Edit a setup",
+            "Changes a stopped setup's name, context, sessions, MTP, NPU, restart on crash or idle stop. Its engine, extra options, " +
+            "paths, folders and port stay as the user set them in Gufo Manager. " + ManageOff,
+            Props(1, ("setup", Prop("string", "The setup's name, from list_models.")), ("name", Prop("string", "A new name.")),
+                ("context", Prop("integer", "Context tokens (0: the model's own).")), ("sessions", Prop("integer", "Parallel sessions, 0 to 16 (0: Gufo's default).")),
+                ("mtp", Prop("boolean", "Use the draft (MTP) model.")), ("npu", Prop("boolean", "Use the NPU where it can.")),
+                ("restartOnCrash", Prop("boolean", "Start it again if it stops by itself.")), ("stopWhenIdleMinutes", Prop("integer", "Stop it after this many idle minutes (0: never)."))), true, true),
+        new McpTool("delete_setup", "Delete a setup",
+            "Deletes a stopped setup that isn't its model's only one. Groups that use it lose it. The user can undo it in Gufo Manager. " + ManageOff,
+            OneArg("setup", "The setup's name, from list_models."), true, true),
+        new McpTool("set_default_setup", "Make a setup its model's default",
+            "Makes this setup the one an app gets when it names the model itself. " + ManageOff,
+            OneArg("setup", "The setup's name, from list_models."), true, true),
+        new McpTool(ReportTool, "Report what you're working on",
+            "Shows the user your task and step on Gufo Manager's Work page. Call it when you start a task, when you begin a new " +
+            "step, and when you're done or give up. Use the same task name each time. Names are short labels (at most 80 " +
+            "characters): never the user's own words, personal details or secrets. It changes nothing else.",
+            Props(1, ("task", Prop("string", "A short name for the task, such as Tidy the notes.")), ("step", Prop("string", "A short name for the step you begin now.")),
+                ("status", new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("working", "done", "failed"), ["description"] = "working (the default), done or failed." })), false),
+        // Tasks: only for a device's connection that may (its own tick), with what the user approved on the PC.
+        new McpTool("task_choices", "What tasks can use",
+            "The agents, folders and groups the user approved for tasks on this PC, by name. start_task takes these names only.", NoArgs(), false),
+        new McpTool("list_tasks", "Your tasks",
+            "The tasks this connection started since Gufo Manager opened: their state, and the agent's answer once done.", NoArgs(), false),
+        new McpTool("start_task", "Start a task",
+            "Starts an agent on this PC with a goal, in a folder. One at a time, for at most an hour. It works with the agent's own permissions. " +
+            "Returns the task's id at once; list_tasks has the answer once it's done.",
+            Props(3, ("agent", Prop("string", "An agent, from task_choices.")), ("folder", Prop("string", "A folder, from task_choices.")),
+                ("goal", Prop("string", "What to do, in your words. It isn't kept.")), ("name", Prop("string", "A short name to show for it. It's kept in the list of tasks.")),
+                ("group", Prop("string", "A group whose models to start first, from task_choices."))), true),
+        new McpTool("stop_task", "Stop a task", "Stops a task this connection started.", OneArg("id", "The task's id, from start_task or list_tasks."), true),
     };
 
     /// <summary>Handles one JSON-RPC message (or a batch); null when there's nothing to send back (a notification or a response).</summary>
@@ -180,12 +279,12 @@ public sealed class McpServer
     }
 
     /// <summary>0.44.0: what a control tool says when the token is asked for and wasn't sent.</summary>
-    public const string NeedsToken = "This needs Gufo Manager's MCP token: starting, stopping and profile switches are protected by one. " +
-        "Set this app up again from Gufo Manager's Connect apps page (Agent tools), which adds the token; reading tools work without it.";
+    public const string NeedsToken = "This needs Gufo Manager's MCP token: starting, stopping and group switches are protected by one. " +
+        "Set this app up again from Gufo Manager's Connect page (Agent tools), which adds the token; reading tools work without it.";
 
     /// <summary>0.62.0: what a control tool says when another device calls it.</summary>
-    public const string NotFromOtherDevices = "Not from other devices: starting, stopping and profile switches through MCP are off for other devices. " +
-        "The user can turn them on on Gufo Manager's Gateway page (Other devices). Reading works.";
+    public const string NotFromOtherDevices = "Not from other devices: starting, stopping and group switches through MCP are off for other devices. " +
+        "The user can turn them on on Gufo Manager's Connect page. Reading works.";
 
     private async Task<JsonNode?> HandleOneAsync(JsonNode? message, McpCaller caller, CancellationToken ct)
     {
@@ -216,7 +315,7 @@ public sealed class McpServer
                 return Result(id, new JsonObject());
             case "tools/list":
                 var list = new JsonArray();
-                foreach (var t in Tools.Where(t => !caller.ReadOnly || !t.Control))
+                foreach (var t in Tools.Where(t => (!caller.ReadOnly || !t.Control || TaskRules.Tools.Contains(t.Name)) && (!t.Manage || caller.CanManage) && caller.Has(t.Name)))
                     list.Add(new JsonObject
                     {
                         ["name"] = t.Name,
@@ -225,8 +324,8 @@ public sealed class McpServer
                         ["inputSchema"] = t.InputSchema.DeepClone(),
                         ["annotations"] = new JsonObject
                         {
-                            ["readOnlyHint"] = !t.Control,
-                            ["destructiveHint"] = t.Control && t.Name != "start_server",
+                            ["readOnlyHint"] = !t.Control && t.Name != ReportTool,
+                            ["destructiveHint"] = t.Control && t.Name is not ("start_model" or "create_group" or "add_setup"),
                             ["idempotentHint"] = true,
                             ["openWorldHint"] = false,
                         },
@@ -237,19 +336,28 @@ public sealed class McpServer
                 var name = p["name"]?.GetValueKind() == JsonValueKind.String ? (string?)p["name"] : null;
                 if (name is null || Tools.All(t => t.Name != name)) return Error(id, -32602, $"Unknown tool: {SafeText.Line(name)}");
                 var args = p["arguments"] as JsonObject ?? new JsonObject();
-                bool control = Tools.First(t => t.Name == name).Control;
-                McpToolResult r = McpToolResult.Error("Cancelled after it started; it may have completed. Check list_servers.");
+                var tool = Tools.First(t => t.Name == name);
+                // Tasks have their own permission, apart from starting models.
+                bool control = tool.Control, own = TaskRules.Tools.Contains(name);
+                McpToolResult r = McpToolResult.Error("Cancelled after it started; it may have completed. Check list_models.");
                 var outcome = McpOutcome.Cancelled;
                 try
                 {
-                    if (control && caller.ReadOnly) (r, outcome) = (McpToolResult.Error(NotFromOtherDevices), McpOutcome.Refused);
-                    else if (control && !caller.Authorized) (r, outcome) = (McpToolResult.Error(NeedsToken), McpOutcome.Refused);
+                    if (!caller.Has(name)) (r, outcome) = (McpToolResult.Error(caller.Connection is null ? "Only for apps and agents with their own key (Gufo Manager's Connect page)."
+                        : "Not for this connection. The user decides what it may do on Gufo Manager's Connect page."), McpOutcome.Refused);
+                    else if (control && !own && caller.ReadOnly && caller.Connection is not null)
+                        (r, outcome) = (McpToolResult.Error("This connection may only use models that run. The user can let it start models on Gufo Manager's Connect page."), McpOutcome.Refused);
+                    else if (control && !own && caller.ReadOnly) (r, outcome) = (McpToolResult.Error(NotFromOtherDevices), McpOutcome.Refused);
+                    else if (control && !own && !caller.Authorized) (r, outcome) = (McpToolResult.Error(NeedsToken), McpOutcome.Refused);
+                    else if (tool.Manage && !caller.CanManage) (r, outcome) = (McpToolResult.Error(ManageOff), McpOutcome.Refused);
+                    else if (tool.Manage && ++caller.ManageCalls > caller.MaxManageCalls)
+                        (r, outcome) = (McpToolResult.Error($"At most {caller.MaxManageCalls} creates, edits or deletes in one request. Send the rest separately."), McpOutcome.Refused);
                     else if (control && ++caller.ControlCalls > caller.MaxControlCalls)
                         (r, outcome) = (McpToolResult.Error($"At most {caller.MaxControlCalls} starts, stops or switches in one request. Send the rest separately."), McpOutcome.Refused);
                     else
                         try
                         {
-                            r = await _tools.CallAsync(name, (JsonObject)args.DeepClone(), caller.Remote, ct);
+                            r = await _tools.CallAsync(name, (JsonObject)args.DeepClone(), caller, ct);
                             outcome = r.IsError ? McpOutcome.Refused : McpOutcome.Done;
                         }
                         catch (OperationCanceledException) { throw; }
@@ -260,7 +368,7 @@ public sealed class McpServer
                     // 0.62.0 review: every control call is reported with its own result, refused, failed or cancelled included.
                     if (control && caller.OnControl is { } report)
                     {
-                        var arg = Arg(args, "id") ?? Arg(args, "profile") ?? "";
+                        var arg = Arg(args, "group") ?? Arg(args, "setup") ?? Arg(args, "name") ?? Arg(args, "id") ?? "";
                         try { report(name, SafeText.Line(arg), r, outcome); } catch (Exception) { }
                     }
                 }

@@ -1,0 +1,85 @@
+<Window x:Class="GufoManager.App.GroupEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Edit group" Width="760" SizeToContent="Height" MaxHeight="760" MinWidth="560" ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock x:Name="Heading" Text="Edit group" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock TextWrapping="Wrap" Opacity="0.85" Margin="0,4,0,0"
+                       Text="The models this group may use. A model can be in several groups."/>
+            <DockPanel Margin="0,12,0,0">
+                <TextBlock Text="Name" VerticalAlignment="Center" Width="60"/>
+                <TextBox x:Name="NameBox" AutomationProperties.Name="Group name" MinWidth="260" HorizontalAlignment="Left"/>
+            </DockPanel>
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                <Button Content="Cancel" IsCancel="True" MinWidth="96" Margin="0,0,8,0"/>
+                <Button x:Name="SaveButton" Content="Save" IsDefault="True" Click="Save_Click" MinWidth="120" Style="{StaticResource Primary}"/>
+            </StackPanel>
+            <!-- How much of the GPU's memory the ticked setups are expected to take -->
+            <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                <TextBlock x:Name="FitText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                <ProgressBar x:Name="FitBar" Height="6" Margin="0,6,0,0" MaxWidth="360" HorizontalAlignment="Stretch" AutomationProperties.Name="GPU memory this group takes"/>
+            </StackPanel>
+        </DockPanel>
+        <Expander DockPanel.Dock="Bottom" Margin="0,12,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="When an app asks for one of these models">
+            <Expander.Header>
+                <WrapPanel>
+                    <TextBlock Text="When an app asks for one of these models" FontWeight="SemiBold" Margin="0,0,12,0"/>
+                    <TextBlock x:Name="RulesHint" Style="{StaticResource Hint}"/>
+                </WrapPanel>
+            </Expander.Header>
+            <StackPanel>
+                <StackPanel.Resources>
+                    <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}"><Setter Property="MinWidth" Value="280"/><Setter Property="HorizontalAlignment" Value="Left"/></Style>
+                </StackPanel.Resources>
+                <DockPanel Margin="0,4">
+                    <TextBlock Text="If it isn't running" VerticalAlignment="Center" Width="180"/>
+                    <ComboBox x:Name="OnDemandBox" SelectionChanged="Rules_Changed" AutomationProperties.Name="If the model isn't running">
+                        <ComboBoxItem Content="Start it"/>
+                        <ComboBoxItem Content="Ask me first"/>
+                    </ComboBox>
+                </DockPanel>
+                <DockPanel Margin="0,4">
+                    <TextBlock Text="If it doesn't fit" VerticalAlignment="Center" Width="180"/>
+                    <ComboBox x:Name="WhenFullBox" SelectionChanged="Rules_Changed" AutomationProperties.Name="If the model doesn't fit in GPU memory"
+                              ToolTip="Only this group's models are ever stopped. Never one that's answering, one another group in use has, or one you started yourself.">
+                        <ComboBoxItem Content="Ask me"/>
+                        <ComboBoxItem Content="Stop the least recently used"/>
+                        <ComboBoxItem Content="Don't start it"/>
+                    </ComboBox>
+                </DockPanel>
+                <DockPanel x:Name="NoAnswerRow" Margin="0,4">
+                    <TextBlock Text="If I don't answer" VerticalAlignment="Center" Width="180"/>
+                    <ComboBox x:Name="NoAnswerBox" AutomationProperties.Name="If there's no answer">
+                        <ComboBoxItem Content="Stop the least recently used"/>
+                        <ComboBoxItem Content="Don't start it"/>
+                    </ComboBox>
+                </DockPanel>
+                <CheckBox x:Name="ForNewBox" Content="Use for new groups too" Margin="0,4,0,0"/>
+            </StackPanel>
+        </Expander>
+        <TextBlock x:Name="Problem" DockPanel.Dock="Bottom" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl x:Name="Rows" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Group}" FontWeight="SemiBold" Margin="0,12,0,4" Visibility="{Binding GroupVisibility}"/>
+                            <DockPanel Margin="0,2">
+                                <CheckBox IsChecked="{Binding Include}" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </CheckBox>
+                            </DockPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

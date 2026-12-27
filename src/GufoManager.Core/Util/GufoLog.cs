@@ -19,7 +19,21 @@ public sealed record OpenRequest(string Id, string Path, string? Time);
 
 /// <summary>A request the server finished: when ("16:49:06"), its path, and what Gufo logged about it.</summary>
 public sealed record FinishedRequest(string? Time, string Path, int? GeneratedTokens, double? DecodeTps, double? DurationMs,
-    string Id = "", int? PromptTokens = null);
+    string Id = "", int? PromptTokens = null)
+{
+    /// <summary>Whether it was answered (status 2xx).</summary>
+    public bool Ok { get; init; } = true;
+    public int? Status { get; init; }
+    /// <summary>Gufo's error code, or how it ended ("disconnected"), when it wasn't answered.</summary>
+    public string? Problem { get; init; }
+    public double? QueueMs { get; init; }
+    /// <summary>From arriving to the first word, waiting included.</summary>
+    public double? FirstWordMs { get; init; }
+    public int? CachedTokens { get; init; }
+    public double? PromptTps { get; init; }
+    /// <summary>Percent of the speed-up's guesses that were right.</summary>
+    public double? Acceptance { get; init; }
+}
 
 /// <summary>What a text server settled on when it loaded (Gufo's load_completed line).</summary>
 public sealed record LoadSummary(int? Context, int? Sessions, string? Speculative, int? GpuUsedMiB, int? GpuTotalMiB = null);
@@ -136,6 +150,27 @@ public static partial class GufoLog
     public static IReadOnlyList<FinishedRequest> Finished(IReadOnlyList<GufoLogLine> lines) =>
         lines.Select(AsFinished).OfType<FinishedRequest>().ToList();
 
+    /// <summary>The same, with the ones that failed or whose app hung up. Programs only looking around (GET) don't count.</summary>
+    public static IReadOnlyList<FinishedRequest> Ended(IReadOnlyList<GufoLogLine> lines) =>
+        lines.Select(l => AsFinished(l) ?? AsFailed(l)).OfType<FinishedRequest>().ToList();
+
+    private static FinishedRequest? AsFailed(GufoLogLine l)
+    {
+        if (!l.IsRequest || l.IsHealthCheck) return null;
+        var m = RequestRegex().Match(l.Text);
+        if (!m.Success || m.Groups[2].Value == "received" || Value(l.Text, "method") is null or "GET") return null;
+        int? status = int.TryParse(Value(l.Text, "status"), out var st) ? st : null;
+        var outcome = Value(l.Text, "outcome");
+        if (status is null && outcome is null) return null;   // a step on the way, not its end
+        if (status is >= 200 and < 300) return null;
+        var time = TimeRegex().Match(l.Text);
+        return new FinishedRequest(time.Success ? time.Groups[1].Value : null, Value(l.Text, "path") ?? "", null, null, Number(l.Text, "duration_ms"), m.Groups[1].Value)
+        { Ok = false, Status = status, Problem = Value(l.Text, "error_code") ?? (outcome is "completed" ? null : outcome) };
+    }
+
+    private static double? Number(string text, string key) =>
+        double.TryParse(Value(text, key), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && double.IsFinite(v) && v >= 0 ? v : null;
+
     private static FinishedRequest? AsFinished(GufoLogLine l)
     {
         if (!l.IsRequest || l.IsHealthCheck) return null;
@@ -151,7 +186,12 @@ public static partial class GufoLog
             double.TryParse(Value(l.Text, "decode_tps"), num, inv, out var tps) ? tps : null,
             double.TryParse(Value(l.Text, "duration_ms"), num, inv, out var ms) ? ms : null,
             m.Groups[1].Value,
-            int.TryParse(Value(l.Text, "prompt_tokens"), out var pt) ? pt : null);
+            int.TryParse(Value(l.Text, "prompt_tokens"), out var pt) ? pt : null)
+        {
+            Status = int.TryParse(st, out var code) ? code : null, QueueMs = Number(l.Text, "queue_ms"), FirstWordMs = Number(l.Text, "ttft_ms"),
+            CachedTokens = int.TryParse(Value(l.Text, "cached_tokens"), out var cached) ? cached : null, PromptTps = Number(l.Text, "prefill_tps"),
+            Acceptance = Number(l.Text, "acceptance_pct"),
+        };
     }
 
     /// <summary>The lines at the end of a log file (empty if there's none), parsed.</summary>

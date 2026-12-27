@@ -7,7 +7,7 @@ namespace GufoManager.Core.Gufo;
 /// <summary>
 /// What an installed Gufo offers (0.31.0): its models and their types, its draft methods and each server's options,
 /// as `gufo model list --json` and `gufo serve KIND --help` give them. Kept from one Gufo version to the next, so
-/// the Updates page can say what a new Gufo added, dropped or changed.
+/// Settings > Updates can say what a new Gufo added, dropped or changed.
 /// </summary>
 public sealed class GufoSurface
 {

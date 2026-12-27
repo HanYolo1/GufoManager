@@ -5,7 +5,7 @@ namespace GufoManager.Tests;
 
 /// <summary>
 /// 0.15.0: settings.json as v0.2, v0.6, v0.9 and v0.13 wrote it (Fixtures/settings) loads with today's code with nothing
-/// lost: folders, servers (the Qwen4 overrides: MTP on, 128k context, 2 sessions), task profiles, the window, options.
+/// lost: folders, servers (the Qwen4 overrides: MTP on, 128k context, 2 sessions), groups, the window, options.
 /// </summary>
 public class SettingsMigrationTests : IDisposable
 {
@@ -65,7 +65,7 @@ public class SettingsMigrationTests : IDisposable
         if (version == "0.2.0")
         {
             Assert.Single(s.Servers);
-            Assert.Empty(s.Profiles);
+            Assert.Empty(s.Groups);
             return;
         }
 
@@ -75,8 +75,7 @@ public class SettingsMigrationTests : IDisposable
         Assert.Null(embed.Mtp);
         Assert.Equal(30, embed.StopWhenIdleMinutes);
 
-        Assert.Equal(new[] { "coding", "search" }, s.Profiles.Select(p => p.Id));
-        Assert.Equal(new[] { "text", "embed" }, s.Profiles[1].Servers);
+        Assert.Empty(s.Groups);   // old profiles aren't read as groups (the fresh start keeps the old file as a backup)
         Assert.Equal(85, s.GpuWarnPercent);
         Assert.Equal(KeepAwakeMode.WhileWorking, s.KeepAwake);
         Assert.Equal(25769803776, s.GpuTotalBytes);
@@ -103,7 +102,7 @@ public class SettingsMigrationTests : IDisposable
         var qwen = again.FindServer("text")!;
         Assert.Equal((true, 131072, 2), (qwen.Mtp, qwen.Context, qwen.Sessions));
         Assert.Equal(s.Servers.Count, again.Servers.Count);
-        Assert.Equal(s.Profiles.Count, again.Profiles.Count);
+        Assert.Equal(s.Groups.Count, again.Groups.Count);
         Assert.Equal(s.Window, again.Window);
     }
 

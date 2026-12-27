@@ -3,7 +3,7 @@ using GufoManager.Core.Updates;
 
 namespace GufoManager.App.ViewModels;
 
-/// <summary>The speed check after a Gufo update: a clear slowdown is shown on the Updates page with the offer to roll back.</summary>
+/// <summary>The speed check after a Gufo update: a clear slowdown is shown on Settings > Updates with the offer to roll back.</summary>
 public sealed partial class MainViewModel
 {
     private async Task CheckSpeedAfterUpdateAsync(BackupInfo previous)
@@ -23,7 +23,7 @@ public sealed partial class MainViewModel
         if (SpeedRegression.Check(_host.Speed.History(), result) is not { } drop) return;
         var text = SpeedRegression.Describe(drop);
         Updates.ShowSpeedDrop(text, previous);
-        _host.RaiseNotify("Slower after the Gufo update", text + " The Updates page offers to go back to Gufo " + previous.Version + ".", problem: true, page: Pages.Updates);
+        _host.RaiseNotify("Slower after the Gufo update", text + " The Settings > Updates offers to go back to Gufo " + previous.Version + ".", problem: true, page: Pages.Updates);
     }
 
     /// <summary>

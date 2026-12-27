@@ -56,6 +56,8 @@ public sealed class AppUnderTest : IDisposable
             ["ShowNotifications"] = false,
             ["HideProblemNotices"] = true,
             ["McpEnabled"] = false,
+            // Redesign: settings already in the setups layout, so the first start keeps these servers and groups
+            ["Layout"] = 2,
             ["Servers"] = new[] { new Dictionary<string, object?> { ["Id"] = "text", ["Name"] = "Test text", ["Kind"] = "Llm", ["Model"] = "qwen27-q8", ["Port"] = 39281 } },
         };
         // 0.59.1: GUFOMANAGER_BUSY=1 (with FAKE_GUFO_SERVE=1, so the fake gufo answers) is the busy case for the pictures:
@@ -64,6 +66,32 @@ public sealed class AppUnderTest : IDisposable
         {
             Dictionary<string, object?> Server(string id, string name, string kind, string model, int port, bool auto) => new()
             { ["Id"] = id, ["Name"] = name, ["Kind"] = kind, ["Model"] = model, ["Port"] = port, ["StartAutomatically"] = auto };
+            // One of the user's own models: a GGUF with just its header.
+            var own = Path.Combine(Root, "own", "My-Qwen4-fine-tune-Q8_0.gguf");
+            Directory.CreateDirectory(Path.GetDirectoryName(own)!);
+            using (var w = new BinaryWriter(File.Create(own)))
+            {
+                void Text(string s) { var b = System.Text.Encoding.UTF8.GetBytes(s); w.Write((ulong)b.Length); w.Write(b); }
+                w.Write("GGUF"u8); w.Write(3u); w.Write(0ul); w.Write(1ul);
+                Text("general.architecture"); w.Write(8u); Text("qwen4moe");
+            }
+            // The text server's model, with the header its memory and recommended settings are worked out from.
+            var weights = Path.Combine(Root, "models", "qwen27-q8", "Qwen3.8-27B-UD-Q8_K_XL.gguf");
+            Directory.CreateDirectory(Path.GetDirectoryName(weights)!);
+            using (var w = new BinaryWriter(File.Create(weights)))
+            {
+                void Text(string s) { var b = System.Text.Encoding.UTF8.GetBytes(s); w.Write((ulong)b.Length); w.Write(b); }
+                var numbers = new (string Key, uint Value)[] { ("block_count", 64), ("context_length", 262144), ("embedding_length", 5120), ("attention.head_count", 40),
+                    ("attention.head_count_kv", 8), ("attention.key_length", 128), ("attention.value_length", 128), ("full_attention_interval", 4) };
+                w.Write("GGUF"u8); w.Write(3u); w.Write(0ul); w.Write((ulong)numbers.Length + 1);
+                Text("general.architecture"); w.Write(8u); Text("qwen38");
+                foreach (var (key, value) in numbers) { Text("qwen38." + key); w.Write(4u); w.Write(value); }
+            }
+            File.WriteAllText(Path.Combine(Root, "models", "installed.json"),
+                """{"schema":1,"models":[{"id":"qwen27-q8","components":[{"role":"weights","entry":"Qwen3.8-27B-UD-Q8_K_XL.gguf"}]}]}""");
+            settings["MeasuredGpuBytes"] = new Dictionary<string, long> { ["qwen27-q8"] = 33_300_000_000 };
+            settings["MeasuredGpuShapes"] = new Dictionary<string, string> { ["qwen27-q8"] = "32768x1" };
+            settings["OwnModels"] = new[] { new Dictionary<string, object?> { ["Id"] = "own1", ["Name"] = "My Qwen4 fine-tune", ["Path"] = own } };
             settings["Servers"] = new[]
             {
                 Server("text", "Test text", "Llm", "qwen27-q8", 39281, true),
@@ -74,12 +102,21 @@ public sealed class AppUnderTest : IDisposable
                 Server("gguf", "Fine-tune", "Llm", @"C:\Models\Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-IQ4_XS-imatrix-v2.gguf", 39285, false),
             };
             // 0.59.2: a nickname, shown on the text card, in the sidebar and in Usage
-            settings["ModelNicknames"] = new Dictionary<string, string> { ["qwen27-q8"] = "Qwen 27 Main" };
+            settings["ModelNicknames"] = new Dictionary<string, string> { ["qwen27-q8"] = "Qwen 27 Main" };   // moved onto its setup at start
             // 0.61.0: the Gateway on, with other devices allowed (own network and a VPN range, a sample key)
             settings["GatewayEnabled"] = true;
+            settings["GatewayStartOnDemand"] = true;
+            settings["GatewayStartAny"] = true;
+            settings["GatewayPort"] = GatewayPort;
             settings["GatewayNetwork"] = true;
+            // Agent tools on: programs may start models with the token, and so may devices with the shared key
+            settings["McpEnabled"] = true;
+            settings["McpPort"] = 39291;
+            settings["McpControl"] = true;
+            settings["McpTokenRequired"] = true;
+            settings["GatewayMcp"] = true;
+            settings["GatewayMcpControl"] = true;
             settings["GatewayRanges"] = new[] { "100.64.0.0/10 NetBird" };
-            settings["GatewayKey"] = "gm-sample-key-for-pictures-0000000000000000";
             Directory.CreateDirectory(local);
             var rows = new List<object>();
             for (int d = 0; d < 7; d++)
@@ -90,6 +127,58 @@ public sealed class AppUnderTest : IDisposable
                 rows.Add(new { Day = day, Server = "Embeddings: embeddinggemma-2", Client = "Code", Requests = 400 + 9 * d, PromptTokens = 160_000L, GeneratedTokens = 0L, DecodeSeconds = 0.0, TimedTokens = 0L });
             }
             File.WriteAllText(Path.Combine(local, "usage.json"), JsonSerializer.Serialize(rows));
+            // Redesign: two groups and some activity, for the Run and Activity pages
+            settings["Groups"] = new[]
+            {
+                new Dictionary<string, object?> { ["Id"] = "voice", ["Name"] = "Voice chat", ["Models"] = new[] { "text", "asr" } },
+                new Dictionary<string, object?> { ["Id"] = "coding", ["Name"] = "Coding", ["Models"] = new[] { "text", "embed" } },
+                // Asks before an app starts its model (PageScreenshots answers)
+                new Dictionary<string, object?> { ["Id"] = "art", ["Name"] = "Art", ["Models"] = new[] { "image" }, ["Rules"] = new Dictionary<string, object?> { ["OnDemand"] = "AskFirst" } },
+            };
+            var now = DateTime.Now;
+            var activity = new[]
+            {
+                new { Time = now.AddHours(-26), Text = "Switched to Coding: started Embeddings", Problem = false },
+                new { Time = now.AddHours(-5), Text = "Pictures stopped unexpectedly (out of GPU memory)", Problem = true },
+                new { Time = now.AddHours(-4), Text = "Gufo updated from 0.9.1 to 0.9.2", Problem = false },
+                new { Time = now.AddMinutes(-40), Text = "Connected: Hermes uses Qwen 27 Main", Problem = false },
+                new { Time = now.AddMinutes(-3), Text = "Run: Speech", Problem = false },
+            };
+            object Step(string name, DateTime at, params object[] models) => new { Name = name, Started = at, Models = models };
+            object Used(string model, int requests, int failed, long tokensIn, long tokensOut, double ms) =>
+                new { Model = model, Requests = requests, Failed = failed, TokensIn = tokensIn, TokensOut = tokensOut, Milliseconds = ms };
+            var t0 = DateTime.Now;
+            File.WriteAllText(Path.Combine(local, "work.json"), JsonSerializer.Serialize(new object[]
+            {
+                new { Id = "w1", ConnectionId = "hermes", App = "Hermes", Name = "Sort the release notes", Started = t0.AddMinutes(-9), Last = t0, Ended = (DateTime?)null, State = 0, Steps = new[]
+                {
+                    Step("Reading the changes", t0.AddMinutes(-9), Used("Qwen 27 Main", 6, 0, 48_200, 2_100, 74_000)),
+                    Step("Writing the draft", t0.AddMinutes(-4), Used("Qwen 27 Main", 3, 1, 31_000, 4_800, 102_000), Used("Embeddings", 12, 0, 9_400, 0, 1_900)),
+                } },
+                new { Id = "w2", ConnectionId = "hermes", App = "Hermes", Name = "", Started = t0.AddHours(-2), Last = t0.AddHours(-1.8), Ended = (DateTime?)null, State = 0, Steps = new[]
+                    { Step("", t0.AddHours(-2), Used("Qwen 27 Main", 14, 0, 120_000, 9_000, 260_000)) } },
+                new { Id = "w3", ConnectionId = "hermes", App = "Hermes", Name = "Check the links in the guide", Started = t0.AddDays(-1), Last = t0.AddDays(-1).AddMinutes(6), Ended = (DateTime?)t0.AddDays(-1).AddMinutes(6), State = 2, Steps = new[]
+                    { Step("Opening each page", t0.AddDays(-1), Used("Qwen 27 Main", 8, 2, 60_000, 3_000, 90_000)) } },
+            }));
+            File.WriteAllText(Path.Combine(local, "activity.jsonl"), string.Join("\n", activity.Select(a => JsonSerializer.Serialize(a))) + "\n");
+        }
+        if (Environment.GetEnvironmentVariable("GUFOMANAGER_BUSY") == "1")
+        {
+            // Redesign: sample connections (made-up hashes: no key opens them) and the shared key from before
+            Dictionary<string, object?> Conn(string id, string name, string kind, string level, string[] groups, int hash, bool paused = false) => new()
+            { ["Id"] = id, ["Name"] = name, ["Kind"] = kind, ["Level"] = level, ["Groups"] = groups, ["AllModels"] = groups.Length == 0, ["KeyHash"] = new string((char)('0' + hash), 64),
+              ["KeyMade"] = DateTime.UtcNow, ["Approved"] = true, ["Paused"] = paused, ["LastSeen"] = DateTime.UtcNow.AddMinutes(-12) };
+            File.WriteAllText(Path.Combine(Root, "connections.json"), JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["Format"] = 1, ["ExistingKeyHash"] = new string('9', 64),
+                ["Tasks"] = new { FromDevices = true, Agents = new[] { new { Name = "Codex", Path = Exe } }, Folders = new[] { @"C:\Projects\notes", @"C:\Projects\notes\drafts" }, ChangeFolders = new[] { @"C:\Projects\notes" } },
+                ["Connections"] = new[]
+                {
+                    Conn("phone", "My phone", "Device", "Start", new[] { "voice", "coding" }, 1),
+                    Conn("laptop", "Laptop", "Device", "Use", Array.Empty<string>(), 2, paused: true),
+                    Conn("hermes", "Hermes", "Agent", "Start", new[] { "coding" }, 3),
+                },
+            }));
         }
         File.WriteAllText(Path.Combine(Root, "settings.json"), JsonSerializer.Serialize(settings));
 
@@ -110,7 +199,7 @@ public sealed class AppUnderTest : IDisposable
             {
                 var w = AutomationElement.FromHandle(Process.MainWindowHandle);
                 // The main window, not a dialog in front of it.
-                if (w.Current.Name == "Gufo Manager" && Find(w, "Server", ControlType.TabItem) is not null) return w;
+                if (w.Current.Name == "Gufo Manager" && Find(w, "Run", ControlType.TabItem) is not null) return w;
             }
             Thread.Sleep(500);
         }
@@ -123,6 +212,8 @@ public sealed class AppUnderTest : IDisposable
         return File.Exists(path) ? "errors.log:\n" + File.ReadAllText(path) : "";
     }
 
+    public const int GatewayPort = 39290;
+
     public static AutomationElement? Find(AutomationElement root, string name, ControlType? type = null)
     {
         Condition c = new PropertyCondition(AutomationElement.NameProperty, name);
@@ -131,24 +222,65 @@ public sealed class AppUnderTest : IDisposable
     }
 
     /// <summary>
-    /// 0.59.0: the Server page is a list; each server opens its own page (Settings, Log, Benchmarks, Test chat) with a
+    /// 0.59.0: the Run page is a list; each server opens its own page (Settings, Log, Benchmarks, Test chat) with a
     /// way back. "Overview" goes back to the list; any other name opens the test server's page on that tab.
     /// </summary>
+    /// <summary>
+    /// Redesign: a sidebar page, and for Connect and Settings one of its views ("On this PC" or "Other devices";
+    /// "Options" or "Updates"). Without a view those two open their first one.
+    /// </summary>
+    public void OpenPage(string page, string? sub = null)
+    {
+        if (page == "Run") { OpenServerPage(sub ?? "Overview"); return; }
+        var tab = SidebarTab(page);
+        ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        Thread.Sleep(400);
+        sub ??= page switch { "Connect" => "On this PC", "Settings" => "Options", "Monitor" => "Live", _ => null };
+        if (sub is not null && Find(Window, sub, ControlType.RadioButton) is { } view)
+            ((SelectionItemPattern)view.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        Thread.Sleep(400);
+    }
+
+    /// <summary>A sidebar page's tab. Right after the window is resized it can be missing for a moment.</summary>
+    private AutomationElement SidebarTab(string page)
+    {
+        for (int i = 0; i < 40; i++)
+        {
+            if (Process.HasExited) throw new InvalidOperationException($"Gufo Manager closed by itself (code {Process.ExitCode}). {ErrorLog()}");
+            if (Find(Window, page, ControlType.TabItem) is { } tab) return tab;
+            Thread.Sleep(250);
+        }
+        throw new TimeoutException($"The sidebar's {page} didn't show for 10 seconds. {ErrorLog()}");
+    }
+
+    /// <summary>Redesign: a text model's settings button on the Run page (a "Ready to run" row's ›).</summary>
+    private AutomationElement? TextModelButton()
+    {
+        var buttons = Window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))
+            .Cast<AutomationElement>().Where(b => b.Current.Name.StartsWith("More for ", StringComparison.Ordinal)).ToList();
+        return buttons.FirstOrDefault(b => b.Current.Name.Contains("wen", StringComparison.Ordinal)) ?? buttons.FirstOrDefault();
+    }
+
     public void OpenServerPage(string sub)
     {
-        var tab = Find(Window, "Server", ControlType.TabItem)!;
+        var tab = SidebarTab("Run");
         ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Thread.Sleep(400);
         if (sub == "Overview")
         {
-            if (Find(Window, "Back to all servers", ControlType.Button) is { } back)
+            if (Find(Window, "Back to Run", ControlType.Button) is { } back)
                 ((InvokePattern)back.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
             Thread.Sleep(400);
             return;
         }
-        if (Find(Window, sub, ControlType.RadioButton) is null && Find(Window, "Open Test text", ControlType.Button) is { } open)
+        if (Find(Window, sub, ControlType.RadioButton) is null && TextModelButton() is { } open)
         {
+            // A Ready to run row's "..." menu: Settings opens the model's own page
             ((InvokePattern)open.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            Thread.Sleep(500);
+            AutomationElement? item = null;
+            for (int i = 0; i < 10 && item is null; i++) { item = Find(AutomationElement.RootElement, "Settings", ControlType.MenuItem); if (item is null) Thread.Sleep(200); }
+            if (item is not null) ((InvokePattern)item.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
             Thread.Sleep(600);
         }
         if (Find(Window, sub, ControlType.RadioButton) is { } segment)
@@ -189,25 +321,54 @@ public class SmokeTests(AppUnderTest app)
     /// <summary>Each page, and a control that's always on it.</summary>
     public static TheoryData<string, string> Pages => new()
     {
-        { "Server", "Add a server..." },
+        { "Run", "Search installed models" },
+        { "Run", "New group" },
         { "Models", "Get models" },
-        { "Connect apps", "About connected apps" },
-        { "Usage", "Clear..." },
-        { "Hardware", "About power modes" },
-        { "Privacy", "Only allow requests from this device" },
-        { "Gateway", "About the Gateway" },
-        { "Updates", "Check now" },
+        { "Connect", "About connected apps" },
+        { "Work", "About agents' tasks" },
+        { "Monitor", "Requests so far" },
         { "Settings", "Reset to defaults..." },
         { "Help", "Copy diagnostics" },
     };
 
+    /// <summary>Redesign: the views inside a page (Connect's Other devices is the Gateway; Settings' Updates).</summary>
+    public static TheoryData<string, string, string> PageViews => new()
+    {
+        { "Connect", "Connections", "Add a connection..." },
+        { "Connect", "Other devices", "About the Gateway" },
+        { "Monitor", "Requests", "Search requests" },
+        { "Monitor", "Speed", "About benchmarks" },
+        { "Monitor", "Usage", "Clear..." },
+        { "Monitor", "Hardware", "About power modes" },
+        { "Monitor", "Activity", "Search activity" },
+        { "Settings", "Updates", "Check now" },
+        { "Settings", "Privacy", "Only allow requests from this device" },
+        { "Connect", "On this PC", "About connected apps" },
+        { "Settings", "Options", "Reset to defaults..." },
+    };
+
+    [Theory, MemberData(nameof(PageViews))]
+    public void EveryViewOpens(string page, string view, string control)
+    {
+        app.OpenPage(page, view);
+        AutomationElement? found = null;
+        for (int i = 0; i < 20 && found is null; i++)
+        {
+            Thread.Sleep(250);
+            found = AppUnderTest.Find(app.Window, control);
+            if (found is not null && found.Current.IsOffscreen && i < 19) found = null;
+        }
+        Assert.False(app.Process.HasExited, $"Gufo Manager closed while opening {page}, {view}. " + app.ErrorLog());
+        Assert.True(found is not null, $"\"{control}\" not found on {page}, {view}. {app.ErrorLog()}");
+    }
+
     [Theory, MemberData(nameof(Pages))]
     public void EveryPageOpens(string page, string control)
     {
-        if (page == "Server") app.OpenServerPage("Overview");
+        if (page == "Run") app.OpenServerPage("Overview");
         var tab = AppUnderTest.Find(app.Window, page, ControlType.TabItem);
         Assert.NotNull(tab);
-        ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        app.OpenPage(page);
         AutomationElement? found = null;
         for (int i = 0; i < 20 && found is null; i++)
         {
@@ -220,12 +381,12 @@ public class SmokeTests(AppUnderTest app)
         Assert.True(((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected);
     }
 
-    /// <summary>The Server page's sub-pages, and a control on each (0.28.0: Benchmarks and Test chat).</summary>
+    /// <summary>The Run page's sub-pages, and a control on each (0.28.0: Benchmarks and Test chat).</summary>
     public static TheoryData<string, string> ServerPages => new()
     {
         { "Benchmarks", "Measure speed" },
         { "Test chat", "New chat" },
-        { "Overview", "Add a server..." },
+        { "Overview", "Search installed models" },
     };
 
     [Theory, MemberData(nameof(ServerPages))]

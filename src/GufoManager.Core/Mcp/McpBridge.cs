@@ -12,7 +12,7 @@ namespace GufoManager.Core.Mcp;
 /// </summary>
 public sealed class DirectoryFileTools(string serversJsonPath) : IMcpTools
 {
-    public const string NotRunning = "Gufo Manager isn't running (or its MCP endpoint is turned off in Settings)";
+    public const string NotRunning = "Gufo Manager isn't running (or its agent tools are turned off on its Connect page)";
 
     public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct) => Task.FromResult(Call(name));
 
@@ -37,11 +37,11 @@ public sealed class DirectoryFileTools(string serversJsonPath) : IMcpTools
         }
         var note = $"{NotRunning}. This is the list it last wrote ({(string?)doc["updated"] ?? "time unknown"}); " +
                    "servers shown as running may have stopped since.";
-        if (name == "list_profiles")
+        if (name == "list_groups")
             return new McpToolResult(note + "\n\n" + new JsonObject
             {
-                ["activeProfile"] = doc["activeProfile"]?.DeepClone(),
-                ["profiles"] = doc["profiles"]?.DeepClone() ?? new JsonArray(),
+                ["activeGroup"] = doc["activeGroup"]?.DeepClone(),
+                ["groups"] = doc["groups"]?.DeepClone() ?? new JsonArray(),
             }.ToJsonString(McpJson.Indented));
         return new McpToolResult(note + "\n\n" + text);
     }
@@ -57,6 +57,16 @@ public static class McpJson
 
     /// <summary>One line, quotes and apostrophes as they are (still valid JSON).</summary>
     public static readonly JsonSerializerOptions Compact = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+}
+
+/// <summary>
+/// The tools for a connection's key when the Gateway doesn't answer it: nothing, because servers.json lists every model
+/// and this connection may be limited to some.
+/// </summary>
+public sealed class NoGatewayTools : IMcpTools
+{
+    public Task<McpToolResult> CallAsync(string name, JsonObject arguments, CancellationToken ct) => Task.FromResult(McpToolResult.Error(
+        "Gufo Manager didn't accept this. It may be closed, its Gateway may be off, or this connection was paused or removed (Gufo Manager's Connect page)."));
 }
 
 /// <summary>
@@ -76,6 +86,23 @@ public sealed class McpBridge(Uri? endpoint, McpServer fallback, HttpClient http
             JsonNode? Get(string key) => s.FirstOrDefault(kv => string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
             if (Get("McpTokenRequired") is not JsonValue r || r.GetValueKind() != JsonValueKind.True) return null;
             return Get("McpToken") is JsonValue t && t.GetValueKind() == JsonValueKind.String && (string?)t is { Length: > 0 } v ? v : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    /// <summary>A connection's key, set in the agent's own entry for "GufoManager.exe --mcp". Then the Gateway answers, held to that connection's groups.</summary>
+    public const string KeyVariable = "GUFO_MANAGER_KEY";
+
+    /// <summary>The Gateway's MCP address from settings.json (null while the Gateway is off).</summary>
+    public static Uri? GatewayFrom(string settingsPath)
+    {
+        try
+        {
+            if (JsonNode.Parse(File.ReadAllText(settingsPath)) is not JsonObject s) return null;
+            JsonNode? Get(string key) => s.FirstOrDefault(kv => string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
+            if (Get(nameof(Settings.AppSettings.GatewayEnabled)) is not JsonValue on || on.GetValueKind() != JsonValueKind.True) return null;
+            var port = Get(nameof(Settings.AppSettings.GatewayPort)) is JsonValue p && p.TryGetValue<int>(out var n) && McpSettings.ValidPort(n) ? n : new Settings.AppSettings().GatewayPort;
+            return new($"http://127.0.0.1:{port}/mcp");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }

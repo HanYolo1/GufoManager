@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, fresh-redesign]
 
 permissions:
   contents: read
@@ -41,6 +41,12 @@ jobs:
       # C:\Gufo, C:\llm or running processes, so no tests are filtered out.
       - name: Test
         run: dotnet test tests/GufoManager.Tests -c Release --no-build --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+
+      # The runner's screen is about 1024 wide, which would cut the wide pictures.
+      - name: Larger screen for the pictures
+        continue-on-error: true
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
       # Starts the built app as a test copy against tests/FakeGufo (no real Gufo, no servers) and opens every page
       # through UI Automation.

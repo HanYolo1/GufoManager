@@ -23,7 +23,7 @@ public sealed class KnownGoodInfo
 
 /// <summary>
 /// 0.35.0: the known-good setup, one saved state to come back to after a change goes wrong: the settings (servers,
-/// options, profiles), the Gufo version and the installed models' files. It's kept in &lt;app data&gt;\known-good\
+/// options, groups), the Gufo version and the installed models' files. It's kept in &lt;app data&gt;\known-good\
 /// &lt;version&gt;-&lt;yyyyMMdd-HHmmss&gt; (the same folder naming as <see cref="SettingsBackups"/>, so its
 /// settings.json goes back through the same restore); marking a new one replaces it.
 /// </summary>

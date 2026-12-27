@@ -12,31 +12,27 @@ namespace GufoManager.Tests;
 public class GatewayTests
 {
     private static GatewayServer Text(bool running = true, int port = 8080) =>
-        new("text", "Text model", "llm", $"http://127.0.0.1:{port}/v1", running ? "Qwen4-35B-A3B" : "", "qwen4-35b-a3b-q4", running);
+        new("text", "Text model", "llm", $"http://127.0.0.1:{port}/v1", running ? "Qwen4-35B-A3B" : "", "qwen4-35b-a3b-q4", running, false, "best");
     private static GatewayServer Small(bool running = true) =>
-        new("text-2", "Small text", "llm", "http://127.0.0.1:8090/v1", running ? "Qwen4-4B" : "", "qwen4-4b-q4", running);
+        new("text-2", "Small text", "llm", "http://127.0.0.1:8090/v1", running ? "Qwen4-4B" : "", "qwen4-4b-q4", running, false, "fast");
 
-    private static TaskProfile Coding() => new()
-    {
-        Id = "coding", Name = "Coding", Servers = { "text", "text-2" },
-        Aliases = { ["best"] = "text", ["fast"] = "text-2" },
-    };
+    private static ModelGroup Coding() => new() { Id = "coding", Name = "Coding", Models = { "text", "text-2" } };
 
-    private static GatewaySnapshot Now(TaskProfile? active, params GatewayServer[] servers)
+    private static GatewaySnapshot Now(ModelGroup? active, params GatewayServer[] servers)
     {
-        var voice = new TaskProfile { Id = "voice", Name = "Voice", Aliases = { ["voice"] = "tts" } };
-        return new GatewaySnapshot(servers, active, active is null ? new[] { voice } : new[] { active, voice });
+        var voice = new ModelGroup { Id = "voice", Name = "Voice" };
+        return new GatewaySnapshot(servers, active is null ? Array.Empty<ModelGroup>() : new[] { active }, active is null ? new[] { voice } : new[] { active, voice });
     }
 
     [Fact]
-    public void Aliases_of_the_active_profile_and_real_names_route_to_the_server_by_its_served_name()
+    public void Setup_names_and_real_names_route_to_the_server_by_its_served_name()
     {
         var now = Now(Coding(), Text(), Small());
         var best = GatewayRouter.Resolve("best", now);
-        Assert.Equal(("Text model", "Qwen4-35B-A3B", "best"), (best.Server!.Name, best.Model, best.Alias));
+        Assert.Equal(("Text model", "Qwen4-35B-A3B"), (best.Server!.Name, best.Model));
         Assert.Equal("Small text", GatewayRouter.Resolve("FAST", now).Server!.Name);
         var real = GatewayRouter.Resolve("qwen4-35b-a3b-q4", now);
-        Assert.Equal(("Text model", "Qwen4-35B-A3B", (string?)null), (real.Server!.Name, real.Model, real.Alias));
+        Assert.Equal(("Text model", "Qwen4-35B-A3B"), (real.Server!.Name, real.Model));
         Assert.Equal("Qwen4-4B", GatewayRouter.Resolve("Qwen4-4B", Now(null, Text(), Small())).Model);
     }
 
@@ -45,7 +41,7 @@ public class GatewayTests
     {
         var none = GatewayRouter.Resolve(null, Now(Coding(), Text()));
         Assert.Equal(400, none.Status);
-        Assert.Contains("Available now: best, Qwen4-35B-A3B", none.Error);
+        Assert.Contains("Available now: best", none.Error);
 
         var unknown = GatewayRouter.Resolve("gpt-4o", Now(Coding(), Text()));
         Assert.Equal(404, unknown.Status);
@@ -56,20 +52,20 @@ public class GatewayTests
         Assert.Contains("\"fast\" (Small text) isn't running", stopped.Error);
 
         Assert.Contains("isn't running", GatewayRouter.Resolve("qwen4-4b-q4", Now(null, Text(), Small(running: false))).Error);
-        Assert.Contains("task profile \"Voice\", which isn't the active one", GatewayRouter.Resolve("voice", Now(Coding(), Text())).Error);
-        // Without an active profile, aliases don't apply.
-        Assert.False(GatewayRouter.Resolve("best", Now(null, Text())).Ok);
+        Assert.Equal(404, GatewayRouter.Resolve("voice", Now(Coding(), Text())).Status);   // old aliases mean nothing now
+        // A setup's name works without an active group too.
+        Assert.True(GatewayRouter.Resolve("best", Now(null, Text())).Ok);
         Assert.Contains("No Gufo servers are running", GatewayRouter.Resolve("x", Now(null, Text(running: false))).Error);
     }
 
     [Fact]
-    public void The_model_list_names_aliases_and_running_models()
+    public void The_model_list_names_running_setups_by_their_names()
     {
         var list = JsonNode.Parse(GatewayRouter.ModelList(Now(Coding(), Text(), Small(running: false))))!;
         var ids = list["data"]!.AsArray().Select(d => (string?)d!["id"]).ToList();
-        Assert.Equal(new[] { "best", "Qwen4-35B-A3B" }, ids);
+        Assert.Equal(new[] { "best" }, ids);
         Assert.Equal("Text model", (string?)list["data"]![0]!["gufo_server"]);
-        Assert.Equal(true, (bool?)list["data"]![0]!["gufo_alias"]);
+        Assert.Null(list["data"]![0]!["gufo_alias"]);
         Assert.Equal(true, (bool?)list["data"]![0]!["gufo_running"]);
     }
 
@@ -78,28 +74,25 @@ public class GatewayTests
     {
         var now = Now(Coding(), Text(), Small(running: false));
         var list = JsonNode.Parse(GatewayRouter.ModelList(now, startable: true))!["data"]!.AsArray();
-        Assert.Equal(new[] { "best", "fast", "Qwen4-35B-A3B", "qwen4-4b-q4" }, list.Select(d => (string?)d!["id"]));
-        Assert.Equal(new bool?[] { true, false, true, false }, list.Select(d => (bool?)d!["gufo_running"]));
+        Assert.Equal(new[] { "best", "fast" }, list.Select(d => (string?)d!["id"]));
+        Assert.Equal(new bool?[] { true, false }, list.Select(d => (bool?)d!["gufo_running"]));
         // Each listed stopped name is one a request may start.
         Assert.NotNull(GatewayRouter.Resolve("fast", now).Startable);
         Assert.NotNull(GatewayRouter.Resolve("qwen4-4b-q4", now).Startable);
-        // A stopped server outside the task profile isn't listed.
+        // A stopped server outside the group isn't listed.
         var other = new GatewayServer("img", "Images", "image", "http://127.0.0.1:8100/v1", "", "flux-q4", false);
         var ids = JsonNode.Parse(GatewayRouter.ModelList(Now(Coding(), Text(), other), startable: true))!["data"]!.AsArray().Select(d => (string?)d!["id"]);
         Assert.DoesNotContain("flux-q4", ids);
-        // Without an active task profile, nothing stopped.
+        // Without an active group, nothing stopped.
         Assert.Single(JsonNode.Parse(GatewayRouter.ModelList(Now(null, Text(), Small(running: false)), startable: true))!["data"]!.AsArray());
     }
 
     [Fact]
-    public void Alias_names_are_checked_and_removed_with_their_server()
+    public void A_removed_server_leaves_its_groups()
     {
-        Assert.True(GatewayRouter.ValidAlias("code-1.5_b"));
-        Assert.False(GatewayRouter.ValidAlias("has space"));
-        Assert.False(GatewayRouter.ValidAlias(""));
         var p = Coding();
-        ProfileSwitch.Forget(new[] { p }, "text-2");
-        Assert.Equal(new[] { "best" }, p.Aliases.Keys);
+        ModelGroups.Forget(new[] { p }, "text-2");
+        Assert.Equal(new[] { "text" }, p.Models);
     }
 
     private static McpHttpHost.Head H(string type, string method = "POST", string target = "/v1/chat/completions", string? host = "127.0.0.1:41100", string? origin = null)
@@ -254,7 +247,7 @@ public class GatewayTests
         await Task.Delay(100);
         lock (records)
         {
-            Assert.Contains(records, r => r is { Status: 200, Alias: "best", ServedBy: "Text model", Model: "Qwen4-35B-A3B" } && r.FirstByteMilliseconds is not null);
+            Assert.Contains(records, r => r is { Status: 200, Asked: "best", ServedBy: "Text model", Model: "Qwen4-35B-A3B" } && r.FirstByteMilliseconds is not null);
             Assert.Contains(records, r => r is { Status: 503, Asked: "fast", ServedBy: null });
         }
     }
@@ -281,17 +274,17 @@ public class GatewayTests
     }
 
     [Fact]
-    public void Only_a_stopped_server_of_the_task_profile_may_be_started()
+    public void Only_a_stopped_server_of_the_task_group_may_be_started()
     {
         var stopped = GatewayRouter.Resolve("fast", Now(Coding(), Text(), Small(running: false)));
         Assert.Equal("text-2", stopped.Startable?.Id);
         Assert.Equal("text-2", GatewayRouter.Resolve("qwen4-4b-q4", Now(Coding(), Text(), Small(running: false))).Startable?.Id);
-        var notInProfile = new TaskProfile { Id = "c", Name = "Chat", Servers = { "text" } };
-        Assert.Null(GatewayRouter.Resolve("qwen4-4b-q4", Now(notInProfile, Text(), Small(running: false))).Startable);
+        var notInGroup = new ModelGroup { Id = "c", Name = "Chat", Models = { "text" } };
+        Assert.Null(GatewayRouter.Resolve("qwen4-4b-q4", Now(notInGroup, Text(), Small(running: false))).Startable);
         Assert.Null(GatewayRouter.Resolve("qwen4-4b-q4", Now(null, Text(), Small(running: false))).Startable);
     }
 
-    /// <summary>Another server of the same model as Text, outside the Coding profile, listed before it (as on the user's PC).</summary>
+    /// <summary>Another server of the same model as Text, outside the Coding group, listed before it (as on the user's PC).</summary>
     private static GatewayServer Rag() => new("rag", "Search/RAG text", "llm", "http://127.0.0.1:8095/v1", "", "qwen4-35b-a3b-q4", false);
 
     [Fact]
@@ -310,12 +303,12 @@ public class GatewayTests
                 var route = GatewayRouter.Resolve(name, now);
                 Assert.True(route.Ok || route.Startable is not null, $"{name}: {route.Error}");
             }
-        // The profile's server is the one started, not the other server of that model.
+        // The group's server is the one started, not the other server of that model.
         Assert.Equal("text", GatewayRouter.Resolve("qwen4-35b-a3b-q4", snapshots[0]).Startable?.Id);
-        // Asked for by a model only a server outside the profile has: says why it won't start.
+        // Asked for by a model only a server outside the group has: says why it won't start.
         var outside = GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(Coding(), Rag()));
         Assert.Null(outside.Startable);
-        Assert.Contains("isn't in task profile \"Coding\"", outside.Error);
+        Assert.Contains("only models of group \"Coding\"", outside.Error);
     }
 
     [Fact]
@@ -333,17 +326,17 @@ public class GatewayTests
             Assert.Null(route.Startable);
             Assert.Contains("isn't installed", route.Error);
         }
-        // Another server of that model in the profile that is installed wins.
-        var both = new TaskProfile { Id = "c", Name = "Coding", Servers = { "text", "rag" } };
+        // Another server of that model in the group that is installed wins.
+        var both = new ModelGroup { Id = "c", Name = "Coding", Models = { "text", "rag" } };
         Assert.Equal("rag", GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(both, missing, Rag())).Startable?.Id);
     }
 
     [Fact]
-    public void Any_of_your_servers_lists_and_starts_those_outside_the_profile_too()
+    public void Any_of_your_servers_lists_and_starts_those_outside_the_group_too()
     {
         // Rag isn't in Coding: listed and startable only with "Any of your servers".
-        var profileOnly = Now(Coding(), Text(running: true), Rag());
-        Assert.DoesNotContain("qwen4-35b-a3b-q4", GatewayRouter.Names(profileOnly, startable: true).Where(n => !n.Server.Running).Select(n => n.Name));
+        var groupOnly = Now(Coding(), Text(running: true), Rag());
+        Assert.DoesNotContain("qwen4-35b-a3b-q4", GatewayRouter.Names(groupOnly, startable: true).Where(n => !n.Server.Running).Select(n => n.Name));
         Assert.Null(GatewayRouter.Resolve("qwen4-35b-a3b-q4", Now(Coding(), Rag())).Startable);
         var any = Now(Coding(), Rag()) with { StartAny = true };
         Assert.Contains("qwen4-35b-a3b-q4", GatewayRouter.Names(any, startable: true).Select(n => n.Name));
@@ -376,7 +369,7 @@ public class GatewayTests
     }
 
     [Fact]
-    public async Task A_stopped_profile_server_is_started_and_a_streaming_app_gets_keep_alive_lines_meanwhile()
+    public async Task A_stopped_group_server_is_started_and_a_streaming_app_gets_keep_alive_lines_meanwhile()
     {
         using var gufo = new FakeGufo();
         var (gw, starts) = StartingGateway(gufo);
@@ -417,6 +410,80 @@ public class GatewayTests
             var off = await http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json"));
             Assert.Contains("isn't running", await off.Content.ReadAsStringAsync());
         }
+    }
+
+    [Fact]
+    public async Task A_model_held_for_a_stop_gets_no_new_request_and_a_busy_one_cant_be_held()
+    {
+        using var gufo = new FakeGufo();
+        bool running = true;
+        int starts = 0, looks = 0;
+        using var gw = new GatewayHost(0, _ => { Interlocked.Increment(ref looks); return Task.FromResult(Now(Coding(), Text(running, gufo.Port))); })
+        {
+            StartOnDemand = (_, _, _) => { Interlocked.Increment(ref starts); running = true; return Task.FromResult<string?>(null); },
+        };
+        gw.Start();
+        using var http = new HttpClient();
+        Task<HttpResponseMessage> Send() => http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions",
+            new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json"));
+
+        Assert.True(gw.TryHold("text"));
+        Assert.False(gw.TryHold("text"));   // one stop at a time
+        var waiting = Send();
+        await Task.Delay(400);
+        Assert.False(waiting.IsCompleted);
+        Assert.Empty(gufo.Requests);        // nothing reached the model that is being stopped
+        running = false;                    // it stopped: the request starts it again instead of failing
+        var res = await waiting.WaitAsync(TimeSpan.FromSeconds(2)).ContinueWith(t => t.IsCompletedSuccessfully ? t.Result : null);
+        Assert.Null(res);                   // still held until the stop is over
+        gw.Unhold("text");
+        Assert.Equal(HttpStatusCode.OK, (await waiting).StatusCode);
+        Assert.Equal(1, starts);
+        for (int i = 0; i < 50 && gw.InFlightFor("text") > 0; i++) await Task.Delay(20);
+        Assert.Equal(0, gw.InFlightFor("text"));
+        Assert.True(gw.TryHold("text"));    // free again
+
+        // Stopped to make room for another: the request that waited is told so, and doesn't start it again.
+        // It looks who answers when it comes in, and again each time it waited: a second look means it's really held.
+        int before = Volatile.Read(ref looks);
+        var second = Send();
+        for (int i = 0; i < 500 && Volatile.Read(ref looks) < before + 2; i++) await Task.Delay(20);
+        Assert.True(Volatile.Read(ref looks) >= before + 2);
+        running = false;
+        gw.Unhold("text", "Gemma");
+        var refused = await second;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
+        Assert.Contains("stopped to make room for Gemma", await refused.Content.ReadAsStringAsync());
+        Assert.Equal(1, starts);
+    }
+
+    [Fact]
+    public async Task A_request_counts_for_its_model_until_the_answer_ends_even_when_the_app_hangs_up()
+    {
+        var open = new TaskCompletionSource();
+        var connected = new TaskCompletionSource();
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var server = Task.Run(async () => { using var c = await listener.AcceptTcpClientAsync(); connected.TrySetResult(); await open.Task; });
+        try
+        {
+            using var gw = new GatewayHost(0, _ => Task.FromResult(Now(Coding(), Text(true, port))));
+            gw.Start();
+            using var http = new HttpClient();
+            using var cts = new CancellationTokenSource();
+            var call = http.PostAsync(GatewayHost.Url(gw.Port) + "/chat/completions", new StringContent("""{"model":"best"}""", Encoding.UTF8, "application/json"), cts.Token);
+            for (int i = 0; i < 100 && gw.InFlightFor("text") == 0; i++) await Task.Delay(20);
+            Assert.Equal(1, gw.InFlightFor("text"));
+            Assert.False(gw.TryHold("text"));
+            await connected.Task.WaitAsync(TimeSpan.FromSeconds(20));   // cancelled before that, nobody ever connects
+            cts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+            for (int i = 0; i < 100 && gw.InFlightFor("text") > 0; i++) await Task.Delay(20);
+            Assert.Equal(0, gw.InFlightFor("text"));
+            Assert.True(gw.TryHold("text"));
+        }
+        finally { open.TrySetResult(); listener.Stop(); try { await server; } catch (Exception ex) when (ex is SocketException or ObjectDisposedException) { } }
     }
 
     [Fact]
@@ -764,7 +831,7 @@ public class GatewayTests
         using var http = new HttpClient();
         http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "gm-test-key");
         var models = JsonNode.Parse(await http.GetStringAsync($"http://{lan}:{gw.Port}/v1/models"))!["data"]!.AsArray();
-        Assert.Contains(models, m => (string?)m!["id"] == "qwen4-35b-a3b-q4" && (bool?)m["gufo_running"] == false);
+        Assert.Contains(models, m => (string?)m!["id"] == "best" && (bool?)m["gufo_running"] == false);
         using var res = await http.PostAsync($"http://{lan}:{gw.Port}/v1/chat/completions",
             new StringContent("""{"model":"qwen4-35b-a3b-q4","messages":[]}""", Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);

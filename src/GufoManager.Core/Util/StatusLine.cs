@@ -40,7 +40,7 @@ public static class StatusLine
 
         var parts = new List<string>
         {
-            f.Running switch { 0 => "no servers running", 1 => "1 server running", var n => $"{n} servers running" },
+            f.Running switch { 0 => "no models running", 1 => "1 model running", var n => $"{n} models running" },
         };
         if (f.FreeBytes is { } b) parts.Add($"{MemoryPlan.Gb(b)} free");
         var updates = new[] { f.GufoUpdate is null ? null : "Gufo " + f.GufoUpdate, f.AppUpdate is null ? null : "Gufo Manager " + f.AppUpdate }.OfType<string>().ToList();

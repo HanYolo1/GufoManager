@@ -121,6 +121,9 @@ public sealed class SettingsStore
     /// <summary>Set by <see cref="Load"/> when there was no settings.json yet: Gufo Manager's first start here.</summary>
     public bool IsNew { get; private set; }
 
+    /// <summary>Set by <see cref="Load"/>: what became of older switches for agents, a line each for Activity.</summary>
+    public IReadOnlyList<string> AccessChanges { get; private set; } = Array.Empty<string>();
+
     public AppSettings Load()
     {
         MoveToLocal();
@@ -154,6 +157,7 @@ public sealed class SettingsStore
         }
         else FillBlankFolders(s, Machine, PathVariable);
         if (s.Servers.Count == 0) s.Servers.Add(DefaultTextServer());
+        AccessChanges = Mcp.AgentAccess.Migrate(s);
         return s;
     }
 
@@ -247,7 +251,7 @@ public sealed class SettingsStore
         Id = "text",
         Name = "Text model",
         Kind = ServerKind.Llm,
-        Model = "",          // the first installed text model is picked when the Server page lists them
+        Model = "",          // the first installed text model is picked when the Run page lists them
         Port = 8080,
         // Context, sessions and the speed-up are left to Gufo (its recommended setup).
     };

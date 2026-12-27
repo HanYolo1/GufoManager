@@ -44,29 +44,18 @@ public sealed partial class GatewayDeviceRow(string address, bool invalid = fals
 /// <summary>One recent request (no content).</summary>
 public sealed record GatewayRequestRow(string Time, string App, string Asked, string Answer, string Took, bool Failed);
 
-/// <summary>One alias of the profile being edited.</summary>
-public sealed partial class GatewayAliasRow(string name, string serverId, IReadOnlyList<ServerChoice> servers) : ObservableObject
-{
-    public string Name { get; } = name;
-    public IReadOnlyList<ServerChoice> Servers { get; } = servers;
-    [ObservableProperty] private string _serverId = serverId;
-    public event Action? Changed;
-    partial void OnServerIdChanged(string value) => Changed?.Invoke();
-}
-
-public sealed record ServerChoice(string Id, string Name);
 public sealed record GatewayWait(int Seconds, string Text) { public override string ToString() => Text; }
 public sealed record GatewayIdle(int Minutes, string Text) { public override string ToString() => Text; }
 
 /// <summary>
-/// 0.45.0: the Gateway page. Off: one card that says what it is, with "Turn on". On: the address, the names apps can
-/// use now, the aliases of each task profile, and the last requests (in memory only, no content).
+/// 0.45.0: Connect > Other devices. Off: one card that says what it is, with "Turn on". On: the address, the names apps can
+/// use now, and the last requests (in memory only, no content).
 /// </summary>
 public sealed partial class GatewayViewModel : ObservableObject
 {
     private readonly AppHost _host;
     private readonly Func<GatewaySnapshot> _snapshot;
-    private readonly Func<GatewayServer, int, CancellationToken, Task<string?>> _start;
+    private readonly Func<GatewayServer, GatewayCaller, CancellationToken, Task<string?>> _start;
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private GatewayHost? _gateway;
@@ -77,26 +66,19 @@ public sealed partial class GatewayViewModel : ObservableObject
     [ObservableProperty] private string _address = "";
     [ObservableProperty] private string _activeText = "";
     [ObservableProperty] private string _portText = "";
-    [ObservableProperty] private string _aliasProfile = "";
-    [ObservableProperty] private string _newAlias = "";
-    [ObservableProperty] private ServerChoice? _newAliasServer;
-    [ObservableProperty] private string _aliasMessage = "";
     [ObservableProperty] private string _copiedText = "";
 
     public ObservableCollection<GatewayNameRow> Names { get; } = new();
     public ObservableCollection<GatewayRequestRow> Recent { get; } = new();
-    public ObservableCollection<string> Profiles { get; } = new();
-    public ObservableCollection<GatewayAliasRow> Aliases { get; } = new();
-    public ObservableCollection<ServerChoice> ProfileServers { get; } = new();
-    public bool HasProfiles => Profiles.Count > 0;
     public bool HasRecent => Recent.Count > 0;
     /// <summary>Review fix: no names yet (no server running): the page says what to do instead of an empty list.</summary>
     public bool NoNames => Names.Count == 0;
 
-    public GatewayViewModel(AppHost host, Func<GatewaySnapshot> snapshot, Func<GatewayServer, int, CancellationToken, Task<string?>> start)
+    public GatewayViewModel(AppHost host, Func<GatewaySnapshot> snapshot, Func<GatewayServer, GatewayCaller, CancellationToken, Task<string?>> start)
     {
         _host = host; _snapshot = snapshot; _start = start;
-        _timer.Tick += (_, _) => { RefreshNames(); RefreshNetworkStatus(); };
+        _timer.Tick += (_, _) => { RefreshNames(); RefreshNetworkStatus(); RefreshConnections(); };
+        RefreshConnections();
         System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (_, _) => _ui.BeginInvoke(NetworkChanged);
         PortText = host.Settings.GatewayPort.ToString(CultureInfo.InvariantCulture);
         _startOnDemand = host.Settings.GatewayStartOnDemand;
@@ -105,8 +87,6 @@ public sealed partial class GatewayViewModel : ObservableObject
         _idleChoice = IdleChoices.FirstOrDefault(c => c.Minutes == host.Settings.GatewayIdleMinutes) ?? IdleChoices[1];
         _setting = true;
         NetworkOn = host.Settings.GatewayNetwork; OwnNetwork = host.Settings.GatewayOwnNetwork; RequireKey = host.Settings.GatewayRequireKey;
-        _mcpForDevices = host.Settings.GatewayMcp;
-        _mcpControlForDevices = host.Settings.GatewayMcpControl;
         _setting = false;
         foreach (var r in host.Settings.GatewayRanges) Ranges.Add(new GatewayRangeRow(r));
         foreach (var b in host.Settings.GatewayBlocked.Distinct())
@@ -133,14 +113,13 @@ public sealed partial class GatewayViewModel : ObservableObject
     public bool HasDeviceUrls => DeviceUrls.Count > 0;
     public bool AnyDhcp => DeviceUrls.Any(u => u.Dhcp);
     /// <summary>The sidebar's dot while other devices may use the Gateway.</summary>
-    public string NavBadge => IsOn && NetworkOn ? "•" : "";
-    public string NavBadgeTip => IsOn && NetworkOn ? "Other devices can use your models through the Gateway" : "";
+    public string NavBadge => Waiting > 0 ? Waiting.ToString(CultureInfo.CurrentCulture) : IsOn && NetworkOn ? "•" : "";
+    public string NavBadgeTip => Waiting > 0 ? "A new connection waits for your OK" : IsOn && NetworkOn ? "Other devices can use your models through the Gateway" : "";
     private int _refused;
     private readonly HashSet<string> _refusedFrom = new();
     private DispatcherTimer? _refusedTimer;
     [ObservableProperty] private string _rangeMessage = "";
     [ObservableProperty] private string _ownNetworksText = "";
-    [ObservableProperty] private string _keyText = "";
     public ObservableCollection<GatewayRangeRow> Ranges { get; } = new();
     /// <summary>0.65.0: devices seen since Gufo Manager started, and blocked ones.</summary>
     public ObservableCollection<GatewayDeviceRow> Devices { get; } = new();
@@ -202,59 +181,10 @@ public sealed partial class GatewayViewModel : ObservableObject
     public bool HasRanges => Ranges.Count > 0;
     public bool ShowKey => NetworkOn && RequireKey;
 
-    /// <summary>Who may come in from other devices, as Settings say; the key only when it's asked for.</summary>
-    public static NetworkAccess Access(Core.Settings.AppSettings s) => new()
-    {
-        OwnNetwork = s.GatewayOwnNetwork,
-        Ranges = s.GatewayRanges.Select(e => IpRange.FromEntry(e).Range).OfType<IpRange>().ToList(),
-        Blocked = s.GatewayBlocked.Select(NetworkAccess.BlockKey).OfType<string>().ToHashSet(),
-        Key = s.GatewayKey,
-        RequireKey = s.GatewayRequireKey,
-        Mcp = s.GatewayMcp && s.McpEnabled,
-        McpControl = s.GatewayMcpControl && s.McpControl,
-    };
+    public NetworkAccess AccessNow => NetworkAccess.From(_host.Settings, _host.Connections.Data.ExistingKeyHash);
 
     /// <summary>0.62.0: answers MCP requests from other devices (set by the main view model).</summary>
-    public Func<string, string, bool, CancellationToken, Task<string?>>? McpForOthers { get; set; }
-
-    /// <summary>0.62.0: allowed devices may also start, stop and switch through MCP.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(McpControlNote))] private bool _mcpControlForDevices;
-
-    /// <summary>Why control isn't in effect though ticked (key off, or MCP control off in Settings); empty when it is.</summary>
-    public string McpControlNote => !McpForDevices || !McpControlForDevices ? ""
-        : !RequireKey ? "Not in effect: it needs Require a key on."
-        : !_host.Settings.McpControl ? "Not in effect: turn on starting and stopping for agent tools in Settings."
-        : "";
-
-    partial void OnMcpControlForDevicesChanged(bool value)
-    {
-        if (_setting) return;
-        if (value && !Shell.ConfirmRisky("Devices with the Gateway's key will be able to start and stop your servers and switch profiles through MCP. " +
-                "Gufo Manager's memory check and busy checks still apply, and each action is written to Activity. Allow it?", "Gateway: other devices"))
-        {
-            _setting = true; McpControlForDevices = false; _setting = false;
-            return;
-        }
-        _host.Settings.GatewayMcpControl = value;
-        _host.Save();
-        AccessChanged();
-        _host.Activity.Record(value ? "Gateway: other devices with the key can start, stop and switch through MCP" : "Gateway: other devices can no longer start, stop or switch through MCP");
-    }
-
-    /// <summary>0.62.0: allowed devices may read Gufo Manager's MCP tools through the Gateway.</summary>
-    [ObservableProperty] private bool _mcpForDevices;
-
-    partial void OnMcpForDevicesChanged(bool value)
-    {
-        OnPropertyChanged(nameof(McpControlNote));
-        if (_setting) return;
-        _host.Settings.GatewayMcp = value;
-        _host.Save();
-        AccessChanged();
-        // 0.62.0 review: logged whether or not other devices are allowed right now, like the control setting.
-        _host.Activity.Record((value ? "Gateway: other devices can read the MCP tools" : "Gateway: other devices can no longer use the MCP tools") +
-            (NetworkOn ? "" : " (other devices aren't allowed right now)"));
-    }
+    public Func<string, GatewayCaller, bool, string, CancellationToken, Task<string?>>? McpForOthers { get; set; }
 
     partial void OnIsOnChanged(bool value) { OnPropertyChanged(nameof(NavBadge)); OnPropertyChanged(nameof(NavBadgeTip)); }
 
@@ -266,7 +196,7 @@ public sealed partial class GatewayViewModel : ObservableObject
                 "Devices on the networks you allow can then use the models running here, through the Gateway's port " +
                 $"({_host.Settings.GatewayPort}). Your servers themselves stay on this PC only." +
                 (StartOnDemand ? (_host.Settings.GatewayStartAny ? " They can also start any of your stopped servers, because \"Start it when an app asks for it\" is on."
-                    : " They can also start a stopped server of the task profile, because \"Start it when an app asks for it\" is on.") : "") +
+                    : " They can also start a stopped server of the group, because \"Start it when an app asks for it\" is on.") : "") +
                 " Networks Windows calls Public are never trusted on their own.\n\n" +
                 (RequireKey ? "They need the Gateway's key, which you give them." : "No key is asked for: anyone on those networks can use your models and GPU.") +
                 "\n\nWindows may ask whether Gufo Manager may use the network: allow it for the networks you mean (Private, and your VPN's). Let other devices in?",
@@ -281,11 +211,11 @@ public sealed partial class GatewayViewModel : ObservableObject
             _setting = true; NetworkOn = !value; _setting = false;
             return;
         }
-        if (value && RequireKey) EnsureKey();
         _host.Settings.GatewayNetwork = value;
         _host.Save();
         Apply();
-        _host.Activity.Record(value ? $"Gateway: other devices allowed ({Access(_host.Settings).Describe()}{(RequireKey ? ", with the key" : ", no key")})" : "Gateway: other devices no longer allowed");
+        RefreshConnections();
+        _host.Activity.Record(value ? $"Gateway: other devices allowed ({AccessNow.Describe()}{(RequireKey ? ", with the key" : ", no key")})" : "Gateway: other devices no longer allowed");
     }
 
     partial void OnOwnNetworkChanged(bool value)
@@ -305,29 +235,17 @@ public sealed partial class GatewayViewModel : ObservableObject
             _setting = true; RequireKey = true; _setting = false;
             return;
         }
-        if (value) EnsureKey();
         _host.Settings.GatewayRequireKey = value;
         _host.Save();
         AccessChanged();
         if (NetworkOn) _host.Activity.Record(value ? "Gateway: other devices need the key" : "Gateway: other devices no longer need a key");
     }
 
-    private void EnsureKey()
-    {
-        if (string.IsNullOrEmpty(_host.Settings.GatewayKey)) { _host.Settings.GatewayKey = "gm-" + Core.Settings.AppSettings.NewMcpToken(); _host.Save(); }
-    }
-
     /// <summary>Who's allowed changed: the running Gateway uses it from the next request, and the page's lines follow.</summary>
-    /// <summary>0.62.0: agent tools or their control changed in Settings: other devices' MCP access follows at once.</summary>
-    public void McpSettingsChanged()
-    {
-        OnPropertyChanged(nameof(McpControlNote));
-        AccessChanged();
-    }
-
     private void AccessChanged()
     {
-        if (_gateway is { OnNetwork: true }) _gateway.Network = Access(_host.Settings);
+        RefreshConnections();
+        if (_gateway is { OnNetwork: true }) _gateway.Network = AccessNow;
         RefreshNetworkText();
     }
 
@@ -345,7 +263,7 @@ public sealed partial class GatewayViewModel : ObservableObject
 
         // Only addresses the allow-list accepts: another device using one that's refused would only get an error.
         var port = _host.Settings.GatewayPort;
-        var access = Access(_host.Settings);
+        var access = AccessNow;
         var rows = new List<GatewayAddressRow>();
         if (NetworkOn)
         {
@@ -357,6 +275,8 @@ public sealed partial class GatewayViewModel : ObservableObject
                 // 0.62.0: the MCP address, for an app on the other device that speaks MCP.
                 if (access.Mcp)
                     rows.Add(new GatewayAddressRow(access.McpControlInEffect ? "MCP" : "MCP (reading tools)", rows[0].Url[..^3] + "/mcp", rows[0].Dhcp));
+                if (access.RestInEffect)
+                    rows.Add(new GatewayAddressRow(access.McpControlInEffect ? "REST API" : "REST API (reading)", rows[0].Url[..^3] + "/gufo/v1", rows[0].Dhcp));
             }
         }
         if (!rows.SequenceEqual(DeviceUrls))
@@ -364,8 +284,7 @@ public sealed partial class GatewayViewModel : ObservableObject
             DeviceUrls.Clear(); foreach (var r in rows) DeviceUrls.Add(r);
             OnPropertyChanged(nameof(HasDeviceUrls)); OnPropertyChanged(nameof(AnyDhcp));
         }
-        var key = _host.Settings.GatewayKey ?? "";
-        KeyText = key.Length <= 10 ? key : key[..7] + new string('•', 12) + key[^4..];
+        OnPropertyChanged(nameof(HasExistingKey)); OnPropertyChanged(nameof(ExistingText));
     }
 
     [RelayCommand]
@@ -397,7 +316,7 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         LocalNetworks.Invalidate();
         RefreshNetworkText();
-        if (_gateway is { OnNetwork: true }) _gateway.Network = Access(_host.Settings);
+        if (_gateway is { OnNetwork: true }) _gateway.Network = AccessNow;
     }
 
     /// <summary>"Listening on your network · 2 devices connected now" (every 2 seconds while the page shows).</summary>
@@ -442,27 +361,6 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (NetworkOn) _host.Activity.Record($"Gateway: devices in {row.Text} no longer allowed");
     }
 
-    [RelayCommand]
-    private void CopyKey()
-    {
-        EnsureKey();
-        Shell.Copy(_host.Settings.GatewayKey!);
-        CopiedText = "Key copied. On the other device, paste it where the app asks for an API key.";
-    }
-
-    [RelayCommand]
-    private void NewKey()
-    {
-        if (!string.IsNullOrEmpty(_host.Settings.GatewayKey) &&
-            !Shell.ConfirmRisky("Devices using the current key stop getting answers until you give them the new one. Make a new key?", "Gateway: other devices"))
-            return;
-        _host.Settings.GatewayKey = "gm-" + Core.Settings.AppSettings.NewMcpToken();
-        _host.Save();
-        AccessChanged();
-        _host.Activity.Record("Gateway: a new key for other devices; the old one no longer works");
-        CopiedText = "New key made. Copy it to the devices you allow.";
-    }
-
     /// <summary>After each request, on the UI thread.</summary>
     public event Action<GatewayRecord>? Served;
 
@@ -478,10 +376,10 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         _host.Settings.GatewayStartOnDemand = value;
         _host.Save();
-        if (_gateway is not null) _gateway.StartOnDemand = value ? _start : null;
+        if (_gateway is not null) _gateway.OthersMayStart = value;
     }
     /// <summary>0.62.0: which stopped servers a request may start.</summary>
-    public static readonly string[] StartScopes = { "In the task profile", "Any of your servers" };
+    public static readonly string[] StartScopes = { "In the groups in use", "Any of your models" };
     public IReadOnlyList<string> StartScopeChoices => StartScopes;
     [ObservableProperty] private string _startScope = StartScopes[0];
 
@@ -491,7 +389,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (any == _host.Settings.GatewayStartAny) return;
         _host.Settings.GatewayStartAny = any;
         _host.Save();
-        _host.Activity.Record(any ? "Gateway: apps may start any of your servers" : "Gateway: apps may start only the task profile's servers");
+        _host.Activity.Record(any ? "Gateway: apps may start any of your models" : "Gateway: apps may start only models of the groups in use");
         RefreshNames();
     }
 
@@ -508,12 +406,14 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (!s.GatewayEnabled) { IsOn = false; Status = ""; return; }
         var gw = new GatewayHost(s.GatewayPort, ct => _ui.InvokeAsync(_snapshot, DispatcherPriority.Send, ct).Task);
         gw.Served += r => _ui.BeginInvoke(() => { Add(r); Served?.Invoke(r); });
-        gw.StartOnDemand = s.GatewayStartOnDemand ? _start : null;
+        gw.StartOnDemand = _start;
         gw.Mcp = McpForOthers;
-        // Security review: a key asked for but none stored (a restored or hand-edited file) gets one; until then the
-        // Gateway refuses every other device rather than letting them in without one.
-        if (s.GatewayNetwork && s.GatewayRequireKey) EnsureKey();
-        if (s.GatewayNetwork) gw.Network = Access(s);
+        // A key asked for but none stored refuses every device that isn't a connection.
+        gw.SharedKeyHash = _host.Connections.Data.ExistingKeyHash;
+        gw.Connections = _host.Connections.Data.Connections;
+        gw.OthersMayStart = s.GatewayStartOnDemand;
+        gw.ApprovalNeeded += (c, from) => _ui.BeginInvoke(() => AskApproval(c.Id, from));
+        if (s.GatewayNetwork) gw.Network = AccessNow;
         try
         {
             gw.Start();
@@ -536,6 +436,10 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     /// <summary>Requests being answered now (asked before Gufo Manager closes).</summary>
     public int InFlight => _gateway?.InFlight ?? 0;
+    public int InFlightFor(string id) => _gateway?.InFlightFor(id) ?? 0;
+    /// <summary>Keeps new requests for a server waiting while it's stopped; false when it's answering one now.</summary>
+    public bool TryHold(string id) => _gateway?.TryHold(id) ?? true;
+    public void Unhold(string id, string? stoppedFor = null) => _gateway?.Unhold(id, stoppedFor);
 
     [RelayCommand]
     private void TurnOn()
@@ -579,7 +483,6 @@ public sealed partial class GatewayViewModel : ObservableObject
     public void Shown(bool visible)
     {
         if (!visible) { _timer.Stop(); return; }
-        RefreshProfiles();
         RefreshNames();
         RefreshNetworkText();
         RefreshNetworkStatus();
@@ -589,17 +492,16 @@ public sealed partial class GatewayViewModel : ObservableObject
     private void RefreshNames()
     {
         var now = _snapshot();
-        ActiveText = now.ActiveProfile is { } p
-            ? $"Task profile: {p.Name}{(p.Id == _host.Settings.LastProfileId ? " (the one you last switched to)" : "")}. Its aliases work now."
-            : _host.Settings.Profiles.Count == 0 ? "No task profiles: apps use model names." : "No task profile is active (what runs matches none), so aliases don't work now; model names do.";
-        var rows = GatewayRouter.Names(now).Select(n => new GatewayNameRow(n.Name,
-            n.Alias ? $"alias → {n.Server.Name} ({n.Server.ServedModel})" : n.Server.Name)).ToList();
+        ActiveText = now.InUse.Count == 0 ? ""
+            : $"{(now.InUse.Count == 1 ? "Group" : "Groups")} in use: {string.Join(", ", now.InUse.Select(g => g.Name))}.";
+        var rows = GatewayRouter.Names(now).Select(n => new GatewayNameRow(n.Name, n.Server.Name)).ToList();
         if (!rows.SequenceEqual(Names)) { Names.Clear(); foreach (var r in rows) Names.Add(r); OnPropertyChanged(nameof(NoNames)); }
     }
 
     private void Add(GatewayRecord r)
     {
-        var app = r.From is { } from ? "device " + from : AppName(r.ClientPort);
+        var app = r.ConnectionName ?? (r.From is { } from ? "device " + from : AppName(r.ClientPort));
+        if (r.ConnectionId is { } known && r.Status is not (401 or 403)) Seen(known, r.Time);
         if (r.From is { } who && NetworkAccess.BlockKey(who) is { } key && !IsThisPc(key))
         {
             var dev = Devices.FirstOrDefault(d => d.Address == key);
@@ -618,7 +520,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         var answer = r.ServedBy is not null ? $"{r.ServedBy}{(r.Started ? ", started for it" : "")}{(r.Status == 200 ? "" : $" ({r.Status})")}" : $"refused ({r.Status})";
         var took = r.FirstByteMilliseconds is { } fb ? $"{r.Milliseconds / 1000.0:0.0} s (first part {fb / 1000.0:0.0} s)" : $"{r.Milliseconds / 1000.0:0.0} s";
         Recent.Insert(0, new GatewayRequestRow(r.Time.ToString("HH:mm:ss", CultureInfo.CurrentCulture), app,
-            r.Asked.Length == 0 ? r.Path : (r.Alias is null ? r.Asked : r.Asked + " (alias)"), r.Error is null ? answer : $"{answer}: {r.Error}", took, r.Status >= 400));
+            r.Asked.Length == 0 ? r.Path : r.Asked, r.Error is null ? answer : $"{answer}: {r.Error}", took, r.Status >= 400));
         while (Recent.Count > 30) Recent.RemoveAt(Recent.Count - 1);
         OnPropertyChanged(nameof(HasRecent));
     }
@@ -637,62 +539,5 @@ public sealed partial class GatewayViewModel : ObservableObject
         if (_apps.Count > 500) _apps.Clear();
         _apps[clientPort] = n;
         return n;
-    }
-
-    // ---- Aliases, edited per task profile
-
-    public void RefreshProfiles()
-    {
-        var names = _host.Settings.Profiles.Select(p => p.Name).ToList();
-        if (!names.SequenceEqual(Profiles)) { Profiles.Clear(); foreach (var n in names) Profiles.Add(n); }
-        if (!Profiles.Contains(AliasProfile)) AliasProfile = Profiles.FirstOrDefault() ?? "";
-        else LoadAliases();
-        OnPropertyChanged(nameof(HasProfiles));
-    }
-
-    partial void OnAliasProfileChanged(string value) => LoadAliases();
-
-    private TaskProfile? EditedProfile => _host.Settings.Profiles.FirstOrDefault(p => p.Name == AliasProfile);
-
-    private void LoadAliases()
-    {
-        Aliases.Clear(); ProfileServers.Clear(); AliasMessage = "";
-        if (EditedProfile is not { } p) return;
-        foreach (var id in p.Servers)
-            if (_host.Settings.Servers.FirstOrDefault(s => s.Id == id) is { } sp) ProfileServers.Add(new ServerChoice(sp.Id, sp.Name));
-        foreach (var (alias, id) in p.Aliases.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            var row = new GatewayAliasRow(alias, id, ProfileServers.ToList());
-            row.Changed += () => { if (EditedProfile is { } e) { e.Aliases[row.Name] = row.ServerId; _host.Save(); RefreshNames(); } };
-            Aliases.Add(row);
-        }
-        NewAliasServer = ProfileServers.FirstOrDefault();
-    }
-
-    [RelayCommand]
-    private void AddAlias()
-    {
-        if (EditedProfile is not { } p) return;
-        var name = NewAlias.Trim();
-        if (!GatewayRouter.ValidAlias(name)) { AliasMessage = "Use 1 to 40 letters, digits, \"-\", \"_\" or \".\" (for example code, fast, best)."; return; }
-        if (NewAliasServer is null) { AliasMessage = "This profile runs no servers yet. Add servers to it on the Server page first."; return; }
-        if (p.Aliases.ContainsKey(name)) { AliasMessage = $"\"{name}\" is already an alias here."; return; }
-        if (_host.Settings.Servers.Any(s => string.Equals(s.Model, name, StringComparison.OrdinalIgnoreCase)))
-        { AliasMessage = $"\"{name}\" is a model's own name; pick another, so it's always clear which one an app gets."; return; }
-        p.Aliases[name] = NewAliasServer.Id;
-        _host.Save();
-        NewAlias = "";
-        LoadAliases();
-        RefreshNames();
-    }
-
-    [RelayCommand]
-    private void RemoveAlias(GatewayAliasRow? row)
-    {
-        if (row is null || EditedProfile is not { } p) return;
-        p.Aliases.Remove(row.Name);
-        _host.Save();
-        LoadAliases();
-        RefreshNames();
     }
 }

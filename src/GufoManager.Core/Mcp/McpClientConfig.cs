@@ -85,26 +85,6 @@ public static class McpClientConfig
     public static string Copilot(McpConnection c) =>
         new JsonObject { ["mcpServers"] = new JsonObject { [Key] = CopilotEntry(c) } }.ToJsonString(McpJson.Indented);
 
-    /// <summary>
-    /// The Copilot config with Gufo Manager's entry added or replaced; every other server and setting is kept.
-    /// Throws <see cref="InvalidDataException"/> when the existing file isn't a JSON object (it's then left alone).
-    /// </summary>
-    public static string MergeCopilot(string? existing, McpConnection c)
-    {
-        JsonObject root;
-        if (string.IsNullOrWhiteSpace(existing)) root = new JsonObject();
-        else
-        {
-            try { root = JsonNode.Parse(existing, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject
-                         ?? throw new InvalidDataException("it isn't a JSON object"); }
-            catch (JsonException e) { throw new InvalidDataException("it isn't valid JSON: " + e.Message); }
-        }
-        if (root["mcpServers"] is null) root["mcpServers"] = new JsonObject();
-        if (root["mcpServers"] is not JsonObject servers) throw new InvalidDataException("its \"mcpServers\" isn't an object");
-        servers[Key] = CopilotEntry(c);
-        return root.ToJsonString(McpJson.Indented);
-    }
-
     public static string HermesBlock(McpConnection c) => string.Join("\n", c.Http
         ? new[] { "mcp_servers:", $"  {Key}:", $"    url: {Sq(c.Url)}" }.Concat(c.SendsToken ? new[] { "    headers:", $"      Authorization: {Sq(c.Bearer)}" } : Array.Empty<string>()).ToArray()
         : new[] { "mcp_servers:", $"  {Key}:", $"    command: {Sq(c.ExePath)}", $"    args: [{Sq(McpConnection.StdioFlag)}]" });
@@ -123,7 +103,30 @@ public static class McpClientConfig
 
     /// <summary>A token shown as its last 4 characters, for previews.</summary>
     public static string HideTokens(string text) =>
-        Regex.Replace(text, @"(Bearer\s+)([^'""\s]+)", m => m.Groups[1].Value + (m.Groups[2].Value.Length > 4 ? "…" + m.Groups[2].Value[^4..] : "…"));
+        Regex.Replace(Regex.Replace(text, @"(Bearer\s+)([^'""\s]+)", m => m.Groups[1].Value + (m.Groups[2].Value.Length > 4 ? "…" + m.Groups[2].Value[^4..] : "…")),
+            @"\bgm-[A-Za-z0-9_\-]{8,}", m => "…" + m.Value[^4..]);
+
+    /// <summary>What "claude" is run with to add Gufo Manager's tools (the same command as <see cref="ClaudeCode"/>, one argument each).</summary>
+    public static IReadOnlyList<string> ClaudeAdd(McpConnection c) => new[] { "mcp", "add", "--transport", "http", "--scope", "user", Key, c.Url }
+        .Concat(c.SendsToken ? new[] { "--header", "Authorization: " + c.Bearer } : Array.Empty<string>()).ToList();
+    public static IReadOnlyList<string> ClaudeRemove { get; } = new[] { "mcp", "remove", "--scope", "user", Key };
+
+    /// <summary>Claude Code's program: on the PATH, or where its installer puts it. Null when it isn't found.</summary>
+    public static string? FindClaude(string? path, string home, Func<string, bool> exists)
+    {
+        var folders = (path ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(d => d.Trim('"')).Where(Path.IsPathFullyQualified).Append(Path.Combine(home, ".local", "bin"));
+        return folders.Select(d => Path.Combine(d, "claude.exe")).FirstOrDefault(exists);
+    }
+
+    /// <summary>For an agent that starts its tools as programs: Gufo Manager with this connection's key in its environment.</summary>
+    public static string AsProgram(string exePath, string key) => new JsonObject
+    {
+        ["mcpServers"] = new JsonObject
+        {
+            [Key] = new JsonObject { ["command"] = exePath, ["args"] = new JsonArray(McpConnection.StdioFlag), ["env"] = new JsonObject { [McpBridge.KeyVariable] = key } },
+        },
+    }.ToJsonString(McpJson.Indented);
 
     private static readonly Regex McpServersLine = new(@"^mcp_servers\s*:\s*(#.*)?$");
     private static readonly Regex AnyMcpServersKey = new(@"^mcp_servers\s*:", RegexOptions.Multiline);

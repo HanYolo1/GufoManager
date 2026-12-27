@@ -9,7 +9,7 @@ namespace GufoManager.Core.Util;
 public static class Firewall
 {
     private const int In = 1, Allow = 1;
-    private static readonly (int Bit, string Name)[] Profiles = { (1, "Domain"), (2, "Private"), (4, "Public") };
+    private static readonly (int Bit, string Name)[] Groups = { (1, "Domain"), (2, "Private"), (4, "Public") };
 
     /// <param name="programs">Full paths of the programs that serve (gufo.exe, engines); a rule for one of them counts.</param>
     /// <param name="ports">The servers' ports; an inbound rule that opens one counts.</param>
@@ -22,14 +22,14 @@ public static class Firewall
             if (type is null) return null;
             dynamic policy = Activator.CreateInstance(type)!;
             int current = (int)policy.CurrentProfileTypes;
-            var off = Profiles.Where(p => (current & p.Bit) != 0 && !(bool)policy.FirewallEnabled[p.Bit]).Select(p => p.Name).ToList();
+            var off = Groups.Where(p => (current & p.Bit) != 0 && !(bool)policy.FirewallEnabled[p.Bit]).Select(p => p.Name).ToList();
             var open = new List<string>();
             foreach (dynamic rule in policy.Rules)
             {
                 try
                 {
                     if (!(bool)rule.Enabled || (int)rule.Direction != In || (int)rule.Action != Allow) continue;
-                    if (((int)rule.Profiles & current) == 0) continue;
+                    if (((int)rule.Groups & current) == 0) continue;
                     string app = (string?)rule.ApplicationName ?? "";
                     string localPorts = (string?)rule.LocalPorts ?? "";
                     bool forProgram = app.Length > 0 && programs.Any(p => string.Equals(Path.GetFullPath(p), Expand(app), StringComparison.OrdinalIgnoreCase));

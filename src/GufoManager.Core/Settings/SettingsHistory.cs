@@ -22,7 +22,15 @@ public static class SettingsHistory
         nameof(AppSettings.ScheduledUpdate), nameof(AppSettings.LastGpuDriver),
         nameof(AppSettings.McpToken), // a secret: never written to Activity
         nameof(AppSettings.GatewayKey), // 0.61.0: likewise
-        nameof(AppSettings.LastProfileId),
+        nameof(AppSettings.LastGroupId), nameof(AppSettings.RetiredPorts), nameof(AppSettings.AccessVersion),
+    };
+
+    /// <summary>A setup's fields Gufo Manager keeps by itself, or that have their own Activity entry (name, default).</summary>
+    private static readonly HashSet<string> NotSetupSettings = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(ServerProfile.Id), nameof(ServerProfile.LastUsed), nameof(ServerProfile.LoadSeconds), nameof(ServerProfile.LastServedModel),
+        nameof(ServerProfile.LastServedFor), nameof(ServerProfile.IsDefaultSetup), nameof(ServerProfile.Nickname), nameof(ServerProfile.NicknameChosen),
+        nameof(ServerProfile.AutoPort),
     };
 
     private static readonly Dictionary<string, string> Labels = new(StringComparer.OrdinalIgnoreCase)
@@ -52,15 +60,18 @@ public static class SettingsHistory
         [nameof(AppSettings.PinnedGufoVersion)] = "stay on Gufo version",
         [nameof(AppSettings.McpEnabled)] = "agent tools (MCP)",
         [nameof(AppSettings.McpPort)] = "agent tools port",
-        [nameof(AppSettings.McpControl)] = "agent tools can start and stop servers",
+        [nameof(AppSettings.McpControl)] = "programs without a connection can start and stop servers",
+        [nameof(AppSettings.McpManage)] = "programs without a connection can create, edit and delete groups and model settings",
         [nameof(AppSettings.AdvancedView)] = "Advanced view",
         [nameof(AppSettings.AskBeforeReversible)] = "ask before changes that can be undone",
-        [nameof(AppSettings.ProfileRules)] = "profile rules",
-        [nameof(AppSettings.McpTokenRequired)] = "agent control only with the token",
+        [nameof(AppSettings.McpTokenRequired)] = "programs without a connection start and stop only with the token",
         [nameof(AppSettings.GatewayEnabled)] = "Gateway",
         [nameof(AppSettings.GatewayPort)] = "Gateway port",
         [nameof(AppSettings.GatewayStartOnDemand)] = "Gateway starts servers apps ask for",
-        [nameof(AppSettings.GatewayStartAny)] = "Gateway may start any server, not only the task profile's",
+        [nameof(AppSettings.GatewayStartAny)] = "Gateway may start any server, not only the group's",
+        [nameof(AppSettings.NewGroupRules)] = "rules of new groups",
+        [nameof(AppSettings.StartAnswerSeconds)] = "wait for an answer about a start (s)",
+        [nameof(AppSettings.MayStopHandStarted)] = "starts for apps may stop models started by hand",
         [nameof(AppSettings.GatewayWaitSeconds)] = "Gateway wait (s)",
         [nameof(AppSettings.GatewayIdleMinutes)] = "Gateway stops its servers after (min)",
         [nameof(AppSettings.GatewayNetwork)] = "Gateway: other devices allowed",
@@ -70,6 +81,8 @@ public static class SettingsHistory
         [nameof(AppSettings.GatewayRequireKey)] = "Gateway: other devices need the key",
         [nameof(AppSettings.GatewayMcp)] = "Gateway: other devices can read the MCP tools",
         [nameof(AppSettings.GatewayMcpControl)] = "Gateway: other devices can start, stop and switch through MCP",
+        [nameof(AppSettings.GatewayRest)] = "Gateway: other devices can use the REST API",
+        [nameof(AppSettings.GatewayManage)] = "Gateway: other devices can create, edit and delete groups and model settings",
         [nameof(ServerProfile.Name)] = "name",
         [nameof(ServerProfile.Kind)] = "type",
         [nameof(ServerProfile.Model)] = "model",
@@ -104,7 +117,7 @@ public static class SettingsHistory
         var a = Element(before); var b = Element(after);
         foreach (var p in b.EnumerateObject())
         {
-            if (NotSettings.Contains(p.Name) || p.NameEquals(nameof(AppSettings.Servers)) || p.NameEquals(nameof(AppSettings.Profiles))) continue;
+            if (NotSettings.Contains(p.Name) || p.NameEquals(nameof(AppSettings.Servers)) || p.NameEquals(nameof(AppSettings.Groups))) continue;
             var old = a.TryGetProperty(p.Name, out var o) ? o : default;
             if (Same(old, p.Value)) continue;
             list.Add(Change(p.Name, old, p.Value));
@@ -113,28 +126,29 @@ public static class SettingsHistory
         foreach (var s in after.Servers)
         {
             var was = before.FindServer(s.Id);
-            if (was is null) { list.Add($"added server {s.Name} ({s.Model}, port {s.Port})"); continue; }
+            if (was is null) { list.Add($"added model settings {s.DisplayName}"); continue; }
             var x = Element(was); var y = Element(s);
             var parts = new List<string>();
             foreach (var p in y.EnumerateObject())
             {
-                if (p.NameEquals(nameof(ServerProfile.Id))) continue;
+                if (NotSetupSettings.Contains(p.Name)) continue;
                 var old = x.TryGetProperty(p.Name, out var o) ? o : default;
                 if (!Same(old, p.Value)) parts.Add(Change(p.Name, old, p.Value));
             }
-            if (parts.Count > 0) list.Add($"{was.Name}: {string.Join(", ", parts)}");
+            if (parts.Count > 0) list.Add($"{was.DisplayName}: {string.Join(", ", parts)}");
         }
         foreach (var s in before.Servers)
-            if (after.FindServer(s.Id) is null) list.Add($"removed server {s.Name}");
+            if (after.FindServer(s.Id) is null) list.Add($"removed model settings {s.DisplayName}");
 
-        var oldProfiles = before.Profiles.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
-        foreach (var p in after.Profiles)
+        var oldGroups = before.Groups.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
+        foreach (var p in after.Groups)
         {
-            if (!oldProfiles.Remove(p.Id, out var was)) { list.Add($"added profile {p.Name}"); continue; }
-            if (was.Name != p.Name) list.Add($"renamed profile {was.Name} to {p.Name}");
-            if (!was.Servers.SequenceEqual(p.Servers)) list.Add($"profile {p.Name}: servers changed");
+            if (!oldGroups.Remove(p.Id, out var was)) { list.Add($"added group {p.Name}"); continue; }
+            if (was.Name != p.Name) list.Add($"renamed group {was.Name} to {p.Name}");
+            if (!was.Models.SequenceEqual(p.Models)) list.Add($"group {p.Name}: models changed");
+            if (!was.Rules.Same(p.Rules)) list.Add($"group {p.Name}: {p.Rules.Describe()}");
         }
-        foreach (var p in oldProfiles.Values) list.Add($"removed profile {p.Name}");
+        foreach (var p in oldGroups.Values) list.Add($"removed group {p.Name}");
         return list;
     }
 

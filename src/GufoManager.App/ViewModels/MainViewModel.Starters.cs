@@ -1,90 +1,79 @@
 using CommunityToolkit.Mvvm.Input;
 using GufoManager.App.Services;
-using GufoManager.Core.Gufo;
 using GufoManager.Core.Servers;
 using GufoManager.Core.Util;
 
 namespace GufoManager.App.ViewModels;
-/// <summary>Starter profiles: a ready-made profile for one use, with the servers and downloads it needs.</summary>
+
+/// <summary>Starter groups: a group for one use, with your models where you have them and downloads you agree to where you don't.</summary>
 public sealed partial class MainViewModel
 {
-    /// <summary>The starters for the "Starter profiles" menu.</summary>
-    public IReadOnlyList<Starter> Starters => StarterProfiles.For(ReachableGpu());
-
     /// <summary>
-    /// The GPU memory a model can use: Gufo's measurement once a server ran, otherwise an estimate from the GPU's own
-    /// share and Windows' memory. On a clean PC nothing is measured yet, and a guess must not offer a 24 GB model to a
-    /// 32 GB PC.
-    /// </summary>
-    private long? ReachableGpu() =>
-        StarterProfiles.ReachableGpuBytes(_memory is { Total: > 0 } m ? m.Total : _host.Settings.GpuTotalBytes, MemorySplit.ReadDedicated(), MemorySplit.WindowsMemory());
-
-
-    /// <summary>
-    /// The first-run step after finding Gufo and checking the PC: pick a use, which creates its starter profile
-    /// (after the usual preview), then Connect apps shows how to point an app at it. Skipping leaves everything as is.
+    /// The first-run step after finding Gufo and checking the PC: what it's for, which makes a starter group. Skip changes
+    /// nothing. Then the Models page (where the downloads run, or any model can be got), or Run when nothing is to be got.
     /// </summary>
     public void PickFirstUse()
     {
-        var starters = Starters;
-        var choices = starters.Select(s => (s.Name, s.Use + ": " + string.Join(", ", s.Parts.Select(p => p.Model)))).ToList();
-        var i = Shell.AskChoice("Get started",
-            "What will you use Gufo for first? Gufo Manager sets up the servers for it and downloads the models " +
-            "(you see everything before anything is added). The models are Gufo Manager's suggestion; more uses can be added later " +
-            "from \"Starter profiles...\" on the Server page.", choices, "Set it up...", "Skip");
-        if (i is not { } picked) return;
-        int before = _host.Settings.Profiles.Count;
-        AddStarter(starters[picked]);
-        if (_host.Settings.Profiles.Count > before)
-        {
-            SelectedTab = Pages.Connect;
-            Shell.Info("Once the downloads are done, switch to the profile on the Server page and send a message in its test chat to check it answers. " +
-                       "This page, Connect apps, shows the address to give your apps.");
-        }
+        // Without Gufo's model list there's nothing to suggest; the Models page says why.
+        bool downloads = Models.Rows.Count == 0 || MakeStarter(null, firstRun: true);
+        if (SelectedTab == Pages.Models) return;   // Get one... opened it, on that type
+        SelectedTab = downloads || Runnable().Count == 0 ? Pages.Models : Pages.Server;
+        if (SelectedTab == Pages.Models) Models.View = ModelsView.Catalog;
     }
 
-    /// <summary>
-    /// Shows what the starter would add, download and reuse; on Yes it adds the servers (stopped), the profile, and
-    /// queues the downloads on the Models page. Nothing starts until the user switches to the profile.
-    /// </summary>
+    /// <summary>New group > Starter groups: the window with this use ticked. Nothing is added or downloaded before Create.</summary>
     [RelayCommand]
-    private void AddStarter(Starter? starter)
+    private void StarterGroup(GroupUse use) => MakeStarter(use, firstRun: false);
+
+    /// <summary>Shows the window and makes the group; whether that queued downloads.</summary>
+    private bool MakeStarter(GroupUse? use, bool firstRun)
     {
-        if (starter is null) return;
-        // The menu's list is bound once; the GPU memory known now decides the text model.
-        var reachable = ReachableGpu();
-        starter = StarterProfiles.For(reachable).FirstOrDefault(x => x.Name == starter.Name) ?? starter;
         var s = _host.Settings;
-        var installed = (InstalledManifest.Load(s.ModelsDir)?.Models.Select(m => m.Id) ?? Enumerable.Empty<string>())
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var sizes = Models.Rows.ToDictionary(r => r.Model.Id, r => r.Model.DefaultBytes, StringComparer.OrdinalIgnoreCase);
-        // Model ids are Gufo Manager's choice; check them against the Gufo installed here before queueing anything.
-        var (checkedStarter, notes) = StarterProfiles.Available(starter, Models.Rows.Select(r => (r.Model.Id, r.Model.ServerKind)).ToList(), installed);
-        if (checkedStarter.Parts.Count == 0)
+        // Before any server has run nothing is measured, and a guess must not suggest a model the GPU can't hold.
+        long total = StarterGroups.ReachableGpuBytes(_memory is { Total: > 0 } m ? m.Total : s.GpuTotalBytes, MemorySplit.ReadDedicated(), MemorySplit.WindowsMemory());
+        var w = Builder(total, new StarterOptions(use, Models.Downloadable(), DiskSpace.FreeBytes(s.ModelsDir), DiskSpace.DriveOf(s.ModelsDir), firstRun));
+        if (w.ShowDialog() != true) { ShowKindAsked(w); return false; }
+
+        var made = StarterGroups.Create(s, w.GroupName, w.Picked, OtherServers.Ports, ServerManager.PortInUse);
+        var queued = Models.Download(w.Downloads.Select(m => m.Model));
+        StarterChanged(made);
+        var getting = queued.Count > 0 ? $" Downloading {(queued.Count == 1 ? "1 model" : $"{queued.Count} models")}: see Models." : "";
+        _host.Activity.Record($"Created the starter group {made.Group.Name}: {Describe(made.Group)}" + (queued.Count > 0 ? $"; downloading {string.Join(", ", queued)}" : ""));
+        UndoBar.Instance.Offer($"Created \"{made.Group.Name}\".{getting}", () =>
         {
-            Shell.Info($"This Gufo has none of the models the {starter.Name} starter uses:\n\n" + string.Join("\n", notes), $"Starter profile: {starter.Name}");
-            return;
-        }
-        starter = checkedStarter;
-        // 0.62.0: models you have of each kind take the place of downloads; the window lets you swap any of them.
-        var options = InstalledOptions();
-        Func<ModelOption, bool>? fits = reachable is { } r ? o => o.Bytes == 0 || o.Bytes <= r * 0.85 : null;
-        var (servers, swapped) = ProfileBuilder.FromStarter(starter, options, id => sizes.TryGetValue(id, out var b) && b > 0 ? b : null, fits);
-        // A server you have with the same model (and context) is ticked rather than added again.
-        var tick = new List<ServerProfile>();
-        var add = new List<NewServer>();
-        foreach (var n in servers)
+            Models.TakeBack(queued);
+            foreach (var p in StarterGroups.Undo(s, made, p => IsUp(p.Id) || !Models.Missing(p.Model)))
+            {
+                if (_extraServers.TryGetValue(p, out var page) && SelectedServer == page) SelectedServer = TextServer;
+                _extraServers.Remove(p);
+            }
+            StarterChanged(made);
+            _host.Activity.Record($"Undid creating the group {made.Group.Name}" + (queued.Count > 0 ? "; its downloads were stopped (what was downloaded is kept)" : ""));
+        });
+        return w.Downloads.Count > 0;
+    }
+
+    private void StarterChanged(StarterResult made)
+    {
+        // The text server's page still holds its place as it was before.
+        if (made.Filled == TextServer.Profile) { TextServer.ReloadFromProfile(); TextServer.FillModelChoices(); }
+        SetupsChanged();
+    }
+
+    /// <summary>Those of a plan's models that aren't downloaded, so starting them can't work.</summary>
+    private List<string> NotDownloaded(SwitchPlan plan) =>
+        plan.Start.Where(x => _host.Settings.FindServer(x.Id) is { } p && !p.IsOtherEngine && Models.Missing(p.Model)).Select(x => x.Name).ToList();
+
+    /// <summary>Before a switch stops anything: says which of the group's models aren't downloaded yet. False: don't switch.</summary>
+    private bool OkWithoutMissing(ModelGroup group, SwitchPlan plan)
+    {
+        if (NotDownloaded(plan) is not { Count: > 0 } missing) return true;
+        var what = $"{GroupSwitch.Join(missing)} {(missing.Count == 1 ? "isn't" : "aren't")} downloaded";
+        if (missing.Count == plan.Start.Count && plan.Keep.Count == 0)
         {
-            var same = s.Servers.FirstOrDefault(x => x.Kind == n.Kind && string.Equals(x.Model, n.Model.Model, StringComparison.OrdinalIgnoreCase)
-                                                     && (n.Kind != ServerKind.Llm || x.Context == n.Context));
-            if (same is not null) { if (!tick.Contains(same)) tick.Add(same); }
-            else add.Add(n);
+            Shell.Info($"\"{group.Name}\" can't run yet: {what}. The Models page has the downloads.", "Switch group");
+            return false;
         }
-        var allNotes = swapped.Concat(notes).ToList();
-        if (reachable is null)
-            allNotes.Add($"The GPU memory isn't known yet (no server has run), so the suggested text model is the smaller {StarterProfiles.SmallText}.");
-        OpenProfileEditor($"Starter profile: {starter.Name}",
-            $"{starter.Use}. The models are Gufo Manager's suggestion, with yours used where you have one; change any of them before creating it. Afterwards the profile is yours to change.",
-            StarterProfiles.UniqueName(starter.Name, s.Profiles), tick, add, allNotes);
+        return Shell.Confirm($"{what}, so {(missing.Count == 1 ? "it" : "they")} won't start. Switch to \"{group.Name}\" without {(missing.Count == 1 ? "it" : "them")}?", "Switch group");
     }
 }

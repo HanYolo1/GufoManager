@@ -1,0 +1,60 @@
+<Window x:Class="GufoManager.App.GroupBuilderWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Help me pick" Width="720" SizeToContent="Height" MaxHeight="780" MinWidth="560" ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock x:Name="Heading" Text="Help me pick" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Intro" TextWrapping="Wrap" Opacity="0.85" Margin="0,4,0,0"
+                       Text="What is this group for? Gufo Manager suggests one of your installed models for each need. Change any of them."/>
+            <ItemsControl x:Name="UseBoxes" Focusable="False" Margin="0,12,0,0" AutomationProperties.Name="What it's for">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <CheckBox IsChecked="{Binding On}" Content="{Binding Name}" ToolTip="{Binding Hint}" Margin="0,0,20,6" MinWidth="0"
+                                  AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Hint}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" MinWidth="96" Margin="0,0,8,0"/>
+                <Button x:Name="CreateButton" Content="Create" IsDefault="True" Click="Create_Click" MinWidth="120" Style="{StaticResource Primary}"
+                        ToolTip="Saves the group. Nothing starts until you switch to it."/>
+            </StackPanel>
+            <DockPanel VerticalAlignment="Bottom" Margin="0,0,16,0">
+                <TextBlock Text="Name" VerticalAlignment="Center" Width="52"/>
+                <TextBox x:Name="NameBox" AutomationProperties.Name="Group name" MinWidth="220" MaxWidth="320" HorizontalAlignment="Left" TextChanged="Name_Changed"/>
+            </DockPanel>
+        </DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <TextBlock x:Name="FitText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <ProgressBar x:Name="FitBar" Height="6" Margin="0,6,0,0" MaxWidth="360" HorizontalAlignment="Left" Width="360" AutomationProperties.Name="GPU memory this group takes"/>
+            <TextBlock x:Name="DownloadText" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock x:Name="Problem" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,12,0,0">
+            <StackPanel>
+                <TextBlock x:Name="NoUses" Text="Tick at least one use above." Opacity="0.7"/>
+                <ItemsControl x:Name="NeedRows" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,4">
+                                <TextBlock Text="{Binding Label}" Width="150" VerticalAlignment="Center"/>
+                                <Button DockPanel.Dock="Right" Content="Get one..." Click="GetOne_Click" Margin="8,0,0,0" Visibility="{Binding GetVisibility}"
+                                        AutomationProperties.Name="{Binding Label, StringFormat='Get a model for {0} on the Models page'}"
+                                        ToolTip="Opens the Models page showing models of this kind. Nothing downloads unless you choose to."/>
+                                <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked}" DisplayMemberPath="Label" MinWidth="280"
+                                          Visibility="{Binding PickVisibility}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Why}"
+                                          ToolTip="{Binding Why}" ToolTipService.ShowOnDisabled="True"/>
+                                <TextBlock Text="None installed" Opacity="0.7" VerticalAlignment="Center" Visibility="{Binding GetVisibility}"/>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
