@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.67.2
+
+- **Updating a model** no longer fails because a server started on it meanwhile. Gufo swaps the model's folder at the
+  end, which Windows refuses while a server has its files open. Now servers that use the model are stopped first and
+  none starts on it (the Gateway, an agent, a click) until the update is done; app requests wait, then are told why.
+  The same goes for repairing a model and adding a part to it. Update all stops only the servers it needs to.
+- **A failed model update or download** says so, with the reason, in a notification and in Activity. Before, it
+  announced "Download finished".
+- A server stopped for a model update is no longer reported as "stopped by itself".
+- **Gufo 0.46.0** refuses an option given twice. An option typed under Extra options (also in its short form, such as
+  `-c`) now replaces the one from the server's fields, so the server starts.
+- **Gateway**: requests from a program that was updated or removed while it runs are listed again.
+- Checked against Gufo 0.46.0's options and model list.
+
 ## 0.67.1
 
 - **Loading a settings file** never changes which Gufo runs: the Gufo folder stays as this PC has it, even when the

@@ -182,24 +182,25 @@ public static partial class ServerArgs
     {
         var extra = Split(p.ExtraArgs);
         // An option typed under Extra options wins over the same one set by a form field.
-        bool Typed(string option) => extra.Any(x => x.Equals(option, StringComparison.OrdinalIgnoreCase)
-                                                    || x.StartsWith(option + "=", StringComparison.OrdinalIgnoreCase));
+        // 0.67.2: the field's is left out, because Gufo 0.46.0 refuses an option given twice (before, the last one won).
+        bool Typed(string option) => extra.Any(x => IsOption(x, option));
 
         // 0.57.0: "Only allow requests from this device" leaves out any address that would open it to the network.
         if (OnlyThisDevice) extra = WithoutNetworkHost(extra);
-        var a = new List<string> { "serve", "--port", p.Port.ToString(CultureInfo.InvariantCulture) };
-        if (!string.IsNullOrWhiteSpace(p.Host) && !(OnlyThisDevice && !IsThisDevice(p.Host))) { a.Add("--host"); a.Add(p.Host.Trim()); }
+        var a = new List<string> { "serve" };
+        if (!Typed("--port")) { a.Add("--port"); a.Add(p.Port.ToString(CultureInfo.InvariantCulture)); }
+        if (!string.IsNullOrWhiteSpace(p.Host) && !(OnlyThisDevice && !IsThisDevice(p.Host)) && !Typed("--host")) { a.Add("--host"); a.Add(p.Host.Trim()); }
         a.Add(p.Kind.Subcommand());
-        a.Add("--model");
-        a.Add(p.Model.Trim());
+        if (!Typed("--model")) { a.Add("--model"); a.Add(p.Model.Trim()); }
         if (p.Kind == ServerKind.Llm)
         {
             // The caller passes a draft only when one is wanted (the user's choice, or Gufo's recommended setup).
-            if (p.Mtp != false && draft is not null && !Typed("--speculative"))
+            // A draft file of another kind typed by hand replaces the whole choice: Gufo takes the mode from it.
+            if (p.Mtp != false && draft is not null && !Typed("--speculative") && !DraftOptions.Any(o => o != draft.Option && Typed(o)))
             {
                 a.Add("--speculative"); a.Add(draft.Mode);
                 // An MTP block inside the model file needs no draft file (Gufo: "the model then drafts from itself").
-                if (draft.Option.Length > 0) { a.Add(draft.Option); a.Add(draft.File); }
+                if (draft.Option.Length > 0 && !Typed(draft.Option)) { a.Add(draft.Option); a.Add(draft.File); }
             }
             else if (speedUpOff && !Typed("--speculative")) { a.Add("--speculative"); a.Add("off"); }
             if (own is not null)
@@ -208,8 +209,8 @@ public static partial class ServerArgs
                 // Gufo finds a vision part beside the model itself; one kept elsewhere is passed.
                 if (own.Mmproj.Length > 0 && !Typed("--mmproj") && !SameFolder(own.Mmproj, p.Model)) { a.Add("--mmproj"); a.Add(own.Mmproj); }
             }
-            if (p.Sessions > 0) { a.Add("--sessions"); a.Add(p.Sessions.ToString(CultureInfo.InvariantCulture)); }
-            if (p.Context > 0) { a.Add("--context"); a.Add(p.Context.ToString(CultureInfo.InvariantCulture)); }
+            if (p.Sessions > 0 && !Typed("--sessions")) { a.Add("--sessions"); a.Add(p.Sessions.ToString(CultureInfo.InvariantCulture)); }
+            if (p.Context > 0 && !Typed("--context")) { a.Add("--context"); a.Add(p.Context.ToString(CultureInfo.InvariantCulture)); }
             if (p.StallTimeout && !Typed("--stall-timeout-ms"))
             {
                 a.Add("--stall-timeout-ms");
@@ -221,7 +222,7 @@ public static partial class ServerArgs
                 if (!Typed("--cache-disk-bytes")) { a.Add("--cache-disk-bytes"); a.Add(((long)Math.Max(1, p.DiskCacheGb) << 30).ToString(CultureInfo.InvariantCulture)); }
             }
         }
-        else if (p.Sessions > 0 && TakesSessions(p.Kind))
+        else if (p.Sessions > 0 && TakesSessions(p.Kind) && !Typed("--sessions"))
         {
             a.Add("--sessions"); a.Add(p.Sessions.ToString(CultureInfo.InvariantCulture));
         }
@@ -231,6 +232,18 @@ public static partial class ServerArgs
         a.AddRange(extra);
         return a;
     }
+
+    /// <summary>Gufo's one-letter names for the options the app's fields set.</summary>
+    private static readonly Dictionary<string, string> ShortNames = new(StringComparer.Ordinal)
+    {
+        ["--port"] = "-p", ["--host"] = "-i", ["--model"] = "-m", ["--context"] = "-c", ["--sessions"] = "-j", ["--temperature"] = "-t",
+    };
+
+    /// <summary>0.67.2: whether an argument is this option: "--context", "--context=8192", "-c" or "-c8192".</summary>
+    public static bool IsOption(string arg, string option) =>
+        arg.Equals(option, StringComparison.OrdinalIgnoreCase)
+        || arg.StartsWith(option + "=", StringComparison.OrdinalIgnoreCase)
+        || (ShortNames.TryGetValue(option, out var s) && arg.StartsWith(s, StringComparison.Ordinal));
 
     private static bool SameFolder(string a, string b) =>
         string.Equals(Path.GetDirectoryName(Path.GetFullPath(a.Trim())), Path.GetDirectoryName(Path.GetFullPath(b.Trim())), StringComparison.OrdinalIgnoreCase);

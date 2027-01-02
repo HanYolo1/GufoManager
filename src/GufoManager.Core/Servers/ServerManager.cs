@@ -367,8 +367,66 @@ public sealed class ServerManager
     public string? Start(ServerProfile p)
     {
         if (p.IsOtherEngine) return StartEngine(p);
-        if (TryBeginStart() is not { } begun) return StartsHeldText;
+        IDisposable begun;
+        lock (_startGate)
+        {
+            if (HeldBack(p) is { } held) return held;
+            _starting++;
+            begun = new StartMark(this);
+        }
         using (begun) return StartGufo(p);
+    }
+
+    // 0.67.2: models whose files a download is about to replace (id, and how many hold it). Gufo swaps the model's whole
+    // folder at the end, which Windows refuses while a server has one of its files open.
+    private readonly Dictionary<string, int> _heldModels = new(StringComparer.OrdinalIgnoreCase);
+
+    public static string ModelHeldText(string model) =>
+        $"{model.Trim()} is being updated, so it can't start until that's done. The Models page shows how far it is.";
+
+    /// <summary>0.67.2: why this server may not start just now (Gufo or its model is being updated), or null.</summary>
+    public string? HeldBack(ServerProfile p)
+    {
+        if (p.IsOtherEngine) return null;
+        lock (_startGate)
+            return _startsHeld ? StartsHeldText : _heldModels.ContainsKey(p.Model.Trim()) ? ModelHeldText(p.Model) : null;
+    }
+
+    /// <summary>
+    /// 0.67.2: holds back every start of a server with one of these models until disposed. Returns once the starts in
+    /// progress are through, so the caller sees (and can stop) every server that uses them.
+    /// </summary>
+    public async Task<IDisposable> HoldModelsAsync(IEnumerable<string> models)
+    {
+        var ids = models.Select(m => m.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        lock (_startGate)
+            foreach (var id in ids) _heldModels[id] = _heldModels.GetValueOrDefault(id) + 1;
+        await StartsSettledAsync().ConfigureAwait(false);
+        return new ModelHold(this, ids);
+    }
+
+    private sealed class ModelHold(ServerManager owner, IReadOnlyList<string> ids) : IDisposable
+    {
+        private ServerManager? _owner = owner;
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _owner, null) is not { } o) return;
+            lock (o._startGate)
+                foreach (var id in ids)
+                    if (--o._heldModels[id] == 0) o._heldModels.Remove(id);
+        }
+    }
+
+    /// <summary>Waits until no start is in progress and the last one's process can be seen.</summary>
+    private async Task StartsSettledAsync()
+    {
+        while (true)
+        {
+            long wait;
+            lock (_startGate) wait = _starting > 0 ? 50 : _lastStart + StartSettleMs - Environment.TickCount64;
+            if (wait <= 0) return;
+            await Task.Delay((int)Math.Min(wait, StartSettleMs)).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -419,13 +477,8 @@ public sealed class ServerManager
             if (_startsHeld) throw new InvalidOperationException("Another Gufo update is already running.");
             _startsHeld = true;
         }
-        while (true)
-        {
-            long wait;
-            lock (_startGate) wait = _starting > 0 ? 50 : _lastStart + StartSettleMs - Environment.TickCount64;
-            if (wait <= 0) return new StartHold(this);
-            await Task.Delay((int)Math.Min(wait, StartSettleMs)).ConfigureAwait(false);
-        }
+        await StartsSettledAsync().ConfigureAwait(false);
+        return new StartHold(this);
     }
 
     public sealed class StartHold : IDisposable
@@ -545,7 +598,7 @@ public sealed class ServerManager
 
     public async Task<string?> RestartAsync(ServerProfile p)
     {
-        if (!p.IsOtherEngine && StartsHeld) return StartsHeldText;
+        if (HeldBack(p) is { } held) return held;   // before stopping it
         await StopAsync(p).ConfigureAwait(false);
         return Start(p);
     }

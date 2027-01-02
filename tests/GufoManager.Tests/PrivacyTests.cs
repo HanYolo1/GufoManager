@@ -99,8 +99,8 @@ public class PrivacyTests
 
             ServerArgs.OnlyThisDeviceSource = () => false;
             var off = ServerArgs.Build(p, null);
-            Assert.Equal("0.0.0.0", off[off.IndexOf("--host") + 1]);
-            Assert.Contains("192.168.1.5", off);
+            Assert.Equal("192.168.1.5", off[off.IndexOf("--host") + 1]);   // the typed one; Gufo 0.46.0 refuses two
+            Assert.Single(off, a => a == "--host");
 
             // A server without an address is the same either way: Gufo's default is 127.0.0.1.
             var plain = new ServerProfile { Kind = ServerKind.Llm, Model = "m", Port = 8080 };

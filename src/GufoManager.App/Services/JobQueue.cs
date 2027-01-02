@@ -4,7 +4,8 @@ using GufoManager.Core.Servers;
 
 namespace GufoManager.App.Services;
 
-public sealed record GufoJob(string Label, IReadOnlyList<string> Args, string? ModelId = null);
+/// <param name="Hold">0.67.2: what keeps servers off the model's files; let go when the job ends or leaves the queue.</param>
+public sealed record GufoJob(string Label, IReadOnlyList<string> Args, string? ModelId = null, IDisposable? Hold = null);
 
 /// <summary>Runs gufo model commands one at a time and shows their output.</summary>
 public sealed partial class JobQueue : ObservableObject
@@ -59,6 +60,9 @@ public sealed partial class JobQueue : ObservableObject
     /// <summary>The output of the job that just ended (read in <see cref="JobFinished"/>).</summary>
     public string LastOutput { get; private set; } = "";
 
+    /// <summary>0.67.2: the exit code of the job that ended last.</summary>
+    public int LastCode { get; private set; }
+
     public IEnumerable<GufoJob> Pending => _queue;
 
     public bool IsQueuedOrRunning(string args) =>
@@ -84,6 +88,7 @@ public sealed partial class JobQueue : ObservableObject
         var keep = _queue.Where(j => j.ModelId != modelId).ToList();
         int removed = _queue.Count - keep.Count;
         if (removed == 0) return 0;
+        foreach (var j in _queue.Except(keep).ToList()) j.Hold?.Dispose();
         _queue.Clear();
         foreach (var j in keep) _queue.Enqueue(j);
         QueuedCount = _queue.Count;
@@ -93,7 +98,7 @@ public sealed partial class JobQueue : ObservableObject
 
     public void Enqueue(GufoJob job)
     {
-        if (IsQueuedOrRunning(string.Join(' ', job.Args))) return;
+        if (IsQueuedOrRunning(string.Join(' ', job.Args))) { job.Hold?.Dispose(); return; }
         _queue.Enqueue(job);
         QueuedCount = _queue.Count;
         if (!_looping) _ = RunNextAsync();
@@ -158,6 +163,8 @@ public sealed partial class JobQueue : ObservableObject
             _incoming.Enqueue(code == 0 ? "\n[finished]\n" : code == CancelledCode ? "\n[cancelled]\n" : $"\n[failed: exit code {code}]\n");
             FlushOutput();
             LastOutput = _buffer.Text;
+            LastCode = code;
+            job.Hold?.Dispose();
             _cts = null;
             Current = null;
             StatusText = code == 0 ? $"{job.Label}: finished." : code == CancelledCode ? $"{job.Label}: cancelled."

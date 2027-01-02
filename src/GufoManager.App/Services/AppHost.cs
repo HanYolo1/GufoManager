@@ -200,7 +200,8 @@ public sealed class AppHost
                 var d = p.MainModule?.FileVersionInfo.FileDescription?.Trim();
                 if (!string.IsNullOrEmpty(d) && d.Length <= 40) n = d;
             }
-            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+            // 0.67.2: FileNotFoundException too: a program updated or removed while it runs (uv's Python does that).
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { }
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
         if (_names.Count > 500) _names.Clear();
