@@ -1,0 +1,31 @@
+Start the MiniMax H3 text-to-video HTTP generation server.
+
+Usage: gufo serve video [OPTIONS]
+
+Options:
+  -h, --help  Print help
+
+Model:
+  -m, --model <DIR>               Operator-supplied MiniMax H3 directory
+      --served-model-name <NAME>  Public API model ID (repeatable; the first is primary)
+
+Storage:
+      --root <DIR>       Storage root for persistent video jobs (default: video-jobs)
+      --manifest <PATH>  Pinned H3 manifest override
+      --ttl <SEC>        Completed-artifact TTL in seconds (default: 3600)
+
+LoRA:
+      --lora <PATH>               Apply LoRA safetensors files at scale 1, in CSV order
+      --lora-scaled <PATH:SCALE>  Apply LoRA safetensors files at their scales, in CSV order
+
+Server:
+  -i, --host <IP>              Bind address
+  -p, --port <N>               Port to listen on
+  -j, --sessions <N>           Preallocated GPU request sessions
+      --max-connections <N>    Maximum simultaneous HTTP connections
+      --max-request-bytes <N>  Maximum HTTP request body bytes
+      --no-download            Fail when the model is not installed instead of downloading it
+
+Logging:
+      --log-level <LEVEL>  Log verbosity: error, warn, info or debug (default: info)
+  -v, --verbose            Shorthand for --log-level=debug

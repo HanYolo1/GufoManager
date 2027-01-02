@@ -90,12 +90,12 @@ public sealed partial class MainViewModel
         while (true)
         {
             // 0.65.4: during a Gufo update, wait for it too: the update may bring this server back itself.
-            if (!profile.IsOtherEngine && _host.Servers.StartsHeld)
+            if (_host.Servers.HeldBack(profile) is { } held)
             {
-                if (!heldSaid) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; waiting for the Gufo update to finish"); heldSaid = true; }
-                if (waited.Elapsed >= wait) return $"{server.Name} can't start yet: {ServerManager.StartsHeldText}";
+                if (!heldSaid) { _host.Activity.Record($"Gateway: {app} asked for {server.Name}; waiting for {(_host.Servers.StartsHeld ? "the Gufo update" : $"the update of {profile.Model}")} to finish"); heldSaid = true; }
+                if (waited.Elapsed >= wait) return $"{server.Name} can't start yet: {held}";
                 await Task.Delay(1000);
-                if (!_host.Servers.StartsHeld) await PollAsync();
+                if (_host.Servers.HeldBack(profile) is null) await PollAsync();
                 continue;
             }
             if (McpMemoryRefusal(profile, server.Name) is null || (isText ? t.IsManagedRunning : row!.IsRunning)) break;

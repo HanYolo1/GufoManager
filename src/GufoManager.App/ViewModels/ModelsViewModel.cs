@@ -416,6 +416,11 @@ public sealed partial class ModelsViewModel : ObservableObject
             Jobs.Enqueue(VerifyJob(new[] { id }, $"Checking the files of {id}"));
         switch (job.Args)
         {
+            // 0.67.2: a download that failed was only said in the output box, and "Download finished" was announced.
+            case ["model", "install" or "update", ..] when code != 0 && code != JobQueue.CancelledCode:
+                _host.RaiseNotify(job.Args[1] == "update" ? "Model update failed" : "Model download failed",
+                    $"{job.Label}: {ModelJobFailure.Reason(Jobs.LastOutput)}", problem: true, page: Pages.Models);
+                break;
             case ["model", "verify", _, ..]:
                 var ids = job.Args.Skip(2).ToList();
                 var results = VerifyOutput.Parse(Jobs.LastOutput, ids, code, DateTime.Now);
@@ -439,7 +444,7 @@ public sealed partial class ModelsViewModel : ObservableObject
 
     /// <summary>0.59.0: downloads the missing files of every model that has some, after one question that lists them.</summary>
     [RelayCommand]
-    private void RepairAll()
+    private async Task RepairAllAsync()
     {
         var rows = InstalledRows.Where(r => r.Missing.Count > 0).ToList();
         if (rows.Count == 0) return;
@@ -453,21 +458,51 @@ public sealed partial class ModelsViewModel : ObservableObject
         if (!Shell.Confirm($"Download the missing files of {rows.Count} models ({Format.Size(bytes)})?\n\n{list}\n\nGufo fetches them one model at a time; each model's files are checked afterwards.")) return;
         foreach (var row in rows)
         {
+            if (await FreeModelsAsync(new[] { row.Id }, row.Name) is not { } hold) continue;
             var parts = row.Parts.Where(p => p.Installed).Select(p => p.Role);
-            Jobs.Enqueue(new GufoJob($"Repairing {row.Id}", ModelParts.InstallArgs(row.Id, parts), row.Id));
+            Jobs.Enqueue(new GufoJob($"Repairing {row.Id}", ModelParts.InstallArgs(row.Id, parts), row.Id, hold));
             row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
         }
     }
 
     /// <summary>Downloads a damaged model again (Gufo repairs it), with the optional parts it has.</summary>
     [RelayCommand]
-    private void Repair(ModelRowViewModel? row)
+    private async Task RepairAsync(ModelRowViewModel? row)
     {
         if (row is not { Installed: true }) return;
         if (!Shell.Confirm($"Download the damaged or missing files of {row.Name} again?\n\n{row.RepairTip}\n\nGufo fetches what's wrong or missing; the model's files are checked again afterwards.")) return;
+        if (await FreeModelsAsync(new[] { row.Id }, row.Name) is not { } hold) return;
         var parts = row.Parts.Where(p => p.Installed).Select(p => p.Role);
-        Jobs.Enqueue(new GufoJob($"Repairing {row.Id}", ModelParts.InstallArgs(row.Id, parts), row.Id));
+        Jobs.Enqueue(new GufoJob($"Repairing {row.Id}", ModelParts.InstallArgs(row.Id, parts), row.Id, hold));
         row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
+    }
+
+    /// <summary>0.67.2: stops a server through its card (set by the main view model).</summary>
+    public Func<Core.Servers.ServerProfile, Task>? StopServer { get; set; }
+
+    /// <summary>
+    /// 0.67.2: gets these models' files free before Gufo replaces them, and keeps them free: servers using them are
+    /// stopped (asks first), and none starts again (the Gateway, an agent, a click) until the returned hold is let go.
+    /// Gufo swaps a model's whole folder, which Windows refuses while a server has one of its files open. Null: declined.
+    /// </summary>
+    private async Task<IDisposable?> FreeModelsAsync(IReadOnlyList<string> ids, string what)
+    {
+        var hold = await _host.Servers.HoldModelsAsync(ids);
+        try
+        {
+            var procs = await Task.Run(GufoProcesses.List);
+            var serving = _host.Settings.Servers.Where(p => ids.Contains(p.Model.Trim(), StringComparer.OrdinalIgnoreCase)
+                && Core.Servers.ServerManager.FindProcess(p, procs) is not null).ToList();
+            if (serving.Count > 0)
+            {
+                var (names, one) = (string.Join(", ", serving.Select(s => s.Name)), serving.Count == 1);
+                if (!Shell.Confirm($"{names} {(one ? "is" : "are")} using {what}, and this replaces its files. Stop {(one ? "it" : "them")} first?\n\n" +
+                    $"{(one ? "It" : "They")} can start again once it's done.")) { hold.Dispose(); return null; }
+                foreach (var p in serving) await (StopServer?.Invoke(p) ?? _host.Servers.StopAsync(p));
+            }
+            return hold;
+        }
+        catch { hold.Dispose(); throw; }
     }
 
     /// <summary>Moves one model to the files Gufo pins now (`gufo model update ID`).</summary>
@@ -481,14 +516,8 @@ public sealed partial class ModelsViewModel : ObservableObject
             return;
         }
         if (!Shell.Confirm($"Update {row.Name} to the files this Gufo version pins?\n\n{row.UpdateText}\n\nGufo downloads what changed; the files are checked afterwards.")) return;
-        var procs = await Task.Run(GufoProcesses.List);
-        var serving = _host.Settings.Servers.Where(p => p.Model == row.Id && Core.Servers.ServerManager.FindProcess(p, procs) is not null).ToList();
-        if (serving.Count > 0)
-        {
-            if (!Shell.Confirm($"{string.Join(", ", serving.Select(s => s.Name))} is using {row.Name}, and updating replaces its files. Stop it first?\n\nStart it again from the Server page afterwards.")) return;
-            foreach (var p in serving) await _host.Servers.StopAsync(p);
-        }
-        Jobs.Enqueue(new GufoJob($"Updating {row.Id}", new[] { "model", "update", row.Id }, row.Id));
+        if (await FreeModelsAsync(new[] { row.Id }, row.Name) is not { } hold) return;
+        Jobs.Enqueue(new GufoJob($"Updating {row.Id}", new[] { "model", "update", row.Id }, row.Id, hold));
         row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
     }
 
@@ -599,20 +628,21 @@ public sealed partial class ModelsViewModel : ObservableObject
 
     /// <summary>Downloads one optional part of an installed model, e.g. its separate MTP file.</summary>
     [RelayCommand]
-    public void AddPart(ModelPartViewModel? part)
+    public async Task AddPartAsync(ModelPartViewModel? part)
     {
         if (part is not { CanAdd: true }) return;
         var row = part.Row;
         if (Jobs.Current?.ModelId == row.Id || Jobs.Pending.Any(j => j.ModelId == row.Id)) { Shell.Info($"{row.Name} already has a task queued; try again when it's done."); return; }
         if (!Shell.Confirm($"Download this optional part of {row.Name}?\n\n   {part.Label} ({part.Size})\n\n" +
-            "Running servers keep running. A server that can use it switches to it at its next restart; the Server page offers to restart.")) return;
-        Jobs.Enqueue(new GufoJob($"Downloading {row.Id}: {part.Label}", ModelParts.InstallArgs(row.Id, new[] { part.Role }), row.Id));
+            "A server that can use it does so from its next start.")) return;
+        if (await FreeModelsAsync(new[] { row.Id }, row.Name) is not { } hold) return;
+        Jobs.Enqueue(new GufoJob($"Downloading {row.Id}: {part.Label}", ModelParts.InstallArgs(row.Id, new[] { part.Role }), row.Id, hold));
         row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
     }
 
     /// <summary>Adds an optional part by model id and role (from the Server page).</summary>
-    public void AddPartById(string modelId, string role) =>
-        AddPart(Rows.FirstOrDefault(r => r.Id == modelId)?.Parts.FirstOrDefault(p => p.Role.Equals(role, StringComparison.OrdinalIgnoreCase)));
+    public Task AddPartById(string modelId, string role) =>
+        AddPartAsync(Rows.FirstOrDefault(r => r.Id == modelId)?.Parts.FirstOrDefault(p => p.Role.Equals(role, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>Removes one installed model's files (asks first; stops a server using it, if asked to).</summary>
     [RelayCommand]
@@ -625,7 +655,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         if (serving.Count > 0)
         {
             if (!Shell.Confirm($"{string.Join(", ", serving.Select(s => s.Name))} is using {row.Name}. Stop it first?")) return;
-            foreach (var p in serving) await _host.Servers.StopAsync(p);
+            foreach (var p in serving) await (StopServer?.Invoke(p) ?? _host.Servers.StopAsync(p));
         }
         Jobs.Enqueue(new GufoJob($"Removing {row.Id}", new[] { "model", "remove", row.Id }, row.Id));
         row.Status = Jobs.Current?.ModelId == row.Id ? "working on it..." : "queued";
@@ -648,13 +678,8 @@ public sealed partial class ModelsViewModel : ObservableObject
             Shell.Error(noRoom);
             return;
         }
-        var procs = await Task.Run(GufoProcesses.List);
-        if (procs.Any(p => p.Serve is not null))
-        {
-            if (!Shell.Confirm("Updating can replace files a running server is using. Stop all Gufo servers first?")) return;
-            foreach (var p in _host.Settings.Servers) await _host.Servers.StopAsync(p);
-        }
-        Jobs.Enqueue(new GufoJob("Updating models to the files their extensions pin", new[] { "model", "update" }));
+        if (await FreeModelsAsync(pending.Select(r => r.Id).ToList(), pending.Count == 1 ? pending[0].Name : "models with an update") is not { } hold) return;
+        Jobs.Enqueue(new GufoJob("Updating models to the files their extensions pin", new[] { "model", "update" }, Hold: hold));
     }
 
     [RelayCommand] private void Diagnose() => Jobs.Enqueue(new GufoJob("Running diagnostics", new[] { "diagnose" }));
@@ -782,6 +807,9 @@ public sealed partial class ModelsViewModel : ObservableObject
         _host.Activity.Record($"Removed {row.Name} from the download queue");
     }
 
+    /// <summary>0.67.2: whether the download last seen was one of our jobs.</summary>
+    private bool _lastDownloadMine;
+
     /// <summary>Polls download progress (call from the UI timer with a fresh process list).</summary>
     public async Task PollDownloadsAsync(IReadOnlyList<GufoProcess> processes)
     {
@@ -796,15 +824,17 @@ public sealed partial class ModelsViewModel : ObservableObject
             {
                 _wasDownloading = false;
                 ProgressVisible = false;
-                ProgressText = Jobs.IsBusy ? Jobs.StatusText : "Download finished.";
-                if (!Jobs.IsBusy) _host.RaiseNotify("Download finished", "A Gufo model download has finished.", page: Pages.Models);
+                // Our own download that failed or was cancelled has said so itself.
+                bool failed = _lastDownloadMine && Jobs.LastCode != 0;
+                ProgressText = Jobs.IsBusy || failed ? Jobs.StatusText : "Download finished.";
+                if (!Jobs.IsBusy && !failed) _host.RaiseNotify("Download finished", "A Gufo model download has finished.", page: Pages.Models);
                 await RefreshAsync();
                 ModelsChanged?.Invoke();
             }
             return;
         }
         _wasDownloading = true;
-        bool mine = !other;
+        bool mine = _lastDownloadMine = !other;
         var who = mine ? "" : "  (started elsewhere)";
         if (!st.Started)
         {

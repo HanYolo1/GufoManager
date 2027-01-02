@@ -311,8 +311,8 @@ public sealed partial class MainViewModel
     {
         var t = TextServer;
         // 0.65.4: refused here, so the agent is told why and no message box opens on this PC.
-        if (_host.Servers.StartsHeld && (id == t.Profile.Id ? t.Profile : OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id)?.Profile) is { IsOtherEngine: false })
-            return McpToolResult.Error(ServerManager.StartsHeldText);
+        if ((id == t.Profile.Id ? t.Profile : OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == id)?.Profile) is { } asked && _host.Servers.HeldBack(asked) is { } held)
+            return McpToolResult.Error(held);
         if (id == t.Profile.Id)
         {
             var what = $"the text server ({t.ModelName})";

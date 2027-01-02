@@ -611,6 +611,13 @@ public sealed partial class MainViewModel : ObservableObject
         };
 
         Models.ModelsChanged += () => { TextServer.FillModelChoices(); RefreshAddChoices(); NotifySelectedStart(); };
+        // 0.67.2: through the server's own card, so it knows the stop was asked for and doesn't report a crash.
+        Models.StopServer = async p =>
+        {
+            if (p.Id == TextServer.Profile.Id) await TextServer.StopForSwitchAsync();
+            else if (OtherServers.Rows.FirstOrDefault(r => r.Profile?.Id == p.Id) is { } row) await OtherServers.StopForSwitchAsync(row);
+            await _host.Servers.StopAsync(p);   // nothing left to stop, unless the card was busy
+        };
         TextServer.AddPartRequested += (id, role) => Models.AddPartById(id, role);
         TextServer.CheckModelRequested += id => Models.CheckModel(id);
         Models.CatalogChanged += () => TextServer.CatalogChanged();
